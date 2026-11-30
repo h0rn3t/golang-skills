@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.54.0] - 2026-11-30
+
 ### Added
 
 - The post-edit hook notes, in a git checkout, each function in the edited

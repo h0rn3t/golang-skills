@@ -28,6 +28,14 @@
 #              on 2026-09-30 one edit of a large test file printed 40 lines of
 #              findings older than the session, on every edit.
 #              GOLANG_SKILLS_EDIT_LINT=off disables it.
+#   complexity functions in the edited file that the work since HEAD pushed
+#              past cyclomatic 10, or grew while past it (the baseline is the
+#              package at HEAD; a return-only `if err != nil` is not counted;
+#              test files and testdata/ are skipped), as a note: agents
+#              that extend their own code over many steps pile branches into
+#              one function (SlopCodeBench, arXiv 2603.24755: erosion rose in
+#              77% of agent runs against 53% of human repositories).
+#              GOLANG_SKILLS_EDIT_COMPLEXITY sets the limit, or off.
 set -u
 
 input="$(cat)"
@@ -264,6 +272,23 @@ if has_module; then
     fi
 elif ! command -v go >/dev/null 2>&1; then
     skip_reason="Go not installed"
+fi
+
+# Advice, not a check: it rides the notes, never a receipt or exit 2. The
+# baseline is the package's .go files at HEAD, so a function moved between
+# files is not new; outside a git checkout with a HEAD there is no baseline
+# and no note. Test files and testdata/ are skipped: replayed over five Go
+# repositories, they were 38% of the noted functions.
+complexity_limit="${GOLANG_SKILLS_EDIT_COMPLEXITY:-10}"
+case "$file" in *_test.go | */testdata/*) complexity_limit=off ;; esac
+if [[ -n "$helper" && "$complexity_limit" =~ ^[0-9]+$ ]] && git -C "$dir" rev-parse --verify -q HEAD >/dev/null 2>&1 &&
+    base_dir="$(mktemp -d)"; then
+    while IFS= read -r -d '' name; do
+        [[ "$name" == *.go ]] && git -C "$dir" show "HEAD:./$name" >"$base_dir/$name" 2>/dev/null
+    done < <(git -C "$dir" ls-tree -z --name-only HEAD . 2>/dev/null)
+    grown="$("$helper" complexity "$complexity_limit" "$file" "$base_dir" 2>/dev/null)" || grown=""
+    rm -rf "$base_dir"
+    [[ -n "$grown" ]] && notes+="$grown"$'\n'
 fi
 
 if [[ -n "$receipt_dir" ]]; then

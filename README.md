@@ -174,7 +174,10 @@ the package's tests (`go test -short`), and golangci-lint with the
 repository's own config, without asking: repository code runs (`TestMain`,
 `init`). Review an untrusted change with `GOLANG_SKILLS_EDIT_TESTS=off` and
 `GOLANG_SKILLS_EDIT_LINT=off`. A lint config that loads `custom:` plugins is
-replaced by the bundled baseline.
+replaced by the bundled baseline. In a git checkout the hook also notes each
+function in the edited file that the work since HEAD pushed past cyclomatic
+complexity 10, or grew while past it: advice, never a failed check.
+`GOLANG_SKILLS_EDIT_COMPLEXITY` sets the limit, or `off`.
 
 The hooks keep a local usage log, `usage.jsonl` in the plugin data directory
 (`~/.claude/plugins/data/golang-skills-*/`): one line per skill load with its

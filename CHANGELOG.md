@@ -4,6 +4,19 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- The post-edit hook notes, in a git checkout, each function in the edited
+  file that the work since HEAD pushed past cyclomatic complexity 10 (counted
+  as gocyclo counts it), or grew while past it. Agents extending their own
+  code over many steps concentrate branches in one function (SlopCodeBench,
+  arXiv 2603.24755), which a fixed `gocyclo` limit of 30 reports late. The
+  baseline is the package at HEAD, so a function moved between files is not
+  new; a return-only `if err != nil` is not counted, and test files and
+  `testdata/` are skipped. The note is advice in `additionalContext`, never a
+  receipt or an exit 2; `GOLANG_SKILLS_EDIT_COMPLEXITY` sets the limit, or
+  `off`.
+
 ## [1.53.1] - 2026-11-28
 
 ### Changed

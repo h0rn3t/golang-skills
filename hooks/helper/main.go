@@ -57,6 +57,8 @@ func main() {
 		os.Exit(verification())
 	case "receipt":
 		os.Exit(receiptMain(args))
+	case "complexity":
+		os.Exit(complexityMain(args))
 	case "usage":
 		// A hook ignores the failure: a lost statistics line changes no answer.
 		if err := usageMain(args); err != nil {

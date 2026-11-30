@@ -979,6 +979,69 @@ func TestVetHook(t *testing.T) {
 		}
 	})
 
+	// Growth past cyclomatic 10 since HEAD is advice in additionalContext,
+	// never an exit 2; GOLANG_SKILLS_EDIT_COMPLEXITY=off drops it.
+	t.Run("complexity growth since HEAD is a note", func(t *testing.T) {
+		t.Parallel()
+		if _, err := exec.LookPath("git"); err != nil {
+			t.Skip("git not installed")
+		}
+		path := module(t, "package main\n\nfunc grade(n int) int {\n\tif n > 0 {\n\t\treturn 1\n\t}\n\treturn 0\n}\n\nfunc main() { _ = grade(1) }\n")
+		cmd := exec.CommandContext(t.Context(), "sh", "-c",
+			"git init -q && git add -A && git -c user.email=t@example.com -c user.name=t -c commit.gpgsign=false commit -q -m base")
+		cmd.Dir = filepath.Dir(path)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git init and commit: %v\n%s", err, out)
+		}
+		var body strings.Builder
+		for i := range 11 {
+			fmt.Fprintf(&body, "\tif n == %d {\n\t\treturn %d\n\t}\n", i, i)
+		}
+		src := "package main\n\nfunc grade(n int) int {\n" + body.String() + "\treturn 0\n}\n\nfunc main() { _ = grade(1) }\n"
+		if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+			t.Fatalf("write main.go: %v", err)
+		}
+		off := []string{"GOLANG_SKILLS_EDIT_LINT=off", "GOLANG_SKILLS_EDIT_TESTS=off"}
+		code, out, msg := hookOutput(t, script, t.TempDir(), edited(path), off...)
+		if code != 0 || !strings.Contains(out, "grade: cyclomatic 2 -> 12") {
+			t.Fatalf("grade grown to 12: exit %d, stdout %q, stderr %q; want 0 with grade: cyclomatic 2 -> 12 in additionalContext", code, out, msg)
+		}
+		code, out, msg = hookOutput(t, script, t.TempDir(), edited(path), append(off, "GOLANG_SKILLS_EDIT_COMPLEXITY=off")...)
+		if code != 0 || strings.Contains(out, "cyclomatic") {
+			t.Fatalf("complexity off: exit %d, stdout %q, stderr %q; want 0 without a complexity note", code, out, msg)
+		}
+
+		// The baseline is the package: committed, then moved to another file,
+		// grade is not new. A test file is never noted.
+		cmd = exec.CommandContext(t.Context(), "sh", "-c",
+			"git add -A && git -c user.email=t@example.com -c user.name=t -c commit.gpgsign=false commit -q -m grown")
+		cmd.Dir = filepath.Dir(path)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git commit: %v\n%s", err, out)
+		}
+		other := filepath.Join(filepath.Dir(path), "other.go")
+		test := filepath.Join(filepath.Dir(path), "main_test.go")
+		var checks strings.Builder
+		for i := range 11 {
+			fmt.Fprintf(&checks, "\tif n == %d {\n\t\tt.Log(n)\n\t}\n", i)
+		}
+		for name, src := range map[string]string{
+			path:  "package main\n\nfunc main() { _ = grade(1) }\n",
+			other: "package main\n\nfunc grade(n int) int {\n" + body.String() + "\treturn 0\n}\n",
+			test:  "package main\n\nimport \"testing\"\n\nfunc TestGrade(t *testing.T) {\n\tn := grade(1)\n" + checks.String() + "}\n",
+		} {
+			if err := os.WriteFile(name, []byte(src), 0o644); err != nil {
+				t.Fatalf("write %s: %v", name, err)
+			}
+		}
+		for _, edit := range []string{other, test} {
+			code, out, msg = hookOutput(t, script, t.TempDir(), edited(edit), off...)
+			if code != 0 || strings.Contains(out, "cyclomatic") {
+				t.Errorf("edit of %s: exit %d, stdout %q, stderr %q; want 0 without a complexity note", filepath.Base(edit), code, out, msg)
+			}
+		}
+	})
+
 	t.Run("lint infrastructure failures are visible", func(t *testing.T) {
 		t.Parallel()
 		for _, tt := range []struct {

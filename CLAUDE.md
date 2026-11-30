@@ -116,7 +116,9 @@ the verification gate, and the check receipts live in `hooks/helper`, which
 - `go-vet-on-edit.sh`: PostToolUse on `Edit|Write` of a `.go` file runs gofmt,
   vet, `go fix -diff`, the package tests, and golangci-lint.
   `GOLANG_SKILLS_EDIT_TESTS=off` / `GOLANG_SKILLS_EDIT_LINT=off` switch parts
-  off. Never blocks.
+  off. In a git checkout it also notes functions pushed past cyclomatic 10
+  since HEAD (`helper complexity`, `hooks/helper/complexity.go`);
+  `GOLANG_SKILLS_EDIT_COMPLEXITY=<limit>|off`. Never blocks.
 - `go-prompt-routing.sh` (UserPromptSubmit) and `go-subagent-routing.sh`
   (SessionStart and SubagentStart) inject one note naming the router and
   `go-style-core` before the first edit; silent otherwise. On SubagentStart

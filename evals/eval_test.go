@@ -1828,6 +1828,96 @@ func TestAdd(t *testing.T) {
 		runCommandInDir(t, dir, 0, "bash", script, "loc-diff", "./...")
 	})
 
+	t.Run("CheckInstructions", func(t *testing.T) {
+		t.Parallel()
+		script := scriptPath("go-linting", "check-instructions.sh")
+		type key struct {
+			File string
+			Line int
+			Rule string
+		}
+		run := func(dir string, wantExit int) (keys []key, status string) {
+			t.Helper()
+			out := runCommandInDir(t, dir, wantExit, "bash", script, "--json")
+			var result struct {
+				Findings []struct {
+					File string `json:"file"`
+					Line int    `json:"line"`
+					Rule string `json:"rule"`
+				} `json:"findings"`
+				Total  int    `json:"total"`
+				Status string `json:"status"`
+			}
+			if err := json.Unmarshal(out, &result); err != nil {
+				t.Fatalf("parse JSON: %v\n%s", err, out)
+			}
+			for _, f := range result.Findings {
+				keys = append(keys, key{f.File, f.Line, f.Rule})
+			}
+			if result.Total != len(keys) {
+				t.Errorf("total = %d, want %d findings listed\n%s", result.Total, len(keys), out)
+			}
+			return keys, result.Status
+		}
+
+		// Each line of CLAUDE.md below is one case; a line with no rule in
+		// want is a near miss that must stay silent.
+		dir := t.TempDir()
+		writeFile(t, filepath.Join(dir, "go.mod"), "module example.com/svc\n\ngo 1.27\n")
+		writeFile(t, filepath.Join(dir, "Makefile"), "test:\n\tgo test ./...\nlint build: deps\n\tgolangci-lint run\n")
+		writeFile(t, filepath.Join(dir, ".golangci.yml"), "version: \"2\"\nlinters:\n  enable:\n    - godot\n  disable:\n    - lll\n")
+		writeFile(t, filepath.Join(dir, "internal", "store", "store.go"), "package store\n")
+		writeFile(t, filepath.Join(dir, ".claude", "settings.json"), `{"permissions":{"deny":["Bash(git push:*)"]}}`)
+		writeFile(t, filepath.Join(dir, ".claude", "rules", "big.md"), strings.Repeat("rule\n", 201))
+		writeFile(t, filepath.Join(dir, "AGENTS.md"), "# Agents\n")
+		writeFile(t, filepath.Join(dir, "CLAUDE.md"), strings.Join([]string{
+			"# Service",
+			"Built with Go 1.24.",
+			"Run `make test`, `make build`, and `make deploy`.",
+			"Code lives in `store/store.go` and `internal/api/`.",
+			"Comments must end with a period.",
+			"Keep line length under 120.",
+			"Never ignore errors.",
+			"Never run git push without asking.",
+			"Do not edit .env files.",
+			"Never hardcode credentials; keep them in .env.",
+			"@docs/missing.md",
+			"```",
+			strings.Repeat("├── pkg\n", 4) + "└── cmd",
+			"```",
+		}, "\n")+"\n")
+		got, _ := run(dir, 1)
+		want := []key{
+			{".claude/rules/big.md", 201, "size"},
+			{"AGENTS.md", 1, "agents-md-unread"},
+			{"CLAUDE.md", 2, "go-version"},
+			{"CLAUDE.md", 3, "missing-make-target"},
+			{"CLAUDE.md", 4, "missing-path"},
+			{"CLAUDE.md", 5, "lint-leakage"},
+			{"CLAUDE.md", 7, "lint-leakage"},
+			{"CLAUDE.md", 9, "deny-rule"},
+			{"CLAUDE.md", 11, "missing-path"},
+			{"CLAUDE.md", 13, "directory-tree"},
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("check-instructions.sh findings =\n%v\nwant\n%v", got, want)
+		}
+
+		clean := t.TempDir()
+		writeFile(t, filepath.Join(clean, "go.mod"), "module example.com/svc\n\ngo 1.27\n")
+		writeFile(t, filepath.Join(clean, "Makefile"), "test:\n\tgo test ./...\n")
+		writeFile(t, filepath.Join(clean, "AGENTS.md"), "Supports Go 1.26 and 1.27. Run `make test`.\n")
+		writeFile(t, filepath.Join(clean, "CLAUDE.md"), "@AGENTS.md\n")
+		if got, _ := run(clean, 0); len(got) != 0 {
+			t.Errorf("clean tree: findings %v, want none", got)
+		}
+
+		if got, status := run(t.TempDir(), 0); len(got) != 0 || status != "no_instruction_files" {
+			t.Errorf("empty tree: findings %v, status %q; want none and no_instruction_files", got, status)
+		}
+		runCommandInDir(t, dir, 2, "bash", script, ".", "..")
+	})
+
 	t.Run("HelperBuildsForHost", func(t *testing.T) {
 		t.Parallel()
 		// The AST helpers build for the host whatever GOOS/GOARCH the caller
@@ -1844,6 +1934,7 @@ func TestAdd(t *testing.T) {
 			{"go-documentation", "check-docs.sh", noGo},
 			{"go-error-handling", "check-errors.sh", noGo},
 			{"go-interfaces", "check-interface-compliance.sh", noGo},
+			{"go-linting", "check-instructions.sh", noGo},
 		} {
 			script := scriptPath(tc.skill, tc.script)
 			runCommand(t, 0, "env", "XDG_CACHE_HOME="+cache, "GOOS="+cross, "GOARCH=arm64", "bash", script, "--json", tc.target)
@@ -1881,6 +1972,7 @@ func TestAdd(t *testing.T) {
 			{"go-documentation", "check-docs.sh", nil},
 			{"go-error-handling", "check-errors.sh", nil},
 			{"go-interfaces", "check-interface-compliance.sh", nil},
+			{"go-linting", "check-instructions.sh", nil},
 			{"go-linting", "setup-lint.sh", []string{"--dry-run"}},
 			{"go-naming", "check-naming.sh", nil},
 			{"go-performance", "bench-compare.sh", nil},

@@ -13,7 +13,8 @@
 #     "Ship, Then Question".
 #     compact is in the matcher because compaction drops what startup printed;
 #     a subagent starts with an empty context. The plugin's go-verify agent
-#     runs checks only and is skipped, as are the host's agents that write no
+#     runs checks only and go-instructions-audit edits Markdown only; both are
+#     skipped, as are the host's agents that write no
 #     Go (Explore, claude-code-guide, statusline-setup) — 5 KB each they
 #     would never use. Plan keeps the ladder: it shapes what a plan proposes.
 #     A subagent sees SubagentStart output only as JSON additionalContext, so

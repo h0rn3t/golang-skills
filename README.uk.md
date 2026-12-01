@@ -4,9 +4,9 @@
 
 Набір [Agent Skills](https://agentskills.io/) для ідіоматичного та
 production-ready коду на Go 1.27. Пакет містить **24 модульних скіли**,
-**79 довідкових файлів**, **10 вбудованих скриптів** і **4 шаблони-ассети**.
-Плагін Claude Code також містить агента `go-verify` та хуки маршрутизації й
-перевірки після редагування.
+**79 довідкових файлів**, **11 вбудованих скриптів** і **4 шаблони-ассети**.
+Плагін Claude Code також містить агентів `go-verify` і `go-instructions-audit`
+та хуки маршрутизації й перевірки після редагування.
 
 Настанови походять із [Google Go Style Guide](https://google.github.io/styleguide/go/),
 [Effective Go](https://go.dev/doc/effective_go), [Uber Go Style Guide](https://github.com/uber-go/guide/blob/master/style.md)
@@ -21,13 +21,16 @@ production-ready коду на Go 1.27. Пакет містить **24 моду�
 
 ## Вбудовані скрипти
 
-**10 скриптів автоматизують** типові перевірки. Вони підтримують `--help`,
+**11 скриптів автоматизують** типові перевірки. Вони підтримують `--help`,
 структурований вивід `--json` і задокументовані коди завершення; аналітичні
 скрипти також мають `--limit`, а скрипти, що пишуть файли, вимагають `--force`.
 
-Плагін містить `agents/go-verify.md`, хуки в `hooks/` і маніфести в
-`.claude-plugin/`. У Go-проєкті хуки виводять драбину стриманості на старті
-сесії та в кожного сабагента, крім `go-verify` і хостових Explore,
+Плагін містить `agents/go-verify.md`, `agents/go-instructions-audit.md`
+(перевіряє CLAUDE.md, AGENTS.md і `.claude/rules/` проти проєкту скриптом
+`check-instructions.sh` зі скіла `go-linting` і пропонує скорочення), хуки в
+`hooks/` і маніфести в `.claude-plugin/`. У Go-проєкті хуки виводять драбину
+стриманості на старті сесії та в кожного сабагента, крім двох агентів плагіна і
+хостових Explore,
 claude-code-guide та statusline-setup; `/go-code ultra <задача>` або `lite mode`
 змінює її рівень до кінця сесії, `GOLANG_SKILLS_LADDER=lite|ultra` задає
 рівень на старті сесії, а `off` вимикає її.

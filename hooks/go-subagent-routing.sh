@@ -11,8 +11,8 @@
 # wrapped in it.
 #
 # Fires for every subagent, since each one is a fresh context; skips the
-# plugin's own go-verify agent, which runs checks and has no Skill tool, and
-# the host's agents that write no Go: Explore searches, claude-code-guide
+# plugin's own go-verify agent, which runs checks and has no Skill tool, its
+# go-instructions-audit agent, which edits Markdown only, and the host's agents that write no Go: Explore searches, claude-code-guide
 # answers questions about Claude Code, statusline-setup edits a setting. Plan
 # still hears it, since a plan decides what gets written. It never blocks
 # (SubagentStart cannot) and always exits 0.

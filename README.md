@@ -4,9 +4,9 @@
 
 AI [Agent Skills](https://agentskills.io/) for writing idiomatic,
 production-quality Go 1.27 code. The pack contains **24 modular skills**,
-**79 reference files**, **10 bundled scripts**, and **4 asset templates**.
-The Claude Code plugin also ships a `go-verify` agent and hooks for routing and
-post-edit verification.
+**79 reference files**, **11 bundled scripts**, and **4 asset templates**.
+The Claude Code plugin also ships `go-verify` and `go-instructions-audit` agents
+and hooks for routing and post-edit verification.
 
 The guidance is derived from the [Google Go Style Guide](https://google.github.io/styleguide/go/),
 [Effective Go](https://go.dev/doc/effective_go), the [Uber Go Style Guide](https://github.com/uber-go/guide/blob/master/style.md),
@@ -21,14 +21,16 @@ The current skill names are the directories under `skills/go-*/`.
 
 ## Bundled Scripts
 
-**10 scripts automate** common checks. They support `--help`, structured
+**11 scripts automate** common checks. They support `--help`, structured
 `--json` output, and documented exit codes; analysis scripts also support
 `--limit`, and file-writing scripts require `--force`.
 
-The plugin includes `agents/go-verify.md`, routing hooks under `hooks/`, and
-the manifests under `.claude-plugin/`. In a Go project the hooks print the
-restraint ladder at session start and into each subagent except `go-verify`
-and the host's Explore, claude-code-guide, and statusline-setup; `/go-code ultra
+The plugin includes `agents/go-verify.md`, `agents/go-instructions-audit.md`
+(audits CLAUDE.md, AGENTS.md, and `.claude/rules/` against the project with
+`go-linting`'s `check-instructions.sh` and proposes cuts), routing hooks under
+`hooks/`, and the manifests under `.claude-plugin/`. In a Go project the hooks
+print the restraint ladder at session start and into each subagent except the
+plugin's two agents and the host's Explore, claude-code-guide, and statusline-setup; `/go-code ultra
 <task>` or `lite mode` changes its level for the session, and
 `GOLANG_SKILLS_LADDER=lite|ultra` sets the level a session starts at, and `off`
 turns it off.

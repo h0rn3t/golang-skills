@@ -15,6 +15,8 @@ whether Go work is finished.
 ## Resource Routing
 
 - `scripts/setup-lint.sh` - Run from the target module as `bash <installed-skill-dir>/scripts/setup-lint.sh [local-prefix]` when generating a `.golangci.yml`, validating the first lint pass, or producing JSON metadata.
+- `scripts/check-instructions.sh` - Run from the project as `bash <installed-skill-dir>/scripts/check-instructions.sh [dir]` when auditing or editing CLAUDE.md, AGENTS.md, or `.claude/rules/`: it lists stale Go versions, paths, and make targets, rules a configured linter already enforces, and prohibitions only a `permissions.deny` entry enforces.
+- `scripts/check-instructions.go` - Implementation helper built and run by `check-instructions.sh`; not run or read directly.
 - `assets/golangci.yml` - Use as the v2 golangci-lint baseline for established projects, and as the gate's lint config where the repository has none.
 - `../../hooks/go-check-receipt.sh` - Where the plugin hook runs, execute the matching Bash verification command it prints before crediting a receipt; absent on standalone installs.
 - `../../hooks/helper/receipt.go` - Internal receipt runner behind the Bash entry point; inspect only when debugging the hook or verifier.

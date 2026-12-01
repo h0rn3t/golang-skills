@@ -186,6 +186,19 @@ from a Makefile, CI, or shell file). `line` is the new line number for an added
 line and 0 for a whole-file finding. Any finding sets `passed` to false and
 exits 1; `--limit` caps `findings` and adds `"truncated":true`.
 
+`go-linting/scripts/check-instructions.sh`:
+
+```json
+{"findings":[{"file":"CLAUDE.md","line":2,"rule":"go-version","message":"names Go 1.24; the go directive in go.mod is 1.27"}],"total":1,"truncated":false}
+{"findings":[],"total":0,"truncated":false,"status":"no_instruction_files"}
+```
+
+`rule` is one of `go-version`, `missing-make-target`, `missing-path`,
+`lint-leakage`, `deny-rule`, `size`, `directory-tree`, `agents-md-unread`;
+`--help` defines each. It reads Markdown, not Go, so it has no `no_go_files`
+status: a tree with no instruction file is `no_instruction_files`, exit 0.
+`file` is relative to the working directory when under it.
+
 `go-linting/scripts/setup-lint.sh`:
 
 ```json

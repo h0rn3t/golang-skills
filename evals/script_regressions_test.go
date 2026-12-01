@@ -287,6 +287,7 @@ func TestWrappersExitTwoWhenGoEnvFails(t *testing.T) {
 		{"go-documentation", "check-docs.sh"},
 		{"go-error-handling", "check-errors.sh"},
 		{"go-interfaces", "check-interface-compliance.sh"},
+		{"go-linting", "check-instructions.sh"},
 	} {
 		cmd := exec.CommandContext(t.Context(), "bash", skillScript(t, s.skill, s.name), ".")
 		cmd.Dir = t.TempDir()

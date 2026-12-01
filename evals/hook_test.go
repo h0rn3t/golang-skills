@@ -1943,7 +1943,7 @@ func TestSubagentRouting(t *testing.T) {
 
 	t.Run("silent for go-verify and agents that write no Go", func(t *testing.T) {
 		t.Parallel()
-		for _, agent := range []string{"go-verify", "golang-skills:go-verify", "Explore", "claude-code-guide", "statusline-setup"} {
+		for _, agent := range []string{"go-verify", "golang-skills:go-verify", "golang-skills:go-instructions-audit", "Explore", "claude-code-guide", "statusline-setup"} {
 			if code, out := subagentEvent(t, "SubagentStart", goDir, agent); code != 0 || out != "" {
 				t.Fatalf("%s subagent: exit %d, stdout %q; want silent 0", agent, code, out)
 			}
@@ -2143,7 +2143,7 @@ func TestLadderHook(t *testing.T) {
 
 	t.Run("silent for go-verify and agents that write no Go", func(t *testing.T) {
 		t.Parallel()
-		for _, agent := range []string{"go-verify", "golang-skills:go-verify", "Explore", "claude-code-guide", "statusline-setup"} {
+		for _, agent := range []string{"go-verify", "golang-skills:go-verify", "golang-skills:go-instructions-audit", "Explore", "claude-code-guide", "statusline-setup"} {
 			if code, out := ladderEvent(t, t.TempDir(), subagent("l8", agent)); code != 0 || out != "" {
 				t.Errorf("%s subagent: exit %d, stdout %q; want silent 0", agent, code, out)
 			}

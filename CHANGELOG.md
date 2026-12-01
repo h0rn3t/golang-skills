@@ -4,6 +4,27 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+- **Instruction-file audit.** go-linting ships `scripts/check-instructions.sh`
+  (Go helper `check-instructions.go`, standard library only), which reads a
+  project's CLAUDE.md, CLAUDE.local.md, AGENTS.md, and `.claude/rules/` and
+  reports eight rules: a Go version other than the `go` directive, a
+  `make` target the Makefile lacks, a path or `@import` that does not exist
+  (a shorthand that names the tail of a real path passes), a style rule that a
+  linter in the project's golangci config, Makefile, or CI enforces (Lint
+  Leakage, 62% of files in arXiv 2606.15828), a ban on an agent action with
+  no `permissions.deny` entry (arXiv 2608.23550: 4–16% of CLAUDE.md security
+  rules have a matching control), a file over 200 lines (Claude Code's
+  memory docs), a directory tree, and an AGENTS.md hidden by a CLAUDE.md that
+  does not import it. The new `go-instructions-audit` agent runs it, reads
+  for what it cannot see (rules a go-* skill owns, text any model already
+  knows, overviews; arXiv 2602.11988 found context files add cost without
+  raising success), and reports a proposed diff that it applies only on
+  request. The SubagentStart hooks skip it, as they skip go-verify.
+  Run over four local Go repositories: 8 findings after two false-positive
+  fixes (a `.env` in a "never hardcode" line; `service/x.go` for
+  `internal/service/x.go`). Unmeasured with abrun, which scores code and not
+  instruction files.
+
 ## [1.50.0] - 2026-11-16
 
 - **Review rounds converge.** From Anthropic's "Solving code review at

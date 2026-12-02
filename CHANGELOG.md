@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.55.0] - 2026-12-02
+
 ### Added
 
 - The routing hook hands Claude Fable 5.2 and Mythos 5.2 the ownership

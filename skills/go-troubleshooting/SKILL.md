@@ -50,11 +50,12 @@ capture and keep collecting; end the turn on it only when no capture is left.
    For a regression, name the last working revision or deployment and diff
    what changed up to the first failing one: source, `go.mod`, effective
    config, schema. When the diff is too wide to read, bisect it; exit 125
-   skips a revision that does not build or lacks the test, which a bare
-   `go test` would call bad or good:
+   skips a revision that does not build, lacks the test, or skips it, which a
+   bare `go test` would call bad or good — a `t.Skip` exits 0. Good is the
+   test's own `PASS` line:
 
    ```bash
-   git bisect run sh -c 'go build ./pkg || exit 125; go test -list "^TestName$" ./pkg | grep -qx TestName || exit 125; go test -count=1 -run "^TestName$" ./pkg'
+   git bisect run sh -c 'go build ./pkg || exit 125; go test -list "^TestName$" ./pkg | grep -qx TestName || exit 125; case $(go test -count=1 -v -run "^TestName$" ./pkg) in *"--- SKIP: TestName "*) exit 125;; *"--- PASS: TestName "*) exit 0;; esac; exit 1'
    ```
 
    Keep a test written for this investigation uncommitted, in its own new

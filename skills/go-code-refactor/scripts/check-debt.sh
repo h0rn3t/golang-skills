@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="1.1.0"
+VERSION="1.2.0"
 SCRIPT_NAME="$(basename "$0")"
 
 usage() {
@@ -21,8 +21,8 @@ DESCRIPTION
     A marker that names no Ceiling and no Fix is tagged no-trigger — those are
     the ones that rot. Test files are scanned too. Like ./..., a directory
     scan skips vendor/, testdata/, and directories and files whose names
-    start with . or _. A marker is a comment: one inside a string literal on
-    that line is not counted (a raw string spanning lines still is).
+    start with . or _. A marker is a comment: one inside a string literal,
+    a raw string spanning lines, or a block comment is not counted.
 
     Exits 0 when every marker names a Ceiling or a Fix, 1 when at least one is
     no-trigger, 2 on usage or environment error.
@@ -125,9 +125,12 @@ find_go_files() {
     fi
 }
 
-# One awk pass per file batch. A marker runs from the "Kept:" line through the
-# comment lines directly under it, so Ceiling/Fix may sit on a later line; a
-# comment line that opens with its own "Kept:" starts the next marker.
+# One awk pass per file batch. A marker is a line comment found by a small Go
+# lexer that carries string, raw-string, and block-comment state across lines,
+# so a "// Kept:" inside a multiline raw string is payload, not a marker. A
+# marker runs from the "Kept:" line through the comment lines directly under
+# it, so Ceiling/Fix may sit on a later line; a comment line that opens with
+# its own "Kept:" starts the next marker.
 AWK_HARVEST='
 function emit(   note) {
     inm = 0
@@ -139,10 +142,35 @@ function emit(   note) {
         (mtext ~ /Ceiling:/) ? "true" : "false", \
         (mtext ~ /Fix:/) ? "true" : "false", note
 }
-FNR == 1 && inm { emit() }
+# lex returns the column where the line comment of this line starts, or 0,
+# and leaves raw/block set when a raw string or block comment runs on.
+function lex(line,   i, n, ch, q) {
+    n = length(line)
+    for (i = 1; i <= n; i++) {
+        ch = substr(line, i, 1)
+        if (raw) { if (ch == "`") raw = 0; continue }
+        if (block) { if (ch == "*" && substr(line, i + 1, 1) == "/") { block = 0; i++ }; continue }
+        if (ch == "`") { raw = 1; continue }
+        if (ch == "\"" || ch == "\047") {
+            q = ch
+            for (i++; i <= n; i++) {
+                ch = substr(line, i, 1)
+                if (ch == "\\") { i++; continue }
+                if (ch == q) break
+            }
+            continue
+        }
+        if (ch == "/" && substr(line, i + 1, 1) == "/") return i
+        if (ch == "/" && substr(line, i + 1, 1) == "*") { block = 1; i++ }
+    }
+    return 0
+}
+FNR == 1 { if (inm) emit(); raw = 0; block = 0 }
 {
+    code = !raw && !block
+    at = lex($0)
     if (inm) {
-        if ($0 ~ /^[ \t]*\/\// && $0 !~ /^[ \t]*\/\/[ \t]*Kept:/) {
+        if (code && at && $0 ~ /^[ \t]*\/\// && $0 !~ /^[ \t]*\/\/[ \t]*Kept:/) {
             c = $0
             sub(/^[ \t]*\/\/[ \t]?/, "", c)
             mtext = mtext " " c
@@ -150,15 +178,11 @@ FNR == 1 && inm { emit() }
         }
         emit()
     }
-    if (match($0, /\/\/[ \t]*Kept:/)) {
-        # An odd number of quotes before the marker: it sits in a string.
-        before = substr($0, 1, RSTART - 1)
-        gsub(/\\./, "", before)
-        if (gsub(/"/, "", before) % 2 == 1 || gsub(/`/, "", before) % 2 == 1) next
+    if (at && match(substr($0, at), /\/\/[ \t]*Kept:/)) {
         inm = 1
         mfile = FILENAME
         mline = FNR
-        mtext = substr($0, RSTART + RLENGTH)
+        mtext = substr($0, at + RSTART + RLENGTH - 1)
     }
 }
 END { if (inm) emit() }

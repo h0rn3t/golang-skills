@@ -296,20 +296,33 @@ outside `--verdict`, mixing modes, or a helper that does not build; a
 {"mode":"after","target":"./...","toolchain":"go1.27.1","go_directive":"1.27","gofmt":"pass","race":"pass","summary_path":".refactor-verify/after.summary","fix_pending_lines":"0","lint_findings":"0","lint_status":"pass","lint_exit_code":0,"lint_log_path":".refactor-verify/after.lint.raw","passed":true}
 ```
 
-`race` is the summary's `race:` line: `pass`, `fail`, `skip (cgo unavailable)`
+`race` is the summary's `race:` line: `pass`, `fail`, `skip (no test passed)`, `skip (cgo unavailable)`
 (the go command printed `go: -race requires cgo`; outside macOS the race
 detector needs cgo), or `skip (unsupported platform)` (`-race is not supported
 on GOOS/GOARCH`). A skip leaves `passed` true and is reported as skipped, not
 as a pass.
 `GO_TEST_TIMEOUT` (default `5m`) is the `-timeout` of every `go test` run.
 
-`diff` (exit 1 when `identical` is false):
+`diff` (exit 1 when `identical` is false or `tests_passed` is 0):
 
 ```json
-{"mode":"diff","identical":true,"diff":"","truncated":false}
+{"mode":"diff","identical":true,"tests_passed":12,"diff":"","truncated":false,"fix":"pass","fix_new_hunks":0}
 ```
 
+`tests_passed` counts the after run's `test <package> <name>: pass` lines. A
+run with none (every test called `t.Skip`, or there are none) records
+`test: skip (no test passed)` and the same `race` value, leaves `passed`
+true, and its `diff` exits 1 even when `identical` is true.
+
 `truncated` reports whether `--limit` actually shortened the `diff` field.
+The summaries open with a `target:` line, record a `package <path>: <action>`
+line per package, and key each test as `test <package> <name>: <action>`
+from `go test -json`, so another pattern or a test that moved between
+packages is a difference. `fix` compares the `go fix -diff` hunks the two
+runs saved, keyed by file and `-`/`+` lines without line numbers or context:
+`fail` when a hunk occurs more often after than at baseline (it is appended
+to `diff`, `fix_new_hunks` counts it, and `identical` is false), `pass` when
+none does, `unavailable` when either run recorded no usable `go fix -diff`.
 
 `loc-baseline` and `loc-diff` print indented JSON. Each count object is
 `{"root":"/abs/dir","physical":9,"code":8,"files":2,"test_files":0,"generated_files":0,"scan_errors":0,"detail":[{"path":"sum.go","physical":8,"code":7,"sha256":"…"}]}`:
@@ -340,8 +353,8 @@ skipped-alternative-fix notices). Lint metadata:
   When golangci-lint is not installed, the text mode prints the pinned
   `go install` command; the script never runs it.
 
-Lint and modernization remain informational and excluded from the summaries
-that `diff` compares. In `baseline`/`after`, `passed` covers the core checks,
+Lint and modernization are excluded from the summaries that `diff` compares;
+`diff` judges modernization through `fix`, and lint stays informational. In `baseline`/`after`, `passed` covers the core checks,
 not lint; callers must inspect `lint_status` and honor their repository gate.
 
 ## Edit-hook Receipts

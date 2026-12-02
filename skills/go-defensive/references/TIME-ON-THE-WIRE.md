@@ -31,8 +31,14 @@ type Config struct {
   IntervalMillis int64 `json:"intervalMillis"`
 }
 
-func (c Config) interval() time.Duration {
-  return time.Duration(c.IntervalMillis) * time.Millisecond
+// The range check comes before the multiply: one millisecond past the limit
+// wraps to a negative Duration, which fires a timer at once.
+func (c Config) interval() (time.Duration, error) {
+  const limit = math.MaxInt64 / int64(time.Millisecond)
+  if c.IntervalMillis < 0 || c.IntervalMillis > limit {
+    return 0, fmt.Errorf("intervalMillis %d out of range [0, %d]", c.IntervalMillis, limit)
+  }
+  return time.Duration(c.IntervalMillis) * time.Millisecond, nil
 }
 ```
 

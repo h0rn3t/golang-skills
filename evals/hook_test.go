@@ -2428,3 +2428,77 @@ func TestNonClaudeNoteGivesSkillPath(t *testing.T) {
 		}
 	})
 }
+
+// TestOwnershipNote drives the ownership sentence go-code-routing.sh hands a
+// Claude Fable 5.2 or Mythos 5.2 session when it loads go-code-refactor. The
+// model comes from the payload's model field, else from the last assistant
+// message in transcript_path, so a /model switch mid-session counts.
+func TestOwnershipNote(t *testing.T) {
+	t.Parallel()
+	script := filepath.Join(repoRoot(t), "hooks", "go-code-routing.sh")
+	const sentence = "You are the owner and long-term maintainer of this codebase, and its design is up to you."
+	transcript := func(t *testing.T, models ...string) string {
+		t.Helper()
+		var b strings.Builder
+		b.WriteString(`{"type":"user","message":{"role":"user","content":"refactor it"}}` + "\n")
+		for _, m := range models {
+			fmt.Fprintf(&b, `{"type":"assistant","message":{"model":%q,"role":"assistant"}}`+"\n", m)
+		}
+		path := filepath.Join(t.TempDir(), "session.jsonl")
+		if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
+			t.Fatalf("write transcript: %v", err)
+		}
+		return path
+	}
+	tests := []struct {
+		name  string
+		skill string
+		model string   // the payload's model field
+		turns []string // assistant models in the transcript, oldest first
+		env   []string
+		want  bool
+	}{
+		{name: "fable from the payload", skill: "golang-skills:go-code-refactor", model: "claude-fable-5-2", want: true},
+		{name: "mythos from the transcript", skill: "go-code-refactor", turns: []string{"claude-mythos-5-2"}, want: true},
+		{name: "switch to fable mid-session", skill: "go-code-refactor", turns: []string{"claude-opus-5-5", "claude-fable-5-2", "<synthetic>"}, want: true},
+		{name: "switch away from fable", skill: "go-code-refactor", turns: []string{"claude-fable-5-2", "claude-opus-5-5"}},
+		{name: "another model", skill: "go-code-refactor", model: "claude-opus-5-5"},
+		{name: "go-code keeps the minimal diff", skill: "go-code", model: "claude-fable-5-2"},
+		{name: "switched off", skill: "go-code-refactor", model: "claude-fable-5-2", env: []string{"GOLANG_SKILLS_OWNERSHIP=off"}},
+		{name: "no model known", skill: "go-code-refactor"},
+	}
+	for i, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			payload := routingPayload("PostToolUse", fmt.Sprintf("own%d", i), "Skill", map[string]any{"skill": tc.skill})
+			if tc.model != "" {
+				payload["model"] = tc.model
+			}
+			if tc.turns != nil {
+				payload["transcript_path"] = transcript(t, tc.turns...)
+			}
+			code, out, stderr := hookOutput(t, script, t.TempDir(), payload, tc.env...)
+			if code != 0 {
+				t.Fatalf("exit %d, stderr %q", code, stderr)
+			}
+			if got := strings.Contains(out, sentence); got != tc.want {
+				t.Fatalf("ownership sentence in stdout = %v, want %v; stdout %q", got, tc.want, out)
+			}
+			if !tc.want {
+				return
+			}
+			var answer struct {
+				HookSpecificOutput struct {
+					HookEventName     string `json:"hookEventName"`
+					AdditionalContext string `json:"additionalContext"`
+				} `json:"hookSpecificOutput"`
+			}
+			if err := json.Unmarshal([]byte(out), &answer); err != nil {
+				t.Fatalf("stdout is not hook JSON: %v; %q", err, out)
+			}
+			if answer.HookSpecificOutput.HookEventName != "PostToolUse" {
+				t.Errorf("hookEventName = %q, want PostToolUse", answer.HookSpecificOutput.HookEventName)
+			}
+		})
+	}
+}

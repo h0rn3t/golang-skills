@@ -88,9 +88,12 @@ context, never from anything the client sends:
 
 - The request type holds no `OrgID`, `UserID`, or `Role`
   ([decoding row](INJECTION.md#decoding-untrusted-structures)).
-- When the path names the tenant (`/orgs/{org}/…`), the middleware that
-  checked membership in `r.PathValue("org")` and the handler that queries use
-  that same value. A handler that reads `body.OrgID`, a query parameter, or a
+- When the path names the tenant (`/orgs/{org}/…`), membership in
+  `r.PathValue("org")` is checked inside the registered route, and the query
+  uses that same value. A wrapper outside the mux, like `requireAuth` above,
+  sees an empty `PathValue`: `mux.Handler` reports the pattern without filling
+  wildcards. It authenticates; the membership check wraps the handler at
+  `mux.Handle`, or opens the handler. A handler that reads `body.OrgID`, a query parameter, or a
   second path segment acts in a tenant nobody checked.
 - An ID from the client picks a row inside the tenant; it never picks the
   tenant.

@@ -52,10 +52,11 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
    review, identify modules from the layout. From each module root run
    `bash <installed-skill-dir>/scripts/pre-review.sh ./...` (or a narrower
    package target) and `go fix -diff <packages in the diff>` if any. Report
-   checks by module. For a diff against a revision, pass the script
-   `--new-from-rev <base>`, which narrows gofmt and lint to the diff and lists
-   its `bar` moves; `<base>` is the target branch, and the script compares
-   with its merge base, as the pull request does. With no diff, add `--limit 50`: unbounded, a whole
+   checks by module. For a diff, `--new-from-rev <target branch>` narrows
+   gofmt and lint to the diff since the merge base and lists its `bar`
+   moves. On a PR, first match `git rev-parse HEAD` to its head SHA with a
+   clean `git status --porcelain`, or label results as the local tree's.
+   With no diff, add `--limit 50`: unbounded, a whole
    module's findings fill the context. Write the path itself into the command:
    `<installed-skill-dir>` is the base directory the host printed when
    it loaded this skill, or the directory this SKILL.md was read from (under
@@ -153,14 +154,18 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 - [ ] **No sleep-based waits**: Timing tests use `synctest`, not `time.Sleep` → [go-testing](../go-testing/SKILL.md)
 
 The probe edits a copy, never the tree, so it needs no fix request; run it
-once per condition:
+once per condition. It counts only when the unmutated run passes and the
+mutated run fails in a test that reaches the inverted line: a test already
+red before the mutation, or one that fails for another reason, says nothing
+about the condition.
 
 ```bash
 m=$(mktemp -d); f=$PWD/internal/pay/check.go       # the changed file
+go test -count=1 ./internal/pay/ || echo "red before the mutation: the probe proves nothing"
 sed '14s/!=/==/' "$f" > "$m/check.go"              # invert one condition
 cmp -s "$f" "$m/check.go" && echo "mutation did not apply: a green run proves nothing"
 printf '{"Replace":{"%s":"%s"}}' "$f" "$m/check.go" > "$m/overlay.json"
-go test -count=1 -overlay="$m/overlay.json" ./internal/pay/
+go test -count=1 -overlay="$m/overlay.json" ./internal/pay/   # which test fails, and why
 ```
 
 ## Data Structures

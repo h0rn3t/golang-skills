@@ -8,10 +8,13 @@ When asked to audit, trace **data flow**, not files: start at every input
 (`r.Form`, `r.Body`, `r.PathValue`, headers and cookies, `os.Args`,
 `os.Getenv`, queue messages, webhook bodies, rows from a shared table, model
 output and tool-call arguments) and walk forward to the first sensitive sink.
-Read the `gosec` output first, then check every [Quick Reference](../SKILL.md#quick-reference) row marked
-`review` against every handler in scope: those rows are the findings the
-review exists for. With no `gosec` run (no shell, no linter), every row is a
-review row, and the report says `gosec` did not run.
+Check every [Quick Reference](../SKILL.md#quick-reference) row that the
+traced flow reaches, against every handler in scope, whether or not the row
+is marked `review`. `gosec` output is evidence beside that reading, never the
+end of it: each rule sees one shape of a sink (G705 a request value written
+to the response, not a stored one or an upload served inline), so a clean run
+clears no row. With no `gosec` run (no shell, no linter), the report says it
+did not run.
 
 A finding names the lower-trust caller and what it can already do, the input
 it controls, the sink, the missing control, and **whose** resource the effect

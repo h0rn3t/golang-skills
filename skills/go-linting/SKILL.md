@@ -53,9 +53,12 @@ Gate rules:
   package arguments (for example `go fix -diff ./internal/store`). An empty
   package list means skip; do not fall back to the current package or `./...`.
   Separate pre-existing findings from new ones; do not rewrite unrelated code.
-  The check is `pass` when no hunk lies in the lines the task wrote or
-  changed, whatever the exit code, and the report counts the other hunks as
-  pre-existing; a hunk in those lines is `fail`.
+  Exit 1 with hunks is how `go fix -diff` reports them, so the exit code alone
+  decides nothing; a build, load, or analysis error on stderr means the check
+  did not run — an empty diff then is `fail`, not `pass`. After a clean run
+  the check is `pass` when no hunk lies in the lines the task wrote or
+  changed, and the report counts the other hunks as pre-existing; a hunk in
+  those lines is `fail`.
 - `golangci-lint config path` exits non-zero when the repository has no lint
   config; lint with the bundled baseline then. Without it golangci-lint runs
   five default linters: none of the `noctx`, `bodyclose`, `rowserrcheck`,

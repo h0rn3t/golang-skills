@@ -78,8 +78,14 @@ loop owns the budget, the wait, and cancellation:
 // hour: base<<20 must fit a Duration.
 func retry(ctx context.Context, attempts int, base, maxWait time.Duration,
     attempt func(context.Context) (retryAfter time.Duration, retryable bool, err error)) error {
+    var err error
     for i := range attempts {
-        retryAfter, retryable, err := attempt(ctx)
+        if ctx.Err() != nil { // before every attempt, the first one included
+            return errors.Join(ctx.Err(), err)
+        }
+        var retryAfter time.Duration
+        var retryable bool
+        retryAfter, retryable, err = attempt(ctx)
         if err == nil || !retryable || i == attempts-1 {
             return err
         }
@@ -89,10 +95,7 @@ func retry(ctx context.Context, attempts int, base, maxWait time.Duration,
         if d, ok := ctx.Deadline(); ok && time.Until(d) <= wait {
             return err // the wait outlasts the budget: stop now, do not sleep it out
         }
-        if ctx.Err() != nil { // checked first: with a zero wait the select below picks at random
-            return errors.Join(ctx.Err(), err)
-        }
-        select {
+        select { // with a zero wait it may pick the timer; the loop's check still stops
         case <-ctx.Done():
             return errors.Join(ctx.Err(), err)
         case <-time.After(wait):

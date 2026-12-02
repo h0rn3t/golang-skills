@@ -74,7 +74,8 @@ skill is in context.
 Flag two file classes before editing: **generated** files (exclude silently
 when incidental; a generated target changes through its generator, below) and **build-tagged** files for
 another GOOS/GOARCH, which never compile here — run
-`GOOS=<target> go vet ./...` (`go build` skips their `_test.go` files) and
+`GOOS=<os> GOARCH=<arch> go vet -tags=<tags> ./...` (`go build` skips their
+`_test.go` files) and
 say in the report that their tests did not run.
 
 Record the baseline in one shell call; the second line runs even when a red
@@ -184,8 +185,9 @@ bash "<installed-skill-dir>/scripts/verify-refactor.sh" diff
 bash "<installed-skill-dir>/scripts/verify-refactor.sh" loc-diff <pattern>
 ```
 
-`after` already ran the gate's gofmt, build, vet, test, and race rows: beside
-it run only lint and `govulncheck`.
+`after` ran the gate's gofmt, build, vet, test, and race rows, `diff` its
+`go fix` row (a hunk new since baseline fails); beside them run only lint
+and `govulncheck`.
 
 The diff compares recorded check results, not program behavior. An empty diff
 can include the same failures or skipped checks; a nonempty diff can include

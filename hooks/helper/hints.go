@@ -404,7 +404,7 @@ func gateParse() {
 	// parallel edits of different files in one message have different keys.
 	sum := sha256.Sum256([]byte(path + "\x00" + text))
 	for _, v := range []string{d.str("hook_event_name"), d.str("session_id"), agentDir(agent),
-		d.str("tool_name"), skill, path, strings.Join(hints(path, text), " "), hex.EncodeToString(sum[:])[:16]} {
+		d.str("tool_name"), skill, path, strings.Join(hints(path, text), " "), hex.EncodeToString(sum[:])[:16], d.skillModel()} {
 		fmt.Println(oneLine(v))
 	}
 }

@@ -286,7 +286,7 @@ included, is [go-http](../../go-http/SKILL.md#server-construction)'s.
 | Sink | Defense |
 |---|---|
 | Logs, `fmt`, JSON — including a struct field holding the secret | The secret type in [go-logging](../../go-logging/SKILL.md#what-not-to-log) |
-| Panics and crash dumps | `debug.SetCrashOutput` goes to a file with restricted permissions, not stdout |
+| Panics and crash dumps | Keep secrets out of panic values and errors that reach one: the report goes to stderr, and `debug.SetCrashOutput` only adds a file beside it. Whatever collects stderr is a log sink, governed like the logs |
 
 ---
 

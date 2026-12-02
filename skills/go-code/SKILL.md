@@ -65,10 +65,10 @@ its `SKILL.md` is in context: the `Skill` tool where the host has one, else a re
    [Delete Pass](#delete-pass) once its cases pass. Restructuring follows the
    [delete-first priority](../go-code-refactor/SKILL.md#delete-before-you-restructure). Preserve
    required behavior, validation, security controls, and meaningful tests. A
-   task that does not ask for a dependency adds none: `go.mod` stays as it
-   is, and a test compares with the standard library
-   ([go-testing](../go-testing/SKILL.md#assertions-match-the-repository) owns
-   the assertion rule). Resolve routine choices without stopping; ask only
+   task that does not ask for a dependency adds none; other module changes
+   follow [go-packages](../go-packages/SKILL.md#dependency-ladder), and tests
+   keep the repository's assertion style
+   ([go-testing](../go-testing/SKILL.md#assertions-match-the-repository)). Resolve routine choices without stopping; ask only
    for missing information that changes correctness, scope, or authorization.
 6. **Reader Pass, then verify and report.** Start with the current task's diff
    and keep simplifications within the authorized scope. Read surrounding
@@ -78,7 +78,8 @@ its `SKILL.md` is in context: the `Skill` tool where the host has one, else a re
    Keep a one-use name only when it exposes a domain boundary or state, and a
    helper only when it hides detail that obscures the caller's decision.
    Inline any other wrapper and rerun the cases. Before the gate, run the
-   [Security Check](#security-check) for new code and security-sensitive fixes.
+   [Security Check](#security-check) for new code and any change to a trust
+   boundary.
    With a shell, use `go-linting`. If absent, load it with the namespaced
    `Skill` tool or read its `SKILL.md`. Select the gate scope and run the
    Contract Table file with that gate.
@@ -136,8 +137,10 @@ does not require `go-naming` or `go-documentation`.
 ## Security Check
 
 An entry point the task adds or changes that reads client input or returns
-stored data is a trust boundary. Before the Contract Table, answer, each with
-a case:
+stored data is a trust boundary; a changed control (shared middleware, a
+tenant filter, a path or URL check; fixes too) or protected operation
+changes every entry point behind it. Before the Contract Table, answer, each with allowed and
+denied cases through those entry points:
 
 - **Who may act?** The operation uses the principal and tenant the check saw,
   not ones the input names.
@@ -188,25 +191,22 @@ promises, and the empty, nil, and invalid inputs; a clause that
 says what the code must *not* do is a case too. The empty case is built from
 nil — a nil slice, a nil map, a request with no body — not from an empty
 literal: `[]T{}` already has the shape the case is meant to prove, and
-`slices.Clone` of nil is nil. A case for a list that may come back empty
-compares the body text with `[]` (`strings.TrimSpace(rec.Body.String())`),
-never a decoded value:
-`json.Unmarshal` decodes `null` to a nil slice and `[]` to an empty one, both
-of length zero, and the case passes on the one body the contract forbids. A
-clause written as a class — "any other method", "any other value" — takes its
-case from the member a library default treats unlike the rest: for "any method
-other than `GET`" that is one `HEAD` request per `GET` path, the health check
-included, since a `GET` pattern answers `HEAD` with 200 on its own.
+`slices.Clone` of nil is nil. An empty-JSON-array case decodes into a nil
+`[]T` and checks no error, `got != nil`, and `len(got) == 0`; bytes are
+compared only where the representation is the contract. A class clause —
+"any other method", "any other value" — takes the member a library default
+treats unlike the rest plus an ordinary one: `HEAD` on each `GET` path and a
+`POST` for "any method other than `GET`".
 
 Where a case contradicts a standard-library default — a nil slice encoding as
 `null`, a `GET` pattern answering `HEAD` with 200 — the contract wins, and the
 default is overridden in code rather than explained in prose. A failing or
 unrunnable case is reported as such, never deleted or weakened to pass; an
 expectation that turns out wrong is corrected against the documentation, not
-against the implementation. The file is plain code too: one case struct, one
-table, one `t.Run` loop, and a failure message in the `Func(input) = got, want`
-form; [go-testing](../go-testing/SKILL.md) owns the table-test form, and
-[NEW-CODE-EXAMPLES.md](references/NEW-CODE-EXAMPLES.md) shows a worked table.
+against the implementation. [go-testing](../go-testing/SKILL.md) owns the
+table-test form;
+[NEW-CODE-EXAMPLES.md](references/NEW-CODE-EXAMPLES.md#a-contract-table)
+shows a worked table and why each case.
 
 ### Plain Code
 
@@ -287,7 +287,9 @@ are not deleted for a smaller diff. Rerun or reread the cases after it.
 
 The specification already declares what the task needs: a body behind an
 existing signature adds no package-level declaration by default, and the count
-of those it does add is what the report carries. Count every function, method,
+of those it does add is what the report carries. One the request or
+documentation names is the contract: uncounted, its callers may live outside
+the repository. Count every other function, method,
 type, interface, and variable added at package level in production code across
 the whole diff; [go-testing](../go-testing/SKILL.md) owns test helpers. A
 declaration is written when the code shows the need at the moment it is

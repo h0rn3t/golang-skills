@@ -61,7 +61,11 @@ on existing code, and the `go fix` analyzer where one exists.
 - **`new(expr)`** (Go 1.26): a hand edit, only where the temp has no other use;
   `go fix -newexpr` rewrites only `func ptr(x T) *T { return &x }` helpers and
   their calls.
-- **`errors.AsType[T]`** (Go 1.26): same matching semantics as `errors.As`.
+- **`errors.AsType[T]`** (Go 1.26): same matching semantics as `errors.As`,
+  not the same miss: `As` leaves the target as it was, `AsType` returns the
+  zero value. Swap only where the target is declared for the call and read
+  only after a match; a target holding a prior value that is read after a
+  failed match keeps that value explicitly or stays on `errors.As`.
   `T` must implement `error`, so a behavior target (`interface{ Timeout() bool }`)
   embeds `error` or stays on `errors.As`. `go fix -errorsastype`.
 - **`wg.Go`** (Go 1.25): preserve goroutine count and `Add`-before-start. If the

@@ -4,6 +4,128 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- The routing hook hands Claude Fable 5.2 and Mythos 5.2 the ownership
+  sentence from Anthropic's "Prompting Claude Fable 5.2" guide ("You are the
+  owner and long-term maintainer of this codebase, and its design is up to
+  you.") as PostToolUse `additionalContext` when the session loads
+  `go-code-refactor`. The guide reports consolidation of duplicated code in
+  about 75% of runs with it against under 10% without, at 70-80% more output
+  tokens. `go-code` does not get it: its minimal diff is what the sentence
+  overrides. The model is the payload's `model` field, else the last
+  assistant message in `transcript_path`, so a `/model` switch counts.
+  `GOLANG_SKILLS_OWNERSHIP=off` turns it off. Not yet measured with abrun.
+
+### Changed
+
+- go-code-refactor, five corrections from a review. `verify-refactor.sh diff`
+  judges `go fix`: a hunk of the saved `go fix -diff` not pending at baseline
+  (keyed by file and `-`/`+` lines, so a shifted pre-existing hunk is not new)
+  sets `"fix":"fail"`, `identical` false, and exit 1; step 5 no longer leaves
+  that row out. The summaries record the `target:` pattern and key tests by
+  package and name from `go test -json`, so a baseline of `./a` against an
+  after run of `./b`, or a `TestContract` that moved between packages, is a
+  difference. The LOC counter builds for the host when the caller exported
+  GOOS/GOARCH, and the cross-platform vet instruction names GOOS, GOARCH,
+  and the build tags. `errors.As` → `errors.AsType` is free only where the
+  target is not read after a failed match: `As` leaves a prior value,
+  `AsType` returns zero. `check-debt.sh` finds markers with a lexer that
+  carries raw-string and block-comment state across lines, so a `// Kept:`
+  line inside a multiline raw string is no longer a marker.
+- go-code, five corrections from a review. The Security Check now also runs
+  on any change to an access control or the operation it protects (shared
+  middleware, an authorization helper, a repository tenant filter), with
+  allowed and denied cases through the real entry points routed through it,
+  not only on a changed entry point. A Contract Table case for an empty JSON
+  array decodes into a fresh nil slice and checks no error, non-nil, and
+  length zero instead of comparing the trimmed body with `[]`, which rejected
+  the valid `[ ]`; bytes are compared only where the representation is the
+  contract. A class clause gets a case from an ordinary member too: "any
+  method other than `GET`" is tested at `HEAD` and at `POST`, and the example
+  checks the status, since `httptest.ResponseRecorder` records the `GET` body
+  for `HEAD` while a real server sends none. Step 5 forbids only adding an
+  unrequested dependency; other module changes follow go-packages, and tests
+  keep the repository's assertion style. Declarations the specification
+  requires sit outside the Declaration Budget.
+- go-code-review, five corrections from a review. `pre-review.sh` runs
+  golangci-lint with `--issues-exit-code=1`: a project config with
+  `run.issues-exit-code: 0` turned findings into `pass`, and any other code
+  into `unavailable`. Under `--new-from-rev` it reads changed paths
+  NUL-separated, so a changed file named outside ASCII (`дані.go`) is no
+  longer dropped from the gofmt check. gofmt reads only the directories of
+  the packages the target selects, so files under `testdata/`, `vendor/`, or
+  a nested module no longer fail the run. On a pull request the procedure
+  compares `HEAD` with the PR's head SHA and checks for local edits before
+  running the script, and labels the results as the local tree's when they
+  differ. The mutation probe starts with a run without the mutation and
+  counts only a failure in a test that reaches the inverted line.
+- go-defensive, six corrections checked on Go 1.27.4. `TIME-ON-THE-WIRE.md`'s
+  `interval()` checks the range before multiplying by `time.Millisecond` and
+  returns an error: one millisecond past the limit wrapped to a negative
+  Duration. The float-tolerance formula is for finite values (with
+  `relTol > 0` it calls `1` equal to `+Inf` and `+Inf` unequal to itself).
+  A `time.Time` map key is `t.UTC()`; `UnixNano()` only for a checked date
+  range, since `time.Time{}` and a 1754 date share a key. The `os.Root`
+  example closes the root and says `Root` does not stop mount points,
+  `/proc`, or device files inside the tree. A typed nil panics only when the
+  method dereferences its receiver; float division by zero does not panic
+  under gc, but the spec leaves that to the implementation, and `NaN != NaN`
+  is true.
+- go-security, seven corrections from a review. The SSRF allowlist checks
+  scheme, port, and host in the partner client's `RoundTripper`, so the first
+  request and every redirect pass one rule (the old `CheckRedirect` left the
+  first URL to the caller and allowed any port); the example test now covers
+  a first URL off the allowlist. The client address starts at `RemoteAddr`,
+  and `X-Forwarded-For` counts only behind a proxy of your own. An audit
+  checks every Quick Reference row the data flow reaches, with `gosec` as
+  evidence: a clean run clears no row, and the XSS row is now `review`. A
+  wrapper outside `ServeMux` sees an empty `PathValue`, so tenant membership
+  is checked inside the registered route. `CrossOriginProtection` passes
+  `GET`, `HEAD`, and `OPTIONS`, and a cookie-authenticated WebSocket checks
+  `Origin` at the handshake. `debug.SetCrashOutput` adds a file beside
+  stderr rather than replacing it. The description names authentication,
+  authorization, tenant isolation, and OAuth or gRPC identity.
+- Thirteen corrections from a second review, each reproduced on Go 1.27.4.
+  go-http: v2 decodes into what a PATCH request value shares with the record
+  at every depth, so a struct field copied by value still has its map changed
+  before `RejectUnknownMembers` refuses the body; the rule now copies each
+  shared slice, map, and pointer or decodes into a fresh value. Long-lived
+  HTTP/2 streams get a client without `Timeout`, which bounds the whole body
+  read. go-logging: the `Token` type is a safety net, not a guarantee: `%d`
+  prints the raw value and `encoding/json` v1 writes a `map[Token]V` key from
+  its string, so a log call names its safe fields. go-performance: a failed
+  load deletes only its own entry, not one a newer load stored after an
+  invalidation. go-resilience: `retry` checks the context before every
+  attempt, the first included. go-error-handling: `context.Cause` returns the
+  parent's cause when the parent was canceled first, so the first worker
+  error is kept separately. go-linting: a `go fix -diff` with a build or
+  analysis error and no hunks is `fail`. go-database: `EXPLAIN ANALYZE` runs
+  the statement, so a write is analyzed on a copy inside a rolled-back
+  transaction. go-security: `--` counts only in programs that parse it.
+  go-troubleshooting: the `git bisect run` command skips a revision whose
+  test calls `t.Skip` and calls good only the test's own `PASS`. go-code: the
+  Security Check also runs on a fix to an existing path, URL, or command
+  check. `verify-refactor.sh` records `test` and `race` as `skip (no test
+  passed)` when no test passed, and its `diff` reports `tests_passed` and
+  exits 1 at zero. `pre-review.sh` adds the lint config the run used to the
+  bar's diff when it lies outside the target path.
+
+### Measured
+
+- **gopls stays out of the skills.** A sentence in go-code-refactor's
+  rename/extraction paragraph ("With gopls, `gopls references` and
+  `gopls rename -w` cover the static ones.") was measured and not kept.
+  `abrun -corpus refactor -gopls cli -model claude-haiku-5-5 -n 5`,
+  reference (without) → baseline (with), 25 runs per arm, 0 errors:
+  sessions calling gopls 0/25 → 3/25 (4 calls, all on `store`), Δlines
+  −16.9 → −17.1, golden 100% → 100%, tool calls/run 17.1 → 17.3, calls
+  before the first Go edit 10.9 → 11.0, $/run 0.209 → 0.213. Haiku barely
+  uses gopls even when told, and the calls it made changed nothing. Not
+  measured: Sonnet/Opus, or a fixture with a cross-file rename, where text
+  search would miss more. 1.26.0 removed gopls from the skills; this run
+  is the recorded evidence for keeping it out.
+
 ## [1.54.0] - 2026-11-30
 
 ### Added

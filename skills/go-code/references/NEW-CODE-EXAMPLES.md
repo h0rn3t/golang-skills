@@ -2,7 +2,7 @@
 
 > Sources: project policy ([go-code](../SKILL.md#writing-new-code)); `go doc encoding/json/v2`
 > Authority: advisory
-> Last verified: 2026-09-19 against go1.27.1
+> Last verified: 2026-12-02 against go1.27.4
 
 Use these examples alongside the [parent skill](../SKILL.md).
 
@@ -17,20 +17,31 @@ Use these examples alongside the [parent skill](../SKILL.md).
 ## A Contract Table
 
 One case per observable clause, the class clause taken from the member a
-library default treats unlike the rest:
+library default treats unlike the rest and from an ordinary member:
 
 | Clause | Case | Expected |
 |---|---|---|
 | "an unknown id is a 404" | `GET /items/nope` | 404 |
-| "returns the matching entries as a JSON array" | zero matches | `[]`, not `null` |
+| "returns the matching entries as a JSON array" | zero matches | decodes without error to a non-nil slice of length 0 (`[]` or `[ ]`, not `null`) |
 | "any other value is an error naming the parameter" | `limit=abc` | error text contains `limit` |
-| "any method other than `GET` is a 405" | `HEAD /healthz` | 405, not the `GET` body |
+| "any method other than `GET` is a 405" | `HEAD /healthz` | 405 |
+| "any method other than `GET` is a 405" | `POST /healthz` | 405 |
 | "largest names the largest listed file" | one file `empty.txt` of size 0 | `largest: "empty.txt"`, `total: 0` |
 
-For the method clause, a `GET /healthz` pattern on
-`ServeMux` answers `HEAD` with 200 and the `GET` body, so the class "any other
-method" is tested at `HEAD`, not at `POST`. The same reasoning picks `t` and
+For the method clause, a `GET /healthz` pattern on `ServeMux` answers `HEAD`
+with 200: through `httptest.Server` the body arrives empty, while
+`httptest.ResponseRecorder` still records the `GET` body, so the case checks
+the status, not the body. `HEAD` alone would pass a handler that rejects only
+`HEAD`, so the class "any other method" is tested at `HEAD` and at an ordinary
+method such as `POST`. The same reasoning picks `t` and
 `1` under `strconv.ParseBool` and the bare path under a subtree pattern.
+
+For the array clause, decode the body into a fresh nil `[]T`:
+`json.Unmarshal` leaves it nil for `null` and sets an empty non-nil slice for
+`[]` and `[ ]`. A length check alone passes on `null`, the one body the
+contract forbids; comparing the trimmed text with `[]` rejects the valid
+`[ ]`. Compare bytes only when the contract fixes the representation
+([JSON in golden tests](../../go-http/references/JSON-V2.md#json-in-golden-tests)).
 
 As a test file the table is one case struct, one table, one `t.Run` loop, and
 a failure message in the `Func(input) = got, want` form;

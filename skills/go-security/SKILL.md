@@ -1,6 +1,6 @@
 ---
 name: go-security
-description: Use when writing or reviewing Go code that touches untrusted input, secrets, or credentials — SQL, shell, or template injection, path traversal, SSRF, cookies and security headers, password hashing, TLS settings, token comparison, or what may appear in a log line. Also use when a handler accepts a file name, URL, or command argument from a client, or when asked to find "vulnerabilities", even if the user never says "security". Does not cover the os.Root and crypto/rand mechanics (see go-defensive) or the dependency CVE scan in the gate (see go-linting).
+description: Use when writing or reviewing Go code that touches untrusted input, secrets, or credentials, or decides who may act on what — authentication, authorization, tenant isolation in handlers, exports, and background jobs, OAuth or gRPC identity — and for SQL, shell, or template injection, path traversal, SSRF, cookies and security headers, password hashing, TLS settings, token comparison, or what may appear in a log line. Also use when a handler accepts a file name, URL, or command argument from a client, or when asked to find "vulnerabilities", even if the user never says "security". Does not cover the os.Root and crypto/rand mechanics (see go-defensive) or the dependency CVE scan in the gate (see go-linting).
 ---
 
 # Go Security
@@ -36,12 +36,12 @@ those paths, with the standard-library defense that closes it.
 | Cache shared across tenants | The tenant in the key: `struct{ org, id string }`, not the ID alone | review |
 | Quota, balance, or one-time code checked then spent | One conditional `UPDATE … WHERE` or a locked row ([go-database](../go-database/SKILL.md#transactions)) | review — `-race` sees no race between two transactions |
 | Model output, tool-call arguments | Untrusted input; the tool handler authorizes as the user the agent acts for ([ACCESS-CONTROL.md](references/ACCESS-CONTROL.md#model-output-and-tool-calls)) | review |
-| Command injection | `exec.CommandContext(ctx, "gzip", "--keep", "--", name)`: argv, no shell, `--` before input | `gosec` G204, which fires on this safe form too: suppress it on that line with the reason, as in [Injection](#injection) |
-| XSS | `html/template` (contextual escaping) | `gosec` G203 (unsafe `template.HTML`), G705 (a request value written to the response) |
+| Command injection | `exec.CommandContext(ctx, "gzip", "--keep", "--", name)`: argv, no shell, `--` before input where the program honors it | `gosec` G204, which fires on this safe form too: suppress it on that line with the reason, as in [Injection](#injection) |
+| XSS | `html/template` (contextual escaping) | review — `gosec` G203 sees an unsafe `template.HTML` conversion and G705 a request value written to the response, not a stored value or a hand-built `Content-Type` |
 | Template written by a client | Never `Parse` client text: it calls any exported method on the data; fixed placeholders ([INJECTION.md](references/INJECTION.md#html-and-templates)) | review — `gosec` G708 sees a request value in `text/template`'s `Parse` only, not `html/template`'s |
 | Path traversal | `root.Open(name)` on an `os.Root` opened once at startup ([go-defensive](../go-defensive/SKILL.md#confine-filesystem-access) owns the form) | review — `gosec` G703 reports a request value in `os.Open` and passes `root.Open`; G304 fires on every variable path, so the bundled config excludes it |
 | Upload served inline | `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, a `Content-Type` you derived; or a separate origin | review |
-| SSRF | Hostname allowlist by whole label: `host == d` or `strings.HasSuffix(host, "."+d)`, re-checked on every redirect in `CheckRedirect`; else a `net.Dialer.Control` that rejects, on the dialed address, `netip.Addr.IsPrivate()`/loopback and the CGNAT and NAT64 prefixes those methods miss ([INJECTION.md](references/INJECTION.md#arbitrary-public-destinations)) | review — `gosec` G704 reports the request either way ([below](#a-taint-finding-on-a-defended-line)) |
+| SSRF | One check on the first request and every redirect, in the client's `RoundTripper`: `https`, the default port, host by whole label (`host == d` or `strings.HasSuffix(host, "."+d)`) ([INJECTION.md](references/INJECTION.md#outbound-urls-ssrf)); else a `net.Dialer.Control` that rejects, on the dialed address, `netip.Addr.IsPrivate()`/loopback and the CGNAT and NAT64 prefixes those methods miss ([INJECTION.md](references/INJECTION.md#arbitrary-public-destinations)) | review — `gosec` G704 reports the request either way ([below](#a-taint-finding-on-a-defended-line)) |
 | Decompression bomb | `io.LimitReader` on the `gzip.Reader`, not only `MaxBytesReader` on the body; the same cap on a fetched response body | review — `gosec` G110 sees `io.Copy` from the reader, not `io.ReadAll` |
 | Duration or count from input | Parse, then clamp to a server [min, max]; 0 and huge are both attacks | review |
 | Open redirect | One leading `/`; reject `//`, `\`, and control characters; or an allowlist of hosts | review — `gosec` G710 reports the redirect either way ([below](#a-taint-finding-on-a-defended-line)) |
@@ -53,7 +53,7 @@ those paths, with the standard-library defense that closes it.
 | `InsecureSkipVerify: true` | Never outside a test against a local self-signed server; `RootCAs` for a private CA | `gosec` G402 |
 | `MinVersion` | Leave unset (1.2 is the default) unless the service is TLS 1.3-only | `gosec` G402 |
 | `CurvePreferences` | No list: the default has `X25519MLKEM768`, `SecP256r1MLKEM768`, and `SecP384r1MLKEM1024`. A list that omits any is a finding, fixed by deleting it, not reordering it (order is ignored); only opt-in `MLKEM1024` needs a list ([SECRETS-AND-CRYPTO.md](references/SECRETS-AND-CRYPTO.md#tls)) | review |
-| CSRF | `http.NewCrossOriginProtection().Handler(mux)` | review |
+| CSRF | `http.NewCrossOriginProtection().Handler(mux)`; it passes `GET`, `HEAD`, and `OPTIONS`, so those methods never change state, and a cookie-authenticated WebSocket checks `Origin` itself at the handshake | review |
 | CORS with credentials | Exact-origin allowlist, `Vary: Origin`; the same list in `AddTrustedOrigin` ([HTTP Surface](#http-surface)) | review |
 | Secret in a log, `fmt`, or JSON | The secret type in [go-logging](../go-logging/SKILL.md#what-not-to-log), which covers an exported struct field; a struct with the secret in an unexported field prints itself without it (same section) | review |
 | Detail returned in an error | Status + generic text; detail stays server-side | review |
@@ -65,7 +65,7 @@ downstream, where it is forgotten.
 `gosec` is in the baseline `.golangci.yml`; a finding it raises is a gate
 failure, not advice. See [go-linting](../go-linting/SKILL.md). A row marked
 `review` has no tool, or a tool that sees one shape of it; a clean `gosec`
-run does not clear it.
+run clears no row, marked `review` or not.
 
 ### A taint finding on a defended line
 
@@ -97,8 +97,11 @@ out, err := exec.CommandContext(ctx, "git", "log", "--end-of-options", ref, "--"
 ```
 
 `--end-of-options` is git's spelling, because `--` already separates
-revisions from paths there; every other program takes `--` before the first
-argument built from input, as in the Quick Reference row.
+revisions from paths there. `--` ends option parsing only in programs that
+parse it that way (getopt-style ones such as `gzip`); others treat it as an
+operand or keep parsing past it. Check the program's own contract before
+counting `--` as protection; without one, pass the value where it cannot read
+as an option — `./` before a file name, or stdin.
 
 ## Secrets
 
@@ -144,16 +147,20 @@ the middleware).
   contents and goroutine stacks. `gosec` G108 reports the `pprof` blank
   import wherever it is, the internal listener included: suppress it there
   with the listener as the reason.
-- `X-Forwarded-For` is client-writable and append-only: join every
-  `r.Header.Values("X-Forwarded-For")` line and take the rightmost entry that
-  is not one of your own proxies; `r.Header.Get` returns only the first line,
-  which the client wrote when a proxy adds its own. With no proxy in front,
-  `r.RemoteAddr`.
+- The client address starts at `r.RemoteAddr`. `X-Forwarded-For` counts
+  only when that address is one of your own proxies; otherwise the client
+  wrote it, directly or past a proxy that does not strip it. Then join every
+  `r.Header.Values("X-Forwarded-For")` line, walk right to left past your
+  proxies, and take the first other entry; `r.Header.Get` returns only the
+  first line, which the client wrote. Which proxies append and which
+  overwrite is ingress configuration: confirm it, never assume it
+  ([REVIEW.md](references/REVIEW.md)).
 
 ## Review Mode
 
 An audit traces data flow from every input to its first sink, checks every
-Quick Reference row marked `review`, and ranks each finding critical to low by
+Quick Reference row that flow reaches, with `gosec` output as evidence beside
+the reading, and ranks each finding critical to low by
 what the evidence shows: [REVIEW.md](references/REVIEW.md).
 
 ## Related Skills

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-VERSION="1.5.0"
+VERSION="1.6.0"
 SCRIPT_NAME="$(basename "$0")"
 
 usage() {
@@ -17,7 +17,9 @@ DESCRIPTION
     A race check the toolchain refuses to run here (no cgo outside macOS, or a
     GOOS/GOARCH without the race detector) is recorded as "race: skip (cgo
     unavailable)" or "race: skip (unsupported platform)": a skip to report,
-    not a failure.
+    not a failure. A run in which no test passed (every test called t.Skip,
+    or there are none) records "test: skip (no test passed)" and the same for
+    race, and diff exits 1 when the after run has no passing test.
 
     Modes:
       baseline      Record the state before any edit
@@ -503,7 +505,18 @@ func printJSON(payload map[string]any) {
 	fmt.Println(string(data))
 }
 GOEOF
-    if ! (cd "$LOC_WORK" && GOWORK=off GOFLAGS= go build -o loc . >"$LOC_WORK/build.log" 2>&1); then
+    # The counter runs here, so it builds for the host even when the caller
+    # exported GOOS/GOARCH for the project: a binary for another platform does
+    # not start.
+    HOSTOS="" HOSTARCH=""
+    if HOSTENV="$(cd "$LOC_WORK" && GOWORK=off GOFLAGS= go env GOHOSTOS GOHOSTARCH)"; then
+        { read -r HOSTOS; read -r HOSTARCH; } <<< "$HOSTENV" || true
+    fi
+    if [[ -z "$HOSTOS" || -z "$HOSTARCH" ]]; then
+        echo "error: go env GOHOSTOS GOHOSTARCH failed" >&2
+        exit 2
+    fi
+    if ! (cd "$LOC_WORK" && GOWORK=off GOFLAGS= GOOS="$HOSTOS" GOARCH="$HOSTARCH" go build -o loc . >"$LOC_WORK/build.log" 2>&1); then
         echo "error: cannot build the LOC counter" >&2
         cat "$LOC_WORK/build.log" >&2
         exit 2
@@ -521,27 +534,75 @@ GOEOF
 fi
 
 # ------------------------------------------------------------------ diff mode
+# A `go fix -diff` hunk is keyed by its file and its -/+ lines, without the
+# @@ numbers or context, so a hunk the refactor only shifted keeps its key. A
+# key that occurs more often after than at baseline is a modernization pending
+# in code the refactor wrote or moved: go-linting's gate fails on such a hunk.
+# Prints each new hunk, ending the output with one "new <n>" line.
+AWK_FIX_NEW='
+function flush() {
+    if (body != "") { key = file "\t" body; if (hf == base) seen[key]++; else if (seen[key]-- <= 0) { n++; printf "%s", text } }
+    body = ""; text = ""
+}
+FNR == 1 { flush(); file = "" }
+/^--- / { flush(); file = $0; sub(/^--- /, "", file); sub(/ \(old\)$/, "", file); hdr = $0; next }
+/^\+\+\+ / { hdr = hdr "\n" $0; next }
+/^@@/ { flush(); hf = FILENAME; text = hdr "\n" $0 "\n"; next }
+/^[-+]/ { body = body "\n" $0 }
+{ if (text != "") text = text $0 "\n" }
+END { flush(); printf "new %d\n", n }
+'
 if [[ "$MODE" == "diff" ]]; then
     if [[ ! -f "$OUT_DIR/baseline.summary" || ! -f "$OUT_DIR/after.summary" ]]; then
         echo "error: need both a baseline and an after run first" >&2
         exit 2
     fi
     DIFF_OUT="$(diff -u "$OUT_DIR/baseline.summary" "$OUT_DIR/after.summary" 2>&1)" && DIFF_RC=0 || DIFF_RC=1
+    FIX_STATUS="unavailable"
+    FIX_NEW_HUNKS=0
+    FIX_NEW=""
+    if [[ "$(cat "$OUT_DIR/baseline.fix.status" 2>/dev/null)" == ok && "$(cat "$OUT_DIR/after.fix.status" 2>/dev/null)" == ok ]]; then
+        FIX_OUT="$(awk -v base="$OUT_DIR/baseline.fix.diff" "$AWK_FIX_NEW" "$OUT_DIR/baseline.fix.diff" "$OUT_DIR/after.fix.diff")"
+        FIX_NEW_HUNKS="${FIX_OUT##*new }"
+        FIX_NEW="${FIX_OUT%new *}"
+        FIX_STATUS="pass"
+        if [[ "$FIX_NEW_HUNKS" -gt 0 ]]; then
+            FIX_STATUS="fail"
+            DIFF_RC=1
+            DIFF_OUT="${DIFF_OUT:+$DIFF_OUT
+}go fix: $FIX_NEW_HUNKS hunk(s) not pending at baseline
+$FIX_NEW"
+        fi
+    fi
     apply_limit "$DIFF_OUT"
     DISPLAY="$LIMITED_TEXT"
+    IDENTICAL=$( [[ $DIFF_RC -eq 0 ]] && echo true || echo false )
+    # Equal records of runs where no test passed (all skipped, or none) say
+    # nothing about behavior: that is a finding, not a match.
+    TESTS_PASSED="$(grep -c '^test .*: pass$' "$OUT_DIR/after.summary" || true)"
+    [[ "$TESTS_PASSED" -gt 0 ]] || DIFF_RC=1
     if $JSON_OUTPUT; then
-        printf '{"mode":"diff","identical":%s,"diff":"%s","truncated":%s}\n' \
-            "$( [[ $DIFF_RC -eq 0 ]] && echo true || echo false )" \
+        printf '{"mode":"diff","identical":%s,"tests_passed":%d,"diff":"%s","truncated":%s,"fix":"%s","fix_new_hunks":%d}\n' \
+            "$IDENTICAL" "$TESTS_PASSED" \
             "$(json_escape "$DISPLAY")" \
-            "$($TRUNCATED && echo true || echo false)"
+            "$($TRUNCATED && echo true || echo false)" \
+            "$FIX_STATUS" "$FIX_NEW_HUNKS"
+    elif [[ "$TESTS_PASSED" -eq 0 ]]; then
+        [[ "$IDENTICAL" == true ]] || { echo "$DISPLAY"; echo; }
+        echo "no test passed in the after run (all skipped, or none): the comparison shows nothing about behavior"
     elif [[ $DIFF_RC -eq 0 ]]; then
         echo "identical: recorded check results match, including any failures or skips"
+        [[ "$FIX_STATUS" == pass ]] && echo "go fix: pass (no hunk pending that was not pending at baseline)"
     else
         echo "$DISPLAY"
         $TRUNCATED && echo "... (truncated at $LIMIT lines)"
         echo
         echo "Differences above may include new tests, resolved failures, or regressions."
         echo "Inspect the results; record equality alone does not establish behavior."
+        [[ "$FIX_STATUS" == fail ]] && echo "A go fix hunk new since baseline lies in code this refactor wrote: the gate's fix check fails."
+    fi
+    if ! $JSON_OUTPUT && [[ "$FIX_STATUS" == unavailable ]]; then
+        echo "go fix: unavailable (a run did not record a usable go fix -diff); run it directly"
     fi
     exit "$DIFF_RC"
 fi
@@ -556,6 +617,10 @@ FAILED=0
 record() {
     echo "$1: $2" >>"$SUMMARY"
 }
+
+# The pattern is part of the record: a baseline of ./a and an after run of ./b
+# must not compare equal because both happen to pass.
+record target "$TARGET"
 
 GO_VERSION="$(go version 2>/dev/null | awk '{print $3}')"
 GO_DIRECTIVE="$(awk '/^go [0-9]/ {print $2; exit}' go.mod 2>/dev/null)"
@@ -608,20 +673,68 @@ run_step() {
 run_step build go build "$TARGET"
 run_step vet go vet "$TARGET"
 
-# Per-test verdicts go into the summary: if a test disappears, starts being
-# skipped, or starts failing, the baseline/after diff catches it. Timings are
-# stripped because they vary per run.
+# Per-test verdicts go into the summary, keyed by package and test from
+# `go test -json`: if a test disappears, moves to another package, starts being
+# skipped, or starts failing, the baseline/after diff catches it. Package lines
+# record which packages ran. Timings are not recorded because they vary per run.
+AWK_TEST_VERDICTS='
+function field(k) {
+    if (!match($0, "\"" k "\":\"([^\"\\\\]|\\\\.)*\"")) return ""
+    return substr($0, RSTART + length(k) + 4, RLENGTH - length(k) - 5)
+}
+/^\{/ {
+    a = field("Action")
+    if (a != "pass" && a != "fail" && a != "skip") next
+    t = field("Test")
+    if (t == "") print "package " field("Package") ": " a
+    else print "test " field("Package") " " t ": " a
+}
+'
+# The log keeps the readable -v text: each event's Output, decoded. Lines that
+# are not JSON (the go command on stderr) pass through as they are.
+AWK_TEST_LOG='
+function hex(h,   i, v) {
+    v = 0
+    for (i = 1; i <= 4; i++) v = v * 16 + index("0123456789abcdef", tolower(substr(h, i, 1))) - 1
+    return v
+}
+/^\{/ {
+    if (!match($0, /"Output":"([^"\\]|\\.)*"/)) next
+    s = substr($0, RSTART + 10, RLENGTH - 11)
+    out = ""
+    for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (c == "\\") {
+            c = substr(s, ++i, 1)
+            if (c == "n") c = "\n"
+            else if (c == "t") c = "\t"
+            else if (c == "r") c = ""
+            else if (c == "u") {
+                v = hex(substr(s, i + 1, 4))
+                c = (v > 0 && v < 128) ? sprintf("%c", v) : "\\u" substr(s, i + 1, 4)
+                i += 4
+            }
+        }
+        out = out c
+    }
+    printf "%s", out
+    next
+}
+{ print }
+'
 echo "=== go test ===" >>"$LOG"
-TEST_RAW="$OUT_DIR/$MODE.test.raw"
-if go test -count=1 -timeout "$GO_TEST_TIMEOUT" -v "$TARGET" >"$TEST_RAW" 2>&1; then
-    record test pass
-else
-    record test fail
+TEST_RAW="$OUT_DIR/$MODE.test.json"
+TEST_STATUS="pass"
+if ! go test -count=1 -timeout "$GO_TEST_TIMEOUT" -json "$TARGET" >"$TEST_RAW" 2>&1; then
+    TEST_STATUS="fail"
     FAILED=1
 fi
-cat "$TEST_RAW" >>"$LOG"
-grep -E '^[[:space:]]*--- (PASS|FAIL|SKIP):' "$TEST_RAW" 2>/dev/null \
-    | sed -E 's/ \([0-9.]+s\)//' | sort >>"$SUMMARY" || true
+awk "$AWK_TEST_LOG" "$TEST_RAW" >>"$LOG" || true
+TEST_VERDICTS="$(awk "$AWK_TEST_VERDICTS" "$TEST_RAW" 2>/dev/null | LC_ALL=C sort || true)"
+[[ -z "$TEST_VERDICTS" ]] || printf '%s\n' "$TEST_VERDICTS" >>"$SUMMARY"
+# A run whose tests all called t.Skip, or that has none, exits 0 without
+# exercising anything: test and race are a skip to report, not a pass.
+TESTS_PASSED="$(grep -c '^test .*: pass$' <<< "$TEST_VERDICTS" || true)"
 
 # -race needs cgo everywhere but macOS, and a GOOS/GOARCH the race detector
 # supports. Without either the go command refuses before building anything:
@@ -639,19 +752,27 @@ if ! RACE_OUT="$(go test -count=1 -race -timeout "$GO_TEST_TIMEOUT" "$TARGET" 2>
     fi
 fi
 printf '%s\n' "$RACE_OUT" >>"$LOG"
+if [[ "$TESTS_PASSED" -eq 0 ]]; then
+    [[ "$TEST_STATUS" == pass ]] && TEST_STATUS="skip (no test passed)"
+    [[ "$RACE_STATUS" == pass ]] && RACE_STATUS="skip (no test passed)"
+fi
+record test "$TEST_STATUS"
 record race "$RACE_STATUS"
 
-# Pending modernizations, informational: excluded from the strict summary
-# because a refactor is expected to reduce them, not hold them equal.
+# Pending modernizations: excluded from the strict summary because a refactor
+# is expected to reduce them, not hold them equal. The diff is kept, and the
+# diff mode fails on a hunk that was not pending at baseline.
 # `go fix -diff` exits 1 when the diff is non-empty, so exit 1 with a diff and
 # no error on stderr is a count; any other failure means the check did not run.
 # Package headers and skipped alternative fixes are notices, not errors.
 FIX_PENDING="n/a"
 FIX_RC=0
+echo n/a >"$OUT_DIR/$MODE.fix.status"
 FIX_ERR="$(go fix -diff "$TARGET" 2>&1 >"$OUT_DIR/$MODE.fix.diff")" || FIX_RC=$?
 FIX_ERR="$(printf '%s\n' "$FIX_ERR" | grep -v -e '^# ' -e 'ignoring alternative fix' || true)"
 if [[ $FIX_RC -eq 0 ]] || [[ $FIX_RC -eq 1 && -z "$FIX_ERR" && -s "$OUT_DIR/$MODE.fix.diff" ]]; then
     FIX_PENDING="$(wc -l <"$OUT_DIR/$MODE.fix.diff" | tr -d ' ')"
+    echo ok >"$OUT_DIR/$MODE.fix.status"
 elif [[ -n "$FIX_ERR" ]]; then
     printf '=== go fix -diff ===\n%s\n' "$FIX_ERR" >>"$LOG"
 fi
@@ -691,7 +812,8 @@ else
     apply_limit "$(cat "$SUMMARY")"
     printf '%s\n' "$LIMITED_TEXT"
     $TRUNCATED && echo "... (truncated at $LIMIT lines)"
-    [[ "$RACE_STATUS" == skip* ]] && echo "race not run: report it as skipped, not as pass"
+    [[ "$TEST_STATUS" == skip* ]] && echo "no test passed: report test and race as skipped, not as pass"
+    [[ "$RACE_STATUS" == skip* && "$TEST_STATUS" != skip* ]] && echo "race not run: report it as skipped, not as pass"
     echo "go fix pending: $FIX_PENDING diff lines (informational)"
     echo "lint: $LINT_STATUS; findings: $LINT_FINDINGS (informational)"
     if [[ -n "$LINT_LOG" ]]; then

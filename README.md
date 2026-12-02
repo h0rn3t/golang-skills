@@ -36,7 +36,10 @@ restraint ladder at session start and into each subagent except `go-verify`
 and the host's Explore, claude-code-guide, and statusline-setup; `/go-code ultra
 <task>` or `lite mode` changes its level for the session, and
 `GOLANG_SKILLS_LADDER=lite|ultra` sets the level a session starts at, and `off`
-turns it off.
+turns it off. When Claude Fable 5.2 or Mythos 5.2 loads `go-code-refactor`, the
+routing hook adds the ownership sentence from Anthropic's Fable 5.2 prompting
+guide, so the model consolidates duplicated code instead of adding to it;
+`GOLANG_SKILLS_OWNERSHIP=off` turns it off.
 
 ## Installation
 

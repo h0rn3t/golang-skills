@@ -11,7 +11,10 @@
 #                                     2026-09-13).
 #   PostToolUse (Skill|Read)          record which go-* skills this session has
 #                                     loaded, via the Skill tool or a direct
-#                                     read of a sibling SKILL.md.
+#                                     read of a sibling SKILL.md. A load of
+#                                     go-code-refactor by Claude Fable 5.2 or
+#                                     Mythos 5.2 also hands the model the
+#                                     ownership sentence (below).
 #   PreToolUse  (Edit|Write|MultiEdit) before a .go edit, require a router
 #                                     (go-code, go-code-refactor, or
 #                                     go-code-review; with none, the one
@@ -34,6 +37,15 @@
 # new load is not blocked a third time but stops the session (continue: false)
 # with an explanation for the user.
 # GOLANG_SKILLS_ROUTING_GATE=off turns the gate off.
+#
+# The ownership sentence comes from Anthropic's "Prompting Claude Fable 5.2"
+# guide ("Say who owns the code"): told the code is its own, Fable 5.2
+# consolidated duplicated code in about 75% of small coding tasks against
+# under 10% without it, at 70-80% more output tokens and with unrequested
+# changes. A refactor wants that consolidation; go-code's minimal diff does
+# not, so only a go-code-refactor load carries it. The model is the payload's
+# model field, else the last assistant message of transcript_path.
+# GOLANG_SKILLS_OWNERSHIP=off turns it off.
 #
 # The idiom card used to be a gate item of its own, a whole Read of
 # go-style-core/references/CURRENT-GO.md, because no wording made Sonnet 5
@@ -158,7 +170,7 @@ input="$(cat)"
 # newline-separated; the agent and the hint list may be empty.
 parsed="$(printf '%s' "$input" | "$helper" gate-parse)" || exit 0
 [[ -n "$parsed" ]] || exit 0
-{ read -r event; read -r session; read -r agent; read -r tool; read -r skill; read -r path; read -r hints; read -r key; } <<< "$parsed"
+{ read -r event; read -r session; read -r agent; read -r tool; read -r skill; read -r path; read -r hints; read -r key; read -r model; } <<< "$parsed"
 
 routing="${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/golang-skills-hooks}/routing"
 session_state="$routing/${session:-default}"
@@ -191,7 +203,17 @@ current() { # current <skill> — loaded since the last compaction
 case "$event" in
 PostToolUse)
     case "$tool" in
-    Skill) record "$skill" Skill ;;
+    Skill)
+        record "$skill" Skill
+        if [[ "${skill##*:}" == go-code-refactor && "${GOLANG_SKILLS_OWNERSHIP:-}" != off ]]; then
+            case "$model" in
+            *claude-fable-5-2* | *claude-mythos-5-2*)
+                printf 'You are the owner and long-term maintainer of this codebase, and its design is up to you.' |
+                    "$helper" context-json PostToolUse
+                ;;
+            esac
+        fi
+        ;;
     Read)
         case "$path" in
         */go-*/SKILL.md) record "$(basename "$(dirname "$path")")" Read ;;

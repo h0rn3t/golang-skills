@@ -35,7 +35,10 @@ production-ready коду на Go 1.27. Пакет містить **25 моду�
 сесії та в кожного сабагента, крім `go-verify` і хостових Explore,
 claude-code-guide та statusline-setup; `/go-code ultra <задача>` або `lite mode`
 змінює її рівень до кінця сесії, `GOLANG_SKILLS_LADDER=lite|ultra` задає
-рівень на старті сесії, а `off` вимикає її.
+рівень на старті сесії, а `off` вимикає її. Коли Claude Fable 5.2 або Mythos 5.2
+завантажує `go-code-refactor`, хук маршрутизації додає речення про власника коду
+з гайда Anthropic щодо промптів для Fable 5.2, щоб модель об'єднувала
+дубльований код, а не дописувала поруч; `GOLANG_SKILLS_OWNERSHIP=off` вимикає це.
 
 ## Встановлення
 

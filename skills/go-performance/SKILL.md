@@ -135,8 +135,8 @@ func (r *Rates) Get(ctx context.Context, key rateKey) (float64, error) {
 	defer func() { // also after a panic in load: waiters wake, the key is retried
 		r.mu.Lock()
 		e.at = time.Now()
-		if e.err != nil {
-			delete(r.entries, key) // a failed load is not kept
+		if e.err != nil && r.entries[key] == e {
+			delete(r.entries, key) // a failed load is not kept; a newer entry for key is not ours
 		}
 		r.mu.Unlock()
 		close(e.done)

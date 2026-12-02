@@ -88,7 +88,8 @@ func TestManifest(t *testing.T) {
 }
 
 // The SSRF defenses are the security reference most likely to be copied
-// verbatim: the allowlist must match whole labels, and the client must refuse
+// verbatim: the allowlist must match whole labels and hold for the first
+// request as well as every redirect, and the public client must refuse
 // the literal addresses an attacker reaches for before it connects, including
 // the CGNAT and NAT64 ranges netip's Is* methods do not cover.
 func TestSecurityExampleSSRFTarget(t *testing.T) {
@@ -104,15 +105,38 @@ func TestAllowedHost(t *testing.T) {
 		}
 	}
 }
+func TestPartnerClientFirstRequest(t *testing.T) {
+	for _, raw := range []string{
+		"https://evilpartner.example/", "http://partner.example/", "https://partner.example:8443/",
+		"https://169.254.169.254/latest", "http://127.0.0.1/",
+	} {
+		resp, err := partnerClient("partner.example").Get(raw)
+		if err == nil {
+			resp.Body.Close()
+			t.Errorf("Get(%q) = nil error, want the destination refused", raw)
+			continue
+		}
+		if !strings.Contains(err.Error(), "not allowlisted") {
+			t.Errorf("Get(%q) error = %v, want the destination refused", raw, err)
+		}
+	}
+}
+
+// roundTripFunc stands in for the network, so an allowlisted https URL on
+// port 443 can answer with a redirect.
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
 func TestPartnerClientRedirect(t *testing.T) {
-	internal := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	defer internal.Close()
-	_, port, _ := net.SplitHostPort(internal.Listener.Addr().String())
-	partner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "http://localhost:"+port+"/", http.StatusFound)
-	}))
-	defer partner.Close()
-	resp, err := partnerClient("127.0.0.1").Get(partner.URL)
+	var sent []string
+	network := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		sent = append(sent, r.URL.String())
+		h := http.Header{"Location": {"http://169.254.169.254/latest"}}
+		return &http.Response{StatusCode: http.StatusFound, Header: h, Body: http.NoBody, Request: r}, nil
+	})
+	c := &http.Client{Transport: partnerTransport{"partner.example", network}}
+	resp, err := c.Get("https://api.partner.example/hook")
 	if err == nil {
 		resp.Body.Close()
 		t.Fatal("redirect off the allowlist was followed")
@@ -120,12 +144,8 @@ func TestPartnerClientRedirect(t *testing.T) {
 	if !strings.Contains(err.Error(), "not allowlisted") {
 		t.Errorf("Get error = %v, want the redirect refused", err)
 	}
-	loop := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/", http.StatusFound)
-	}))
-	defer loop.Close()
-	if _, err := partnerClient("127.0.0.1").Get(loop.URL); err == nil || !strings.Contains(err.Error(), "stopped after 10 redirects") {
-		t.Errorf("redirect loop error = %v, want the 10-hop cap", err)
+	if want := []string{"https://api.partner.example/hook"}; !slices.Equal(sent, want) {
+		t.Errorf("requests sent = %q, want %q", sent, want)
 	}
 }
 func TestPublicClient(t *testing.T) {
@@ -416,18 +436,19 @@ func TestRetry(t *testing.T) {
 	cancel()
 	calls = 0
 	err = retry(cancelled, 3, time.Second, time.Second, func(context.Context) (time.Duration, bool, error) {
-		calls++; return 0, true, transient
+		calls++; return 0, false, nil
 	})
-	if !errors.Is(err, context.Canceled) || !errors.Is(err, transient) || calls != 1 {
-		t.Fatalf("cancel during backoff: err=%v calls=%d, want Canceled joined with the attempt error after 1 call", err, calls)
+	if !errors.Is(err, context.Canceled) || calls != 0 {
+		t.Fatalf("already cancelled: err=%v calls=%d, want Canceled before any call", err, calls)
 	}
 	for range 50 { // with a zero wait the timer is ready too, and a bare select picks either
+		live, cancel := context.WithCancel(ctx)
 		calls = 0
-		err = retry(cancelled, 3, 0, 0, func(context.Context) (time.Duration, bool, error) {
-			calls++; return 0, true, transient
+		err = retry(live, 3, 0, 0, func(context.Context) (time.Duration, bool, error) {
+			calls++; cancel(); return 0, true, transient
 		})
-		if !errors.Is(err, context.Canceled) || calls != 1 {
-			t.Fatalf("cancelled with a zero wait: err=%v calls=%d, want Canceled after 1 call", err, calls)
+		if !errors.Is(err, context.Canceled) || !errors.Is(err, transient) || calls != 1 {
+			t.Fatalf("cancelled during a zero wait: err=%v calls=%d, want Canceled joined with the attempt error after 1 call", err, calls)
 		}
 	}
 
@@ -616,6 +637,11 @@ func TestOpenOutsideRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() {
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	if got, err := s.upload("ok.txt"); err != nil || string(got) != "ok" {
 		t.Fatalf("upload(ok.txt) = %q, %v; want ok", got, err)
 	}
@@ -896,6 +922,37 @@ func TestRates(t *testing.T) {
 	defer cancel()
 	if got, err := flaky.Get(ctx, rateKey{"acme", "EURUSD"}); err != nil || got != 2 {
 		t.Errorf("Get after a panicking load = %v, %v; want 2, nil: the key must not stay loading", got, err)
+	}
+
+	// A stale load that fails after an invalidation must not delete the
+	// entry a newer load stored for the same key.
+	stale := make(chan struct{})
+	var n atomic.Int32
+	inv := &Rates{ttl: time.Minute, entries: map[rateKey]*entry{}, load: func(ctx context.Context, key rateKey) (float64, error) {
+		if n.Add(1) == 1 {
+			<-stale
+			return 0, errors.New("stale load failed")
+		}
+		return 3, nil
+	}}
+	key := rateKey{"acme", "CHFUSD"}
+	staleDone := make(chan struct{})
+	go func() { defer close(staleDone); _, _ = inv.Get(t.Context(), key) }()
+	for loading := false; !loading; time.Sleep(time.Millisecond) {
+		inv.mu.Lock()
+		_, loading = inv.entries[key]
+		inv.mu.Unlock()
+	}
+	inv.mu.Lock()
+	delete(inv.entries, key) // invalidate while the first load is in flight
+	inv.mu.Unlock()
+	if got, err := inv.Get(t.Context(), key); err != nil || got != 3 {
+		t.Fatalf("Get after invalidation = %v, %v; want 3, nil", got, err)
+	}
+	close(stale)
+	<-staleDone
+	if got, err := inv.Get(t.Context(), key); err != nil || got != 3 || n.Load() != 2 {
+		t.Errorf("Get after the stale load failed = %v, %v with %d loads; want 3, nil from 2 loads: the fresh entry was deleted", got, err, n.Load())
 	}
 }
 `)

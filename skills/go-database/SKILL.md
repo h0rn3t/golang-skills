@@ -170,8 +170,11 @@ parameter (pgx), an expanded `IN (...)`, or a `JOIN` — then map in Go.
 Unbounded lists take a `LIMIT` and keyset pagination (`WHERE id >` the last ID
 served, `ORDER BY id`); deep `OFFSET` scans everything it skips.
 
-Measure before restructuring: `EXPLAIN (ANALYZE, BUFFERS)` on the real
-database decides whether an index or a rewrite is the fix.
+Measure before restructuring: the plan on the real database decides whether
+an index or a rewrite is the fix. Plain `EXPLAIN` only plans; `EXPLAIN
+(ANALYZE, BUFFERS)` runs the statement, so an `INSERT`, `UPDATE`, or `DELETE`
+changes data and fires its triggers — analyze one on a copy, inside a
+transaction that ends in `ROLLBACK`.
 [go-performance](../go-performance/SKILL.md) owns the benchmark discipline.
 
 ---

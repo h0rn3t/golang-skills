@@ -24,15 +24,15 @@ description: Use when hardening Go API boundaries or checking slice/map copies, 
 
 | Pitfall | Rule |
 |---|---|
-| Typed nil in an interface | A `*T(nil)` stored in an interface — an `error` result, a field of interface type — is non-nil: `err != nil` is true and a call through it dereferences nil. Return a literal `nil`, and declare the result as `error`, not `*MyErr` ([go-error-handling](../go-error-handling/SKILL.md#error-types) owns the API rule) |
+| Typed nil in an interface | A `*T(nil)` stored in an interface — an `error` result, a field of interface type — is non-nil: `err != nil` is true, and a method that dereferences its receiver panics. Return a literal `nil`, and declare the result as `error`, not `*MyErr` ([go-error-handling](../go-error-handling/SKILL.md#error-types) owns the API rule) |
 | Bare `x.(T)` assertion | Comma-ok unless a mismatch is a programming error that should panic ([go-interfaces](../go-interfaces/SKILL.md#type-assertions-comma-ok-idiom)); reflection code prefers `reflect.TypeAssert[T]` (Go 1.25+) |
 | `append` aliasing | Both slices share the backing array while capacity allows. `s[:len(s):len(s)]` only caps capacity so the next `append` reallocates — existing elements still alias; `slices.Clone(s)` is the copy (see [go-data-structures](../go-data-structures/SKILL.md)) |
 | `int64` to `int32` without a bounds check | Values wrap silently; compare against `math.MaxInt32`/`math.MinInt32` first |
-| Float `==` | `math.Abs(a-b) <= max(absTol, relTol*max(math.Abs(a), math.Abs(b)))` — the relative term alone is never true against `0` (`0.1+0.2-0.3` vs `0`), a fixed epsilon alone is wrong at large magnitudes; `absTol` is the size below which the domain treats a value as zero; money in integer minor units or `big.Rat`, never `float64` or `big.Float` (binary: ten `0.1`s do not sum to `1`) |
-| `time.Time` `==`, or as a map key | `==` also compares the `Location` and the monotonic reading, so it fails after a JSON or database round trip or `t.In(loc)`: compare with `t.Equal(u)`; a key stores `t.UTC().Round(0)` or `t.UnixNano()` |
+| Float `==` | `math.Abs(a-b) <= max(absTol, relTol*max(math.Abs(a), math.Abs(b)))` — the relative term alone is never true against `0` (`0.1+0.2-0.3` vs `0`), a fixed epsilon alone is wrong at large magnitudes; `absTol` is the size below which the domain treats a value as zero; the formula is for finite values — with `relTol > 0` it calls `1` equal to `+Inf` and `+Inf` unequal to itself, so reject `math.IsNaN`/`math.IsInf` first or state the rule for infinities; money in integer minor units or `big.Rat`, never `float64` or `big.Float` (binary: ten `0.1`s do not sum to `1`) |
+| `time.Time` `==`, or as a map key | `==` also compares the `Location` and the monotonic reading, so it fails after a JSON or database round trip or `t.In(loc)`: compare with `t.Equal(u)`; a key stores `t.UTC()`, on write and on lookup (it drops the monotonic reading too); `t.UnixNano()` only for a checked date range — outside 1678–2262, `time.Time{}` included, it is undefined and two times can collide |
 | `defer` in a loop | Calls fire at function exit, not per iteration — extract the body (behavior note in [go-code-refactor](../go-code-refactor/references/BEHAVIOR-TRAPS.md)) |
 | Nil channel | Send and receive block forever, so an unmade channel field is a hang, not an error — a deliberate `nil` in a `select` is the idiom for disabling that case (channel ownership: [go-concurrency](../go-concurrency/SKILL.md)) |
-| Integer division by zero | Panics; guard the divisor. Float division by zero panics nowhere: `0/0` is `NaN`, for which every comparison is false, so `x/y >= limit` silently answers no, and any other `x/0` is `±Inf`, which passes or fails every limit: guard a float divisor too |
+| Integer division by zero | Panics; guard the divisor. Float division by zero does not panic under gc (the spec leaves that to the implementation): `0/0` is `NaN`, for which every comparison but `!=` is false, so `x/y >= limit` silently answers no, and any other `x/0` is `±Inf`, which passes or fails every limit: guard a float divisor too |
 | Elapsed time from a converted start | `time.Now().UTC()`, `.In`, `.Local`, and `.Round(0)` drop the monotonic reading, so `end.Sub(start)` jumps with a wall-clock step: take `start := time.Now()` and `time.Since(start)` |
 
 ---
@@ -146,7 +146,17 @@ func newServer(dir string) (*server, error) {
 func (s *server) upload(name string) ([]byte, error) {
     return s.uploads.ReadFile(name) // cannot escape dir
 }
+
+// Close releases the root's descriptor; call it after http.Server.Shutdown
+// returns, or from t.Cleanup when a test builds the server.
+func (s *server) Close() error {
+    return s.uploads.Close()
+}
 ```
+
+`Root` confines how a name resolves, not what it reaches: mount points, bind
+mounts, `/proc` files, and device files inside the tree stay reachable, so a
+tree that can hold them needs its own check or OS isolation.
 
 `filepath.Clean` is **not** a substitute: it keeps a leading `..`, so
 `filepath.Join(dir, filepath.Clean("../../etc/passwd"))` is `/etc/passwd`. A

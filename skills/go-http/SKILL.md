@@ -216,13 +216,16 @@ For graceful shutdown, `signal.NotifyContext` owns the lifetime;
   that keeps HTTP/2 connections open — watch streams, many multiplexed
   requests to one host — sets `SendPingTimeout` (Go 1.24+): at zero no health
   check runs, and every stream on a connection a NAT dropped silently hangs
-  until its own deadline:
+  until its own deadline. `Client.Timeout` covers reading the whole body, so
+  it ends a healthy stream too: streams get their own client without it, each
+  call bounded by its context, while ordinary requests keep theirs:
 
   ```go
   t := http.DefaultTransport.(*http.Transport).Clone()
   t.MaxIdleConnsPerHost = 32
   t.HTTP2 = &http.HTTP2Config{SendPingTimeout: 30 * time.Second}
   client := &http.Client{Timeout: 10 * time.Second, Transport: t}
+  streams := &http.Client{Transport: t} // no Timeout: a watch lives until its ctx ends
   ```
 - `http.NewRequestWithContext(ctx, ...)` — the ctx-less form is unbounded;
   `noctx` in the lint gate flags it.
@@ -275,9 +278,13 @@ to its zero value (v1 leaves it unchanged). `RejectUnknownMembers(true)`
 refuses `password_hash` and any member the request type does not hold, and a
 top-level `null` leaves the pointer nil. v2 decodes into what the request
 value already holds — it writes a non-nil slice's array, merges into a
-non-nil map, decodes through a non-nil pointer — so a slice, map, or pointer
-field is copied with `slices.Clone`, `maps.Clone`, or a new value; copied as
-is, the record changes before the body is rejected:
+non-nil map, decodes through a non-nil pointer — at every depth the request
+type reaches. Each slice, map, or pointer it shares with the record is copied
+(`slices.Clone`, `maps.Clone`, a new value), including those inside a struct
+or slice element: a struct field copied by value still shares its map, and
+the record changes before the body is rejected. A type too deep to copy
+decodes into a fresh request value whose members are applied after
+validation:
 
 ```go
 r.Body = http.MaxBytesReader(w, r.Body, 1<<20)

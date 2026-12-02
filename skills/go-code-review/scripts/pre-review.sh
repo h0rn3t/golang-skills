@@ -28,7 +28,9 @@ DESCRIPTION
     With --new-from-rev REV, golangci-lint reports only issues new since the
     git revision REV, and gofmt checks only the .go files under the path that
     changed since REV (untracked files included); go vet still runs on the
-    whole path. The comparison is against the merge base of REV and HEAD, as
+    whole path. gofmt reads only the directories of the packages the path
+    selects, so testdata/, vendor/, and nested modules are left out. The
+    comparison is against the merge base of REV and HEAD, as
     a pull request shows it: what REV gained after the branch point is not
     read as removed by the branch. A REV that is an ancestor of HEAD is its
     own merge base.
@@ -38,7 +40,8 @@ DESCRIPTION
     #nosec; a new t.Skip or testing.Short() guard; a deleted test file or
     test function; assertion lines removed from a test file that stays; a new
     panic("not implemented") stub; a changed golden file or golangci-lint
-    config, whose direction a diff cannot show; and -race dropped from a
+    config (the one the run lints with, even outside the path), whose
+    direction a diff cannot show; and -race dropped from a
     Makefile, CI, or shell file. Each is a finding a reviewer settles, which
     makes the run exit 1. Without --new-from-rev the section is skipped.
 
@@ -201,24 +204,68 @@ if [[ ! -d "$GOFMT_DIR" ]]; then
         GOFMT_DIR="${GOFMT_DIR#"$PWD"/}"
     fi
 fi
+# gofmt reads the directories of the packages TARGET selects, each one's own
+# files only: a package pattern skips testdata/, vendor/, and nested modules,
+# which go vet and golangci-lint do not check either. Outside a module there
+# are no packages to list, and the directory is walked as before.
+PKG_SCOPED=false
+PKG_DIRS=$'\n'
+GOMOD_FILE=$(go env GOMOD 2>/dev/null) || GOMOD_FILE=""
+if [[ -d "$GOFMT_DIR" && -n "$GOMOD_FILE" && "$GOMOD_FILE" != /dev/null ]]; then
+    PKG_SCOPED=true
+    PHYSICAL_PWD="$(pwd -P)"
+    while IFS= read -r d; do
+        [[ -n "$d" ]] || continue
+        if [[ "$d" == "$PWD" || "$d" == "$PHYSICAL_PWD" ]]; then
+            d="."
+        else
+            d="${d#"$PWD"/}"
+            d="${d#"$PHYSICAL_PWD"/}"
+        fi
+        PKG_DIRS+="$d"$'\n'
+    done < <(go list -e -f '{{.Dir}}' "$TARGET" 2>/dev/null)
+fi
+in_package_dir() {
+    local dir="."
+    [[ "$1" == */* ]] && dir="${1%/*}"
+    [[ "$PKG_DIRS" == *$'\n'"$dir"$'\n'* ]]
+}
+UNFORMATTED=""
 if [[ ! -d "$GOFMT_DIR" ]]; then
-    UNFORMATTED=""
+    :
 elif [[ -n "$NEW_FROM_REV" ]]; then
     # Only the .go files under the path that changed since REV, untracked
-    # ones included; a deleted file has nothing left to format.
+    # ones included; a deleted file has nothing left to format. NUL-separated:
+    # git quotes a name outside ASCII in its line output.
     CHANGED=()
-    while IFS= read -r f; do
-        [[ "$f" == *.go && -f "$f" ]] && CHANGED+=("$f")
+    while IFS= read -r -d '' f; do
+        [[ "$f" == *.go && -f "$f" ]] || continue
+        if $PKG_SCOPED && ! in_package_dir "$f"; then
+            continue
+        fi
+        CHANGED+=("$f")
     done < <({
-        git diff --name-only --relative --diff-filter=d "$BASE" -- "$GOFMT_DIR"
-        git ls-files --others --exclude-standard -- "$GOFMT_DIR"
-    } 2>/dev/null | sort -u)
-    UNFORMATTED=""
+        git diff -z --name-only --relative --diff-filter=d "$BASE" -- "$GOFMT_DIR"
+        git ls-files -z --others --exclude-standard -- "$GOFMT_DIR"
+    } 2>/dev/null)
     if [[ ${#CHANGED[@]} -gt 0 ]]; then
         UNFORMATTED=$(gofmt -l "${CHANGED[@]}" 2>&1 | grep -v -e '^vendor/' -e '/vendor/') || true
     fi
+elif $PKG_SCOPED; then
+    PKG_FILES=()
+    while IFS= read -r d; do
+        [[ -n "$d" ]] || continue
+        for f in "$d"/*.go; do
+            [[ -f "$f" ]] || continue
+            [[ "$d" == "." ]] && f="${f#./}"
+            PKG_FILES+=("$f")
+        done
+    done <<< "$PKG_DIRS"
+    if [[ ${#PKG_FILES[@]} -gt 0 ]]; then
+        UNFORMATTED=$(gofmt -l "${PKG_FILES[@]}" 2>&1) || true
+    fi
 else
-    UNFORMATTED=$(gofmt -l "$GOFMT_DIR" 2>&1 | grep -v -e '^vendor/' -e '/vendor/') || true
+    UNFORMATTED=$(gofmt -l "$GOFMT_DIR" 2>&1 | grep -v -e '^vendor/' -e '/vendor/' -e '^testdata/' -e '/testdata/') || true
 fi
 if [[ -n "$UNFORMATTED" ]]; then
     GOFMT_STATUS="fail"
@@ -258,17 +305,24 @@ LINT_HINT="install: go install github.com/golangci/golangci-lint/v2/cmd/golangci
 LINT_OUTPUT=""
 LINT_BASELINE=false
 LINT_CONFIG=""
+# The project config files the run can lint with, wherever they sit: the bar
+# reads their diff even when they lie outside the target directory.
+LINT_CONFIG_FILES=()
 if command -v golangci-lint &>/dev/null; then
     LINT_HINT=""
-    LINT_ARGS=(run)
+    # Findings exit 1 whatever run.issues-exit-code the project sets: 0 would
+    # read as pass, any other code as unavailable.
+    LINT_ARGS=(run --issues-exit-code=1)
     # golangci-lint looks for a config in the working directory and from the
     # path argument upward; without one, the go-linting baseline enables the
     # linters the review checklist leaves to tools (revive, godot, gosec,
     # modernize).
     HAS_CONFIG=false
     for dir in . "$GOFMT_DIR"; do
-        if [[ -d "$dir" ]] && (cd "$dir" && golangci-lint config path) >/dev/null 2>&1; then
+        if [[ -d "$dir" ]] && cfg=$(cd "$dir" && golangci-lint config path 2>/dev/null); then
             HAS_CONFIG=true
+            [[ "$cfg" == /* ]] || cfg="$dir/$cfg"
+            LINT_CONFIG_FILES+=("$cfg")
         fi
     done
     BASELINE="$SCRIPT_DIR/../../go-linting/assets/golangci.yml"
@@ -370,14 +424,16 @@ BAR_FINDINGS=()
 if [[ -n "$NEW_FROM_REV" ]]; then
     BAR_STATUS="pass"
     if BAR_DIFF=$(git -c core.quotePath=false diff --no-color --no-ext-diff --no-textconv \
-        --unified=0 --src-prefix=a/ --dst-prefix=b/ --relative "$BASE" -- "$GOFMT_DIR" 2>/dev/null); then
+        --unified=0 --src-prefix=a/ --dst-prefix=b/ --relative "$BASE" -- "$GOFMT_DIR" \
+        ${LINT_CONFIG_FILES[@]+"${LINT_CONFIG_FILES[@]}"} 2>/dev/null); then
         # git diff cannot see untracked files; only a new .go file can hold an
         # added-line move, so those are read in as all-added, and a new
         # golangci-lint config replaces the baseline the run linted with.
         while IFS= read -r f; do
             [[ ( "$f" == *.go || "$f" =~ (^|/)\.golangci\.(ya?ml|toml|json)$ ) && -f "$f" ]] || continue
             BAR_DIFF+=$'\n'"diff untracked"$'\n'"--- /dev/null"$'\n'"+++ b/$f"$'\n'"@@ -0,0 +1 @@"$'\n'"$(sed 's/^/+/' "$f")"
-        done < <(git -c core.quotePath=false ls-files --others --exclude-standard -- "$GOFMT_DIR" 2>/dev/null)
+        done < <(git -c core.quotePath=false ls-files --others --exclude-standard -- "$GOFMT_DIR" \
+            ${LINT_CONFIG_FILES[@]+"${LINT_CONFIG_FILES[@]}"} 2>/dev/null)
         while IFS= read -r entry; do
             BAR_FINDINGS+=("$entry")
         done < <(printf '%s\n' "$BAR_DIFF" | awk "$BAR_AWK" | LC_ALL=C sort -t $'\t' -k2,2 -k3,3n -k1,1)

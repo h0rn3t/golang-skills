@@ -76,12 +76,10 @@ cmd := exec.CommandContext(ctx, "gzip", "--keep", "--", name) //nolint:gosec // 
 cmd.Env = []string{"PATH=/usr/bin"} // do not inherit secrets from os.Environ()
 ```
 
-`--` protects only against option parsing. A program with its own file-name
-grammar — ImageMagick reads `msl:`/`ephemeral:` prefixes, `ffmpeg` reads
-protocol prefixes — stays injectable: normalize to `./`+`filepath.Base(name)`
-and allow-list the extension before the call.
-
-Also:
+`--` ends option parsing only where the program's documentation says so
+(getopt-style tools like `gzip`); otherwise use `./`+name or stdin. A program
+with its own file-name grammar (ImageMagick `msl:`, `ffmpeg` protocols) stays
+injectable: normalize to `./`+`filepath.Base(name)`, allow-list the extension. Also:
 
 - Set `cmd.Dir` explicitly; inherit nothing from the request.
 - A path passed to a subprocess escapes `os.Root`: the child resolves the name
@@ -141,9 +139,7 @@ half: a lexical check does not confine a path. No lexical check
 (`filepath.Clean`, `strings.Contains(p, "..")`, `filepath.IsLocal`) sees a
 symlink inside the directory that points outside it. `os.OpenRoot` resolves
 every component inside the directory, so a `..` escape and an escaping
-symlink return an error instead of a file.
-
-One more sink:
+symlink return an error instead of a file. Two more sinks:
 
 - **Archive extraction** (`archive/zip`, `archive/tar`): the entry name, type,
   and size are attacker-controlled — `../` and absolute names, a symlink entry
@@ -164,36 +160,40 @@ from **inside** your network: cloud metadata endpoints (`169.254.169.254`),
 `localhost` admin ports, internal services with no auth. `url.Parse` validates
 syntax, not intent.
 
-Where the set of legitimate hosts is known, an **allowlist of hostnames** is
-the defense. It matches whole labels, and every URL the handler fetches goes
-through it — a redirect target, and a second URL derived from the same record,
-are the same input:
+Where the legitimate hosts are known, an **allowlist** of scheme, host by
+whole label, and port is the defense. The first request, each redirect, and a
+second URL from the same record are the same input; a check in the client's
+transport sees them all:
 
 ```go
 func allowedHost(host, domain string) bool {
     return host == domain || strings.HasSuffix(host, "."+domain)
 }
 
-// partnerClient re-checks every redirect: an open redirect on an allowed host
-// would otherwise reach any address.
-func partnerClient(domain string) *http.Client {
-    return &http.Client{
-        Timeout: 10 * time.Second,
-        CheckRedirect: func(req *http.Request, via []*http.Request) error {
-            if len(via) >= 10 { // a custom CheckRedirect replaces the default 10-hop cap
-                return fmt.Errorf("stopped after %d redirects", len(via))
-            }
-            if !allowedHost(req.URL.Hostname(), domain) {
-                return fmt.Errorf("redirect to %s: host not allowlisted", req.URL.Host)
-            }
-            return nil
-        },
+type partnerTransport struct {
+    domain string
+    next   http.RoundTripper
+}
+
+func (t partnerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+    u := req.URL
+    if u.Scheme != "https" || (u.Port() != "" && u.Port() != "443") || !allowedHost(u.Hostname(), t.domain) {
+        return nil, fmt.Errorf("fetch %s: destination not allowlisted", u.Redacted())
     }
+    return t.next.RoundTrip(req)
+}
+
+func partnerClient(domain string) *http.Client {
+    return &http.Client{Timeout: 10 * time.Second, Transport: partnerTransport{domain, http.DefaultTransport}}
 }
 ```
 
 `strings.HasSuffix(host, domain)` without the dot accepts `evilpartner.example`
 for `partner.example`; `strings.Contains` accepts it anywhere in the name.
+The suffix trusts every subdomain, even one a partner gives its customers:
+use `host == domain` when one host is legitimate. A hostname says nothing of
+the address it resolves to: with DNS you do not control, `next` is
+`publicClient`'s transport below, so the address check runs at connect too.
 
 ### Arbitrary public destinations
 

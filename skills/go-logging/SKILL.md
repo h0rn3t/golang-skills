@@ -140,14 +140,14 @@ wiring, and profiles: [OBSERVABILITY.md](references/OBSERVABILITY.md).
 
 > **Normative**: Never log secrets, credentials, PII, or high-cardinality unbounded data.
 
-A secret gets its own type, and every way a value is printed returns
+A secret gets its own type, and the usual ways a value is printed return
 `[REDACTED]`: `slog` calls `LogValue` only on an attribute's own value, while a
 struct, slice, or map that holds the secret goes through `fmt` (`TextHandler`,
 `%v`, `%#v`, an error built with `%s`) or `encoding/json` (`JSONHandler`,
 `json.Marshal`):
 
 ```go
-// Token is a credential; no log record, format verb, or JSON encoding shows it.
+// Token is a credential; slog, %v/%+v/%#v/%s/%q, and JSON values print [REDACTED].
 type Token string
 
 func (Token) LogValue() slog.Value         { return slog.StringValue("[REDACTED]") }
@@ -173,6 +173,12 @@ not: `fmt` cannot call `String` or `GoString` on it, so `TextHandler`, `%v`,
 `%+v`, and `%#v` print the raw secret. A struct that keeps a secret in an
 unexported field prints itself without it, as `client` does. The one site
 that must send the secret converts with `string(tok)`.
+
+The type is a safety net, not the log call's contract. A verb with no method
+behind it prints the raw value (`%d` gives `%!d(main.Token=…)`), and
+`encoding/json` v1 writes a `map[Token]V` key from its string, not
+`MarshalText`. A log call names the safe fields it needs —
+`"base_url", c.baseURL` — rather than passing a value that holds the secret.
 
 A request value goes into an `slog` attribute, which both handlers quote or
 escape; `log.Printf` or `fmt` with `%s` writes its CR/LF verbatim and lets the

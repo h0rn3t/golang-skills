@@ -108,7 +108,11 @@ the verification gate, and the check receipts live in `hooks/helper`, which
   `reminded` is only a log: a retry without loads is blocked again, and the
   third stalled retry of the same edit returns JSON `continue: false`. A skill
   with no SKILL.md in the plugin copy is reported, not required;
-  `GOLANG_SKILLS_ROUTING_GATE=off` disables it. Messages use
+  `GOLANG_SKILLS_ROUTING_GATE=off` disables it. A `go-code-refactor` load by
+  Claude Fable 5.2 or Mythos 5.2 (payload `model`, else the last assistant
+  message in `transcript_path`, `hooks/helper/model.go`) returns the Fable
+  guide's ownership sentence as PostToolUse `additionalContext`;
+  `GOLANG_SKILLS_OWNERSHIP=off` disables that. Messages use
   `golang-skills:<name>` when `CLAUDE_PLUGIN_ROOT` is set. State lives under
   `${CLAUDE_PLUGIN_DATA:-$TMPDIR/golang-skills-hooks}/routing/<session>/`, a
   subagent's under `<session>/agent-<agent_id>/` (a fork keeps its parent's);

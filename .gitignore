@@ -12,3 +12,6 @@ evals/evals-results*.json
 # .mcp.json would ship a graft MCP server to every install.
 /.mcp.json
 /.claude/
+
+# go build output of the hook helper; go-hook-helper.sh builds it into the cache.
+/hooks/helper/helper

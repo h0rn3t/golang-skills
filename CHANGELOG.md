@@ -4,6 +4,17 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- go-project-instructions: `references/INSTRUCTION-ABLATION.md`, a procedure
+  for shrinking agent-facing text. Inventory every guide, skill, and agent doc
+  by size and class each claim (restates code, mechanically checkable, expert
+  judgment); move checkable rules into linters, types, tests, or CI and delete
+  the prose; then keep the rest only if a blind ablation (full text vs domain
+  text vs minimal root guide, three isolated runs each, leak-audited
+  transcripts, a cut rule fixed before the runs) shows it earns its place.
+  The skill description names this request so it triggers the skill.
+
 ## [1.55.0] - 2026-12-02
 
 ### Added

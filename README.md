@@ -4,7 +4,7 @@
 
 AI [Agent Skills](https://agentskills.io/) for writing idiomatic,
 production-quality Go 1.27 code. The pack contains **25 modular skills**,
-**80 reference files**, **10 bundled scripts**, and **4 asset templates**.
+**81 reference files**, **10 bundled scripts**, and **4 asset templates**.
 The Claude Code plugin also ships a `go-verify` agent and hooks for routing and
 post-edit verification.
 

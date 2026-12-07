@@ -1,6 +1,6 @@
 ---
 name: go-project-instructions
-description: Use when asked to audit, create, update, or reconcile AGENTS.md or CLAUDE.md for a Go repository, including stale build or test commands, changed module or workspace layout, and conflicting agent instructions. Ordinary Go work that only reads those files belongs to the skill for that work.
+description: Use when asked to audit, create, update, or reconcile AGENTS.md or CLAUDE.md for a Go repository, including stale build or test commands, changed module or workspace layout, and conflicting agent instructions; also when asked to shrink agent-facing text (guides, skills, Cursor rules, agent docs) by moving checkable rules into linters, types, and tests and keeping only what blind ablation runs show earns its context. Ordinary Go work that only reads those files belongs to the skill for that work.
 ---
 
 # Go Project Instructions
@@ -12,13 +12,17 @@ commands developers and CI actually use.
 
 - [Codex project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md) for directory scope, overrides, and instruction discovery.
 - [Claude Code project instructions](https://code.claude.com/docs/en/memory) for discovery, `@path` imports, and scoped rules.
+- [references/INSTRUCTION-ABLATION.md](references/INSTRUCTION-ABLATION.md) when the user asks to turn agent-facing prose (guides, skills, Cursor rules, agent docs) into linters, types, and tests, and to prove by blind A/B/C runs which remaining text earns its context.
 
 ## Workflow
 
 1. **Set the scope and mode.** Start at the target repository root or the
    directory the user names. Audit, review, and dry-run requests are
    read-only. Update or create requests authorize the requested files and
-   scopes. When updating both guides, use their existing locations and
+   scopes. A request to replace agent-facing prose with checks and measure
+   what stays follows
+   [INSTRUCTION-ABLATION.md](references/INSTRUCTION-ABLATION.md) instead of
+   steps 3-5. When updating both guides, use their existing locations and
    create a missing counterpart where the host can discover it. When
    updating one guide, read the other for context and report conflicts
    outside scope.

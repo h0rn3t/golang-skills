@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.55.1] - 2026-12-07
+
 ### Added
 
 - go-project-instructions: `references/INSTRUCTION-ABLATION.md`, a procedure

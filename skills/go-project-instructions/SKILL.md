@@ -8,6 +8,10 @@ description: Use when asked to audit, create, update, or reconcile AGENTS.md or 
 Keep the instructions agents load tied to durable project rules and the
 commands developers and CI actually use.
 
+Target GPT-6.2 Sol in Codex and Claude Opus 5.5 in Claude Code. Use the
+host's actual instruction discovery when auditing either setup. When both
+hosts use the repository, verify the effective guidance for each host.
+
 ## Resource Routing
 
 - [Codex project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md) for directory scope, overrides, and instruction discovery.
@@ -22,7 +26,8 @@ commands developers and CI actually use.
    scopes. A request to replace agent-facing prose with checks and measure
    what stays follows
    [INSTRUCTION-ABLATION.md](references/INSTRUCTION-ABLATION.md) instead of
-   steps 3-5. When updating both guides, use their existing locations and
+   steps 3-5. The same scope and project policy limits apply to that path.
+   When updating both guides, use their existing locations and
    create a missing counterpart where the host can discover it. When
    updating one guide, read the other for context and report conflicts
    outside scope.
@@ -30,8 +35,12 @@ commands developers and CI actually use.
    nested guides for the requested modules or directories. Check for
    `AGENTS.override.md`, `.claude/CLAUDE.md`, path-scoped rules, local
    overrides, and imports where they affect that scope. Resolve relative
-   imports from the file containing them. Preserve existing import and
-   symlink arrangements. Before editing through a shared arrangement,
+   imports from the file containing them. For Codex, check instruction
+   discovery from the task's launch directory, including configured fallback
+   names and the combined byte limit. For Claude Code, check the configured
+   choice of instruction files, expanded imports, and rules loaded on path
+   access. Preserve existing import and symlink arrangements. Before
+   editing through a shared arrangement,
    check that its target and affected guides are within the authorized
    scope. Inspect local changes before applying a patch.
 3. **Trace each checkable claim.** Inventory the relevant `go.mod` files and

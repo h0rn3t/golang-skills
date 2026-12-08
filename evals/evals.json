@@ -904,6 +904,14 @@
       "set": "validation"
     },
     {
+      "query": "Shrink the agent docs in our Go repo. Move enforceable rules to lint and tests, then measure which instructions we can drop for GPT-6.2 Sol and Claude Opus 5.5.",
+      "should_trigger": [
+        "go-project-instructions"
+      ],
+      "notes": "Routes instruction ablation for both target models even without AGENTS.md or CLAUDE.md in the request",
+      "set": "validation"
+    },
+    {
       "query": "Create an AGENTS.md for our React app with pnpm build and test commands.",
       "should_trigger": [],
       "notes": "An instruction filename alone does not make the project Go",

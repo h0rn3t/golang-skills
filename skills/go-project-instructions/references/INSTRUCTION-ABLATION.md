@@ -1,90 +1,136 @@
 # Instruction Ablation
 
-> Sources: project policy; the A/B method of this plugin's `evals/cmd/abrun`
+> Sources: project policy, this plugin's `evals/cmd/abrun`, and published
+> [context-file](https://arxiv.org/abs/2602.11988)
+> [ablations](https://arxiv.org/abs/2607.27250) and
+> [rule experiments](https://arxiv.org/abs/2604.11088)
 > Authority: project policy for converting agent prose to checks and for keeping the rest
-> Last verified: 2026-12-07
+> Last verified: 2026-12-08
 
-Use when the user asks to shrink the agent-facing text of a repository —
-`AGENTS.md`, `CLAUDE.md`, skills, Cursor rules, architecture and spec docs
-written for agents — by turning what can be checked into code and proving by
-measurement what the rest is worth. It is an update request: it deletes text.
-The model runs in step 3 cost tokens; state their count (conditions × tasks ×
-repeats) and get the user's go-ahead before starting them.
+Use when asked to shrink agent-facing text by turning checkable claims into
+code and measuring the effect of the remaining text. Follow the scope and
+mode in [SKILL.md](../SKILL.md#workflow). For model-driven evaluation, include
+task runs (models × conditions × tasks × repeats), judge calls, and
+calibration in the run budget. Confirm the budget if the user has yet to
+authorize model runs.
+
+## Contents
+
+- [1. Inventory](#1-inventory)
+- [2. Convert and build candidates](#2-convert-and-build-candidates)
+- [3. Blind ablation](#3-blind-ablation)
+- [4. Report and cut](#4-report-and-cut)
 
 ## 1. Inventory
 
-List every agent-facing file with its size in bytes and whether it is always
-loaded, loaded by path, or loaded on demand. Split each file into claims and
-put each claim in one class:
+List the in-scope agent-facing files with their sizes in bytes and how each
+host loads them. Record each claim, source file and line, applicable scope,
+and class.
 
 | Class | Test | Action |
 |---|---|---|
-| Restates code or types | The source, a type, a signature, or `go doc` already says it | Delete |
-| Mechanically checkable | A compiler, a typed API, a linter rule, a test, or a CI step could fail when it breaks | Convert, then delete the prose |
-| Expert judgment | No check can decide it; a wrong call costs a bug or a review round | Keep only in its shortest form, pending step 3 |
+| Restates code or types | The source, type, signature, or `go doc` already says it | Remove the restatement after checking that it adds no obligation |
+| Mechanically checkable | A compiler, typed API, linter, test, or CI step can fail when it breaks | Verify equivalent enforcement before removing the prose |
+| Expert judgment | Correctness depends on a decision the checks cannot make | Preserve the meaning and test any proposed reduction |
 
-Record the class with the claim's file and line; the table is the audit's
-evidence.
+Mark explicit policy and mandatory constraints separately from the class.
+Keep them in every candidate unless an equivalent check covers the same
+scope or the owner explicitly authorizes changing the policy. Keep the
+entry point to any replacement check the agent must run.
 
-## 2. Convert, Then Cut
+A short prohibition with a reason can clarify a genuine guardrail.
+Preserve the force, scope, and exceptions of each rule. The results from
+Claude Code with Opus 4.6 on SWE-bench Verified offer a phrasing heuristic.
+Measure the rule with its peers before generalizing to these target models.
 
-1. For each checkable claim, add the check first: a `golangci-lint` rule
-   (`depguard`, `forbidigo`, `revive` and similar in the repository's config),
-   an unexported type or constructor that makes the wrong call fail to
-   compile, a test (an architecture test that walks `go list -deps` is a
-   common one), or a CI or hook step. Show it failing on a deliberate
-   violation, then passing on the tree.
-2. Replace the prose with nothing, or with one line naming the check when an
-   agent must know to run it (see "Enforced rules name their check" in
-   [SKILL.md](../SKILL.md#workflow)).
-3. Delete the restating claims.
-4. Cut the root guide to what no check catches. The result of this step is
-   condition B's text (below); the untouched originals are condition A.
+## 2. Convert and build candidates
 
-## 3. Blind Ablation
+1. For each checkable claim, verify an existing equivalent check or add one
+   where authorized. Use a compiler constraint, linter, test, or CI step
+   reached by the project's normal verification flow. Show the check
+   rejecting a deliberate violation and accepting the valid tree.
+2. Keep a line naming the check when the agent needs it. Prepare text
+   candidates from the inventory and record each proposed edit. Keep these
+   candidates outside the live guides until the decision in step 4.
+3. For each evaluation task, give every condition the same code, tests
+   available to the agent, and working replacement checks. If a new check
+   cannot run against the task's starting snapshot, choose a compatible
+   task or report the affected claim as untested.
 
-Run this before keeping any remaining text.
+## 3. Blind ablation
 
-1. **Pick tasks.** One or two real tasks from the repository's history (a
-   merged change with its tests is the best source), each with an objective
-   rubric and stress tests: hidden tests the session never sees, edge cases,
-   the checks added in step 2.
-2. **Fix the cut rule before the first run** and write it down, for example:
-   "drop the larger text set unless its median score beats the smaller set's
-   by at least 2 points". Do not change it after seeing results.
-3. **Conditions**, each on a clean commit (or worktree) that differs from the
-   others **only** in the text under test:
-   - **A**: the full current instructions and skills.
-   - **B**: only the domain instructions left after step 2.
-   - **C**: a minimal root guide only: build and test commands, no skills,
-     no extra docs.
-   Disable the user's own memory and instruction files in every run (for
-   Claude Code, `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` and
-   `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` with the condition's guide passed
-   explicitly), so a condition holds only its own text.
-4. **Run three fresh, isolated repeats per condition per task**: a new
-   headless session (`claude -p`, `codex exec`) in its own checkout, same
-   model, same effort, same tool permissions.
-5. **Audit the transcripts for leaks.** For each run, list the files the
-   agent actually opened, separately from what sat in its system prompt.
-   A condition C run that read a skill file from disk, or any run that read
-   the hidden tests or another condition's tree, is void: fix the isolation
-   and rerun it.
-6. **Grade blind.** Collect only the diff and the built artifacts; strip
-   branch names, SHAs, commit messages, and the agent's notes. Score with the
-   automated stress tests and with a separate judge model that sees the
-   rubric and the anonymized diff, never the condition label.
+1. **Pick tasks.** Use one or two real changes as a starting sample. Freeze
+   the task prompt, pre-change snapshot, rubric, and mandatory hidden tests.
+   Map each proposed deletion or rewrite, across all conditions, to a
+   task that puts the rule at stake and an observable outcome that
+   distinguishes compliance from violation. Keep unexercised claims
+   unchanged in every candidate and report them as untested.
+2. **Define conditions.** Compare A (original text), B (converted and
+   shortened text), and C (minimal guidance). C retains the commands,
+   protected policy, and untested claims that apply to the task. In all
+   three, keep the task, available tools, and permissions fixed. Vary only
+   the selected instruction and skill content.
+3. **Fix the decision rule before task runs.** Require every valid repeat
+   of a candidate to pass the mandatory tests for every task in its
+   evaluation. Grade passing solutions with a fixed scale and rubric.
+   For example, choose the shortest eligible package if its median is
+   within a predeclared margin on each task within each model. Use several
+   fixed diffs spanning the rubric, each scored five times, to estimate
+   judge repeatability. Set the margin above the observed scoring spread
+   and within the largest acceptable quality loss. If there is no such
+   margin, improve the rubric or report the result as inconclusive.
+   Track variation between independent task runs separately. Treat three
+   repeats as a screen for large, consistent effects.
+4. **Isolate every repeat.** Copy the same pre-change snapshot into a
+   fresh temporary directory. Start without the source repository's
+   `.git`, remotes, or Git object store. If a tool requires Git, initialize
+   a fresh repository in the copy. Keep the reference patch, hidden
+   tests, judge files, and other runs outside the agent's accessible
+   filesystem. Limit tool and network access to what the task needs.
+   Keep the source checkout, branch, and workspace policy intact.
+5. **Run each model as a separate experiment.** Use the same task prompts,
+   rubric, and condition texts for both hosts. Within each host, pin and
+   record the CLI version, resolved model, effort, and permissions. Start
+   with three fresh sessions per task and condition. Use the native
+   instruction files or inject the condition's complete text in the same
+   way for every run on that host. Record the delivery method. Explicit
+   injection measures supplied text. Use native discovery for claims
+   about startup loading or path-scoped behavior.
 
-## 4. Report and Cut
+   | Host and target | Model selection | Isolation |
+   |---|---|---|
+   | Codex, GPT-6.2 Sol | `codex exec -m gpt-6.2-sol` | Use a clean home, `CODEX_HOME`, and XDG directories. Allow only intentional instructions and skills. This repository's `evals/cmd/abrun/codex.go` uses this pattern. |
+   | Claude Code, Claude Opus 5.5 | `claude -p --model claude-opus-5-5` | Use a clean home and `CLAUDE_CONFIG_DIR`. Disable auto memory. For explicit injection, `--bare` suppresses native discovery and should be used consistently across conditions. For native discovery, enable only the selected guides, scoped rules, and skills. |
 
-Give one table: task, condition, the three scores, median, stress tests
-passed, input and output tokens. Then list:
+   Verify the effective model from runner metadata. Record missing or
+   unverifiable model evidence. Exclude unverified and fallback runs
+   from conclusions about the requested model.
+   Compare A/B/C within each model. For shared guides, require the
+   proposed package to pass on both models.
+   [Codex models](https://learn.chatgpt.com/docs/models) ·
+   [Claude models](https://platform.claude.com/docs/en/models/overview) ·
+   [Claude Code CLI](https://code.claude.com/docs/en/cli-reference)
+6. **Verify the context and grade blind.** Check startup context and later
+   instruction or skill loads separately from tool reads. Invalidate a
+   repeat with leaked instructions, hidden tests, reference answers, or
+   cross-run data. Fix the isolation before retrying. Run hidden tests in
+   the grading environment against the result. Give a separate judge the
+   rubric and anonymized diff with condition and model labels, commit
+   metadata, and agent notes removed. Treat a valid task failure as an
+   outcome. Retry invalid runs under the predeclared budget.
 
-- each instruction file and skill no run opened;
-- where extra text hurt (A or B below C) and where it helped, with the
-  margin against the cut rule;
-- the deletions the cut rule requires, made in the same change.
+## 4. Report and cut
 
-A mistake that repeats across runs becomes a test, a linter rule, or a typed
-API, not a new paragraph. Keep the raw run output outside the repository and
-cite its location in the report.
+Report the model and CLI, task, condition, individual scores, median,
+mandatory test failures, and input and output tokens. Include the decision
+margin and judge calibration spread, within-condition variation, actual
+context loaded, invalid runs, and any missing model series. Keep raw
+artifacts outside the repository and cite their location.
+
+Apply the decision only to the exact tested package and within authorized
+scope. To attribute an effect to one rule or remove it from a different
+package, run a targeted comparison with only that rule changed in the
+intended surrounding instructions. A task touching a rule's area is evidence
+of applicability. Attribution requires an observed outcome tied to the rule.
+Keep the current text where the evidence is inconclusive or a required model
+series is missing. Report policy that still lacks an equivalent check.

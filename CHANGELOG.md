@@ -4,6 +4,14 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- go-project-instructions: check instruction discovery separately in Codex
+  and Claude Code, and evaluate reductions separately on GPT-6.2 Sol and
+  Claude Opus 5.5. Instruction ablation preserves required policy and
+  untested claims, uses isolated pre-change snapshots, and requires
+  mandatory tests to pass before judge scores can justify a cut.
+
 ## [1.55.1] - 2026-12-07
 
 ### Added

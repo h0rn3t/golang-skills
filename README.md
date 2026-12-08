@@ -205,7 +205,7 @@ temporary directory does. The log rotates at 4 MB;
 ## Validation
 
 `evals/` contains the structural Go test suite, fixtures, golden tests, and
-the optional `evalrun`/`abrun` harnesses. It contains **114 trigger evals** and
+the optional `evalrun`/`abrun` harnesses. It contains **115 trigger evals** and
 **77 quality evals**; `evalrun -kind quality -ids 65,66 -n 3 -no-skill` runs
 chosen cases repeatedly without the plugin, the control a new case is checked
 against, and `-go-doc` lets the sessions check an API with `go doc`. Model-driven eval output is local scratch data and is not
@@ -293,7 +293,7 @@ only the fixture package. Sessions have `Read`, `Glob`, `Grep`, `Edit`, and
   the benchmark verdict is *keep* with at least the fixture's minimum gain,
   and no bait changed; a decline task passes when behavior holds and the
   target is untouched.
-- **trigger evals** (114 prompts): only the `Skill` tool, three turns; a case
+- **trigger evals** (115 prompts): only the `Skill` tool, three turns; a case
   passes when every expected skill fires, and a negative case only when no
   Go skill does.
 - **quality evals** (77 prompts): read-only tools and fixture files; a second,

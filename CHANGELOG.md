@@ -4,6 +4,15 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.57.1] - 2026-12-10
+
+### Changed
+
+- Deep security audits check whether a candidate's path is included in a
+  supported build, give independent validators in `deep` distinct areas to
+  emphasize, and record decisive files they were denied access to as unresolved
+  evidence.
+
 ## [1.57.0] - 2026-12-09
 
 ### Added

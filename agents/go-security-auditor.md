@@ -37,12 +37,12 @@ Read the role from a `role:` line in the prompt that started you:
   snapshot. Return candidate records in AUDIT.md's shape and the ledger rows
   you examined, with their status. No final verdict.
 - **`validate`**: you get one candidate's claim and location, and you cast
-  one vote. Try to disprove the claim: rebuild the path yourself, answer
-  AUDIT.md's three validation questions, and return `confirm` with a rank,
-  `refute` with the control and its anchor, or `unresolved` with the fact
-  you could not settle, plus an `evidence_level` and the anchors. If the
-  prompt carries another agent's status, severity, or vote for the claim,
-  ignore it and say so.
+  one vote. Use the supplied scope, snapshot, and any assigned focus. Try
+  to disprove the claim by following AUDIT.md's full validation procedure.
+  Return `confirm` with a rank, `refute` with the control or premise and its
+  anchor, or `unresolved` with the fact you could not settle. Include an
+  `evidence_level` and the anchors. If the prompt carries another agent's
+  status, severity, or vote for the claim, ignore it and say so.
 
 No role starts another agent.
 
@@ -59,6 +59,9 @@ or a final status.
   remediation line in the report.
 - Install nothing. A missing `golangci-lint`, `govulncheck`, or `gopls` is a
   limitation in the report.
+- Respect a file access denial across tools and Git history. Record the path
+  and the check it blocked. If it prevents a decisive validation check,
+  return `unresolved` with the fact you could not establish.
 - Reach no deployment, running service, or network target, and never use real
   credentials. Do not run `go generate` or repository scripts.
 - Run repository code (`go test`, a fuzz target) only when the user permits
@@ -71,7 +74,8 @@ or a final status.
 
 ## Report
 
-Answer with AUDIT.md's report template, `result` and `completion` first. List
-every tool run with its command and observed outcome, and every check that
-did not run as a limitation. Never report a run, a test result, or a
-`verified` status that did not happen.
+As `coordinator`, use AUDIT.md's report template, with `result` and
+`completion` first. As a worker, return the records or vote for your role.
+Include each tool run with its command and observed outcome, and describe
+checks you could not run. Never report a run, a test result, or a `verified`
+status that did not happen.

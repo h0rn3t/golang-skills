@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.56.0] - 2026-12-09
+
 ### Changed
 
 - Go 1.27 is now the minimum for both the toolchain and the module's `go`

@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.57.0] - 2026-12-09
+
 ### Added
 
 - go-security: `references/AUDIT.md`, the workflow for an explicitly requested

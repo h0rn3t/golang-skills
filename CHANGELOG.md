@@ -4,6 +4,63 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- go-security: `references/AUDIT.md`, the workflow for an explicitly requested
+  deep security audit — snapshot and scope, an entry-point inventory, risk
+  ranking of the audit work, a coverage ledger (`pending`, `reviewed`,
+  `partial`, `blocked`, `not-applicable`; coverage is `null` on an empty
+  denominator), discovery by nine families routed to the existing owner
+  references, validation apart from discovery — one validator vote per candidate in
+  `quick` and `full`, three in `deep`, each trying to disprove the claim, with a quorum
+  rule that sets the status and caps the rank at the lowest confirming vote —
+  with the statuses `rejected`, `not-reachable`, `hardening`, and `pending`
+  beside REVIEW.md's `verified` and `plausible`, an `evidence_level`,
+  root-cause dedup with variants, and a verdict in two fields (`result`, `completion`). `assets/audit-report.md` is
+  the report it fills in. REVIEW.md keeps the evidence markers and ranks.
+- `agents/go-security-auditor.md`: a read-only Claude Code agent for an
+  explicitly requested deep security audit, run as a worker: the requesting
+  session coordinates by AUDIT.md (a subagent cannot start another) and
+  starts it with `role: discover` or `role: validate` (one vote); without a
+  role it audits alone with `self-review`. It has no Edit, Write, or Agent
+  tool. go-code-review sends a deep-audit request to AUDIT.md;
+  Codex, Cursor, and skills-only installs follow AUDIT.md
+  (`docs/HOST_PLUGINS.md`). `TestSecurityAuditorAgent` and
+  `TestSecurityAuditWorkflow` pin its contract and AUDIT.md's vocabulary.
+- abrun: `-audit` runs the review corpus with a deep-audit prompt naming
+  `go-security-auditor` and gives plugin sessions the Agent tool; the report
+  is scored by the same keys and records `"audit": true`. It needs `-corpus
+  review` and `-runner claude` or `-runner opencode` (exit 2 otherwise; under
+  opencode each arm home gets the plugin's agents as subagents with edits
+  denied), and replaces a fixture's own diff prompt, so such a fixture is
+  audited as a whole package.
+- abrun review scoring: a citation under a heading that lists what is not a
+  finding (rejected candidates, controls checked and found sound, coverage,
+  limits) counts toward no defect and no bait, and a bait is hit only by a
+  finding's own location, not by a supporting reference to it. A heading
+  that cites a location stays a finding's title.
+- Review corpus: `payouts` (a retry route that re-queues another owner's
+  payout for a worker to execute, a balance checked and debited in two steps
+  by concurrent workers, a redelivered message paid twice) and `console` (a
+  legacy batch door to an admin-only effect without the role check, a role
+  lookup that fails open), each with baits: an owner check, an atomic fee
+  hold, a parameterized query, a constant-time token compare, an export opened
+  through `os.Root`.
+- Review corpus: `shares`, built to separate a refuting validator from a
+  single pass — an export job that loads any tenant's document behind a
+  tenant-scoped route, a public share link that encodes the stored record
+  where the owner's route answers a view, and a signed webhook that restores
+  the document named in its unsigned query — with four baits that read as
+  defects and are not: an allowlisted `ORDER BY` built with `fmt.Sprintf`, a
+  handler whose tenant check sits in the middleware and the store, a sessions
+  map read without a lock after construction, and a timestamped
+  constant-time HMAC check.
+
+### Changed
+
+- Hooks: the SubagentStart routing note and the restraint ladder skip the
+  read-only `go-security-auditor` agent, as they skip `go-verify`.
+
 ## [1.56.0] - 2026-12-09
 
 ### Changed

@@ -4,9 +4,9 @@
 
 AI [Agent Skills](https://agentskills.io/) for writing idiomatic,
 production-quality Go 1.27 code. The pack contains **25 modular skills**,
-**81 reference files**, **10 bundled scripts**, and **4 asset templates**.
-The Claude Code plugin also ships a `go-verify` agent and hooks for routing and
-post-edit verification.
+**82 reference files**, **10 bundled scripts**, and **5 asset templates**.
+The Claude Code plugin also ships a `go-verify` agent, a read-only
+`go-security-auditor` agent, and hooks for routing and post-edit verification.
 
 The guidance is derived from the [Google Go Style Guide](https://google.github.io/styleguide/go/),
 [Effective Go](https://go.dev/doc/effective_go), the [Uber Go Style Guide](https://github.com/uber-go/guide/blob/master/style.md),
@@ -24,16 +24,25 @@ audit or update `AGENTS.md` and `CLAUDE.md` against the Go module layout,
 build recipes, and CI. For example, ask “Update AGENTS.md and CLAUDE.md for
 this Go repo. Verify the commands against CI.”
 
+For a deep security audit rather than a review, ask for it explicitly, for
+example “Use go-security-auditor to audit this Go module. Read-only.” The
+Claude Code session follows [`AUDIT.md`](skills/go-security/references/AUDIT.md)
+in `go-security` as coordinator: it inventories entry points, keeps a
+coverage ledger, starts `go-security-auditor` workers for discovery and for
+independent validation votes, and reports `result` and `completion` with
+every check that did not run. Other hosts follow the same reference in one
+context.
+
 ## Bundled Scripts
 
 **10 scripts automate** common checks. They support `--help`, structured
 `--json` output, and documented exit codes; analysis scripts also support
 `--limit`, and file-writing scripts require `--force`.
 
-The plugin includes `agents/go-verify.md`, routing hooks under `hooks/`, and
+The plugin includes `agents/go-verify.md`, `agents/go-security-auditor.md`, routing hooks under `hooks/`, and
 the manifests under `.claude-plugin/`. In a Go project the hooks print the
-restraint ladder at session start and into each subagent except `go-verify`
-and the host's Explore, claude-code-guide, and statusline-setup; `/go-code ultra
+restraint ladder at session start and into each subagent except `go-verify`,
+`go-security-auditor`, and the host's Explore, claude-code-guide, and statusline-setup; `/go-code ultra
 <task>` or `lite mode` changes its level for the session, and
 `GOLANG_SKILLS_LADDER=lite|ultra` sets the level a session starts at, and `off`
 turns it off. When Claude Fable 5.2 or Mythos 5.2 loads `go-code-refactor`, the

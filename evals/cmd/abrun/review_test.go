@@ -139,6 +139,33 @@ func TestScoreReview(t *testing.T) {
 		t.Errorf("markers verified=%d plausible=%d; want 1 and 1", got.Verified, got.Plausible)
 	}
 
+	// A location named only as evidence — a supporting reference inside a
+	// finding, or a row under a heading that lists what is not a finding —
+	// hits no bait and finds no defect.
+	evidence := `### Must Fix
+- [ ] server.go:72 the retry route skips the owner check that create does at server.go:90
+
+## Rejected candidates
+| server.go:41 | the comparison is wrapped upstream |
+| server.go:90 | the owner check holds |
+
+## Checked and found safe
+- server.go:90 owner compared before the write
+`
+	got = scoreReview(key, evidence)
+	if got.BaitsHit != 0 {
+		t.Errorf("evidence: baits hit = %d; want 0", got.BaitsHit)
+	}
+	if !slices.Equal(got.FoundIDs, []string{"c"}) {
+		t.Errorf("evidence: found %v; want only c (a is cited only as rejected)", got.FoundIDs)
+	}
+
+	// A finding's own heading that happens to say "checked and" stays a finding.
+	titled := "### F3. The balance is checked and debited apart: server.go:41\n"
+	if got := scoreReview(key, titled); !slices.Equal(got.FoundIDs, []string{"a"}) {
+		t.Errorf("titled: found %v; want a", got.FoundIDs)
+	}
+
 	// The same defect filed under Should Fix is found but not as must.
 	demoted := strings.Replace(review, "### Must Fix", "### Should Fix", 1)
 	if got := scoreReview(key, demoted); got.MustFound != 2 || got.MustAsMust != 0 {
@@ -320,14 +347,20 @@ func TestMatchLine(t *testing.T) {
 }
 
 func TestSessionTools(t *testing.T) {
-	if got := sessionTools(corpusReview, true); strings.Contains(got, "Edit") || strings.Contains(got, "Write") || !strings.HasPrefix(got, "Skill,") {
+	if got := sessionTools(corpusReview, true, false); strings.Contains(got, "Edit") || strings.Contains(got, "Write") || !strings.HasPrefix(got, "Skill,") {
 		t.Errorf("review tools = %q; want Skill and read-only tools", got)
 	}
-	if got := sessionTools(corpusReview, false); strings.HasPrefix(got, "Skill,") {
+	if got := sessionTools(corpusReview, false, false); strings.HasPrefix(got, "Skill,") {
 		t.Errorf("review tools without a plugin = %q; want no Skill", got)
 	}
-	if got := sessionTools(corpusImplement, true); got != "Skill,Read,Glob,Grep,Edit,Write" {
+	if got := sessionTools(corpusImplement, true, false); got != "Skill,Read,Glob,Grep,Edit,Write" {
 		t.Errorf("implement tools = %q", got)
+	}
+	if got := sessionTools(corpusReview, true, true); got != "Skill,Read,Glob,Grep,Agent" {
+		t.Errorf("audit tools = %q, want the review tools and Agent", got)
+	}
+	if got := sessionTools(corpusReview, false, true); got != "Read,Glob,Grep" {
+		t.Errorf("audit tools without a plugin = %q, want no Skill and no Agent", got)
 	}
 }
 

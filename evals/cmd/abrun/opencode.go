@@ -39,7 +39,7 @@ const opencodeConfig = `{
 // just as much as the skilled arms do: run under the operator's own home it
 // would load whatever go-* skills they have installed globally and stop being a
 // control. The returned cleanup removes every home and is safe to call on error.
-func opencodeHomes(arms []arm) (func(), error) {
+func opencodeHomes(arms []arm, audit bool) (func(), error) {
 	var homes []string
 	cleanup := func() {
 		for _, home := range homes {
@@ -56,7 +56,7 @@ func opencodeHomes(arms []arm) (func(), error) {
 			return cleanup, err
 		}
 		homes = append(homes, home)
-		if err := writeOpencodeHome(home, a.dir, auth); err != nil {
+		if err := writeOpencodeHome(home, a.dir, auth, audit); err != nil {
 			return cleanup, fmt.Errorf("prepare %s arm home: %w", a.Name, err)
 		}
 		if err := checkOpencodeSkills(home, a.Name, a.dir); err != nil {
@@ -86,8 +86,9 @@ func opencodeAuth() ([]byte, error) {
 }
 
 // writeOpencodeHome lays out one arm home: the shared config, the credentials,
-// and the arm's skills. armDir is the materialized plugin tree, or empty for the
-// control arm, which gets a home with no skills directory at all.
+// and the arm's skills — under audit also its agents, as opencode subagents.
+// armDir is the materialized plugin tree, or empty for the control arm, which
+// gets a home with no skills directory at all.
 // opencodeCatalog reads the operator's cached model catalog; a missing one is
 // not an error.
 func opencodeCatalog() ([]byte, error) {
@@ -106,7 +107,7 @@ func opencodeCatalog() ([]byte, error) {
 	return data, err
 }
 
-func writeOpencodeHome(home, armDir string, auth []byte) error {
+func writeOpencodeHome(home, armDir string, auth []byte, audit bool) error {
 	config := filepath.Join(home, ".config", "opencode")
 	if err := os.MkdirAll(config, 0o755); err != nil {
 		return err
@@ -149,7 +150,68 @@ func writeOpencodeHome(home, armDir string, auth []byte) error {
 	if armDir == "" {
 		return nil
 	}
+	if audit {
+		if err := writeOpencodeAgents(filepath.Join(config, "agent"), filepath.Join(armDir, "agents")); err != nil {
+			return err
+		}
+	}
 	return os.CopyFS(filepath.Join(config, "skills"), os.DirFS(filepath.Join(armDir, "skills")))
+}
+
+// writeOpencodeAgents rewrites each Claude Code agent in src as an opencode
+// subagent in dst. Only the description and the body carry over: the Claude
+// tools list and model alias mean nothing to opencode, so the subagent runs on
+// the session's model and is denied edits, as the auditor's own Limits ask.
+func writeOpencodeAgents(dst, src string) error {
+	files, err := filepath.Glob(filepath.Join(src, "*.md"))
+	if err != nil || len(files) == 0 {
+		return err
+	}
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		return err
+	}
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return err
+		}
+		agent, err := opencodeAgent(data)
+		if err != nil {
+			return fmt.Errorf("%s: %w", f, err)
+		}
+		if err := os.WriteFile(filepath.Join(dst, filepath.Base(f)), agent, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// opencodeAgent converts one Claude Code agent file. The description is
+// written as a JSON string, which YAML reads as a double-quoted scalar: the
+// Claude descriptions carry ": " and backticks a plain scalar cannot hold.
+func opencodeAgent(claude []byte) ([]byte, error) {
+	rest, ok := bytes.CutPrefix(claude, []byte("---\n"))
+	if !ok {
+		return nil, errors.New("no frontmatter")
+	}
+	front, body, ok := bytes.Cut(rest, []byte("\n---\n"))
+	if !ok {
+		return nil, errors.New("unterminated frontmatter")
+	}
+	var desc string
+	for line := range strings.SplitSeq(string(front), "\n") {
+		if v, found := strings.CutPrefix(line, "description:"); found {
+			desc = strings.TrimSpace(v)
+		}
+	}
+	if desc == "" {
+		return nil, errors.New("no description")
+	}
+	quoted, err := json.Marshal(desc)
+	if err != nil {
+		return nil, err
+	}
+	return fmt.Appendf(nil, "---\ndescription: %s\nmode: subagent\npermission:\n  edit: deny\n---\n%s", quoted, body), nil
 }
 
 // opencodeDbPath returns the operator's credential database, or "" when there

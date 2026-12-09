@@ -15,3 +15,4 @@ evals/evals-results*.json
 
 # go build output of the hook helper; go-hook-helper.sh builds it into the cache.
 /hooks/helper/helper
+openspec/

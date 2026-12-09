@@ -49,20 +49,25 @@ func TestParseOpencodeStream(t *testing.T) {
 func TestWriteOpencodeHome(t *testing.T) {
 	armDir := t.TempDir()
 	writeTestFile(t, filepath.Join(armDir, "skills", "go-code-refactor", "SKILL.md"), "skill body\n")
+	writeTestFile(t, filepath.Join(armDir, "agents", "go-security-auditor.md"),
+		"---\nname: go-security-auditor\ndescription: Worker: starts with `role: validate`.\ntools: Read, Bash\nmodel: opus\n---\n\nYou audit.\n")
 
 	tests := []struct {
 		name      string
 		armDir    string
+		audit     bool
 		wantSkill bool
+		wantAgent bool
 	}{
 		{name: "skilled arm", armDir: armDir, wantSkill: true},
-		{name: "control arm", armDir: "", wantSkill: false},
+		{name: "audit arm", armDir: armDir, audit: true, wantSkill: true, wantAgent: true},
+		{name: "control arm", armDir: "", audit: true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			home := t.TempDir()
-			if err := writeOpencodeHome(home, tt.armDir, []byte(`{"opencode-go":{"type":"api","key":"k"}}`)); err != nil {
+			if err := writeOpencodeHome(home, tt.armDir, []byte(`{"opencode-go":{"type":"api","key":"k"}}`), tt.audit); err != nil {
 				t.Fatalf("writeOpencodeHome(%q) error = %v, want nil", tt.armDir, err)
 			}
 			for _, path := range []string{
@@ -82,6 +87,21 @@ func TestWriteOpencodeHome(t *testing.T) {
 			// whatever the operator installed globally and stop being a control.
 			if !tt.wantSkill && err == nil {
 				t.Errorf("os.Stat(%q) found a skill in the %s arm home", skill, controlArm)
+			}
+			agent := filepath.Join(home, ".config", "opencode", "agent", "go-security-auditor.md")
+			got, err := os.ReadFile(agent)
+			if !tt.wantAgent {
+				if err == nil {
+					t.Errorf("os.ReadFile(%q) found an agent in a home that is not an audit arm's", agent)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("os.ReadFile(%q) error = %v, want the audit arm's agent", agent, err)
+			}
+			want := "---\ndescription: \"Worker: starts with `role: validate`.\"\nmode: subagent\npermission:\n  edit: deny\n---\n\nYou audit.\n"
+			if string(got) != want {
+				t.Errorf("opencode agent =\n%s\nwant\n%s", got, want)
 			}
 		})
 	}

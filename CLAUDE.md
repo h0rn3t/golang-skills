@@ -58,6 +58,10 @@ cd evals && go run ./cmd/evalrun -kind quality -ids 65,66 -n 3 -no-skill -out co
 # Same cases with Bash allowed for `go doc` only (read-only otherwise)
 cd evals && go run ./cmd/evalrun -kind quality -ids 74 -n 3 -go-doc -out godoc.json
 
+# Review corpus as a deep security audit (go-security-auditor, Agent tool),
+# scored by the same keys; compare against the same run without -audit
+cd evals && go run ./cmd/abrun -corpus review -audit -tasks payouts,console -arms baseline -n 3 -out audit.json
+
 # A/B a skill edit: reference arm from a second checkout, baseline = this tree
 cd evals && go run ./cmd/abrun -corpus implement -reference-root ../golang-skills-before \
   -arms reference,baseline -n 5 -j 4 -effort medium -keep -out run.json

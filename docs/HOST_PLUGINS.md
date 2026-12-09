@@ -35,8 +35,8 @@ large patch exceeds it. Shell edits are outside this handler's coverage.
 
 The checker inspects gofmt output, runs `go vet`, previews `go fix -diff`, runs
 package tests, and invokes golangci-lint. It reports skipped or unavailable
-checks in receipts. The Claude skill-load gate and `go-verify` agent are not
-registered by the Codex manifest. Routing notes ask for skills, but do not
+checks in receipts. The Claude skill-load gate and the `go-verify` and
+`go-security-auditor` agents are not registered by the Codex manifest. Routing notes ask for skills, but do not
 prove that the model read them. Use the project's `AGENTS.md` block from
 [Project Instructions](PROJECT_INSTRUCTIONS.md#clients-without-these-hooks)
 when routing is a project requirement.
@@ -88,6 +88,16 @@ integration can be enabled. The Cursor rule is guidance, not an edit gate.
 Manage updates through the installed marketplace in Customize. After updating,
 check the installed rule and skills in a new chat.
 
+## Security audits without the Claude agent
+
+The `go-security-auditor` agent exists only in the Claude Code plugin. On
+Codex, Cursor, and a skills-only install, an explicit deep-audit request
+reaches `go-security`, whose resource routing sends it to
+[`AUDIT.md`](../skills/go-security/references/AUDIT.md) and its report
+template. The host runs that workflow in one context, so every validation is
+one `self-review` vote; the Codex and Cursor manifests register no agent
+for it.
+
 ## Host verification
 
 Structural tests validate the manifests, catalogs, rules, hook paths, and
@@ -104,7 +114,8 @@ the components. Verify each host separately when changing its packaging:
 2. **Cursor:** install locally, reload, and inspect Customize for this plugin's
    skills and the always-applied Go rule. In a fresh chat, ask for a Go edit
    and check that the model receives the rule and loads its selected skills.
-   Confirm that Claude hooks and the Claude `go-verify` agent were not loaded.
+   Confirm that Claude hooks and the Claude `go-verify` and
+   `go-security-auditor` agents were not loaded.
    A parsed manifest without a running Cursor session is structural evidence.
 
 Format references: [OpenAI plugin packaging](https://developers.openai.com/plugins/build/plugins),

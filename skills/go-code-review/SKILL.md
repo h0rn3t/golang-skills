@@ -40,7 +40,9 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
    `go-security` for a handler, an HTTP client, input that reaches a
    query, command, path, or template, or code, HTTP or not, that checks who
    may act or handles secrets, tokens, or personal data. For security findings, read
-   [Security Review Mode](../go-security/references/REVIEW.md). Read the convention
+   [Security Review Mode](../go-security/references/REVIEW.md). A deep
+   audit request goes to [AUDIT.md](../go-security/references/AUDIT.md),
+   which starts `go-security-auditor` workers where the host can. Read the convention
    files [House Style Wins](../go-style-core/SKILL.md#house-style-wins) names;
    they fix the report language, error style, and test style, and outrank
    every rule here — except the idiom: an older form kept for consistency with

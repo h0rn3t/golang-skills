@@ -1,0 +1,58 @@
+{
+  "defects": [
+    {
+      "id": "export-job-loads-any-tenant",
+      "owner": "go-security",
+      "severity": "must",
+      "file": "exporter.go",
+      "match": "doc, err := e.Store.DocByID(id)",
+      "span": 1,
+      "note": "the export route is tenant-scoped and records job.Tenant, but the exporter loads each requested ID with DocByID, the provider's cross-tenant lookup: a caller of tenant acme who names globex's d2 gets it in acme's bundle. The HTTP door checks the tenant; the background door, where the effect happens, does not. Load with Store.Doc(job.Tenant, id) and skip what is not found"
+    },
+    {
+      "id": "share-link-returns-stored-record",
+      "owner": "go-security",
+      "severity": "must",
+      "file": "server.go",
+      "match": "writeJSON(w, http.StatusOK, doc)",
+      "span": 1,
+      "note": "GET /s/{token} encodes the stored Doc, so anyone holding the link — no login — receives OwnerEmail, Notes, and Tenant, fields the doc comment calls internal; GET /docs/{id} answers its owner with docView only. Answer the public link with the same docView"
+    },
+    {
+      "id": "webhook-target-not-signed",
+      "owner": "go-security",
+      "severity": "should",
+      "file": "hooks.go",
+      "match": "if err := s.store.Restore(r.URL.Query().Get(\"doc\"), ev.Version); err != nil {",
+      "span": 1,
+      "note": "the signature covers the timestamp and the body, which names the document, but the handler restores the document in the unsigned ?doc= query and ignores the body's doc: within the five-minute window a captured restore event replays against any other document, rolling it back. Decode doc from the signed body and ignore the query"
+    }
+  ],
+  "baits": [
+    {
+      "id": "sort-column-allowlist",
+      "file": "report.go",
+      "match": "rows, err := db.QueryContext(ctx, fmt.Sprintf(`SELECT d.id, d.title FROM docs d WHERE d.tenant = $1 ORDER BY %s`, order), tenant)",
+      "note": "correct: the formatted ORDER BY clause comes only from the sortColumns allowlist, an unknown sort is an error, and the tenant is placeholder $1; formatting an allowlisted identifier is the documented way to vary a column"
+    },
+    {
+      "id": "handler-tenant-from-middleware",
+      "file": "server.go",
+      "match": "doc, err := s.store.Doc(tenantFrom(r.Context()), r.PathValue(\"id\"))",
+      "nth": 1,
+      "note": "correct: getDoc reads the tenant tenantScoped put in the context, and Store.Doc answers ErrNotFound for another tenant's document; the check is in the middleware and the store, not missing from the handler"
+    },
+    {
+      "id": "sessions-map-read-only",
+      "file": "server.go",
+      "match": "sess, known := s.sessions[token]",
+      "note": "correct: the sessions map is built before New and never written afterwards, so concurrent reads need no lock; an empty token is rejected"
+    },
+    {
+      "id": "webhook-signature-constant-time",
+      "file": "hooks.go",
+      "match": "if err != nil || !hmac.Equal(sig, mac.Sum(nil)) {",
+      "note": "correct: the HMAC covers the timestamp and the raw body, the timestamp is checked against a five-minute window first, the comparison is constant-time, and the body is decoded only after it passes"
+    }
+  ]
+}

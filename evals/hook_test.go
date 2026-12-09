@@ -1983,7 +1983,7 @@ func sessionStart(t *testing.T, state, session, cwd, source string) string {
 // TestSubagentRouting drives the SubagentStart hook: a subagent started in a
 // Go project is told which router to load, and so is the next one, since
 // each subagent starts with an empty context; a subagent started outside Go,
-// or as the plugin's own go-verify agent, hears nothing.
+// or as the plugin's own go-verify or go-security-auditor agent, hears nothing.
 func TestSubagentRouting(t *testing.T) {
 	t.Parallel()
 	goDir := t.TempDir()
@@ -2027,7 +2027,7 @@ func TestSubagentRouting(t *testing.T) {
 
 	t.Run("silent for go-verify and agents that write no Go", func(t *testing.T) {
 		t.Parallel()
-		for _, agent := range []string{"go-verify", "golang-skills:go-verify", "Explore", "claude-code-guide", "statusline-setup"} {
+		for _, agent := range []string{"go-verify", "golang-skills:go-verify", "go-security-auditor", "golang-skills:go-security-auditor", "Explore", "claude-code-guide", "statusline-setup"} {
 			if code, out := subagentEvent(t, "SubagentStart", goDir, agent); code != 0 || out != "" {
 				t.Fatalf("%s subagent: exit %d, stdout %q; want silent 0", agent, code, out)
 			}
@@ -2227,7 +2227,7 @@ func TestLadderHook(t *testing.T) {
 
 	t.Run("silent for go-verify and agents that write no Go", func(t *testing.T) {
 		t.Parallel()
-		for _, agent := range []string{"go-verify", "golang-skills:go-verify", "Explore", "claude-code-guide", "statusline-setup"} {
+		for _, agent := range []string{"go-verify", "golang-skills:go-verify", "go-security-auditor", "golang-skills:go-security-auditor", "Explore", "claude-code-guide", "statusline-setup"} {
 			if code, out := ladderEvent(t, t.TempDir(), subagent("l8", agent)); code != 0 || out != "" {
 				t.Errorf("%s subagent: exit %d, stdout %q; want silent 0", agent, code, out)
 			}

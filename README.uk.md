@@ -4,9 +4,9 @@
 
 Набір [Agent Skills](https://agentskills.io/) для ідіоматичного та
 production-ready коду на Go 1.27. Пакет містить **25 модульних скілів**,
-**81 довідковий файл**, **10 вбудованих скриптів** і **4 шаблони-ассети**.
-Плагін Claude Code також містить агента `go-verify` та хуки маршрутизації й
-перевірки після редагування.
+**82 довідкові файли**, **10 вбудованих скриптів** і **5 шаблонів-ассетів**.
+Плагін Claude Code також містить агента `go-verify`, read-only агента
+`go-security-auditor` та хуки маршрутизації й перевірки після редагування.
 
 Настанови походять із [Google Go Style Guide](https://google.github.io/styleguide/go/),
 [Effective Go](https://go.dev/doc/effective_go), [Uber Go Style Guide](https://github.com/uber-go/guide/blob/master/style.md)
@@ -24,15 +24,24 @@ production-ready коду на Go 1.27. Пакет містить **25 моду�
 Приклад запиту «Актуалізуй AGENTS.md і CLAUDE.md для цього Go-проєкту.
 Звір команди з CI».
 
+Для глибокого security-аудиту замість рев'ю попросіть його явно, наприклад
+«Use go-security-auditor to audit this Go module. Read-only.» Сесія Claude Code
+координує аудит за [`AUDIT.md`](skills/go-security/references/AUDIT.md) зі скіла
+`go-security`: інвентаризує точки входу, веде coverage ledger, запускає
+воркерів `go-security-auditor` для пошуку й незалежних голосів валідації і
+звітує `result` та `completion` разом з усіма перевірками, які не
+запускалися. Інші хости виконують той самий reference в
+одному контексті.
+
 ## Вбудовані скрипти
 
 **10 скриптів автоматизують** типові перевірки. Вони підтримують `--help`,
 структурований вивід `--json` і задокументовані коди завершення; аналітичні
 скрипти також мають `--limit`, а скрипти, що пишуть файли, вимагають `--force`.
 
-Плагін містить `agents/go-verify.md`, хуки в `hooks/` і маніфести в
+Плагін містить `agents/go-verify.md`, `agents/go-security-auditor.md`, хуки в `hooks/` і маніфести в
 `.claude-plugin/`. У Go-проєкті хуки виводять драбину стриманості на старті
-сесії та в кожного сабагента, крім `go-verify` і хостових Explore,
+сесії та в кожного сабагента, крім `go-verify`, `go-security-auditor` і хостових Explore,
 claude-code-guide та statusline-setup; `/go-code ultra <задача>` або `lite mode`
 змінює її рівень до кінця сесії, `GOLANG_SKILLS_LADDER=lite|ultra` задає
 рівень на старті сесії, а `off` вимикає її. Коли Claude Fable 5.2 або Mythos 5.2

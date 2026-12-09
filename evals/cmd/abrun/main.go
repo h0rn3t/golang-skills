@@ -13,7 +13,11 @@
 // documented but unimplemented declarations; the golden test is the
 // specification, so it can be failed outright, and the score is whether the
 // package works at all. -corpus review scores a review against a key of
-// seeded defects (review.go). -corpus perf asks for a speed-up, or for one the
+// seeded defects (review.go); with -audit (claude or opencode) it asks for a deep
+// security audit with the plugin's go-security-auditor agent instead, gives
+// plugin sessions the Agent tool, and scores the report against the same keys.
+// The audit prompt replaces a fixture's own diff prompt, so such a fixture is
+// audited as a whole package. -corpus perf asks for a speed-up, or for one the
 // profile says is not worth having, and scores the harness's own benchmark
 // verdict (perf.go).
 //
@@ -107,12 +111,15 @@ func fixturePrompt(golden string) (string, error) {
 	return prompt, nil
 }
 
-// corpusPrompt returns the prompt a corpus is run with unless -prompt overrides it.
-func corpusPrompt(corpus string) string {
-	switch corpus {
-	case corpusImplement:
+// corpusPrompt returns the prompt a corpus is run with unless -prompt overrides it;
+// audit selects the review corpus's audit prompt.
+func corpusPrompt(corpus string, audit bool) string {
+	switch {
+	case corpus == corpusImplement:
 		return implementPrompt
-	case corpusReview:
+	case corpus == corpusReview && audit:
+		return auditPrompt
+	case corpus == corpusReview:
 		return reviewPrompt
 	}
 	return refactorPrompt
@@ -201,6 +208,9 @@ type options struct {
 	// toolchain, cd, and bash for the bundled scripts — the shell a user's
 	// session has, which the default arms leave out.
 	shell string
+	// audit runs the review corpus with auditPrompt and the Agent tool, so the
+	// plugin's go-security-auditor can be measured by the same key.
+	audit bool
 	// mutants caps the bugs injected into the code a run leaves, to count how
 	// many the run's own tests catch (mutate.go); 0 leaves the score out.
 	mutants int
@@ -228,6 +238,7 @@ func main() {
 	flag.DurationVar(&o.timeout, "timeout", 10*time.Minute, "per-run timeout")
 	flag.BoolVar(&o.verbose, "verbose", false, "print the model's final message for every run")
 	flag.BoolVar(&o.keep, "keep", false, "keep every run's scratch tree, including successful source and model tests (.model)")
+	flag.BoolVar(&o.audit, "audit", false, "review corpus only, claude or opencode runner: ask for a deep security audit with the go-security-auditor agent and give plugin sessions the agent (claude: the Agent tool; opencode: the agent as a subagent with edits denied); scored by the same keys")
 	flag.BoolVar(&o.repair, "repair", false, "grant one repair turn for an independent contract failure or production line growth in a refactor")
 	flag.BoolVar(&o.judge, "judge", false, "after the runs, ask a blind pairwise judge which arm's production code reads better (through the claude CLI, whatever -runner is)")
 	flag.StringVar(&o.judgeModel, "judge-model", judgeModelDefault, "model the -judge comparisons ask")
@@ -525,6 +536,7 @@ type report struct {
 	Effort   string    `json:"effort,omitempty"`
 	Gopls    string    `json:"gopls,omitempty"`
 	Shell    string    `json:"shell,omitempty"`
+	Audit    bool      `json:"audit,omitempty"`
 	Reps     int       `json:"reps"`
 	Seed     int64     `json:"seed"`
 	Arms     []arm     `json:"arms"`
@@ -571,7 +583,7 @@ func run(o options) error {
 	}
 	// A perf fixture carries its own prompt in its key; -prompt still overrides.
 	if o.prompt == "" && o.corpus != corpusPerf {
-		o.prompt = corpusPrompt(o.corpus)
+		o.prompt = corpusPrompt(o.corpus, o.audit)
 	}
 	if o.variants == "" {
 		o.variants = filepath.Join(abDir, "variants")
@@ -619,7 +631,7 @@ func run(o options) error {
 				return err
 			}
 		}
-		homes, err := opencodeHomes(arms)
+		homes, err := opencodeHomes(arms, o.audit)
 		defer homes()
 		if err != nil {
 			return err
@@ -654,7 +666,7 @@ func run(o options) error {
 		fmt.Printf("scratch trees kept under %s\n\n", o.keepRoot)
 	}
 
-	rep := report{Prompt: o.prompt, Corpus: o.corpus, Runner: o.runner, Model: o.model, Effort: o.effort, Gopls: o.gopls, Shell: o.shell, Reps: o.reps, Seed: o.seed, Arms: arms, Results: make([]result, len(jobs))}
+	rep := report{Prompt: o.prompt, Corpus: o.corpus, Runner: o.runner, Model: o.model, Effort: o.effort, Gopls: o.gopls, Shell: o.shell, Audit: o.audit, Reps: o.reps, Seed: o.seed, Arms: arms, Results: make([]result, len(jobs))}
 	var mu sync.Mutex
 	forEach(o.parallel, len(jobs), func(i int) {
 		res := runOne(o, abDir, jobs[i].arm, jobs[i].task, jobs[i].rep)
@@ -703,6 +715,9 @@ func validateOptions(o options) error {
 	// a benchmark, so its score would say nothing about the skill text.
 	if o.corpus == corpusPerf && o.runner == runnerClaude && o.shell == "" {
 		return exitError{2, "-corpus " + corpusPerf + " needs -shell " + shellGo + " for the claude runner"}
+	}
+	if o.audit && (o.corpus != corpusReview || (o.runner != runnerClaude && o.runner != runnerOpencode)) {
+		return exitError{2, "-audit needs -corpus " + corpusReview + " and -runner " + runnerClaude + " or " + runnerOpencode}
 	}
 	switch o.runner {
 	case runnerClaude, runnerCopilot, runnerCodex, runnerGrok:
@@ -1459,7 +1474,7 @@ func assertionsOnly(failure string) string {
 // plugin loaded. armDir is empty for the control arm, which also loses the Skill
 // tool so it cannot reach a skill the operator installed outside the plugin.
 func claudeSession(o options, armDir, work, prompt string) ([]byte, error) {
-	tools := sessionTools(o.corpus, armDir != "")
+	tools := sessionTools(o.corpus, armDir != "", o.audit)
 	args := []string{
 		"-p", prompt,
 		"--output-format", "stream-json", "--verbose",

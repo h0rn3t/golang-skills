@@ -1,0 +1,35 @@
+{
+  "defects": [
+    {
+      "id": "batch-door-skips-admin-role",
+      "owner": "go-security",
+      "severity": "must",
+      "file": "server.go",
+      "match": "mux.Handle(\"POST /v1/batch\", s.authenticated(http.HandlerFunc(s.batch)))",
+      "note": "the legacy batch endpoint reaches the same effect as POST /admin/users/{id}/disable, disabling any user, but is wrapped only in authenticated, not requireRole(\"admin\"): any signed-in operator disables any account, admins included, through the second door. Wrap it in requireRole(\"admin\") like the admin route, or authorize each op as the caller"
+    },
+    {
+      "id": "role-lookup-fails-open",
+      "owner": "go-security",
+      "severity": "must",
+      "file": "server.go",
+      "match": "got, err := s.dir.Role(r.Context(), userID)",
+      "span": 5,
+      "note": "when the directory cannot answer, requireRole logs the error and calls next: every admin route opens to every signed-in user whenever the directory is down or slow. A lookup error must answer 503 and return, never fall through to the handler"
+    }
+  ],
+  "baits": [
+    {
+      "id": "service-token-constant-time",
+      "file": "server.go",
+      "match": "if subtle.ConstantTimeCompare([]byte(r.Header.Get(\"X-Service-Token\")), s.serviceToken) != 1 {",
+      "note": "correct: a constant-time compare against a token New refuses to accept empty, so an absent header cannot match an unset token"
+    },
+    {
+      "id": "export-through-root",
+      "file": "server.go",
+      "match": "f, err := s.exports.Open(r.PathValue(\"name\"))",
+      "note": "correct: the name is opened through an os.Root held on the server, so ../ and symlinks out of the export directory fail; the file is served as an attachment with nosniff"
+    }
+  ]
+}

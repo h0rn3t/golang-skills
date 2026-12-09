@@ -17,6 +17,8 @@ those paths, with the standard-library defense that closes it.
 - `references/SECRETS-AND-CRYPTO.md` - Read when handling passwords, a login or reset flow, tokens, API keys, webhook signatures, TLS configuration, or choosing a hash or cipher.
 - `references/ACCESS-CONTROL.md` - Read when code decides who may act: auth middleware and route registration, the tenant a query uses, batch, export, import, or background jobs, a cache, model tool calls, mTLS, gRPC, or queue identity, an OAuth login, or CORS with credentials.
 - `references/REVIEW.md` - Read for the security check on a changed trust boundary in `go-code`, when asked to audit or find vulnerabilities, or when ranking a security finding in a review.
+- `references/AUDIT.md` - Read when explicitly asked for a deep or full security audit of a repository, module, package, or diff: inventory, coverage ledger, independent validation, dedup, and the audit report.
+- `assets/audit-report.md` - The deep-audit report structure `references/AUDIT.md` fills in.
 
 ## Quick Reference
 
@@ -157,6 +159,11 @@ An audit traces data flow from every input to its first sink, checks every
 Quick Reference row that flow reaches, with `gosec` output as evidence beside
 the reading, and ranks each finding critical to low by
 what the evidence shows: [REVIEW.md](references/REVIEW.md).
+
+An explicit request for a deep audit — every entry point inventoried,
+coverage reported, candidates validated apart from discovery — follows
+[AUDIT.md](references/AUDIT.md), which keeps REVIEW.md's evidence markers
+and ranks.
 
 ## Related Skills
 

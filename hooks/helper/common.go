@@ -69,12 +69,12 @@ func agentDir(agent string) string {
 }
 
 // skippedAgent reports a subagent that writes no Go: the plugin's go-verify
-// and the host's Explore, claude-code-guide, and statusline-setup. A plugin
-// install names the agent "golang-skills:go-verify".
+// and go-security-auditor and the host's Explore, claude-code-guide, and
+// statusline-setup. A plugin install names the agent "golang-skills:go-verify".
 func skippedAgent(agentType string) bool {
 	name := strings.ToLower(agentType[strings.LastIndex(agentType, ":")+1:])
 	switch name {
-	case "go-verify", "explore", "claude-code-guide", "statusline-setup":
+	case "go-verify", "go-security-auditor", "explore", "claude-code-guide", "statusline-setup":
 		return true
 	}
 	return false

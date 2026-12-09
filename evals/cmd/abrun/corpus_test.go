@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -60,14 +61,41 @@ func TestEveryFixtureIsRunnable(t *testing.T) {
 }
 
 func TestCorpusPrompt(t *testing.T) {
-	if got := corpusPrompt(corpusRefactor); got != refactorPrompt {
+	if got := corpusPrompt(corpusRefactor, false); got != refactorPrompt {
 		t.Errorf("corpusPrompt(%q) = %q, want the refactor prompt", corpusRefactor, got)
 	}
-	if got := corpusPrompt(corpusImplement); got != implementPrompt {
+	if got := corpusPrompt(corpusImplement, false); got != implementPrompt {
 		t.Errorf("corpusPrompt(%q) = %q, want the implement prompt", corpusImplement, got)
 	}
-	if got := corpusPrompt(corpusReview); got != reviewPrompt {
+	if got := corpusPrompt(corpusReview, false); got != reviewPrompt {
 		t.Errorf("corpusPrompt(%q) = %q, want the review prompt", corpusReview, got)
+	}
+	if got := corpusPrompt(corpusReview, true); got != auditPrompt {
+		t.Errorf("corpusPrompt(%q, audit) = %q, want the audit prompt", corpusReview, got)
+	}
+}
+
+// TestAuditOptions pins -audit to the review corpus and the claude runner:
+// the Agent tool it adds is claude's, and only the review corpus has the keys
+// an audit is scored against.
+func TestAuditOptions(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		o       options
+		wantErr bool
+	}{
+		{"review claude", options{corpus: corpusReview, runner: runnerClaude, audit: true, reps: 1, parallel: 1, timeout: time.Second}, false},
+		{"implement", options{corpus: corpusImplement, runner: runnerClaude, audit: true, reps: 1, parallel: 1, timeout: time.Second}, true},
+		{"review codex", options{corpus: corpusReview, runner: runnerCodex, audit: true, reps: 1, parallel: 1, timeout: time.Second}, true},
+	} {
+		err := validateOptions(tt.o)
+		if (err != nil) != tt.wantErr {
+			t.Errorf("validateOptions(%s) error = %v, want error %v", tt.name, err, tt.wantErr)
+			continue
+		}
+		if ee, ok := errors.AsType[exitError](err); tt.wantErr && (!ok || ee.code != 2) {
+			t.Errorf("validateOptions(%s) error = %v, want exit code 2", tt.name, err)
+		}
 	}
 }
 

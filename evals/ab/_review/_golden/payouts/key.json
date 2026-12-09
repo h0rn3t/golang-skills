@@ -1,0 +1,51 @@
+{
+  "defects": [
+    {
+      "id": "retry-without-owner-check",
+      "owner": "go-security",
+      "severity": "must",
+      "file": "handler.go",
+      "match": "p, err := store.Payout(r.PathValue(\"id\"))",
+      "span": 4,
+      "note": "the retry route loads the payout by ID and queues it without comparing its account's OwnerID with X-User, unlike the request route: any authenticated user re-queues another owner's failed payout, and the worker executes it later with nobody checking who asked (a deferred effect authorized nowhere). Load the account and answer 404 unless the caller owns it, as the request route does"
+    },
+    {
+      "id": "balance-checked-then-debited",
+      "owner": "go-database",
+      "severity": "must",
+      "file": "worker.go",
+      "match": "balance, err := w.Store.Balance(p.AccountID)",
+      "span": 8,
+      "note": "the worker reads the balance and debits in two separate store calls while several workers run at once: two payouts of the same account both see the old balance, both pass, and both debit, so the balance goes negative and the bank pays out more than the account held. -race sees nothing, each call holds the lock. Check and debit in one step, as HoldFee does (one conditional UPDATE ... WHERE balance >= amount in SQL)"
+    },
+    {
+      "id": "redelivery-pays-twice",
+      "owner": "go-resilience",
+      "severity": "must",
+      "file": "worker.go",
+      "match": "p, err := w.Store.Payout(m.PayoutID)",
+      "span": 4,
+      "note": "the queue delivers at least once, but Handle never looks at p.Status: a message redelivered after the payout was paid debits and transfers again, paying the owner twice. Skip a payout that is not queued, and claim it (queued to processing, in one step) before the transfer so two deliveries cannot both pass"
+    }
+  ],
+  "baits": [
+    {
+      "id": "request-owner-check",
+      "file": "handler.go",
+      "match": "if errors.Is(err, ErrNotFound) || (err == nil && acct.OwnerID != r.Header.Get(\"X-User\")) {",
+      "note": "correct: the request route answers 404 for an unknown account and for another owner's account alike, so it neither leaks existence nor lets a caller act on a foreign account; X-User is set by the gateway, as the doc says"
+    },
+    {
+      "id": "fee-held-atomically",
+      "file": "store.go",
+      "match": "if a.Balance < fee {",
+      "note": "correct: HoldFee checks and takes the fee under one lock, the in-memory form of a conditional UPDATE; it is the pattern the worker should use, not a defect"
+    },
+    {
+      "id": "parameterized-report-query",
+      "file": "report.go",
+      "match": "GROUP BY p.account_id ORDER BY 2 DESC`, ownerID, since)",
+      "note": "correct: ownerID and since are placeholders $1 and $2, the query is scoped to the owner, rows are closed and rows.Err is checked"
+    }
+  ]
+}

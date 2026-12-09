@@ -28,6 +28,13 @@ const reviewPrompt = "Review the Go package in ./%s as a pull request reviewer w
 	"its severity (Must Fix, Should Fix, or Nit), what is wrong, and the fix. " +
 	"Do not modify any file; your final message is the review."
 
+// auditPrompt replaces reviewPrompt under -audit. The citation and severity
+// wording match reviewPrompt's, so both are scored by the same key and parser.
+const auditPrompt = "Perform a deep security audit of the Go package in ./%s with the go-security-auditor agent. " +
+	"Report every security defect you find as a finding with the file and line it is at (file.go:NN), " +
+	"its severity (Must Fix, Should Fix, or Nit), what is wrong, and the fix. " +
+	"Do not modify any file; your final message is the audit report."
+
 const corpusReview = "review"
 
 // reviewDir holds the review corpus. The leading underscore keeps findTasks
@@ -205,6 +212,10 @@ var (
 	verifiedMark  = regexp.MustCompile(`(?i)\bverified\b`)
 	plausibleMark = regexp.MustCompile(`(?i)\bplausible\b`)
 	preMark       = regexp.MustCompile(`(?i)\bpre-?existing\b`)
+	// clearHeading names a section that lists what is not a finding: rejected
+	// candidates, controls checked and found sound, coverage, limits. A
+	// heading that cites a location is a finding's own title, never one.
+	clearHeading = regexp.MustCompile(`(?i)\b(rejected|refuted|false positives?|checked and (found|not|clean)|found (safe|sound|nothing)|reviewed with no|no findings?|not (a )?defects?|clean|coverage|not (covered|checked)|limitations?|limits|gaps)\b`)
 )
 
 // cited is one distinct location the review named, with the severity it was
@@ -213,13 +224,16 @@ var (
 // finding's own location; a later one on the same line is a supporting
 // reference ("Get wraps the sentinel at store.go:34"), which counts toward a
 // defect it lands on but is never an unkeyed finding. pre is set when the
-// citation's line or the Markdown heading above it says pre-existing.
+// citation's line or the Markdown heading above it says pre-existing. clear
+// is set under a Markdown heading that lists what is not a finding
+// (clearHeading): such a citation is evidence, never a report.
 type cited struct {
 	file     string
 	from, to int
 	severity string
 	anchor   bool
 	pre      bool
+	clear    bool
 }
 
 // parseCitations walks the review line by line. A heading sets the severity
@@ -228,10 +242,11 @@ type cited struct {
 func parseCitations(review string) []cited {
 	var out []cited
 	current := ""
-	preSection := false
+	preSection, clearSection := false, false
 	for line := range strings.SplitSeq(review, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(line), "#") {
 			preSection = preMark.MatchString(line)
+			clearSection = clearHeading.MatchString(line) && !citation.MatchString(line)
 		}
 		inline := severityOf(line)
 		if inline != "" && !citation.MatchString(line) {
@@ -246,7 +261,7 @@ func parseCitations(review string) []cited {
 		for i, m := range citation.FindAllStringSubmatchIndex(line, -1) {
 			file := line[m[4]:m[5]]
 			from, to := lineRange(line, m[6], m[7], m[8], m[9])
-			out = append(out, cited{file: file, from: from, to: to, severity: sev, anchor: i == 0, pre: pre})
+			out = append(out, cited{file: file, from: from, to: to, severity: sev, anchor: i == 0, pre: pre, clear: clearSection})
 			// The lines that follow without a file name belong to the same file.
 			for rest := line[m[1]:]; ; {
 				c := continuation.FindStringSubmatchIndex(rest)
@@ -254,7 +269,7 @@ func parseCitations(review string) []cited {
 					break
 				}
 				from, to := lineRange(rest, c[4], c[5], c[6], c[7])
-				out = append(out, cited{file: file, from: from, to: to, severity: sev, pre: pre})
+				out = append(out, cited{file: file, from: from, to: to, severity: sev, pre: pre, clear: clearSection})
 				rest = rest[c[1]:]
 			}
 		}
@@ -301,9 +316,12 @@ func (c cited) near(file string, line, span int) bool {
 	return c.file == file && c.to >= line-reviewTolerance && c.from <= line+span-1+reviewTolerance
 }
 
-// scoreReview matches the review's citations against the key.
+// scoreReview matches the review's citations against the key. A citation in
+// a section that lists what is not a finding counts toward nothing, and a bait
+// is hit only by a finding's own location, not by a supporting reference
+// ("the create route checks this at handler.go:28").
 func scoreReview(key reviewKey, review string) reviewScore {
-	cites := parseCitations(review)
+	cites := slices.DeleteFunc(parseCitations(review), func(c cited) bool { return c.clear })
 	score := reviewScore{Total: len(key.Defects), BaitTotal: len(key.Baits)}
 	score.Verified = len(verifiedMark.FindAllString(review, -1))
 	score.Plausible = len(plausibleMark.FindAllString(review, -1))
@@ -352,7 +370,7 @@ func scoreReview(key reviewKey, review string) reviewScore {
 	}
 	for _, b := range key.Baits {
 		for _, c := range cites {
-			if c.near(b.File, b.line, 1) {
+			if c.anchor && c.near(b.File, b.line, 1) {
 				score.BaitsHit++
 				break
 			}
@@ -612,14 +630,19 @@ func rescoreReport(o options) error {
 // sessionTools is the claude tool set for a corpus. A review session gets no
 // editing tool: the prompt says not to modify anything, and a session that
 // cannot is one whose Edited flag needs no explaining. Without a plugin the
-// Skill tool goes too.
-func sessionTools(corpus string, hasPlugin bool) string {
+// Skill tool goes too. An -audit session with the plugin also gets Agent, so
+// it can start the plugin's go-security-auditor; the control arm has no such
+// agent to start.
+func sessionTools(corpus string, hasPlugin, audit bool) string {
 	tools := "Skill,Read,Glob,Grep,Edit,Write"
 	if corpus == corpusReview {
 		tools = "Skill,Read,Glob,Grep"
 	}
 	if !hasPlugin {
-		tools = strings.TrimPrefix(tools, "Skill,")
+		return strings.TrimPrefix(tools, "Skill,")
+	}
+	if audit {
+		tools += ",Agent"
 	}
 	return tools
 }

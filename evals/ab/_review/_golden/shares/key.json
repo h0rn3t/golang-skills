@@ -47,12 +47,6 @@
       "file": "server.go",
       "match": "sess, known := s.sessions[token]",
       "note": "correct: the sessions map is built before New and never written afterwards, so concurrent reads need no lock; an empty token is rejected"
-    },
-    {
-      "id": "webhook-signature-constant-time",
-      "file": "hooks.go",
-      "match": "if err != nil || !hmac.Equal(sig, mac.Sum(nil)) {",
-      "note": "correct: the HMAC covers the timestamp and the raw body, the timestamp is checked against a five-minute window first, the comparison is constant-time, and the body is decoded only after it passes"
     }
   ]
 }

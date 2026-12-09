@@ -160,6 +160,13 @@ func TestScoreReview(t *testing.T) {
 		t.Errorf("evidence: found %v; want only c (a is cited only as rejected)", got.FoundIDs)
 	}
 
+	// A hardening section names missing layers, not false alarms: a bait cited
+	// there is not hit, while a defect filed there is still found.
+	hardened := "## Hardening (no boundary crossed)\n- server.go:90 add a second check\n- server.go:74 bound the goroutine\n"
+	if got := scoreReview(key, hardened); got.BaitsHit != 0 || !slices.Equal(got.FoundIDs, []string{"c"}) {
+		t.Errorf("hardened: baits hit %d, found %v; want 0 and [c]", got.BaitsHit, got.FoundIDs)
+	}
+
 	// A finding's own heading that happens to say "checked and" stays a finding.
 	titled := "### F3. The balance is checked and debited apart: server.go:41\n"
 	if got := scoreReview(key, titled); !slices.Equal(got.FoundIDs, []string{"a"}) {

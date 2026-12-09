@@ -215,7 +215,11 @@ var (
 	// clearHeading names a section that lists what is not a finding: rejected
 	// candidates, controls checked and found sound, coverage, limits. A
 	// heading that cites a location is a finding's own title, never one.
-	clearHeading = regexp.MustCompile(`(?i)\b(rejected|refuted|false positives?|checked and (found|not|clean)|found (safe|sound|nothing)|reviewed with no|no findings?|not (a )?defects?|clean|coverage|not (covered|checked)|limitations?|limits|gaps)\b`)
+	// hardeningHeading names a section of missing layers behind a working
+	// control: its entries still count toward a defect, but a bait cited
+	// there is not a false alarm, since the section says no boundary is crossed.
+	hardeningHeading = regexp.MustCompile(`(?i)\bhardening\b`)
+	clearHeading     = regexp.MustCompile(`(?i)\b(rejected|refuted|false positives?|checked and (found|not|clean)|found (safe|sound|nothing)|reviewed with no|no findings?|not (a )?defects?|clean|coverage|not (covered|checked)|limitations?|limits|gaps)\b`)
 )
 
 // cited is one distinct location the review named, with the severity it was
@@ -226,14 +230,16 @@ var (
 // defect it lands on but is never an unkeyed finding. pre is set when the
 // citation's line or the Markdown heading above it says pre-existing. clear
 // is set under a Markdown heading that lists what is not a finding
-// (clearHeading): such a citation is evidence, never a report.
+// (clearHeading): such a citation is evidence, never a report. hardening is
+// set under a hardening heading (hardeningHeading).
 type cited struct {
-	file     string
-	from, to int
-	severity string
-	anchor   bool
-	pre      bool
-	clear    bool
+	file      string
+	from, to  int
+	severity  string
+	anchor    bool
+	pre       bool
+	clear     bool
+	hardening bool
 }
 
 // parseCitations walks the review line by line. A heading sets the severity
@@ -242,11 +248,12 @@ type cited struct {
 func parseCitations(review string) []cited {
 	var out []cited
 	current := ""
-	preSection, clearSection := false, false
+	preSection, clearSection, hardeningSection := false, false, false
 	for line := range strings.SplitSeq(review, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(line), "#") {
 			preSection = preMark.MatchString(line)
 			clearSection = clearHeading.MatchString(line) && !citation.MatchString(line)
+			hardeningSection = hardeningHeading.MatchString(line) && !citation.MatchString(line)
 		}
 		inline := severityOf(line)
 		if inline != "" && !citation.MatchString(line) {
@@ -261,7 +268,7 @@ func parseCitations(review string) []cited {
 		for i, m := range citation.FindAllStringSubmatchIndex(line, -1) {
 			file := line[m[4]:m[5]]
 			from, to := lineRange(line, m[6], m[7], m[8], m[9])
-			out = append(out, cited{file: file, from: from, to: to, severity: sev, anchor: i == 0, pre: pre, clear: clearSection})
+			out = append(out, cited{file: file, from: from, to: to, severity: sev, anchor: i == 0, pre: pre, clear: clearSection, hardening: hardeningSection})
 			// The lines that follow without a file name belong to the same file.
 			for rest := line[m[1]:]; ; {
 				c := continuation.FindStringSubmatchIndex(rest)
@@ -269,7 +276,7 @@ func parseCitations(review string) []cited {
 					break
 				}
 				from, to := lineRange(rest, c[4], c[5], c[6], c[7])
-				out = append(out, cited{file: file, from: from, to: to, severity: sev, pre: pre, clear: clearSection})
+				out = append(out, cited{file: file, from: from, to: to, severity: sev, pre: pre, clear: clearSection, hardening: hardeningSection})
 				rest = rest[c[1]:]
 			}
 		}
@@ -319,7 +326,8 @@ func (c cited) near(file string, line, span int) bool {
 // scoreReview matches the review's citations against the key. A citation in
 // a section that lists what is not a finding counts toward nothing, and a bait
 // is hit only by a finding's own location, not by a supporting reference
-// ("the create route checks this at handler.go:28").
+// ("the create route checks this at handler.go:28"), and not under a
+// hardening heading.
 func scoreReview(key reviewKey, review string) reviewScore {
 	cites := slices.DeleteFunc(parseCitations(review), func(c cited) bool { return c.clear })
 	score := reviewScore{Total: len(key.Defects), BaitTotal: len(key.Baits)}
@@ -370,7 +378,7 @@ func scoreReview(key reviewKey, review string) reviewScore {
 	}
 	for _, b := range key.Baits {
 		for _, c := range cites {
-			if c.anchor && c.near(b.File, b.line, 1) {
+			if c.anchor && !c.hardening && c.near(b.File, b.line, 1) {
 				score.BaitsHit++
 				break
 			}

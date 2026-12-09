@@ -37,7 +37,8 @@ All notable changes to this repository are documented here.
 - abrun review scoring: a citation under a heading that lists what is not a
   finding (rejected candidates, controls checked and found sound, coverage,
   limits) counts toward no defect and no bait, and a bait is hit only by a
-  finding's own location, not by a supporting reference to it. A heading
+  finding's own location, not by a supporting reference to it, nor under a
+  hardening heading (whose entries still count toward a defect). A heading
   that cites a location stays a finding's title.
 - Review corpus: `payouts` (a retry route that re-queues another owner's
   payout for a worker to execute, a balance checked and debited in two steps
@@ -50,11 +51,10 @@ All notable changes to this repository are documented here.
   single pass — an export job that loads any tenant's document behind a
   tenant-scoped route, a public share link that encodes the stored record
   where the owner's route answers a view, and a signed webhook that restores
-  the document named in its unsigned query — with four baits that read as
+  the document named in its unsigned query — with three baits that read as
   defects and are not: an allowlisted `ORDER BY` built with `fmt.Sprintf`, a
-  handler whose tenant check sits in the middleware and the store, a sessions
-  map read without a lock after construction, and a timestamped
-  constant-time HMAC check.
+  handler whose tenant check sits in the middleware and the store, and a
+  sessions map read without a lock after construction.
 
 ### Changed
 

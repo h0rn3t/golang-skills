@@ -48,7 +48,7 @@ by `stringer` where `go.mod` already tracks it
 (`tool golang.org/x/tools/cmd/stringer`) or the task asks for it; otherwise a
 hand-written switch, since `go get -tool` adds `golang.org/x/tools` to `go.mod`
 (a new module on the [dependency ladder](../../go-packages/SKILL.md#dependency-ladder)).
-The tracked tool (Go 1.24) replaces a `tools.go` of blank imports, and
+The tracked tool replaces a `tools.go` of blank imports, and
 `go generate ./...` writes `operation_string.go`:
 
 ```go

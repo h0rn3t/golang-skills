@@ -2427,15 +2427,15 @@ func TestKnownReferenceRegressions(t *testing.T) {
 
 	benchmarks := read("skills/go-performance/references/BENCHMARKS.md")
 	if !strings.Contains(benchmarks, "b.Loop()") {
-		t.Fatal("BENCHMARKS.md should prefer b.Loop for Go 1.24+ benchmark loops")
+		t.Fatal("BENCHMARKS.md should prefer b.Loop for benchmark loops")
 	}
 	if !strings.Contains(benchmarks, "for i := 0; i < b.N; i++") {
-		t.Fatal("BENCHMARKS.md should keep b.N fallback guidance for older Go versions")
+		t.Fatal("BENCHMARKS.md should name the b.N loop habit that b.Loop replaces")
 	}
 
 	advancedConcurrency := read("skills/go-concurrency/references/ADVANCED-PATTERNS.md")
 	if !strings.Contains(advancedConcurrency, "wg.Go(") {
-		t.Fatal("ADVANCED-PATTERNS.md should use WaitGroup.Go in Go 1.25+ examples")
+		t.Fatal("ADVANCED-PATTERNS.md should use WaitGroup.Go in its examples")
 	}
 
 	boundary := read("skills/go-defensive/references/BOUNDARY-COPYING.md")
@@ -2775,7 +2775,7 @@ func TestGoVersionBaseline(t *testing.T) {
 
 	// Guidance that must exist somewhere, in its owning skill.
 	for rel, needles := range map[string][]string{
-		"skills/go-generics/SKILL.md":                       {"Generic Methods (Go 1.27+)", "maphash.ComparableHasher"},
+		"skills/go-generics/SKILL.md":                       {"## Generic Methods", "maphash.ComparableHasher"},
 		"skills/go-error-handling/SKILL.md":                 {"errors.AsType[*fs.PathError]"},
 		"skills/go-testing/SKILL.md":                        {"httptest.NewTestServer(t, h)", "synctest.Sleep", "t.Context()"},
 		"skills/go-linting/SKILL.md":                        {"## Verification Gate", "go fix -diff <changed packages>", "govulncheck"},

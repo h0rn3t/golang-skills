@@ -5,8 +5,7 @@ description: Use when writing or reviewing Go SQL queries, transactions, reposit
 
 # Go Database Access
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)). Go examples use
-> `database/sql`; `sql.Null[T]` requires Go 1.22+.
+> Go examples use `database/sql`.
 
 ## Resource Routing
 
@@ -183,7 +182,7 @@ transaction that ends in `ROLLBACK`.
 
 - Use `NOT NULL` when the domain requires a value, and defaults only when
   they have domain meaning. Preserve absent versus empty/zero values. Scan
-  nullable columns into `sql.Null[T]` (Go 1.22+) or a pointer; scanning `NULL`
+  nullable columns into `sql.Null[T]` or a pointer; scanning `NULL`
   into a `string` is a runtime error.
 - Migrations are versioned, forward-only files shipped with the binary via
   `//go:embed` ([go-packages](../go-packages/SKILL.md)) and applied by a

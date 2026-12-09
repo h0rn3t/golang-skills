@@ -2,7 +2,6 @@
 
 > Sources: `archive/tar`, `archive/zip`, and `os` (`Root`) package docs
 > Authority: normative for the extraction checks
-> Minimum Go: 1.25 for `os.Root.MkdirAll`
 > Last verified: 2026-10-30
 
 An entry's name, type, and size are all input. Create parents with

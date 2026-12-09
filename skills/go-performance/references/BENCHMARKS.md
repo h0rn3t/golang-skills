@@ -2,7 +2,6 @@
 
 > Sources: https://pkg.go.dev/testing#hdr-Benchmarks; https://pkg.go.dev/golang.org/x/perf/cmd/benchstat
 > Authority: advisory; `testing.B` semantics normative
-> Minimum Go: `b.Loop` 1.24
 > Last verified: 2026-10-22
 
 ## Contents
@@ -15,10 +14,9 @@
 ## Writing Benchmarks
 
 Go benchmarks use the `testing.B` type and live in `_test.go` files. Function
-names must start with `Benchmark`. Use `b.Loop()` (Go 1.24+): unlike `b.N`
-loops, it keeps the loop body from being optimized away, and since Go 1.26 it
-no longer blocks inlining in the body, so the body compiles as the caller's
-code does.
+names must start with `Benchmark`. Use `b.Loop()`: unlike `b.N` loops,
+it keeps the loop body from being optimized away without blocking inlining in
+the body, so the body compiles as the caller's code does.
 
 ```go
 func BenchmarkStrconv(b *testing.B) {
@@ -152,8 +150,8 @@ bottleneck.
 
 ### Compiler Elision with `b.Loop`
 
-In the exact `for b.Loop() { ... }` form (Go 1.24+), the compiler keeps
-arguments and results of calls, and variables assigned inside the loop, alive.
+In the exact `for b.Loop() { ... }` form, the compiler keeps arguments and
+results of calls, and variables assigned inside the loop, alive.
 
 That guarantee does not cover manual `b.N` loops or `RunParallel`. In a `b.N`
 loop assign the result to a package-level sink (`sink = expensiveFunc()`); in

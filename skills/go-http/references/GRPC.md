@@ -2,7 +2,6 @@
 
 > Sources: `google.golang.org/grpc` v1.84 package docs and source (`server.go`, `clientconn.go`, `status`, `health`, `test/bufconn`); protoc-gen-go-grpc generated code
 > Authority: advisory (module forms, not stdlib)
-> Minimum Go: the module's own floor; nothing here is version-gated by Go
 > Last verified: 2026-10-26 against grpc v1.84.0
 
 A package already on gRPC keeps its generated code and interceptor chain; the

@@ -186,10 +186,13 @@ Spread across `evals/eval_test.go`; an ordinary edit trips them:
   and a `## Related Skills` section. Every relative link and `#anchor` must
   resolve (`TestCrossRefs`; the CI link check also covers `docs/`, `agents/`,
   and root Markdown).
-- A `SKILL.md` body that names a Go version needs a `> Compatibility:` note
-  pointing at `skills/go-style-core/references/COMPATIBILITY.md`. Inline `(Go 1.NN+)` markers are checked
-  against `$GOROOT/api/go1.NN.txt` by `TestVersionClaimsMatchToolchain`:
-  verify with `go doc` or the api files, never from memory.
+- No Go version marker, "since Go 1.NN" history, or older-Go fallback at or
+  below the 1.27 baseline anywhere under `skills/`
+  (`TestNoPreBaselineVersionNotes`). Only an API newer than the baseline
+  carries `(Go 1.NN+)`; such markers are checked against
+  `$GOROOT/api/go1.NN.txt` by `TestVersionClaimsMatchToolchain`, and a
+  `SKILL.md` body naming one needs a `> Compatibility:` note pointing at
+  `skills/go-style-core/references/COMPATIBILITY.md`.
   `TestGoVersionBaseline` pins the 1.27 baseline and specific rows.
 - Reference files open with `> Sources:`, `> Authority:`, `> Last verified:`
   within the first 12 lines.
@@ -257,7 +260,8 @@ run against the target project. Skill text writes every command as
   `.claude-plugin/marketplace.json`, and the changelog heading, then an
   annotated `vX.Y.Z` tag; CI creates the GitHub release from that changelog
   section once validation passes. `docs/RELEASE_CHECKLIST.md` lists the validation set.
-- Go baseline is 1.27 (supported: 1.26 and 1.27).
+- Go baseline is 1.27, the minimum for both the toolchain and the module's
+  `go` directive (1.26 is not supported).
   `skills/go-style-core/references/COMPATIBILITY.md` is the
   source of truth for every version-sensitive claim and says how to re-verify
   each against the installed toolchain. The language version is the module's

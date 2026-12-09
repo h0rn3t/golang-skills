@@ -56,8 +56,8 @@ with the allocation steps spelled out:
 | `leaking param: p to result ~r0` | `p` flows into the result; whether it escapes is decided at the caller |
 | `inlining call to f` | `f`'s body was copied into the caller, which re-runs escape analysis there |
 
-The report is evidence of why, not a count. Two readings it gives wrong on
-1.27 when taken alone:
+The report is evidence of why, not a count. Two readings it gives wrong
+when taken alone:
 
 - **Escape is decided per call site after inlining.** A function returning
   `&d` reports `moved to heap: d`, yet a caller that inlines it and only reads

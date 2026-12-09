@@ -66,11 +66,11 @@ func run() error {
 
 Two exceptions where a fresh root is correct rather than lazy:
 
-- **In tests**: use `t.Context()` (Go 1.24+), which is cancelled at test end.
+- **In tests**: use `t.Context()`, which is cancelled at test end.
   `context.Background()` in a test leaks work past the test.
 - **Cleanup that must outlive cancellation**: shutdown, flush, and audit writes
   need their own timeout, since the incoming context is already cancelled. Use
-  `context.WithoutCancel(ctx)` (Go 1.21+) to keep the values while dropping the
+  `context.WithoutCancel(ctx)` to keep the values while dropping the
   cancellation, or a fresh `context.WithTimeout(context.Background(), ...)`.
 
 **A function that does I/O, or calls one that does, takes `ctx` and passes it

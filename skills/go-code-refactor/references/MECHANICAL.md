@@ -2,7 +2,6 @@
 
 > Sources: `gofmt` docs; golang.org/x/tools/cmd/eg; github.com/uber-go/gopatch; golang.org/x/tools/go/analysis; golang.org/x/tools/cmd/deadcode; github.com/dave/dst
 > Authority: advisory — tool selection; the behavior promise stays in SKILL.md
-> Minimum Go: 1.27 baseline
 > Last verified: 2026-10-01
 
 When the same edit recurs across many call sites, hand-editing each one is the
@@ -104,7 +103,7 @@ For a rewrite too specific for the three above, write an `analysis.Analyzer`:
 `analysis.Diagnostic{SuggestedFixes: ...}` at each match. Test it against
 `.golden` files with `analysistest.RunWithSuggestedFixes`, then ship it as a
 `singlechecker` binary or apply it with `go fix -fixtool=<path> -diff ./...`
-and then without `-diff` (Go 1.26+). `go vet -vettool=<path>` only reports
+and then without `-diff`. `go vet -vettool=<path>` only reports
 the diagnostics.
 
 ## `dave/dst` — when comments must survive

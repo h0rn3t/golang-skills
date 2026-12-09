@@ -1,14 +1,13 @@
 # Godoc Formatting Reference
 
-> Sources: https://go.dev/doc/comment (Go 1.19 doc comment syntax)
+> Sources: https://go.dev/doc/comment (doc comment syntax)
 > Authority: normative
-> Minimum Go: doc links, `#` headings, and list syntax 1.19; `go doc -http` 1.25
 > Last verified: 2026-10-01
 
 ## Godoc Formatting
 
-Doc comments use the syntax `go doc` and pkg.go.dev have rendered since Go
-1.19 ([go.dev/doc/comment](https://go.dev/doc/comment)); `gofmt` reformats
+Doc comments use the syntax `go doc` and pkg.go.dev render
+([go.dev/doc/comment](https://go.dev/doc/comment)); `gofmt` reformats
 comments into it, so an old-style heading is rewritten on the next save.
 
 **Paragraphs** — separate with a blank `//` line:
@@ -79,8 +78,8 @@ owns it.
 > **Advisory**: Preview documentation before and during code review.
 
 ```bash
-go doc -all .    # terminal rendering, Go 1.19+ syntax
-go doc -http     # the pkg.go.dev view in a browser, pkgsite pinned by the toolchain (Go 1.25+)
+go doc -all .    # terminal rendering
+go doc -http     # the pkg.go.dev view in a browser, pkgsite pinned by the toolchain
 ```
 
 Both render the syntax above.

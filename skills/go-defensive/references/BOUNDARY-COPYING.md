@@ -2,7 +2,6 @@
 
 > Sources: source/uber-go-style/style.md; https://pkg.go.dev/slices, https://pkg.go.dev/maps
 > Authority: advisory
-> Minimum Go: `slices.Clone` / `maps.Clone` 1.21; `url.Values.Clone` 1.27
 > Last verified: 2026-08-29
 
 Slices and maps contain references to their underlying data. Copy them at API
@@ -10,7 +9,7 @@ boundaries so callers cannot mutate internal state, or vice versa.
 
 ## Use the stdlib clone functions
 
-Prefer `slices.Clone` and `maps.Clone` (Go 1.21+) when their nil and capacity
+Prefer `slices.Clone` and `maps.Clone` when their nil and capacity
 behavior fits the contract. An unconditional `make` creates a non-nil result
 even for nil input; keep it when callers need a writable map, an observable
 slice capacity, or a JSON array with an encoder that maps nil to null. A copy
@@ -46,21 +45,21 @@ for independent ownership. Go has no general-purpose deep-copy operation.
 values such as slices or maps remain shared. Struct assignment is also shallow
 for fields that contain references. The name `Clone` alone does not specify
 copy depth; follow that method's documented contract. For example,
-`url.Values.Clone` (Go 1.27+) copies the map and its `[]string` values.
+`url.Values.Clone` copies the map and its `[]string` values.
 
 | Source | Operation | Copy depth |
 |---|---|---|
 | `[]int`, `map[string]int` | `slices.Clone`, `maps.Clone` | Independent outer data; elements/values are scalars |
 | `[]*Trip` | `slices.Clone` | New slice; the `*Trip` values are shared |
 | `map[string][]string` | `maps.Clone` | New map; the `[]string` values are shared |
-| `url.Values` | `v.Clone()` (Go 1.27+) | New map and independent value slices |
+| `url.Values` | `v.Clone()` | New map and independent value slices |
 
 ```go
 // Bad: the maps.Clone copy shares every []string with the caller
 params := maps.Clone(userParams)
 
 // Good
-params := userParams.Clone() // url.Values.Clone, Go 1.27+
+params := userParams.Clone() // url.Values.Clone
 ```
 
 For a struct with reference fields, an explicit `Clone` method must still meet

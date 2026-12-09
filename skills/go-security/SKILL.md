@@ -5,11 +5,6 @@ description: Use when writing or reviewing Go code that touches untrusted input,
 
 # Go Security
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)). `os.Root` and
-> `crypto/pbkdf2`, `crypto/hkdf`, `crypto/sha3` are Go 1.24+;
-> `http.NewCrossOriginProtection` Go 1.25+; `crypto/subtle`, `html/template`,
-> and `net/netip` are long-standing stdlib.
-
 A vulnerability is a trust boundary nobody named. Before writing or reviewing,
 answer three questions: **where does untrusted data enter**, **which sensitive
 operation does it reach** (query, shell, file path, URL fetch, HTML, log), and

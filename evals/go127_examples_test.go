@@ -38,7 +38,7 @@ func TestGenerics(t *testing.T) {
 }
 
 func TestGo127PromotedLiteralExample(t *testing.T) {
-	code := exampleBlock(t, "skills/go-style-core/references/INITIALIZATION.md", "### Embedded Fields in Go 1.27")
+	code := exampleBlock(t, "skills/go-style-core/references/INITIALIZATION.md", "### Promoted Fields in Keyed Literals")
 	runExampleTest(t, `package example
 import "testing"
 func TestLiteral(t *testing.T) {

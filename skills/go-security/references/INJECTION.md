@@ -2,7 +2,6 @@
 
 > Sources: `os/exec`, `html/template`, `net/netip`, `net/url` package docs; OWASP Go-SCP
 > Authority: normative for the stdlib defenses; advisory for the allowlist shapes
-> Minimum Go: 1.24 for `os.Root`; everything else long-standing
 > Last verified: 2026-10-26
 
 ## Contents

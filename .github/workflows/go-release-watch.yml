@@ -85,9 +85,9 @@ jobs:
 
             When Go is behind:
             1. Read `skills/go-style-core/references/COMPATIBILITY.md` and `docs/RELEASE_CHECKLIST.md` first; they define how a version claim is verified. Use the installed toolchain (`go version`, `go doc`, `go tool fix help`, `go tool vet help`, and `$(go env GOROOT)/api/go<version>.txt`) as the source of truth — never guess an API's version.
-            2. Update the baseline in `skills/go-style-core/references/COMPATIBILITY.md` (the baseline sentence, the supported-releases sentence, and the per-version tables) with the language and stdlib changes that alter skill guidance.
+            2. Update the baseline in `skills/go-style-core/references/COMPATIBILITY.md` (the baseline sentence and the language-feature and standard-library tables) with the language and stdlib changes that alter skill guidance.
             3. Update `skills/go-code-refactor/references/MODERNIZATION.md` and the `go fix` analyzer table in `skills/go-linting/SKILL.md` with any new modernizers `go tool fix help` lists.
-            4. Update every `> Compatibility:` note and inline `(Go 1.xx+)` claim that the new baseline changes, the Go version in `README.md`, `README.uk.md`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and `go-version` in `.github/workflows/validate-skills.yml`.
+            4. Drop every inline `(Go 1.xx+)` marker and fallback the new baseline makes redundant, and every `> Compatibility:` note left without a version to name; update the Go version in `README.md`, `README.uk.md`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and `go-version` in `.github/workflows/validate-skills.yml`.
             5. Update `TestGoVersionBaseline` in `evals/eval_test.go` so it pins the new baseline, then run `cd evals && go test -count=1 ./...` and fix what fails.
 
             When golangci-lint is behind:

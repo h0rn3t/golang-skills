@@ -2,15 +2,13 @@
 
 > Sources: https://go.dev/doc/jsonv2-migration; `go doc encoding/json/v2`; `go doc encoding/json.DefaultOptionsV1`
 > Authority: advisory for API choice; package documentation for semantics
-> Minimum Go: 1.27
 > Last verified: 2026-10-01 against go1.27.1
 
 For a package choosing its first JSON API, use `encoding/json/v2` when the
-module targets Go 1.27 or later, the supported build configurations include
-the package, and its defaults fit the wire contract. `GOEXPERIMENT=nojsonv2`
-excludes the package on Go 1.27. Use `encoding/json` when v2 is unavailable
-or v1 semantics fit the contract. Keep the package's existing API until a
-migration is requested. Check the defaults below for any new wire contract.
+supported build configurations include the package and its defaults fit the
+wire contract. `GOEXPERIMENT=nojsonv2` excludes the package. Use `encoding/json` when v2 is
+unavailable or v1 semantics fit the contract. Keep the package's existing API
+until a migration is requested. Check the defaults below for any new wire contract.
 
 ## Choose the I/O API
 
@@ -81,8 +79,8 @@ This preserves v1 `Marshal` semantics. The equivalent option also works with
 `Unmarshal`. Later options override earlier ones, so opt into one behavior at a
 time, for example `json.FormatNilSliceAsNull(false)` after `DefaultOptionsV1()`.
 Keep compatibility tests for nil/empty, field matching, tags, escaping, and
-custom marshalers before changing defaults. Go 1.27's v1 backend can itself
-change error wording; test error semantics unless wording is the contract.
+custom marshalers before changing defaults. The v1 backend can itself change
+error wording; test error semantics unless wording is the contract.
 
 Use the released `embed` tag, not the experimental `inline` spelling. Do not
 copy experimental examples using removed `format`/`unknown` tag options,

@@ -2,7 +2,6 @@
 
 > Sources: [Executing transactions](https://go.dev/doc/database/execute-transactions); [Working with Errors in Go](https://go.dev/blog/go1.13-errors); `database/sql` package documentation
 > Authority: project policy for the rules; the `database/sql` mechanics are normative Go documentation
-> Minimum Go: 1.27 baseline
 > Last verified: 2026-09-13
 
 Companion to [ARCHITECTURE.md](ARCHITECTURE.md): the three contracts a package

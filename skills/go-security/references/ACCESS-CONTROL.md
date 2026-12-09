@@ -2,7 +2,6 @@
 
 > Sources: `net/http`, `crypto/tls` package docs; `google.golang.org/grpc` v1.84 and `golang.org/x/oauth2` package docs; OWASP API Security Top 10 (2023); Cloudflare security-audit skill (MIT) for the every-door and finding-gate method
 > Authority: normative for the stdlib forms; advisory for the gRPC and OAuth module forms
-> Minimum Go: 1.22 for method patterns in `ServeMux`; everything else long-standing
 > Last verified: 2026-10-30
 
 Authentication says who is calling; everything here is the second question:

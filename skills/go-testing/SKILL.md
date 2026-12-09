@@ -5,17 +5,15 @@ description: Use when writing, reviewing, or improving Go test code — includin
 
 # Go Testing
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)).
-> `httptest.NewTestServer` and `synctest.Sleep` require Go 1.27+;
-> `testing/synctest` Go 1.25+; `t.Context` Go 1.24+. Diff examples use
-> `github.com/google/go-cmp`, in a module that already requires it.
+> Diff examples use `github.com/google/go-cmp`, in a module that already
+> requires it.
 
 ## Resource Routing
 
 - `references/TEST-ORGANIZATION.md` - Read when choosing or naming test doubles, structuring packages, black-box tests, or larger test suites, or when a parent test fails over subtests that all pass.
 - `references/VALIDATION-APIS.md` - Read when designing an exported validation function or a `*test` package that other packages' tests call.
 - `references/INTEGRATION.md` - Read when testing external services, HTTP handlers, databases, or long-running setup.
-- `../go-http/references/JSON-V2.md` - Read when testing JSON v2 defaults, migration compatibility, or golden bytes (Go 1.27+).
+- `../go-http/references/JSON-V2.md` - Read when testing JSON v2 defaults, migration compatibility, or golden bytes.
 
 ## What Earns a Test
 
@@ -65,14 +63,14 @@ catches is the missing case. Review runs the same probe for real
 > **Normative**: Prefer the standard-library helper over hand-rolled setup and
 > teardown. Each one below removes a class of flake.
 
-| Instead of | Use | Since |
-|---|---|---|
-| `context.Background()` in a test | `t.Context()`; work inside `t.Cleanup` uses `context.WithoutCancel(t.Context())`, since `t.Context()` is cancelled before cleanups run | 1.24 |
-| `httptest.NewServer` + `defer srv.Close()` | `httptest.NewTestServer(t, h)` — registers cleanup; only `srv.Client()` reaches it until `srv.Start()` (below). At a `go 1.26` directive: `srv := httptest.NewServer(h); t.Cleanup(srv.Close)` | 1.27 |
-| Real waits for timeout paths | `synctest.Sleep` inside a bubble (fake clock), from the test goroutine only: it calls `synctest.Wait`, which panics with `wait already in progress` when two goroutines reach it at once, so a goroutine the code under test starts sleeps with `time.Sleep`. At 1.26: `time.Sleep(d); synctest.Wait()` | 1.27 |
-| A logger or command under test writing to `os.Stdout`/`os.Stderr` | `slog.New(slog.NewTextHandler(t.Output(), nil))` — printed with its test, on failure or `-v`; a `fmt.Println` in the test itself is `t.Log` | 1.25 |
-| Ad-hoc temp dir for output to keep | `t.ArtifactDir()` with `go test -artifacts -outputdir=DIR` — otherwise removed after the test | 1.26 |
-| An `io.Reader` parameter or a package variable added so a test can fix `crypto/rand` output | `cryptotest.SetGlobalRandom(t, seed)` (`testing/cryptotest`) — deterministic `crypto/rand` for that test; process-wide, so not in a parallel test | 1.26 |
+| Instead of | Use |
+|---|---|
+| `context.Background()` in a test | `t.Context()`; work inside `t.Cleanup` uses `context.WithoutCancel(t.Context())`, since `t.Context()` is cancelled before cleanups run |
+| `httptest.NewServer` + `defer srv.Close()` | `httptest.NewTestServer(t, h)` — registers cleanup; only `srv.Client()` reaches it until `srv.Start()` (below) |
+| Real waits for timeout paths | `synctest.Sleep` inside a bubble (fake clock), from the test goroutine only: it calls `synctest.Wait`, which panics with `wait already in progress` when two goroutines reach it at once, so a goroutine the code under test starts sleeps with `time.Sleep` |
+| A logger or command under test writing to `os.Stdout`/`os.Stderr` | `slog.New(slog.NewTextHandler(t.Output(), nil))` — printed with its test, on failure or `-v`; a `fmt.Println` in the test itself is `t.Log` |
+| Ad-hoc temp dir for output to keep | `t.ArtifactDir()` with `go test -artifacts -outputdir=DIR` — otherwise removed after the test |
+| An `io.Reader` parameter or a package variable added so a test can fix `crypto/rand` output | `cryptotest.SetGlobalRandom(t, seed)` (`testing/cryptotest`) — deterministic `crypto/rand` for that test; process-wide, so not in a parallel test |
 
 ```go
 func TestFetch(t *testing.T) {
@@ -146,6 +144,43 @@ output semantically when formatting is irrelevant; compare bytes when exact
 serialization is the contract. For JSON v2 options and golden-test limits, see
 [JSON v2 at API boundaries](../go-http/references/JSON-V2.md#json-in-golden-tests).
 
+### Golden files
+
+When exact bytes are the contract and too long for a literal (a rendered
+report, generated code, a command's output), `want` lives in
+`testdata/<name>.golden` and is rewritten only behind a flag:
+
+```go
+var update = flag.Bool("update", false, "rewrite testdata/*.golden from current output")
+
+func TestRender(t *testing.T) {
+	got := Render(order)
+	golden := filepath.Join("testdata", "order.golden")
+	if *update {
+		if err := os.MkdirAll("testdata", 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(golden, got, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Errorf("Render(order) differs from %s:\n got: %q\nwant: %q", golden, got, want)
+	}
+}
+```
+
+`go test -update` records what the code does, so the first golden file is
+checked by hand like any other `want`, and each later rewrite is a change to
+expected output reviewed in the diff
+([Holding the Bar](../go-linting/SKILL.md#holding-the-bar)). When an old
+implementation still runs beside the new one (a port, a rewrite), a fuzz target
+that feeds both the same input and compares the results is the stronger oracle.
+
 ---
 
 ## t.Error vs t.Fatal
@@ -171,8 +206,8 @@ or multiple branches — write separate test functions instead.
   subtest depends on another's state or order
 - `t.Parallel()` on each subtest is the default for a pure function; leave
   it off when the table touches globals, `t.Setenv`, `t.Chdir`, or a shared
-  fixture. Under a `go` directive of 1.22 or later no `tt := tt` capture line
-  (`go fix -forvar` removes one in touched lines); below 1.22 it stays.
+  fixture. No `tt := tt` capture line (`go fix -forvar` removes one in
+  touched lines).
 
 A table holds the cases someone thought of. A parser, decoder, or encoder
 also gets a `FuzzX` seeded with the table's inputs and a property that needs

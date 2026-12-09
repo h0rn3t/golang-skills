@@ -155,7 +155,7 @@ func TestPatch(t *testing.T) {
 // every method a path does not serve is a 405 whose Allow lists what it does
 // serve, HEAD included, and the served methods still reach their handlers.
 func TestHTTPExampleHeadNotAllowed(t *testing.T) {
-	routing := exampleBlock(t, "skills/go-http/SKILL.md", "## Routing (Go 1.22+)")
+	routing := exampleBlock(t, "skills/go-http/SKILL.md", "## Routing")
 	recipe := exampleBlock(t, "skills/go-http/SKILL.md", "Only when the contract makes `HEAD` a 405")
 	handler := regexp.MustCompile(`s\.handle\w+`)
 	var routes []string

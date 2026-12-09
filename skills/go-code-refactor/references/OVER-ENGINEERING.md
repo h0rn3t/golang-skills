@@ -2,7 +2,6 @@
 
 > Sources: github.com/DietrichGebert/ponytail; Go CodeReviewComments; `$GOROOT/api/go1.2*.txt`
 > Authority: project policy for the audit lane; version claims checked against the api files
-> Minimum Go: 1.27 baseline ([COMPATIBILITY.md](../../go-style-core/references/COMPATIBILITY.md)); each table row names its own minimum
 > Last verified: 2026-10-01 against go1.27.1
 
 **Reach For What Go Ships** is the replacement catalog for rungs 3 and 4 of
@@ -25,9 +24,8 @@ and security holes found along the way are handed back to
 ## Reach For What Go Ships
 
 [Ladder](LADDER.md) rungs 3 and 4, made concrete: before writing a loop, helper, wrapper, or type,
-find its row and write the right-hand column. Versions are the minimum `go`
-directive — `go vet`'s `stdversion` analyzer flags a newer symbol. On existing
-code a swap may be observable; `MODERNIZATION.md` says what each can change.
+find its row and write the right-hand column. On existing code a swap may be
+observable; `MODERNIZATION.md` says what each can change.
 The [idiom card](../../go-style-core/SKILL.md#current-go-idiom-card) already
 carries `for i := range n`, `iter.Seq`, `cmp.Or`, `slices.Sorted(maps.Keys(m))`,
 `slices.SortFunc`, the `slices` and `maps` loop helpers, `errors.Join`,
@@ -39,12 +37,12 @@ those rows there. This table lists only what the card does not.
 
 | Instead of writing | Reach for |
 |---|---|
-| Copies of one function that differ only in a type | One generic function, or a generic method (Go 1.27) — [go-generics](../../go-generics/SKILL.md) owns the threshold; two rhyming copies can be cheaper than a type parameter |
+| Copies of one function that differ only in a type | One generic function, or a generic method — [go-generics](../../go-generics/SKILL.md) owns the threshold; two rhyming copies can be cheaper than a type parameter |
 | A struct with one method plus a constructor, to satisfy a one-method interface | A function type carrying the method, `http.HandlerFunc` style → [go-interfaces](../../go-interfaces/references/EMBEDDING.md) |
 | Forwarding methods that all call the same field | Embed the type — [go-interfaces](../../go-interfaces/SKILL.md) owns the exported-struct caveat |
-| A hand-written `String()` switch for an enum | `//go:generate go tool stringer -type=T` where `go.mod` already tracks it (`tool golang.org/x/tools/cmd/stringer`, Go 1.24) or the task asks for it; otherwise a hand-written switch → [go-style-core](../../go-style-core/SKILL.md) |
+| A hand-written `String()` switch for an enum | `//go:generate go tool stringer -type=T` where `go.mod` already tracks it (`tool golang.org/x/tools/cmd/stringer`) or the task asks for it; otherwise a hand-written switch → [go-style-core](../../go-style-core/SKILL.md) |
 | A hand-written marshaler or field mapper | Struct tags → [go-defensive](../../go-defensive/SKILL.md) |
-| An asset loader, a file read at start-up, a static-file handler | `//go:embed` with `embed.FS`; `http.FileServerFS` (Go 1.22) → [go-packages](../../go-packages/SKILL.md) |
+| An asset loader, a file read at start-up, a static-file handler | `//go:embed` with `embed.FS`; `http.FileServerFS` → [go-packages](../../go-packages/SKILL.md) |
 | A runtime `GOOS`/`GOARCH` switch | A build tag |
 | `(T, error)` boxed in a struct with a `get`/`unwrap` method | Return the two values; box only where one value is required, such as a map value |
 
@@ -52,15 +50,15 @@ those rows there. This table lists only what the card does not.
 
 | Instead of writing | Reach for |
 |---|---|
-| A loop concatenating slices | `slices.Concat` (Go 1.22) → [go-data-structures](../../go-data-structures/SKILL.md) |
+| A loop concatenating slices | `slices.Concat` → [go-data-structures](../../go-data-structures/SKILL.md) |
 | `map[T]bool` used only for membership | `map[T]struct{}` |
-| Per-type nullable wrappers | `sql.Null[T]` (Go 1.22) → [go-database](../../go-database/SKILL.md) |
+| Per-type nullable wrappers | `sql.Null[T]` → [go-database](../../go-database/SKILL.md) |
 
 **Errors, concurrency, context**
 
 | Instead of writing | Reach for |
 |---|---|
-| A multi-error accumulator over a fixed set of errors | `fmt.Errorf` with several `%w` (Go 1.20) |
+| A multi-error accumulator over a fixed set of errors | `fmt.Errorf` with several `%w` |
 | A wrapping error type that only carries context | `fmt.Errorf("...: %w", err)` and `errors.Is` → [go-error-handling](../../go-error-handling/SKILL.md) |
 | A `WaitGroup`, an error channel, and first-error logic; a semaphore channel | `errgroup.Group` and `SetLimit` (`golang.org/x/sync`: a new module on the dependency ladder unless `go.mod` already has it) → [go-concurrency](../../go-concurrency/SKILL.md) |
 | A detached copy of a context | `context.WithoutCancel` → [go-context](../../go-context/SKILL.md) |
@@ -70,11 +68,11 @@ those rows there. This table lists only what the card does not.
 | Instead of writing | Reach for |
 |---|---|
 | Open, read, close by hand; a recursive directory walker | `os.ReadFile`, `os.WriteFile`, `io.ReadAll`; `filepath.WalkDir` |
-| Path-traversal guards around `filepath.Join` | `os.Root` (Go 1.24) → [go-defensive](../../go-defensive/SKILL.md) |
-| Hand-rolled body limits and CSRF origin checks | `http.MaxBytesReader`; `http.NewCrossOriginProtection` (Go 1.25) → [go-security](../../go-security/SKILL.md) |
+| Path-traversal guards around `filepath.Join` | `os.Root` → [go-defensive](../../go-defensive/SKILL.md) |
+| Hand-rolled body limits and CSRF origin checks | `http.MaxBytesReader`; `http.NewCrossOriginProtection` → [go-security](../../go-security/SKILL.md) |
 | Hand-parsed `os.Args` | `flag`, before any CLI module → [go-packages](../../go-packages/SKILL.md) |
-| A random-string generator | `crypto/rand.Text()` (Go 1.24) |
-| A fan-out or no-op log handler | `slog.NewMultiHandler` (Go 1.26), `slog.DiscardHandler` (Go 1.24) → [go-logging](../../go-logging/SKILL.md) |
+| A random-string generator | `crypto/rand.Text()` |
+| A fan-out or no-op log handler | `slog.NewMultiHandler`, `slog.DiscardHandler` → [go-logging](../../go-logging/SKILL.md) |
 | N near-identical test functions; hand-rolled teardown and env restore | One table with `t.Run`; `t.Cleanup`, `t.Setenv` → [go-testing](../../go-testing/SKILL.md) |
 
 `go fix` applies the rows it has modernizers for (`-diff` previews them); the

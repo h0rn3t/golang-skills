@@ -2,7 +2,6 @@
 
 > Sources: Fowler, *Refactoring* (2nd ed.); Feathers, *Working Effectively with Legacy Code*; `go tool fix help inline`; golang/go#20744
 > Authority: advisory — the transform inventory; behavior rules stay in SKILL.md
-> Minimum Go: 1.27 baseline
 > Last verified: 2026-10-01
 
 [PLAYBOOK.md](PLAYBOOK.md) owns the transforms that carry most refactors —

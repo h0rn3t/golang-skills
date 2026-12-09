@@ -2,7 +2,6 @@
 
 > Sources: https://pkg.go.dev/log/slog; https://google.github.io/styleguide/go/best-practices#logging
 > Authority: advisory
-> Minimum Go: `log/slog` 1.21; `slog.NewMultiHandler` 1.26
 > Last verified: 2026-10-01
 
 ## Contents

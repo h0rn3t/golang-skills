@@ -1,8 +1,7 @@
 # Enforcing the Architecture Boundary
 
 > Sources: [`go help list`](https://go.dev/cmd/go/#hdr-List_packages_or_modules); [golangci-lint configuration](https://golangci-lint.run/docs/configuration/file/) and [depguard settings](https://golangci-lint.run/docs/linters/configuration/#depguard); [fe3dback/go-arch-lint](https://github.com/fe3dback/go-arch-lint)
-> Authority: project policy — the rules, the exception format, and the evaluation scenarios; the tool mechanics are as documented upstream
-> Minimum Go: 1.27 baseline; the checker needs only `go list` and the standard library
+> Authority: project policy — the rules, the exception format, and the evaluation scenarios; the tool mechanics are as documented upstream; the checker needs only `go list` and the standard library
 > Last verified: 2026-09-13
 
 Companion to [ARCHITECTURE.md](ARCHITECTURE.md): how to install and read the

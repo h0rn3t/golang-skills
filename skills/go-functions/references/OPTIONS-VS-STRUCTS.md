@@ -2,7 +2,6 @@
 
 > Sources: source/google-go-styleguide/best-practices.md; source/uber-go-style/style.md; [Go comparison rules](https://go.dev/ref/spec#Comparison_operators); [Go compatibility](https://go.dev/doc/go1compat)
 > Authority: project policy
-> Minimum Go: 1.26 (`new(expr)`); `slog.DiscardHandler` 1.24
 > Last verified: 2026-10-01
 
 Both functional options and config structs solve the same problem — optional
@@ -93,7 +92,7 @@ type Config struct {
 
 func NewClient(addr string, cfg Config) *Client {
     if cfg.Timeout == nil {
-        cfg.Timeout = new(30 * time.Second) // Go 1.26+: new(expr)
+        cfg.Timeout = new(30 * time.Second) // new(expr)
     }
     return &Client{addr: addr, cfg: cfg}
 }

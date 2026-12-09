@@ -86,7 +86,7 @@ func TestAPIIntegration(t *testing.T) {
 ```
 
 The production client with a test server exercises as much real code as
-possible. `httptest.NewTestServer` (Go 1.27+) registers its own cleanup and
+possible. `httptest.NewTestServer` registers its own cleanup and
 serves over an in-memory network, usable inside a `synctest` bubble and
 reachable only through `srv.Client()`: its URL is `http://example.com`, so a
 constructor that builds its own client from the URL alone reaches the real

@@ -103,8 +103,8 @@ fmt.Printf(msg, 1, 2)
 ```
 
 A message that is not a constant is not a format: a `%` inside it misformats.
-From a `go 1.24` directive, `go vet` reports `fmt.Errorf(msg)` as
-`non-constant format string in call to fmt.Errorf`:
+`go vet` reports `fmt.Errorf(msg)` as `non-constant format string in call to
+fmt.Errorf`:
 
 ```go
 return errors.New(msg) // or fmt.Errorf("%s", msg); never fmt.Errorf(msg)
@@ -286,7 +286,7 @@ to the underlying primitive type first. `go vet` reports the call:
 | `%q` | Use for human-readable string output |
 | `%+v` | Struct fields with names |
 | `%#v` | Go-syntax representation; customize via `GoStringer` |
-| Format string storage | Declare as `const` outside Printf calls; a non-constant message goes through `errors.New(msg)` or `"%s"` (`go vet`, Go 1.24 directive) |
+| Format string storage | Declare as `const` outside Printf calls; a non-constant message goes through `errors.New(msg)` or `"%s"` (`go vet`) |
 | Printf function names | End with `f` so callers pass a format; vet finds a forwarding wrapper by any name, a non-forwarding one through the `if false { _ = fmt.Sprintf(format, args...) }` marker |
 | `Stringer` | Implement `String() string` for `%v`/`%s` output |
 | `GoStringer` | Implement `GoString() string` for `%#v` output |

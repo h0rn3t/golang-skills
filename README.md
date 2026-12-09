@@ -469,7 +469,7 @@ docs/         Authoring, ownership, script-contract, and release policy.
 
 ## Go 1.27
 
-The skills target Go 1.27 and support Go 1.26 and 1.27. Verify version-sensitive
+The skills target Go 1.27 and require at least Go 1.27; Go 1.26 is not supported. Verify version-sensitive
 claims against the installed toolchain and update
 [`COMPATIBILITY.md`](skills/go-style-core/references/COMPATIBILITY.md) when the baseline changes.
 

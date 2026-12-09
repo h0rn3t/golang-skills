@@ -9,8 +9,9 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*) Bash(bash ${CLAUDE_PLUGI
 This skill owns the repository's verification gate — the commands that decide
 whether Go work is finished.
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)). Analyzer and
-> linter names are checked against go1.27.2 and golangci-lint 2.15.0.
+> Compatibility: see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md).
+> Analyzer and linter names are checked against go1.27.2 and golangci-lint
+> 2.15.0.
 
 ## Resource Routing
 
@@ -36,6 +37,7 @@ go test -race ./...
 go fix -diff <changed packages>   # preview only; exits 1 whenever it prints a hunk
 golangci-lint run ./...   # no repository config: add --config <installed-skill-dir>/assets/golangci.yml
 govulncheck ./...     # dependency CVEs
+go mod tidy -diff     # go.mod/go.sum drift; prints the change, writes nothing
 ```
 
 Gate rules:
@@ -72,9 +74,14 @@ Gate rules:
 - A check's result is its own exit status, not the pipeline's: `go test ./... | tail`
   exits 0 on a failure, and `| head` kills `go test` with SIGPIPE before later
   packages run. Run gate commands unpiped or under `set -o pipefail`.
-- Run `govulncheck` before release, for dependency changes in the requested diff
-  (including staged changes), or when requested. Otherwise report it
-  `skipped (no dependency change)`.
+- Run `govulncheck` and `go mod tidy -diff` before release, for dependency
+  changes in the requested diff (including staged changes, and any edit to
+  `go.mod` or `go.sum`), or when requested. Otherwise report each
+  `skipped (no dependency change)`. Tidy checks one module: run it in the
+  directory of each changed module, and before release of each released
+  module, never once from a workspace root. A tidy hunk is `fail`: apply `go mod tidy`
+  and rerun ([go-packages](../go-packages/references/DEPENDENCIES.md) owns the
+  tidy rules).
 - Fix attributable failures in the code, not in the check
   ([Holding the Bar](#holding-the-bar)), then rerun affected checks. Reuse passing results
   for unchanged code and configuration, including across checklist items. Repeat
@@ -114,14 +121,14 @@ Gate rules:
 
 ## Modernization: `go fix`
 
-Since Go 1.26 the modernizers are `go fix` analyzers.
+The modernizers are `go fix` analyzers.
 `go fix -diff <packages>` previews; `go fix <packages>` applies. Use the package
 scope established above and inspect the preview before applying changes.
 
 `go tool fix help` lists the current set; most rewrite to a form the
 [idiom card](../go-style-core/SKILL.md#current-go-idiom-card) lists, and
 [MODERNIZATION.md](../go-code-refactor/references/MODERNIZATION.md#start-with-go-fix)
-names the rest, the Go 1.27 renames, and which hunks change behavior.
+names the rest, the analyzer renames, and which hunks change behavior.
 
 Select a subset with `go fix -rangeint ./...`, or exclude with
 `-NAME=false`. Review the diff: these carry fixes, not just diagnostics, and a

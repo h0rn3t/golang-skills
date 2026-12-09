@@ -5,9 +5,6 @@ description: Use when handling Go dependency failures or overload with retries, 
 
 # Go Resilience
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)). The policies are
-> version-independent; `testing/synctest` requires Go 1.25+.
-
 Preserve operation semantics while bounding time, work, and failure impact.
 A timeout leaves the remote outcome uncertain; another attempt consumes real
 capacity and may repeat a side effect.
@@ -163,7 +160,7 @@ not a neutral substitute. Route authorization rules to
 
 Test the selected policy, not just eventual success. Use controlled outcomes,
 recorded attempt times/counts, injected randomness/clock or `testing/synctest`
-(Go 1.25+) where suitable; real network I/O still needs appropriate test seams.
+where suitable; real network I/O still needs appropriate test seams.
 
 - Cancellation before admission, during backoff, and during the active call;
   exhausted deadlines start no further intended attempts.

@@ -5,10 +5,6 @@ description: Use when creating or manipulating Go slices, maps, arrays, or sets,
 
 # Go Data Structures
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)). `slices`/`maps`
-> and `slices.Clone`/`maps.Clone` require Go 1.21+; `slices.Concat` Go 1.22+;
-> `strings.CutLast`/`bytes.CutLast` Go 1.27+.
-
 ## Resource Routing
 
 - `references/SLICES.md` - Read when managing slice capacity and aliasing, or when a subslice keeps a large backing array alive.
@@ -17,7 +13,7 @@ description: Use when creating or manipulating Go slices, maps, arrays, or sets,
 
 ### Reach for `slices` and `maps` First
 
-The `slices` and `maps` packages (Go 1.21+) cover most hand-written loops.
+The `slices` and `maps` packages cover most hand-written loops.
 Writing the loop instead is a reviewable defect, not a style choice.
 `go fix -diff` on the edited package previews the loops a fixer exists for
 (`slicescontains`, `slicesbackward`, `slicessort`, `mapsloop`, `minmax`);
@@ -27,10 +23,10 @@ yourself.
 | Loop you were about to write | Use |
 |---|---|
 | Compare | `slices.Equal`, `maps.Equal` |
-| Concatenate | `slices.Concat` (Go 1.22+) |
+| Concatenate | `slices.Concat` |
 | Insert/delete in the middle | `slices.Insert`, `slices.Delete` |
-| Iterate in reverse | `slices.Backward` (Go 1.23+) |
-| Split off the last segment | `strings.CutLast` / `bytes.CutLast` (Go 1.27+) |
+| Iterate in reverse | `slices.Backward` |
+| Split off the last segment | `strings.CutLast` / `bytes.CutLast` |
 
 ```go
 ns, name, ok := strings.CutLast(key, ".") // "app.http.requests" → "app.http", "requests", true
@@ -111,7 +107,7 @@ presence.
 ### A Map Never Shrinks
 
 `delete` and `clear` free the values but keep the table at its peak size
-(measured on Go 1.27: 500K keys at 30 MiB stay at 26 MiB after either). A map
+(measured with go1.27: 500K keys at 30 MiB stay at 26 MiB after either). A map
 whose size swings — per-window counters, a swept cache, a limiter reset — is
 reset by assigning a fresh `make`, and the old one is collected.
 

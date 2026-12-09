@@ -2,7 +2,6 @@
 
 > Sources: source/google-go-styleguide/decisions.md; source/google-go-styleguide/best-practices.md; source/golang-wiki/CodeReviewComments.md
 > Authority: normative
-> Minimum Go: any supported Go version
 > Last verified: 2026-10-01
 
 ## Contents
@@ -217,7 +216,7 @@ func EstimateSize(r io.Reader) (int64, error)
 ```
 
 A deprecated function whose body is one call to its replacement also carries
-`//go:fix inline` (Go 1.26+), so `go fix -inline ./...` rewrites every caller;
+`//go:fix inline`, so `go fix -inline ./...` rewrites every caller;
 [CATALOG.md](../../go-code-refactor/references/CATALOG.md#inline-function) owns
 what the inliner keeps and leaves:
 

@@ -2,7 +2,6 @@
 
 > Sources: https://pkg.go.dev/log/slog; https://go.dev/blog/slog
 > Authority: advisory
-> Minimum Go: `log/slog` 1.21; `slog.DiscardHandler` 1.24; `slog.NewMultiHandler` 1.26
 > Last verified: 2026-10-01
 
 ## Contents
@@ -68,7 +67,7 @@ The field reaches the record only through a `*Context` call. Under an open
 
 ### Multi-Handler (Fan-Out)
 
-Use `slog.NewMultiHandler` (Go 1.26+) to write to multiple destinations:
+Use `slog.NewMultiHandler` to write to multiple destinations:
 
 ```go
 logger := slog.New(slog.NewMultiHandler(
@@ -83,8 +82,7 @@ Each destination keeps its own level; [go-logging](../SKILL.md#fanning-out-to-se
 
 ## Testing with slogtest
 
-`testing/slogtest` verifies handler implementations — the package is Go 1.21+,
-the `Run` form below Go 1.22+:
+`testing/slogtest` verifies handler implementations with the `Run` form below:
 
 ```go
 package myhandler_test
@@ -128,7 +126,7 @@ func loggingMiddleware(next http.Handler) http.Handler {
         start := time.Now()
         reqID := r.Header.Get("X-Request-ID")
         if reqID == "" {
-            reqID = uuid.New().String() // standard-library uuid, Go 1.27+
+            reqID = uuid.New().String() // standard-library uuid
         }
 
         logger := slog.With(

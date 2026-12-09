@@ -6,9 +6,6 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 
 # Go Interfaces and Composition
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)). Generic methods
-> require Go 1.27+.
-
 ## Resource Routing
 
 - `scripts/check-interface-compliance.sh` - Run as a heuristic; [Interface Satisfaction Checks](#interface-satisfaction-checks) says what it lists.
@@ -83,15 +80,15 @@ itself stored under a key only it writes. A recover guard is not one: a bare
 assertion replaces a foreign panic value with a `*runtime.TypeAssertionError`,
 so it uses comma-ok and re-panics `p` unchanged
 ([PANIC-RECOVER.md](../go-defensive/references/PANIC-RECOVER.md)).
-Reflection code uses `reflect.TypeAssert[T]` (Go 1.25+) instead of
+Reflection code uses `reflect.TypeAssert[T]` instead of
 `v.Interface().(T)`.
 
 ---
 
 ## Generic Methods Cannot Satisfy Interfaces
 
-Go 1.27 lets a method declare its own type parameters, but interface methods
-still cannot. A type whose only implementation of `Do` is `Do[T any]()` does
+A method may declare its own type parameters, but an interface method
+cannot. A type whose only implementation of `Do` is `Do[T any]()` does
 **not** satisfy `interface{ Do() }` — the compile-time assertion
 `var _ I = (*T)(nil)` is how you find out. When callers dispatch through an
 interface, keep a non-generic method (or a free generic function) as the entry

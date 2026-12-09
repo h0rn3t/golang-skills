@@ -2,7 +2,6 @@
 
 > Sources: source/google-go-styleguide/guide.md, decisions.md; source/effective-go/effective_go.html
 > Authority: advisory, except the readability hierarchy (normative in the Google guide)
-> Minimum Go: 1.27 baseline
 > Last verified: 2026-08-29
 
 Transformations ordered roughly by payoff. Rules another skill owns are routed
@@ -174,7 +173,7 @@ logs, tests assert on it, alerts match it.
 |---|---|
 | Scope `err` into the `if`; drop `else` after an error return | Free |
 | `if err == X \|\| err == Y` → `errors.Is` | Findings list — `Is` also matches a wrapped `X` and an error whose `Is` method claims `X`; equivalent only when every producer returns `X` unwrapped and no error in the chain has an `Is` method |
-| `errors.As` → `errors.AsType[T]` | Free (Go 1.26+) when the target is declared for the call and read only after a match; findings list when it holds a prior value read after a failed match — `As` leaves it, `AsType` returns the zero value |
+| `errors.As` → `errors.AsType[T]` | Free when the target is declared for the call and read only after a match; findings list when it holds a prior value read after a failed match — `As` leaves it, `AsType` returns the zero value |
 | Rewording an existing message | Findings list |
 | `%v` ↔ `%w` | Findings list — changes what `errors.Is`/`AsType` see |
 | `strings.Contains(err.Error(), ...)` → `errors.Is` | Findings list — matches a different error set |

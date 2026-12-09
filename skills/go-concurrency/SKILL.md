@@ -5,11 +5,6 @@ description: Use when writing concurrent Go code with goroutines, channels, mute
 
 # Go Concurrency
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)). `sync.WaitGroup.Go`
-> and `testing/synctest` require Go 1.25+; typed atomics (`atomic.Bool`) are
-> stdlib since Go 1.19; the `goroutineleak` profile follows the toolchain that
-> builds the binary, not the `go` directive (Go 1.27 toolchain).
-
 ## Resource Routing
 
 - `references/GOROUTINE-PATTERNS.md` - Read when starting, stopping, or waiting for goroutines.
@@ -51,15 +46,15 @@ wg.Wait()
 errors or cancel tasks. For variable-size input or sibling cancellation on
 error, use the bounded `errgroup` pattern in `references/ADVANCED-PATTERNS.md`.
 
-**Test for leaks** with `synctest.Test` (Go 1.25+), which fails when a goroutine
+**Test for leaks** with `synctest.Test`, which fails when a goroutine
 started in its bubble is still *durably* blocked once the test function
 returns: on a channel made in the bubble, `sync.Cond.Wait`, a bubble
 `WaitGroup.Wait`, or `time.Sleep`. A goroutine stuck in `Mutex.Lock`, in I/O,
 or on a channel made outside the bubble makes `Test` hang until `-timeout`
 instead. Outside a bubble, read the `goroutineleak` profile in the tested
-process — Go 1.27 toolchain (1.26 needs `GOEXPERIMENT=goroutineleakprofile`);
+process;
 [DIAGNOSTIC-TOOLS.md](../go-troubleshooting/references/DIAGNOSTIC-TOOLS.md#stack-dumps)
-has the nil-guarded form and what it misses. Keep
+has the in-process form and what it misses. Keep
 [go.uber.org/goleak](https://pkg.go.dev/go.uber.org/goleak) where the project
 already uses it; do not add the module for code a bubble can host.
 

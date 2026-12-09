@@ -7,8 +7,6 @@ description: Use when writing or fixing Go code (a behavior-preserving refactor 
 
 Route Go work to the relevant owners, then close with their verification gate.
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)).
-
 ## Resource Routing
 
 Sibling skills resolve relative to this installed directory; scripts run from the target project. A skill is loaded when

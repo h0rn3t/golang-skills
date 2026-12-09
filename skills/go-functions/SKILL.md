@@ -5,9 +5,6 @@ description: Use when designing or reviewing Go function APIs, parameters, retur
 
 # Go Function Design
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)). Returning
-> `iter.Seq[T]` requires Go 1.23+.
-
 ## Resource Routing
 
 - `references/SIGNATURES.md` - Read when designing parameters or signature readability.
@@ -53,7 +50,7 @@ Add `/* name */` comments for ambiguous arguments, or better yet, replace naked
 
 | Result the caller | Return |
 |---|---|
-| Consumes once, in order, possibly large or lazily produced | `iter.Seq[T]` (Go 1.23+); loop form in [CONTROL-FLOW.md](../go-style-core/references/CONTROL-FLOW.md) |
+| Consumes once, in order, possibly large or lazily produced | `iter.Seq[T]`; loop form in [CONTROL-FLOW.md](../go-style-core/references/CONTROL-FLOW.md) |
 | Stores, indexes, sorts, or re-reads | `[]T` |
 
 ---
@@ -99,8 +96,8 @@ func Recordf(format string, args ...any) {
 ```
 
 Declare format strings as `const` when used outside `Printf` calls. A message
-that is not a constant is not a format: from a `go 1.24` directive, `go vet`
-reports `fmt.Errorf(msg)` as `non-constant format string`.
+that is not a constant is not a format: `go vet` reports `fmt.Errorf(msg)` as
+`non-constant format string`.
 
 ```go
 return errors.New(msg) // or fmt.Errorf("%s", msg); never fmt.Errorf(msg)
@@ -154,7 +151,7 @@ compile. These changes look additive and are not:
 | A method added to an exported interface | Every implementation outside the package |
 | A slice, map, or func field added to a comparable struct | `==` on the type and every map keyed by it |
 | A field added to a struct callers build unkeyed | `T{a, b}` literals |
-| A method or field added to a type others embed | A type embedding it beside another type with that name: the selector, and since Go 1.27 a keyed literal setting the promoted field (`Rec{Label: x}`), becomes ambiguous |
+| A method or field added to a type others embed | A type embedding it beside another type with that name: the selector, and a keyed literal setting the promoted field (`Rec{Label: x}`), becomes ambiguous |
 
 Add instead: a new function beside the old one, which the old one calls
 (`Open` stays, `OpenWith(addr string, opts ...Option)` is new; `Query` →

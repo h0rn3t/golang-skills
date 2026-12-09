@@ -5,17 +5,13 @@ description: Use when writing or reviewing Go HTTP code — handlers, routing wi
 
 # Go HTTP Servers and Clients
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)). `ServeMux` method and
-> wildcard patterns require Go 1.22+; `http.NewCrossOriginProtection` Go 1.25+;
-> `http.Server.MaxHeaderValueCount` and `encoding/json/v2` Go 1.27+.
-
 ## Resource Routing
 
 - `references/WEB-SERVER.md` - Read when assembling a complete server: routing, handler, and graceful shutdown in one `main`.
 - `references/JSON-V2.md` - Read when choosing a JSON API, decoding a bounded document with v2, migrating wire formats, or testing exact JSON bytes.
 - `references/GRPC.md` - Read when writing a gRPC server or client: status codes, generated-server embedding, `grpc.NewClient`, bounded `GracefulStop`, and bufconn tests.
 
-## Routing (Go 1.22+)
+## Routing
 
 A package already on a framework keeps it, and the rules below still apply;
 [go-packages](../go-packages/SKILL.md) owns adding a router module.
@@ -78,7 +74,7 @@ error → write once. `Server` below stands for the type the repository already
 has; in new code without one, the handler is a function literal in the
 constructor that builds the mux, capturing the store
 ([go-code](../go-code/SKILL.md#declaration-budget)). With
-`import json "encoding/json/v2"` (Go 1.27):
+`import json "encoding/json/v2"`:
 
 ```go
 func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
@@ -186,8 +182,8 @@ Construct an `http.Server`; bare `http.ListenAndServe` sets no timeouts.
 | `ReadHeaderTimeout` | Slowloris defense; must never be zero |
 | `ReadTimeout`, `WriteTimeout` | Bound slow clients; `WriteTimeout` exceeds the slowest handler |
 | `IdleTimeout` | Reclaim keep-alive connections |
-| `MaxHeaderBytes`, `MaxHeaderValueCount` (Go 1.27+) | Only to change the defaults, 1 MiB and 500 values: `MaxHeaderBytes: 1 << 20` restates zero |
-| `Handler: http.NewCrossOriginProtection().Handler(mux)` | CSRF for state-changing requests (Go 1.25+). One per server: with CORS it is the instance go-security's `withCORS` builds with the trusted origins; a second, empty one around it answers every cross-origin POST with 403 |
+| `MaxHeaderBytes`, `MaxHeaderValueCount` | Only to change the defaults, 1 MiB and 500 values: `MaxHeaderBytes: 1 << 20` restates zero |
+| `Handler: http.NewCrossOriginProtection().Handler(mux)` | CSRF for state-changing requests. One per server: with CORS it is the instance go-security's `withCORS` builds with the trusted origins; a second, empty one around it answers every cross-origin POST with 403 |
 | `BaseContext` | Never the `signal.NotifyContext` context when in-flight requests should drain: it cancels every request at the signal, before `Shutdown` waits for them. Handlers that must see shutdown get a separate context, cancelled once `Shutdown`'s timeout expires |
 
 One slow route does not raise `WriteTimeout` for all: that route extends its
@@ -214,7 +210,7 @@ For graceful shutdown, `signal.NotifyContext` owns the lifetime;
   `DialContext` or `TLSClientConfig` set it speaks HTTP/1.1 only unless
   `ForceAttemptHTTP2` is true — an `HTTP2` config on it is ignored. A client
   that keeps HTTP/2 connections open — watch streams, many multiplexed
-  requests to one host — sets `SendPingTimeout` (Go 1.24+): at zero no health
+  requests to one host — sets `SendPingTimeout`: at zero no health
   check runs, and every stream on a connection a NAT dropped silently hangs
   until its own deadline. `Client.Timeout` covers reading the whole body, so
   it ends a healthy stream too: streams get their own client without it, each
@@ -238,9 +234,9 @@ For graceful shutdown, `signal.NotifyContext` owns the lifetime;
   reports that write against the Transport's body writer.
 - `defer resp.Body.Close()` right after the `err != nil` return, on every
   status (`bodyclose` flags a miss); on error `Do` returns no body to close.
-  Bound untrusted bodies and close them on every path. Go 1.27
-  drains an unread HTTP/1 body on `Close` — up to 256 KiB and 50 ms — to keep
-  the connection reusable, so closing is the whole obligation; a manual read to
+  Bound untrusted bodies and close them on every path. `Close` drains an
+  unread HTTP/1 body — up to 256 KiB and 50 ms — to keep the connection
+  reusable, so closing is the whole obligation; a manual read to
   EOF only buys reuse for responses past those bounds.
 - Check `resp.StatusCode` before decoding; a 5xx body is not your struct.
 - For retry eligibility, `Retry-After`, replay safety, and coordinated budgets,

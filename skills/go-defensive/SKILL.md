@@ -5,11 +5,6 @@ description: Use when hardening Go API boundaries or checking slice/map copies, 
 
 # Go Defensive Programming Patterns
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)). `url.URL.Clone` and
-> `url.Values.Clone` require Go 1.27+; `Root.ReadFile` and `Root.MkdirAll` Go
-> 1.25+; `crypto/rand.Text` and `os.Root` Go 1.24+; `slices.Clone`/`maps.Clone`
-> Go 1.21+. The standard `uuid` package in the examples is Go 1.27+.
-
 ## Resource Routing
 
 - `references/BOUNDARY-COPYING.md` - Read when copying slices/maps across API boundaries.
@@ -18,14 +13,14 @@ description: Use when hardening Go API boundaries or checking slice/map copies, 
 - `references/PANIC-RECOVER.md` - Read when evaluating panic, recover, or crash containment.
 - `references/ARCHIVES.md` - Read when extracting a tar or zip archive.
 - `references/TIME-ON-THE-WIRE.md` - Read when a `time.Duration` or `time.Time` field crosses JSON or another wire format.
-- `../go-http/references/JSON-V2.md` - Read when JSON v2 changes nil collections, tags, accepted input, or compatibility at an API boundary (Go 1.27+).
+- `../go-http/references/JSON-V2.md` - Read when JSON v2 changes nil collections, tags, accepted input, or compatibility at an API boundary.
 
 ## Common Pitfalls
 
 | Pitfall | Rule |
 |---|---|
 | Typed nil in an interface | A `*T(nil)` stored in an interface — an `error` result, a field of interface type — is non-nil: `err != nil` is true, and a method that dereferences its receiver panics. Return a literal `nil`, and declare the result as `error`, not `*MyErr` ([go-error-handling](../go-error-handling/SKILL.md#error-types) owns the API rule) |
-| Bare `x.(T)` assertion | Comma-ok unless a mismatch is a programming error that should panic ([go-interfaces](../go-interfaces/SKILL.md#type-assertions-comma-ok-idiom)); reflection code prefers `reflect.TypeAssert[T]` (Go 1.25+) |
+| Bare `x.(T)` assertion | Comma-ok unless a mismatch is a programming error that should panic ([go-interfaces](../go-interfaces/SKILL.md#type-assertions-comma-ok-idiom)); reflection code prefers `reflect.TypeAssert[T]` |
 | `append` aliasing | Both slices share the backing array while capacity allows. `s[:len(s):len(s)]` only caps capacity so the next `append` reallocates — existing elements still alias; `slices.Clone(s)` is the copy (see [go-data-structures](../go-data-structures/SKILL.md)) |
 | `int64` to `int32` without a bounds check | Values wrap silently; compare against `math.MaxInt32`/`math.MinInt32` first |
 | Float `==` | `math.Abs(a-b) <= max(absTol, relTol*max(math.Abs(a), math.Abs(b)))` — the relative term alone is never true against `0` (`0.1+0.2-0.3` vs `0`), a fixed epsilon alone is wrong at large magnitudes; `absTol` is the size below which the domain treats a value as zero; the formula is for finite values — with `relTol > 0` it calls `1` equal to `+Inf` and `+Inf` unequal to itself, so reject `math.IsNaN`/`math.IsInf` first or state the rule for infinities; money in integer minor units or `big.Rat`, never `float64` or `big.Float` (binary: ten `0.1`s do not sum to `1`) |
@@ -47,8 +42,8 @@ capacity behavior fits the contract (conditions in the reference below):
 d.trips = slices.Clone(trips)        // receiving; a nil argument stays nil
 d.tags = append([]string{}, tags...) // receiving, when d.tags must encode as []
 return maps.Clone(s.counters)        // returning; a nil map stays nil
-return u.Clone()                     // *url.URL, Go 1.27+
-return params.Clone()                // url.Values, Go 1.27+ (deep-copies values)
+return u.Clone()                     // *url.URL
+return params.Clone()                // url.Values (deep-copies values)
 ```
 
 `slices.Clone` and `maps.Clone` are **shallow**: `[]*T` and `map[K][]V` copies
@@ -97,9 +92,9 @@ JSON v2 tag options (`embed`, not the experimental `inline`) are in
 ## Time
 
 Use `time.Time` and `time.Duration` for instants and spans in process, never
-raw integers. On the wire, `encoding/json/v2` (Go 1.27+) has no default
-representation for `time.Duration` and fails to marshal it, so a wire field is
-an integer with the unit in its name or a string parsed with
+raw integers. On the wire, `encoding/json/v2` has no default representation
+for `time.Duration` and fails to marshal it, so a wire field is an integer
+with the unit in its name or a string parsed with
 `time.ParseDuration` ([TIME-ON-THE-WIRE.md](references/TIME-ON-THE-WIRE.md#json-fields)).
 
 ## Avoid Mutable Globals
@@ -124,7 +119,7 @@ returns one, and it crashes the program if the OS source fails.
 ## Confine Filesystem Access
 
 When a path comes from a caller, request, config file, or archive entry,
-open it through `os.Root` (Go 1.24+) instead of `filepath.Join` + `os.Open`.
+open it through `os.Root` instead of `filepath.Join` + `os.Open`.
 `Root` resolves every component inside the directory, so `../../etc/passwd`
 and a symlink pointing out of the tree both fail instead of escaping. A
 server opens the root once at startup and keeps it on the struct that serves

@@ -2,101 +2,74 @@
 
 > Sources: Go release notes; `$(go env GOROOT)/api/go1.NN.txt`; `go tool fix help`; `go tool vet help`
 > Authority: normative
-> Last verified: 2026-11-05
+> Last verified: 2026-12-09
 
 Baseline for all skills in this repository: **Go 1.27**.
 
-Go supports the two most recent major releases. As of Go 1.27 (August 2026)
-that is **1.26 and 1.27**. Skills target 1.27 and name a fallback only where a
-maintained toolchain (1.26) lacks the API.
-
-When a skill recommends a standard-library API or language feature introduced
-after 1.21, it must name the minimum version inline, e.g. `errors.AsType`
-(Go 1.26+).
+Go 1.27 is the minimum: the toolchain and the module's `go` directive are both
+assumed to be 1.27 or later. Every API and language form these skills name is
+therefore available, so the skills carry no per-release markers, no
+"since Go 1.NN" history, and no fallback for an older toolchain or directive.
 
 ## Contents
 
-- [Verifying a version claim](#verifying-a-version-claim)
+- [Verifying a claim](#verifying-a-claim)
 - [Which version governs](#which-version-governs)
-- [Language features by version](#language-features-by-version)
-- [Standard-library APIs by version](#standard-library-apis-by-version)
+- [Language features](#language-features)
+- [Standard-library APIs](#standard-library-apis)
 - [Fallback policy](#fallback-policy)
 - [When a new Go release lands](#when-a-new-go-release-lands)
 
-## Verifying a version claim
+## Verifying a claim
 
-Do not guess. Every claim in this table is checkable against the installed
+Do not guess. Every claim in this file is checkable against the installed
 toolchain:
 
 ```bash
-go version
-grep -rn "AsType" "$(go env GOROOT)/api/go1.26.txt"   # when an API landed
+go version                                            # go1.27 or later
+grep -rn "CutLast" "$(go env GOROOT)/api/go1.27.txt"  # an API is in the toolchain
 go doc encoding/json/v2                               # whether it is reachable
 go tool fix help                                      # available modernizers
 go tool vet help                                      # available vet analyzers
 ```
 
-`go vet` runs the `stdversion` analyzer, which reports uses of standard-library
-symbols newer than the `go` directive in `go.mod`. That is the enforcement
-mechanism for **library** claims — set `go 1.27` in `go.mod` and let vet catch
-the rest. The compiler gates most **language** features by the directive as
-well: `for i := range n` in a `go 1.21` module, `new(expr)` below 1.26, and a
-promoted field in a keyed literal or a generic method below 1.27 all fail with
-`requires go1.NN or later (-lang was set to go1.MM; check go.mod)` (verified
-with go1.27.1). Two are not gated: function-type inference in a conversion or
-a composite-literal element (1.27) and self-referential constraints (1.26)
-compile at an older directive
-on a 1.27 toolchain and fail only on a real older toolchain, so verify code
-that depends on them on the CI toolchain.
-
 ## Which version governs
 
-The `go` directive of the module's `go.mod`. A `go.mod` with no `go` line is
-language version 1.16 ([go.dev/ref/mod](https://go.dev/ref/mod#go-mod-file-go))
-under `-mod=readonly` (with `GOFLAGS=-mod=mod` the first go command writes
-`go <toolchain>` into it instead),
-and a `go.work` with none is 1.18; a workspace's directive selects the
-toolchain for the workspace and does not raise a member module's language
-version. A file whose `//go:build` line names a Go version takes that
-version in either direction, raised to 1.21 when lower (`go/types` uses
-`max(fileVersion, go1.21)`), and `stdversion` follows it: on go1.27.1, a file
-under `//go:build go1.22` in a `go 1.21` module compiles `for range 3` and
-passes vet with `slices.Concat`, while a file under `//go:build go1.21` in a
-`go 1.24` module rejects the same loop with `requires go1.22 or later (file declares
-//go:build go1.21)`. A `toolchain` line, `GOTOOLCHAIN`, and the Go installed on the
-machine choose the compiler, not the language version: none of them makes a
-newer form legal, and bumping the directive is its own change
-(`skills/go-code-refactor/references/MODERNIZATION.md`, Tier 3). The
-write-time list of forms per version is the Current Go Idiom Card in
-`skills/go-style-core/SKILL.md`.
+The `go` directive of the module's `go.mod` sets the language version; the
+`toolchain` line, `GOTOOLCHAIN`, and the installed Go choose the compiler only.
+The skills require `go 1.27` or later in the directive. A module with an older
+directive is outside their scope: the compiler rejects a newer language form
+with `requires go1.NN or later (-lang was set to go1.MM; check go.mod)`, and
+`go vet` (`stdversion`) reports a newer library symbol. Raise the directive
+with `go mod edit -go=1.27.0` as its own change, with the user's agreement
+(`skills/go-code-refactor/references/MODERNIZATION.md`, Tier 3), rather than
+rewriting code into older forms. The write-time idioms are the Current Go Idiom
+Card in `skills/go-style-core/SKILL.md`.
 
-## Language features by version
+## Language features
 
-| Feature | Since | Notes |
-|---|---|---|
-| Generic methods (`func (s *S) Get[T any](...)`) | 1.27 | Methods may declare their own type parameters |
-| Promoted fields in keyed struct literals | 1.27 | Direct initialization through embedded value fields; `go fix` analyzer `embedlit`; pointer embedding and overlapping enclosing/promoted fields are excluded |
-| Function type inference in all assignments, conversions, and composite-literal elements | 1.27 | Typed-variable assignment already supported inference in 1.21; conversions and composite-literal elements (`S{f: id}`) are not gated by the `go` directive — go1.26.0 rejects them with `cannot use generic function id without instantiation` |
-| Trailing comma in type parameter lists | 1.18 | `[T any,]`; part of the original generics syntax |
-| `new(expr)` — allocate and initialize in one expression | 1.26 | `p := new(compute())`; `go fix` analyzer `newexpr` rewrites `&v` pointer helpers and their calls |
-| Generic type aliases | 1.24 | `type Set[T comparable] = map[T]struct{}` |
-| `tool` directive in `go.mod`, run with `go tool <name>` | 1.24 | Tracked tool dependencies; replaces a `tools.go` of blank imports |
-| Per-iteration loop variables | 1.22 | The `x := x` capture line in a `range` loop is dead and the `go fix` analyzer `forvar` removes it; in a three-clause loop it stays when the body assigns the copy |
-| `range` over integer and over function iterators | 1.22 / 1.23 | `for i := range n`, `for v := range seq` |
-| `min`, `max`, `clear` builtins | 1.21 | `go fix` analyzer `minmax` |
-| `any` as the spelling of `interface{}` | 1.18 | Predeclared alias; `go fix` analyzer `any` |
+| Feature | Notes |
+|---|---|
+| Generic methods (`func (s *S) Get[T any](...)`) | Methods may declare their own type parameters |
+| Promoted fields in keyed struct literals | Direct initialization through embedded value fields; `go fix` analyzer `embedlit`; pointer embedding and overlapping enclosing/promoted fields are excluded |
+| Function type inference in all assignments, conversions, and composite-literal elements | `S{f: id}` and `T(id)` infer `id`'s type arguments from the target |
+| `new(expr)` — allocate and initialize in one expression | `p := new(compute())`; `go fix` analyzer `newexpr` rewrites `&v` pointer helpers and their calls |
+| Generic type aliases | `type Set[T comparable] = map[T]struct{}` |
+| `tool` directive in `go.mod`, run with `go tool <name>` | Tracked tool dependencies; replaces a `tools.go` of blank imports |
+| Per-iteration loop variables | The `x := x` capture line in a `range` loop is dead and the `go fix` analyzer `forvar` removes it; in a three-clause loop it stays when the body assigns the copy |
+| `range` over integer and over function iterators | `for i := range n`, `for v := range seq` |
+| `min`, `max`, `clear` builtins | `go fix` analyzer `minmax` |
+| `any` as the spelling of `interface{}` | Predeclared alias; `go fix` analyzer `any` |
 
-## Standard-library APIs by version
+## Standard-library APIs
 
 Only entries a skill actually recommends are listed. Anything else is out of
 scope for this repository.
 
-### Go 1.27
-
 | API | Replaces |
 |---|---|
 | `uuid` (`New`, `NewV4`, `NewV7`, `Parse`, `MustParse`, `Nil`, `Max`, `Compare`) | `github.com/google/uuid` for the common cases |
-| `encoding/json/v2` + `encoding/json/jsontext` | `encoding/json` for new code that needs its semantics or streaming; `encoding/json` itself runs on the v2 implementation in 1.27 (unmarshal faster, marshal 15–70% slower than 1.26 in v1 and v2 alike, and a struct passed by value allocates once more than by pointer; `GOEXPERIMENT=nojsonv2` restores the old one and removes `encoding/json/v2` and `jsontext` from the build), so the import is not a speed change |
+| `encoding/json/v2` + `encoding/json/jsontext` | `encoding/json` for new code that needs its semantics or streaming; `encoding/json` itself runs on the v2 implementation (a struct passed by value allocates once more than by pointer; `GOEXPERIMENT=nojsonv2` swaps in the old implementation and removes `encoding/json/v2` and `jsontext` from the build), so the import is not a speed change |
 | `httptest.NewTestServer(tb, handler)` (in-memory through `srv.Client()`; loopback after `srv.Start()`; without `Start`, `srv.URL` is `http://example.com` once `Client()` runs, so any other client reaches the real host) | `httptest.NewServer` + `defer srv.Close()` |
 | `synctest.Sleep` | Real sleeps inside `synctest.Test` bubbles |
 | `strings.CutLast`, `bytes.CutLast` | `LastIndex` + manual slicing |
@@ -108,36 +81,21 @@ scope for this repository.
 | `crypto/mldsa`, `crypto.MLDSAMu` | Post-quantum signatures |
 | `database/sql/driver.RowsColumnScanner` | Per-column driver scanning |
 | `database/sql.ConvertAssign` | Reimplementing `Rows.Scan`'s conversions in a custom `sql.Scanner` |
-
-### Go 1.26
-
-| API | Replaces |
-|---|---|
-| `errors.AsType[T](err) (T, bool)` | `errors.As` with a declared target variable; the `go fix` analyzer `errorsastype` ships with the 1.27 toolchain, not 1.26 |
+| `errors.AsType[T](err) (T, bool)` | `errors.As` with a declared target variable; `go fix` analyzer `errorsastype` |
 | `slog.NewMultiHandler(handlers...)` | Hand-written fan-out handlers |
 | `testing.TB.ArtifactDir()` | Ad-hoc temp dirs for test output that must survive the run |
 | `bytes.Buffer.Peek` | Read-then-unread dances |
 | `crypto/hpke` (`Seal`, `Open`, `MLKEM768X25519`) | A hand-assembled KEM + KDF + AEAD for public-key encryption; `rsa.EncryptPKCS1v15` in new formats |
-
-### Go 1.25
-
-| API | Replaces |
-|---|---|
 | `sync.WaitGroup.Go(func())` | `wg.Add(1)` / `go func(){ defer wg.Done() }()`; `go fix` analyzer `waitgroupgo` |
 | `testing/synctest.Test`, `synctest.Wait` | Sleep-based waits in concurrency tests |
 | `slog.GroupAttrs(key, attrs...)` | `slog.Group` with `any` varargs |
 | `http.NewCrossOriginProtection()` | Hand-rolled CSRF origin checks |
-| `runtime.SetDefaultGOMAXPROCS()` | Manual `GOMAXPROCS` math; 1.25 makes the default cgroup-aware when the main module's `go` directive is 1.25+ (an older directive builds with `containermaxprocs=0`); the default rounds a fractional CPU limit up and stays at 2 or more on a machine with two CPUs or more |
+| `runtime.SetDefaultGOMAXPROCS()` | Manual `GOMAXPROCS` math; the default is cgroup-aware, rounds a fractional CPU limit up, and stays at 2 or more on a machine with two CPUs or more |
 | `reflect.TypeAssert[T](v)` | `v.Interface().(T)`, which allocates |
 | `os.Root.ReadFile`, `MkdirAll`, `RemoveAll` (and the other `Root` file methods) | Opening through the root and reading or walking by hand |
 | `runtime/trace.FlightRecorder` | A continuous full trace kept only to catch a rare event |
 | `testing.TB.Output()`, `TB.Attr()` | Output of a logger or command under test written to stdout/stderr (`slog.NewTextHandler(t.Output(), nil)`; `fmt.Println` in a test is `t.Log`), untyped metadata in failure text |
-
-### Go 1.24
-
-| API | Replaces |
-|---|---|
-| `b.Loop()` | `for i := 0; i < b.N; i++`; since 1.26 the loop body is inlined as ordinary code; a benchmark that uses `b.N` inside the loop or sizes a fixture by it is restructured (`b.N` is 0 inside the loop) |
+| `b.Loop()` | `for i := 0; i < b.N; i++`; the loop body is inlined as ordinary code; a benchmark that uses `b.N` inside the loop or sizes a fixture by it is restructured (`b.N` is 0 inside the loop) |
 | `t.Context()` | `context.Background()` in tests; `go fix` analyzer `testingcontext` |
 | `crypto/rand.Text()` | Manual random-string generation |
 | `cipher.NewGCMWithRandomNonce` | Manual random nonce generation/prefixing for AES-GCM in new formats |
@@ -149,25 +107,20 @@ scope for this repository.
 | `crypto/pbkdf2`, `crypto/hkdf`, `crypto/sha3` | `golang.org/x/crypto` for the same primitives |
 | top-level `math/rand.Seed` is a no-op (GODEBUG `randseednop`) | `rand.New(rand.NewPCG(...))` from `math/rand/v2` for a fixed sequence |
 
-### Go 1.18–1.23
-
-`any`, `strings.Cut`, `bytes.Cut`, `strings.Clone` (1.18); `fmt.Appendf` and
-the typed atomics `atomic.Bool`, `atomic.Int64`, `atomic.Pointer[T]` (1.19);
-`strings.CutPrefix`/`CutSuffix`, `bytes.Clone`, `errors.Join`,
-`context.WithCancelCause`/`Cause` (1.20); `log/slog`, `cmp.Ordered`,
-`cmp.Compare`, the `slices` and `maps` packages including `slices.Index`,
-`Max`/`Min`, `Reverse`, `Compact`, `Clip` and `maps.DeleteFunc`,
-`sync.OnceFunc`/`OnceValue`/`OnceValues`, `context.AfterFunc`,
-`WithoutCancel`, `WithTimeoutCause`/`WithDeadlineCause` (1.21); `cmp.Or`,
-`slices.Concat`, `math/rand/v2` (`IntN`, `N`, `NewPCG`), `sql.Null[T]`, `reflect.TypeFor`, `http.ServeMux` method and
-wildcard patterns with `r.PathValue`, `http.ServeFileFS` and
-`http.FileServerFS`, `slogtest.Run` (1.22, beside `slogtest.TestHandler` from 1.21);
-`http.Request.Pattern`, `slices.Backward`, `debug.SetCrashOutput`, and
-`iter.Seq` with the iterator
-forms in `slices` (`All`, `Values`, `Collect`, `Sorted`, `AppendSeq`) and
-`maps` (`All`, `Keys`, `Values`, `Collect`), and a `time.Tick` ticker the
-garbage collector reclaims once unreferenced (1.23) — the `strings` `*Seq`
-forms are 1.24.
+Also current, and assumed everywhere without comment: `any`; `strings.Cut`,
+`CutPrefix`/`CutSuffix`, `strings.Clone`, `bytes.Clone`; `fmt.Appendf`; the
+typed atomics `atomic.Bool`, `atomic.Int64`, `atomic.Pointer[T]`;
+`errors.Join`; `context.WithCancelCause`/`Cause`, `AfterFunc`,
+`WithoutCancel`, `WithTimeoutCause`/`WithDeadlineCause`; `log/slog`;
+`cmp.Ordered`, `cmp.Compare`, `cmp.Or`; the `slices` and `maps` packages
+(`Index`, `Max`/`Min`, `Reverse`, `Compact`, `Clip`, `Concat`, `Backward`,
+`maps.DeleteFunc`) with their iterator forms (`All`, `Keys`, `Values`,
+`Collect`, `Sorted`, `AppendSeq`) and `iter.Seq`; the `strings`/`bytes` `*Seq`
+forms; `sync.OnceFunc`/`OnceValue`/`OnceValues`; `math/rand/v2` (`IntN`, `N`,
+`NewPCG`); `sql.Null[T]`; `reflect.TypeFor`; `http.ServeMux` method and
+wildcard patterns with `r.PathValue` and `r.Pattern`; `http.ServeFileFS`,
+`http.FileServerFS`; `slogtest.Run`; `debug.SetCrashOutput`; and a
+`time.Tick` ticker the garbage collector reclaims once unreferenced.
 
 ### Deprecated APIs and replacements
 
@@ -177,13 +130,11 @@ inside the skill so these rules remain available in skill-only installations.
 
 ## Fallback policy
 
-State a fallback only when it is real:
-
-- The API is newer than 1.26 **and** the guidance matters on 1.26.
-- The alternative is not merely more verbose but semantically different.
-
-Do not add "on older Go, do X" notes for anything available in both supported
-releases — it is noise the reader must skip.
+None below the baseline. Do not write "on older Go, do X", "at a `go 1.NN`
+directive", or "(Go 1.NN+)" for anything in Go 1.27 or earlier: the reader
+cannot be on such a version, so the note is noise. An API newer than the
+baseline is the one exception: mark it `(Go 1.NN+)` inline and give the
+baseline form beside it until the baseline moves.
 
 ## When a new Go release lands
 
@@ -191,8 +142,10 @@ releases — it is noise the reader must skip.
    recommends.
 2. `go tool fix help` — new modernizers usually mean an obsolete pattern in a
    skill.
-3. Update this file, then the skills that name the affected APIs.
+3. Until the baseline moves, a new API appears only with its `(Go 1.NN+)`
+   marker. Moving the baseline updates the sentence above, drops those markers,
+   and deletes any fallback they carried.
 4. Bump `go-version` in `.github/workflows/validate-skills.yml` and the `go`
-   directive in `evals/go.mod`.
+   directive in `evals/go.mod` and `hooks/helper/go.mod`.
 5. Add a regression assertion in `evals/eval_test.go` so the new guidance
    cannot silently rot.

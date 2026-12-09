@@ -448,7 +448,7 @@ func walkGoFiles(root string) ([]string, error) {
 }
 
 // moduleIgnores finds the go.mod at or above root and returns its directory
-// and its ignore directives (Go 1.25+), which go ./... also leaves out.
+// and its ignore directives, which go ./... also leaves out.
 func moduleIgnores(root string) (string, []string) {
 	dir, err := filepath.Abs(root)
 	if err != nil {

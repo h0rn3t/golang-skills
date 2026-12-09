@@ -4,6 +4,45 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- Go 1.27 is now the minimum for both the toolchain and the module's `go`
+  directive; Go 1.26 is no longer supported. The skills drop everything that
+  only served older Go: inline `(Go 1.NN+)` markers at or below 1.27,
+  `> Minimum Go:` reference headers, "since Go 1.NN" history, and fallbacks for
+  an older toolchain or directive (the `goroutineleakprofile` GOEXPERIMENT,
+  `httptest.NewServer` at a `go 1.26` directive, per-directive `GOMAXPROCS`
+  and timer caveats, among others). Old-idiom-to-current rewrites stay, without
+  the version labels. COMPATIBILITY.md keeps one language-feature table and one
+  API table with no per-release sections; LANGUAGE-VERSION.md now says to
+  report a directive below 1.27 and propose `go mod edit -go=1.27.0` instead
+  of writing older forms. `TestNoPreBaselineVersionNotes` fails on any
+  pre-baseline marker or note under `skills/`. `hooks/helper` declares
+  `go 1.27`, so the hook helper needs a Go 1.27 toolchain.
+
+### Added
+
+- go-linting: the default gate runs `go mod tidy -diff` beside `govulncheck`
+  for dependency changes and before release, in each changed or released
+  module's directory; a tidy hunk is `fail`. The
+  baseline `golangci.yml` enables `nilerr` (an error checked non-nil and then
+  dropped into a nil return), after a noise check on `x/sync`, `x/oauth2`,
+  `x/net`, `x/crypto`, and this repository's tools: four findings, three a
+  known-nil `err` returned and one a deliberate log-and-continue. CONFIGURATION.md covers `setup-go`
+  caching (its key file changed from `go.sum` to `go.mod` in v6), a duplicate `actions/cache` step, per-flag-set cache entries, and
+  `-trimpath` for releases.
+- go-testing: a golden-file pattern (`testdata/*.golden` behind `-update`,
+  the first recording checked by hand) and the differential fuzz oracle for a
+  port that still has its old implementation.
+- go-packages: a committed `replace` to a directory outside the repository,
+  and how `go mod edit -json` finds one.
+- go-troubleshooting: symptom rows for `inconsistent vendoring` from vendor
+  mode (`-mod=vendor` in `GOFLAGS`, or automatic when `vendor/` exists) with a
+  missing or stale `vendor/modules.txt`, `-race requires cgo` under
+  `CGO_ENABLED=0` (Linux and Windows; macOS runs the race detector without
+  cgo), and a local toolchain older than the `go`
+  directive under `GOTOOLCHAIN=local`.
+
 ## [1.55.2] - 2026-12-08
 
 ### Changed

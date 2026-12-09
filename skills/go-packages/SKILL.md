@@ -5,9 +5,6 @@ description: Use when creating or splitting Go packages, organizing imports or d
 
 # Go Packages and Imports
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)). The `tool`
-> directive requires Go 1.24+; stdlib `uuid` and `encoding/json/v2` Go 1.27+.
-
 ## Resource Routing
 
 - `references/IMPORTS.md` - Read when grouping imports, using blank imports, dot imports, or import aliases.
@@ -16,8 +13,8 @@ description: Use when creating or splitting Go packages, organizing imports or d
 
 ## Dependency Ladder
 
-> **Normative**: Before adding a module to `go.mod`, check the stdlib. Go 1.27
-> absorbed several of the most-added dependencies.
+> **Normative**: Before adding a module to `go.mod`, check the stdlib. The
+> standard library covers several of the most-added dependencies.
 
 Stop at the first rung that works:
 
@@ -34,19 +31,19 @@ dependency is a convention; a standard-library idiom is not
 
 Commonly added modules the standard library now covers:
 
-| Was | Use instead | Since |
-|---|---|---|
-| `github.com/google/uuid` | `uuid` — `New`/`NewV4`/`NewV7`, `Parse`/`MustParse`, `Nil`/`Max`, `Compare`, text marshaling | 1.27 |
-| A third-party JSON library kept for speed | `encoding/json`, which runs on the v2 implementation (unmarshal faster, marshal slower than on 1.26); `encoding/json/v2` + `encoding/json/jsontext` for v2 semantics or streaming | 1.27 |
-| `github.com/sirupsen/logrus`, `go.uber.org/zap` | `log/slog` (see [go-logging](../go-logging/SKILL.md)) | 1.21 |
-| `github.com/pkg/errors` | `fmt.Errorf` with `%w`, `errors.Is`, `errors.AsType` | 1.13 / 1.26 |
-| `golang.org/x/exp/slices`, `.../maps` | `slices`, `maps` | 1.21 |
-| A CSPRNG string helper | `crypto/rand.Text` | 1.24 |
+| Was | Use instead |
+|---|---|
+| `github.com/google/uuid` | `uuid` — `New`/`NewV4`/`NewV7`, `Parse`/`MustParse`, `Nil`/`Max`, `Compare`, text marshaling |
+| A third-party JSON library kept for speed | `encoding/json`, which runs on the v2 implementation; `encoding/json/v2` + `encoding/json/jsontext` for v2 semantics or streaming |
+| `github.com/sirupsen/logrus`, `go.uber.org/zap` | `log/slog` (see [go-logging](../go-logging/SKILL.md)) |
+| `github.com/pkg/errors` | `fmt.Errorf` with `%w`, `errors.Is`, `errors.AsType` |
+| `golang.org/x/exp/slices`, `.../maps` | `slices`, `maps` |
+| A CSPRNG string helper | `crypto/rand.Text` |
 
 `encoding/json/v2` is not a drop-in replacement for `encoding/json`: it changes
 `omitempty`, case-matching, and error semantics. Keep v1 for existing wire
 formats; reach for v2 for new code or when you need `jsontext` streaming. Both
-ship in the toolchain — no build tag or `GOEXPERIMENT` needed on Go 1.27.
+ship in the toolchain — no build tag or `GOEXPERIMENT` needed.
 For I/O forms and compatibility options, read
 [JSON v2 at API boundaries](../go-http/references/JSON-V2.md).
 

@@ -2,7 +2,6 @@
 
 > Sources: Go spec; `encoding/json`, `sync`, `slices` package docs; Go release notes 1.22–1.27
 > Authority: normative
-> Minimum Go: 1.27 baseline; per-item versions noted inline
 > Last verified: 2026-08-29
 
 Rewrites that look like pure cleanup and quietly change what the program does.
@@ -116,7 +115,7 @@ Almost nothing here is safe to tidy:
 - Moving `mu.Lock()` changes the critical section; reordering two acquisitions
   can introduce deadlock.
 - `wg.Add` must happen before the goroutine starts. Extracting the goroutine
-  into a helper often moves `Add` inside — a race. `wg.Go` (Go 1.25+) makes
+  into a helper often moves `Add` inside — a race. `wg.Go` makes
   this structurally impossible, which is why the swap is worth doing.
 - Replacing goroutine + channel with `errgroup` changes cancellation semantics
   and which error surfaces first.

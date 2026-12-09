@@ -6,10 +6,6 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 
 # Go Performance Patterns
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)). `b.Loop()`
-> requires Go 1.24+; `encoding/json/v2` Go 1.27+; cgroup-aware `GOMAXPROCS`
-> Go 1.25+.
-
 ## Resource Routing
 
 - `scripts/bench-compare.sh` - Run when comparing benchmark results, saving baselines, or producing JSON benchmark metadata.
@@ -43,7 +39,7 @@ writer, so compare the actual call site:
 
 ```go
 data := []byte("Hello world")
-for b.Loop() { // Go 1.24+
+for b.Loop() {
     w.Write(data)
 }
 ```
@@ -99,8 +95,8 @@ Build in a loop with `strings.Builder`, calling `Grow(n)` first when the final s
   replacing an expired entry on its next read never frees a key that is not
   read again. A map that only grows is a leak, and a swept one keeps its
   peak table: [go-data-structures](../go-data-structures/SKILL.md#a-map-never-shrinks).
-  Interning repeated values is `unique.Make` (Go 1.23); a map of
-  `weak.Pointer` (Go 1.24) is not a cache, since its entries die at the next
+  Interning repeated values is `unique.Make`; a map of `weak.Pointer`
+  is not a cache, since its entries die at the next
   GC and its keys stay unless `runtime.AddCleanup` deletes them.
 
 ```go
@@ -253,7 +249,7 @@ Take the first class that reaches the speedup asked for, and stop:
 
 ### Allocation Traps
 
-Each looks like an allocation fix and adds one (`testing.AllocsPerRun`, Go 1.27):
+Each looks like an allocation fix and adds one (`testing.AllocsPerRun`):
 
 - `sync.Pool` of `[]byte`: every `Put` boxes the slice header, 1 alloc/op
   (staticcheck SA6002). Pool `*bytes.Buffer` or `*[]byte`.
@@ -315,15 +311,13 @@ func TestWriteReportAllocs(t *testing.T) {
 
 ### Before reaching for a faster library
 
-Check the standard library first — the iterator variants (`strings.SplitSeq`
-Go 1.24+, `maps.Keys` Go 1.23+) skip the intermediate slice without a new
-dependency. JSON is not such a lever on Go 1.27: `encoding/json` already runs
-on the v2 implementation (unmarshal about a third faster; marshal 15–70%
-slower than on 1.26, and `encoding/json/v2.Marshal` runs at the same speed),
-so moving an import to `encoding/json/v2` measures nothing, and a comparison
-across the 1.26 → 1.27 bump measures the new engine. The JSON wins are in
-the call site: pass a pointer (`json.Marshal(&v)`, `enc.Encode(&v)`) — a
-struct passed by value costs one more allocation on 1.27 — one reused
+Check the standard library first — the iterator variants (`strings.SplitSeq`,
+`maps.Keys`) skip the intermediate slice without a new dependency. JSON is
+not such a lever: `encoding/json` already runs on the v2 implementation, and
+`encoding/json/v2.Marshal` runs at the same speed, so moving an import to
+`encoding/json/v2` measures nothing. The JSON wins are in the call site: pass
+a pointer (`json.Marshal(&v)`, `enc.Encode(&v)`) — a struct passed by value
+costs one more allocation — one reused
 `Encoder` or buffer, a struct in place of `map[string]any`. See [go-packages](../go-packages/SKILL.md) for the
 dependency ladder.
 

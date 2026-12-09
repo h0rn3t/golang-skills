@@ -5,11 +5,6 @@ description: Use when handling Go context.Context, cancellation, deadlines, time
 
 # Go Context Usage
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)).
-> `context.WithoutCancel`, `context.AfterFunc`, `context.WithTimeoutCause` and
-> `context.WithDeadlineCause` require Go 1.21+;
-> `t.Context()` in tests, Go 1.24+.
-
 ## Resource Routing
 
 - `references/PATTERNS.md` - Read when deriving contexts, checking cancellation, handling HTTP request contexts, or using typed context-value keys.

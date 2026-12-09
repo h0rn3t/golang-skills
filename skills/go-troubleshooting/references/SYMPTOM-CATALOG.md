@@ -2,8 +2,7 @@
 
 > Sources: `go doc runtime`; `$GOROOT/doc/godebug.md`; go.dev/doc/diagnostics; go.dev/doc/articles/race_detector; Go Wiki CodeReviewComments; runtime panic messages as printed by Go 1.27
 > Authority: advisory — candidate mechanisms; ordering is not a measured likelihood
-> Minimum Go: 1.27 baseline
-> Last verified: 2026-10-01
+> Last verified: 2026-12-09
 
 Confirm before fixing; two mechanisms often share a symptom. A stack/profile
 pattern alone rarely proves ownership, causality, or a leak.
@@ -29,7 +28,7 @@ pattern alone rarely proves ownership, causality, or a leak.
 | `nil pointer dereference` with a non-nil-looking value | Interface holding a typed nil pointer (`var p *T; var i I = p; i != nil`) | `fmt.Printf("%T %v", i, i)` prints the type with `<nil>` | [go-defensive](../../go-defensive/SKILL.md#common-pitfalls) |
 | `concurrent map writes` / `concurrent map read and map write` | Unsupported concurrent access to a shared map; runtime checks are not a complete race detector | `go test -race` shows the two stacks | [go-concurrency](../../go-concurrency/SKILL.md) |
 | `send on closed channel` | Producer still running after `close`; multiple closers | Trace send/close ownership and ordering; this panic can occur without a data race. The fix is one closer on the sending side, after every sender is done (`go func() { wg.Wait(); close(out) }()`), never the receiver, never a `closed` flag checked before the send | this skill |
-| `sync: negative WaitGroup counter` | More `Done` calls than `Add`: `Done` without `Add`, `Done` twice on one path, or a negative `Add`. `Add` inside the goroutine instead lets `Wait` return early or panics `sync: WaitGroup misuse: Add called concurrently with Wait` | `wg.Go` replaces the pair (Go 1.25+); `go vet` `waitgroup` analyzer | [go-concurrency](../../go-concurrency/SKILL.md) |
+| `sync: negative WaitGroup counter` | More `Done` calls than `Add`: `Done` without `Add`, `Done` twice on one path, or a negative `Add`. `Add` inside the goroutine instead lets `Wait` return early or panics `sync: WaitGroup misuse: Add called concurrently with Wait` | `wg.Go` replaces the pair; `go vet` `waitgroup` analyzer | [go-concurrency](../../go-concurrency/SKILL.md) |
 | `all goroutines are asleep - deadlock!` | Every goroutine blocked: unbuffered send with no receiver; `wg.Wait` with a missing `Done`; `Lock` twice on a non-reentrant mutex | The dump printed with the panic lists each wait state. Reported only when nothing outside can wake a goroutine: a test binary (its `-timeout` alarm), a process with a listener, or a cgo-linked binary hangs silently instead — take the dump (Hangs) | [go-concurrency](../../go-concurrency/SKILL.md) |
 | Panic inside `net/http` handler, connection closed | Handler panicked; `http.Server` recovers per connection and logs `http: panic serving` | Server error log; wrap with a recovering middleware that logs the panic value, `debug.Stack()`, and the request ID — `%+v` on a panic value prints no stack | [go-http](../../go-http/SKILL.md) |
 | Truncated or uninformative trace | Capture/log truncation, hidden runtime frames, or missing matching source | Preserve complete panic output and matching binary/source; use `GOTRACEBACK=all` on an authorized subsequent run | this skill |
@@ -56,12 +55,11 @@ pattern alone rarely proves ownership, causality, or a leak.
 
 | Symptom | Mechanism | Confirm | Owner |
 |---|---|---|---|
-| Goroutine count rises | Goroutine waiting after its owner finished; worker has no effective termination path | `/debug/pprof/goroutineleak?debug=1` on a binary built by a Go 1.27 toolchain ([DIAGNOSTIC-TOOLS](DIAGNOSTIC-TOOLS.md#stack-dumps)) lists goroutines that can never unblock; else comparable dumps show growth beyond the expected lifetime — inspect the growing stack and its owner | [go-concurrency](../../go-concurrency/SKILL.md) |
+| Goroutine count rises | Goroutine waiting after its owner finished; worker has no effective termination path | `/debug/pprof/goroutineleak?debug=1` ([DIAGNOSTIC-TOOLS](DIAGNOSTIC-TOOLS.md#stack-dumps)) lists goroutines that can never unblock; for what it omits, comparable dumps show growth beyond the expected lifetime — inspect the growing stack and its owner | [go-concurrency](../../go-concurrency/SKILL.md) |
 | | HTTP client body not closed → connection goroutines held | `bodyclose` linter; dump shows `net/http.(*persistConn)` stacks | [go-http](../../go-http/SKILL.md) |
 | Heap `inuse` rises, GC runs | Map used as a cache without eviction; slice of pointers retaining everything; global `append` | `pprof -sample_index=inuse_space -top`; `gctrace` live heap climbs | [go-data-structures](../../go-data-structures/SKILL.md) |
 | | Subslice `s[:n]` of a large buffer keeps the whole array alive | Look for `bytes` held from a read buffer; `slices.Clone` the part you keep | [go-data-structures](../../go-data-structures/SKILL.md) |
 | | `sync.Pool` of huge buffers; `bytes.Buffer` grown once and pooled | `inuse` at `bytes.(*Buffer).grow` | [go-concurrency](../../go-concurrency/SKILL.md) |
-| | Timer/ticker per request without `Stop` (pre-Go 1.23 kept them alive until fire) | Heap at `time.NewTimer`, and the binary was built with a toolchain before 1.23, or 1.23–1.26 with a `go` directive before 1.23 — 1.27 removed `asynctimerchan`, so the old behavior is unreachable there | [go-concurrency](../../go-concurrency/references/SYNC-PRIMITIVES.md#timers) |
 | RSS high, heap `inuse` low | Goroutine stacks (thousands of goroutines × stack size); CGO/`mmap`; runtime not yet returning memory | `MemStats.StackInuse`, `Sys - HeapSys`; `madvdontneed=0` in the process's `GODEBUG` (the Linux default is 1) keeps freed pages in RSS until memory pressure — RSS shape only | [go-concurrency](../../go-concurrency/SKILL.md) if stacks |
 | GC constantly running | Allocation rate high, not a leak | `alloc_space` top; `gctrace` shows frequent, small heaps | [go-performance](../../go-performance/SKILL.md) |
 | OOM-killed with modest heap | `GOMEMLIMIT` unset in a memory-capped container; GC targets 2× live heap | `GODEBUG=gctrace=1`: `MB goal` plus non-heap memory exceeds `/sys/fs/cgroup/memory.max`. Live heap well under the limit: `GOMEMLIMIT` 5–10% under it; live heap near the limit is a leak or sizing problem | [go-performance](../../go-performance/SKILL.md#runtime-settings) |
@@ -81,7 +79,7 @@ and serialization before choosing a runtime capture.
 | Slice changes appear elsewhere | Two slices sharing a backing array after `s[:n]` or `append` within capacity | Print `cap` and pointers; `slices.Clone` at the boundary | [go-defensive](../../go-defensive/SKILL.md#common-pitfalls) |
 | `errors.Is` never matches | Wrapped with `%v` not `%w`; a new error value each call instead of a sentinel; compared across a JSON/gRPC boundary | `golangci-lint run --no-config --enable-only errorlint ./...` for `%v` (the `errorf` check the bundled baseline turns off); print `%T` at each `errors.Unwrap` step; go-error-handling's `bash <installed-skill-dir>/scripts/check-errors.sh ./...` finds `err.Error()` text comparisons, not the verb | [go-error-handling](../../go-error-handling/SKILL.md) |
 | Rows missing after a loop | `rows.Err()` unchecked; `rows.Next` stopped on a scan error silently | `rowserrcheck` | [go-database](../../go-database/SKILL.md) |
-| Behavior differs after upgrade | `GODEBUG` default changed with the `go` directive; loop variable semantics (1.22); `for range` over a function | `go version -m <binary>` (`build DefaultGODEBUG=…`) or `go list -f '{{.DefaultGODEBUG}}' ./cmd/app` for both builds; `MODERNIZATION.md` release notes | [go-code-refactor](../../go-code-refactor/SKILL.md) |
+| Behavior differs after upgrade | `GODEBUG` default changed with the `go` directive | `go version -m <binary>` (`build DefaultGODEBUG=…`) or `go list -f '{{.DefaultGODEBUG}}' ./cmd/app` for both builds; `MODERNIZATION.md` release notes | [go-code-refactor](../../go-code-refactor/SKILL.md) |
 
 ---
 
@@ -102,6 +100,9 @@ and serialization before choosing a runtime capture.
 | Symptom | Mechanism | Confirm | Owner |
 |---|---|---|---|
 | Slow start | Heavy `init`; global regexp compiles; TLS handshakes at boot | `GODEBUG=inittrace=1` | [go-packages](../../go-packages/SKILL.md) |
+| `go: inconsistent vendoring` with no edit to `vendor/` | Vendor mode, set by `-mod=vendor` in `GOFLAGS` (often `go env -w`) or chosen automatically when `vendor/` exists, while `vendor/modules.txt` is missing or disagrees with `go.mod` | `go env GOFLAGS`; `go env -changed`; `ls vendor/modules.txt`; `go mod vendor && git diff --stat vendor/` | [go-packages](../../go-packages/SKILL.md) |
+| `go: -race requires cgo` in CI or a container, not on a Mac | `CGO_ENABLED=0` from the image environment or `go env -w` (`GOFLAGS` cannot carry it); Linux and Windows need cgo for `-race`, macOS does not | `go env CGO_ENABLED GOOS GOARCH` where it fails; `go env -changed` | [go-linting](../../go-linting/SKILL.md) |
+| `go.mod requires go >= X (running go Y; GOTOOLCHAIN=local)` | Local toolchain older than the `go` directive, with downloads off | `go version`; `go env GOTOOLCHAIN`; the `go` and `toolchain` lines of `go.mod` | [go-packages](../../go-packages/references/DEPENDENCIES.md) |
 | `undefined: X` after upgrade | A toolchain older than the release that added `X` (an API newer only than the `go` directive still builds; `go vet` `stdversion` reports it), or `X` removed from an upgraded dependency | `go version` where it fails; `grep X $(go env GOROOT)/api/go1.*.txt`; `go list -m <dep>` and `go doc <pkg> X` | [go-code-refactor](../../go-code-refactor/SKILL.md) |
 
 ---

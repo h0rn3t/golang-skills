@@ -5,12 +5,6 @@ description: Use when investigating a bug or ticket in a Go service whose cause 
 
 # Go Troubleshooting
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)).
-> `runtime/trace.FlightRecorder` Go 1.25+; `debug.SetCrashOutput` Go 1.23+;
-> `testing/synctest` Go 1.25+; the `goroutineleak` profile needs a Go 1.27
-> toolchain; `GOTRACEBACK`, `GODEBUG`, `net/http/pprof`, and `go tool pprof`
-> are long-standing.
-
 Find the mechanism that explains the observed failure. Treat the ticket's
 proposed cause as a hypothesis; tie conclusions to an affected request, data,
 code version, and a check that could disprove them.
@@ -117,7 +111,7 @@ unknown. It is not a fix, and the report says which of the two it is.
   check available headroom, and avoid concurrent profiles that distort results.
   Enabling endpoints, verbose logging, or attaching a stopping debugger changes
   service behavior; do not treat these as passive reads.
-- `runtime/trace.FlightRecorder` (Go 1.25+) retains recent trace data when already
+- `runtime/trace.FlightRecorder` retains recent trace data when already
   enabled, allowing a snapshot after a spike. Capture still has a cost.
 - Before a requested restart of the failing process, take the goroutine dump,
   heap profile, and flight-recorder snapshot it allows: the restart destroys
@@ -174,7 +168,7 @@ for a one-line bug. Ticket publication requires the user's requested scope.
 | Stage/prod/CI only | Running revision, effective settings, schema and matching control | A difference with a causal path to the failure |
 | Panic | Complete panic message and trace; `GOTRACEBACK=all` for a subsequent authorized run | Faulting operation and how its inputs arrived there |
 | Hang / no response | Existing admin `/debug/pprof/goroutine?debug=2` | Wait dependencies, lock owners, and missing progress |
-| Goroutine leak | `/debug/pprof/goroutineleak?debug=1` on a binary built by a Go 1.27 toolchain, else comparable goroutine dumps/counts over time | Goroutines the runtime proved can no longer unblock; stacks persisting beyond their intended lifetime |
+| Goroutine leak | `/debug/pprof/goroutineleak?debug=1`; comparable goroutine dumps/counts over time for what it omits | Goroutines the runtime proved can no longer unblock; stacks persisting beyond their intended lifetime |
 | Memory grows | Comparable heap profiles and GC/runtime/process memory metrics | Retained allocations vs churn vs memory outside the Go heap |
 | CPU pegged | Bounded CPU profile under the affected workload | Hot call paths and whether they make progress |
 | Latency spikes | Execution trace or available `FlightRecorder` snapshot | Scheduling, GC, synchronization, syscall delays |
@@ -198,10 +192,9 @@ suspected nil values against the matching source or debugger.
 - `created by` identifies a goroutine's origin, not the cause of its failure.
   `runtime.goexit` is a normal goroutine exit frame, not proof its parent caused
   a panic. Preserve the full panic/defer chain before adding recovery logic.
-- Go 1.27 prints `runtime/pprof` goroutine labels in traceback headers —
+- Traceback headers carry `runtime/pprof` goroutine labels —
   `goroutine 19 [chan receive] {request_id: "abc-123"}` — which attributes a
-  stack to its request or job, for modules whose `go` directive is 1.27 or
-  later (`GODEBUG=tracebacklabels=1` enables it for older directives).
+  stack to its request or job.
   Missing labels prove nothing: `pprof.Do` restores the previous set in a
   defer, so the panicking goroutine's own labels are usually gone by the time
   its trace prints, while the other goroutines in a `GOTRACEBACK=all` dump
@@ -221,11 +214,8 @@ it covers: it lists goroutines blocked on a primitive that can never unblock
 again, decided by GC reachability rather than by inference. What it reports is
 a leak. What it omits may still be one — a goroutine waiting on a channel a
 live object could theoretically still use is reachable, so an empty profile
-narrows the search instead of ending it. It follows the toolchain that built
-the binary, not the `go` directive: Go 1.27 toolchain (1.26 needs
-`GOEXPERIMENT=goroutineleakprofile`; without it the endpoint answers 404
-`Unknown profile`). Debug levels, the forced GC cycle each read runs, and the
-nil-guarded in-process form are in
+narrows the search instead of ending it. Debug levels, the forced GC cycle
+each read runs, and the in-process form are in
 [DIAGNOSTIC-TOOLS.md](references/DIAGNOSTIC-TOOLS.md#stack-dumps).
 
 A blocked goroutine can be an idle worker. Compare equivalent workload windows
@@ -265,7 +255,7 @@ fails only with the package, replay the printed seed with `-shuffle=<seed> -v`,
 then bisect the tests that ran before it with `-run`, reading the order `-v`
 prints each time, until the polluting pair remains. Inspect ports, time, temp
 files, and cleanup.
-`testing/synctest` (Go 1.25+) can make supported concurrent time-based tests
+`testing/synctest` can make supported concurrent time-based tests
 repeatable; it is not a universal replacement for real I/O or external systems.
 
 ## Related Skills

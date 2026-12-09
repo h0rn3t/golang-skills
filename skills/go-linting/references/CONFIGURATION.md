@@ -2,7 +2,15 @@
 
 > Sources: golangci-lint v2 configuration schema and linter catalogue; source/uber-go-style/style.md (Linting); GitHub Actions docs; `go help testflag`
 > Authority: project policy for the baseline config and the CI pipeline shape; tool behavior follows golangci-lint 2.15.0 and go1.27.2
-> Last verified: 2026-10-30
+> Last verified: 2026-12-09
+
+## Contents
+
+- [Setup Procedure](#setup-procedure)
+- [Baseline Linters](#baseline-linters)
+- [Linters That Enforce the Skills](#linters-that-enforce-the-skills)
+- [Example Configuration](#example-configuration)
+- [CI/CD Integration](#cicd-integration)
 
 ## Setup Procedure
 
@@ -47,6 +55,10 @@ that [go-interfaces](../../go-interfaces/SKILL.md#receiver-type) exempts. Left o
 after it: `thelper`, which cannot tell a setup helper from a shared test body
 (where `t.Helper()` would hide the failing line), and `revive`'s `deep-exit`,
 which reports `log.Panicf` and the `usage()` that exits in package `main`.
+`nilerr` joined after a check on `x/sync`, `x/oauth2`, `x/net`, `x/crypto`, and
+this repository's tools: four findings, three a `return v, err` where `err` is
+known nil (write `nil`) and one a REPL that logs the error and continues, which
+takes a `//nolint:nilerr // <reason>`.
 Left off because it contradicts a skill: `prealloc`, which reports every
 `var out []T` filled by `append` in a loop, hot path or not, and whose fix
 turns a nil result (`null` under `encoding/json` v1) into an empty one —
@@ -79,12 +91,19 @@ A minimal Go pipeline runs test and lint on every PR:
 - **Matrix** covers the version in the `go` directive plus `stable`, with
   `fail-fast: false` so one version never cancels the rest. While the directive
   names the current release those two resolve to the same toolchain — the
-  second entry earns its minutes when the next minor ships. Older directives
-  add their supported minors.
+  second entry earns its minutes when the next minor ships.
 - **Test flags**: `go test -race -shuffle=on ./...`, plus `-count=1` for
   suites that touch real services so caching cannot hide flakes.
 - **Hygiene**: the tidy check [go-packages](../../go-packages/SKILL.md#adding-and-auditing-dependencies)
   owns.
+- **Caching**: `actions/setup-go` (v4+) caches the build and module caches by
+  default. The key hashes `go.sum` through v5 and `go.mod` from v6, so set
+  `cache-dependency-path` to name the files: every `go.sum` of a multi-module
+  repository. Do not add an `actions/cache` step for the same
+  directories: it stores and restores them twice under different keys. Each
+  distinct `-tags`, `-gcflags`, or `-race` combination builds its own cache
+  entries, so keep the jobs to one or two flag sets. `-trimpath` belongs on
+  release builds, where it strips local paths from the binary.
 - **Vulnerability scan**: the gate's `govulncheck` triggers plus a scheduled
   run, since a new advisory lands against code that did not change.
 - **Pinning**: pin each GitHub Action to a full commit SHA. A `@vN` tag moves,

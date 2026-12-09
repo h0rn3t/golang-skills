@@ -23,7 +23,7 @@ The first command is the CI structural suite, including the Agent Skills frontma
 
 ## Coding Style & Naming Conventions
 
-Write decision-oriented Markdown. Keep each `SKILL.md` at 400 lines or fewer and references at 300 or fewer. Route every bundled resource in `## Resource Routing`, use relative links, and assign each rule one owner in `docs/RULE_OWNERSHIP.md`. Go examples must be formatted and compilable; target Go 1.27 with 1.26 and 1.27 supported. Use `gofmt` for Go and portable Bash for hooks and scripts.
+Write decision-oriented Markdown. Keep each `SKILL.md` at 400 lines or fewer and references at 300 or fewer. Route every bundled resource in `## Resource Routing`, use relative links, and assign each rule one owner in `docs/RULE_OWNERSHIP.md`. Go examples must be formatted and compilable; target Go 1.27, the minimum supported version. Use `gofmt` for Go and portable Bash for hooks and scripts.
 
 ## Testing Guidelines
 

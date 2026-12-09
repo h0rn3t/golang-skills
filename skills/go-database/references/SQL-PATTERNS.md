@@ -1,6 +1,5 @@
 > Sources: https://pkg.go.dev/database/sql; https://go.dev/doc/database; https://pkg.go.dev/github.com/jackc/pgx/v5
 > Authority: advisory
-> Minimum Go: 1.22 for `sql.Null[T]`
 > Last verified: 2026-10-26 against go1.27.1
 
 # SQL Patterns
@@ -166,7 +165,7 @@ screens and wrong for anything a client can walk.
 ```go
 type Customer struct {
     ID    int64
-    Email sql.Null[string] // Go 1.22+: Valid=false on NULL
+    Email sql.Null[string] // Valid=false on NULL
     Phone *string          // pointer form; nil on NULL
 }
 
@@ -182,8 +181,7 @@ or a pointer to preserve that distinction; do not introduce `COALESCE` or
 
 For a column type of your own, implement `sql.Scanner` and `driver.Valuer`.
 `sql.ConvertAssign(scanCtx driver.ScanContext, dest any, src driver.Value)`
-(Go 1.27+) exposes the conversion `Rows.Scan` applies. It is meant for
-drivers; a `Scan` method that defers to it passes `driver.ScanContext{}`
+exposes the conversion `Rows.Scan` applies. It is meant for drivers; a `Scan` method that defers to it passes `driver.ScanContext{}`
 first: `sql.ConvertAssign(driver.ScanContext{}, &m.cents, src)`.
 
 ## ORM rules when the repository already has one

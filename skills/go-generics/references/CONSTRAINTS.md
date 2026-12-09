@@ -2,7 +2,6 @@
 
 > Sources: https://go.dev/ref/spec#Type_constraints; https://pkg.go.dev/cmp; source/google-go-styleguide/guide.md
 > Authority: normative for constraint semantics
-> Minimum Go: `cmp.Ordered` 1.21
 > Last verified: 2026-09-10
 
 Constraints define what operations a type parameter supports. Choose the

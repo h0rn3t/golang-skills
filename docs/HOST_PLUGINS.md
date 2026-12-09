@@ -41,7 +41,7 @@ prove that the model read them. Use the project's `AGENTS.md` block from
 [Project Instructions](PROJECT_INSTRUCTIONS.md#clients-without-these-hooks)
 when routing is a project requirement.
 
-The helper needs bash and Go 1.26 or newer. It compiles into the user cache on
+The helper needs bash and Go 1.27 or newer. It compiles into the user cache on
 first use. `GOLANG_SKILLS_EDIT_TESTS=off` and `GOLANG_SKILLS_EDIT_LINT=off`
 disable package tests and lint respectively, as in the Claude integration;
 `GOLANG_SKILLS_EDIT_COMPLEXITY=off` drops the cyclomatic-growth note.

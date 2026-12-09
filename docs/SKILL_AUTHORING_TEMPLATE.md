@@ -86,9 +86,13 @@ the syntax it gets right.
   depth requested; a skill default must not override an explicit severity filter.
 - **Require honest reporting.** Where a skill tells the agent to run something,
   it also says: report a skipped or failing step as skipped or failing.
-- **Name the Go version inline** for anything newer than 1.21, and route the
-  skill's `> Compatibility:` note to
-  `skills/go-style-core/references/COMPATIBILITY.md`. `TestSkillArchitecture` requires the note in any `SKILL.md` whose body names a Go version.
+- **No Go version markers at or below the baseline.** Go 1.27 is the minimum
+  toolchain and `go` directive, so a skill never writes `(Go 1.NN+)`, "since
+  Go 1.NN", or a fallback for an older Go; `TestNoPreBaselineVersionNotes`
+  fails on one. Only an API newer than the baseline carries a marker, with the
+  baseline form beside it, and its `SKILL.md` routes a `> Compatibility:` note
+  to `skills/go-style-core/references/COMPATIBILITY.md` (`TestSkillArchitecture`
+  requires the note in any `SKILL.md` whose body names a Go version).
 - **Keep examples short and paired.** A before/after pair of a few lines each
   shows the decision; a complete program invites the reader to copy its bulk.
   Every self-contained example is compiled by an `exampleBlock` test in
@@ -190,7 +194,6 @@ Start every reference file with compact provenance, directly under its title
 ```md
 > Sources: source/path.md; official docs URL
 > Authority: normative | advisory | historical | project policy
-> Minimum Go: 1.xx, if version-sensitive
 > Last verified: YYYY-MM-DD
 ```
 

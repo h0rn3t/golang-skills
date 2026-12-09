@@ -2,7 +2,6 @@
 
 > Sources: Go spec (package initialization, type identity); [Go 1.9 type alias proposal](https://go.googlesource.com/proposal/+/master/design/18130-type-alias.md); Go Modules Reference (semantic import versioning); `go doc` deprecation convention
 > Authority: advisory — the mechanics; target layout belongs to `go-packages`
-> Minimum Go: 1.27 baseline; type-parameterized aliases need 1.24+
 > Last verified: 2026-09-06
 
 The recipes below stage a cross-package move as a sequence where old and new
@@ -76,8 +75,7 @@ type OldName = newpkg.NewName
    there is no window where some callers are broken and others are fixed.
 4. Delete the alias once nothing references the old name.
 
-Go 1.24 gave aliases type parameters, so the recipe is unchanged for a generic
-type. A moved function can keep its old API through a thin forwarding function.
+Aliases take type parameters, so the recipe is unchanged for a generic type. A moved function can keep its old API through a thin forwarding function.
 There is no cross-package alias for a mutable variable: `var Old = newpkg.New`
 copies the current value, so later assignments diverge. Keep one storage owner
 and expose accessors, or treat the move as a breaking API migration.

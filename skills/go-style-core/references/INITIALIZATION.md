@@ -2,7 +2,6 @@
 
 > Sources: source/google-go-styleguide/decisions.md; source/uber-go-style/style.md; [COMPATIBILITY.md](COMPATIBILITY.md)
 > Authority: project policy for preferred forms; language semantics follow Go
-> Target Go: 1.27
 > Last verified: 2026-09-10
 
 ## Structs
@@ -17,7 +16,7 @@ fields when that preserves clarity. To allocate and initialize a struct,
 prefer `&T{Field: value}`; both `&T{}` and `new(T)` produce a pointer to a
 zero-value `T`.
 
-### Embedded Fields in Go 1.27
+### Promoted Fields in Keyed Literals
 
 Set an unambiguous promoted field directly when the nested literal only adds
 ceremony. Keep the embedded type; no flattening of the data model is needed:
@@ -37,24 +36,22 @@ This initializes `doc.Audit.CreatedBy`. Do not combine `Audit: ...` with
 pointer. Keep explicit nesting when names are ambiguous or it makes the value
 clearer. For existing code, preserve expression evaluation order and preview
 the scoped `embedlit` modernizer through [go-linting](../../go-linting/SKILL.md).
-See the [Go 1.27 language changes](https://go.dev/doc/go1.27#language).
 
 ## Pointers to Optional Values
 
-`new(expr)` (Go 1.26+) allocates and initializes a value in one expression:
+`new(expr)` allocates and initializes a value in one expression:
 
 ```go
 // Before
 n := computeLimit()
 cfg.Limit = &n
 
-// Go 1.26+
+// After
 cfg.Limit = new(computeLimit())
 ```
 
 This is useful when nil means unset and an explicit zero has a different
-meaning. Check the module's language version before using it; retain the
-temporary on older targets. The temporary-then-address form above is a hand
+meaning. The temporary-then-address form above is a hand
 edit: `go fix -diff -newexpr ./...` rewrites only a pointer helper, previewed
 through the [shared gate](../../go-linting/SKILL.md).
 

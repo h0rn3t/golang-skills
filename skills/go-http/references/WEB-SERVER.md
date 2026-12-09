@@ -2,7 +2,6 @@
 
 > Sources: https://pkg.go.dev/net/http
 > Authority: project policy (a composition example, not a rule source)
-> Minimum Go: `ServeMux` patterns 1.22; `encoding/json/v2` 1.27
 > Last verified: 2026-09-24
 
 A whole `package main` that serves one read-only route. The store is a

@@ -5,10 +5,6 @@ description: Use when choosing a logging approach, configuring slog, writing str
 
 # Go Logging
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)).
-> `slog.NewMultiHandler` requires Go 1.26+; `slog.GroupAttrs` Go 1.25+;
-> `slog.DiscardHandler` Go 1.24+; `log/slog` itself Go 1.21+.
-
 ## Resource Routing
 
 - `references/LEVELS-AND-CONTEXT.md` - Read when choosing log levels, deciding logger-in-context versus explicit parameters, or excluding sensitive fields.
@@ -49,8 +45,8 @@ slog.Info(fmt.Sprintf("order %d placed for $%.2f", orderID, total))
 ### Typed Attributes
 
 For performance-critical paths, use typed constructors to avoid allocations.
-Group related attributes with `slog.GroupAttrs` (Go 1.25+) — it takes `...Attr`
-rather than `slog.Group`'s `...any`, so the compiler checks the arguments:
+Group related attributes with `slog.GroupAttrs` — it takes `...Attr` rather
+than `slog.Group`'s `...any`, so the compiler checks the arguments:
 
 ```go
 slog.LogAttrs(ctx, slog.LevelInfo, "request handled",
@@ -63,8 +59,8 @@ slog.LogAttrs(ctx, slog.LevelInfo, "request handled",
 
 ### Fanning out to several sinks
 
-`slog.NewMultiHandler` (Go 1.26+) replaces hand-written fan-out handlers — e.g.
-JSON to stdout for the log pipeline plus text to stderr for a human:
+`slog.NewMultiHandler` replaces hand-written fan-out handlers — e.g. JSON to
+stdout for the log pipeline plus text to stderr for a human:
 
 ```go
 logger := slog.New(slog.NewMultiHandler(
@@ -74,8 +70,8 @@ logger := slog.New(slog.NewMultiHandler(
 ```
 
 Each handler keeps its own level and format; `Enabled` is true if any child is.
-A test or caller that ignores logs passes `slog.New(slog.DiscardHandler)`
-(Go 1.24+), never a hand-written no-op handler.
+A test or caller that ignores logs passes `slog.New(slog.DiscardHandler)`,
+never a hand-written no-op handler.
 
 ---
 

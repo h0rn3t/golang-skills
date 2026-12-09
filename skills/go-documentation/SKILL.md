@@ -6,9 +6,6 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 
 # Go Documentation
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)). `go doc -ex` and
-> `go doc <pkg>@<version>` require Go 1.27+; doc links and `#` headings Go 1.19+.
-
 ## Resource Routing
 
 - `scripts/check-docs.sh` - Run when checking exported functions, types, methods, constants, and packages for missing doc comments.
@@ -99,8 +96,8 @@ package math
 > **Advisory**: Provide runnable `Example` functions in test files (`*_test.go`); [EXAMPLES.md](references/EXAMPLES.md) shows the form.
 
 Examples appear in Godoc attached to the documented element. `go doc -ex
-<symbol>` (Go 1.27+) lists them from the terminal, and `go doc <pkg>@<version>`
-(Go 1.27+) reads the docs of a version you have not imported.
+<symbol>` lists them from the terminal, and `go doc <pkg>@<version>` reads the
+docs of a version you have not imported.
 
 ---
 

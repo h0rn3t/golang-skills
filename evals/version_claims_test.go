@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -344,9 +345,8 @@ func TestAnalyzerToolAttribution(t *testing.T) {
 
 // TestIdiomCardDatesEachSymbol holds the idiom card — the table rows of
 // go-style-core's SKILL.md, which has no other table — to a stricter rule than
-// the rest of the pack. The card tells the reader that a row newer than the
-// module's `go` directive does not apply, so a marker there cuts off every
-// symbol it dates: an older symbol grouped under a newer marker is hidden from
+// the rest of the pack. At the 1.27 baseline the card carries markers only for
+// APIs newer than it, and a marker there cuts off every symbol it dates: an older symbol grouped under a newer marker is hidden from
 // modules that have it (`t.TempDir` sat under "(Go 1.24)" next to `t.Chdir`,
 // though it dates from Go 1.15). In a table cell a marker dates the backquoted
 // symbols back to the previous marker or `;`, and each recognized one must
@@ -387,5 +387,39 @@ func TestIdiomCardDatesEachSymbol(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestNoPreBaselineVersionNotes holds the skills to the Go 1.27 minimum: the
+// toolchain and the module's `go` directive are both 1.27 or later, so a
+// release marker, a "since 1.NN" history note, or a fallback for an older
+// directive at or below the baseline is noise the reader must skip. Only an
+// API newer than the baseline may carry `(Go 1.NN+)`.
+func TestNoPreBaselineVersionNotes(t *testing.T) {
+	t.Parallel()
+	root := repoRoot(t)
+	const baseline = 27
+	marker := regexp.MustCompile(`\(Go 1\.(\d+)\+?[);,]|Go 1\.(\d+)\+`)
+	older := regexp.MustCompile("\\bGo 1\\.(1[0-9]|2[0-6])\\b|`go 1\\.(1[0-9]|2[0-6])(\\.[0-9]+)?`|\\b(?:[Ss]ince|[Bb]efore|[Bb]elow|[Uu]ntil|pre-Go) (?:Go )?1\\.(1[0-9]|2[0-6])\\b|Minimum Go:")
+	err := filepath.WalkDir(filepath.Join(root, "skills"), func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".md") {
+			return err
+		}
+		rel, _ := filepath.Rel(root, path)
+		for n, line := range strings.Split(readFile(t, path), "\n") {
+			if m := older.FindString(line); m != "" {
+				t.Errorf("%s:%d names a release below the Go 1.27 baseline: %q", filepath.ToSlash(rel), n+1, m)
+			}
+			for _, m := range marker.FindAllStringSubmatch(line, -1) {
+				minor := m[1] + m[2]
+				if v, convErr := strconv.Atoi(minor); convErr == nil && v <= baseline {
+					t.Errorf("%s:%d marks a baseline API with %q; at a 1.27 minimum it needs no marker", filepath.ToSlash(rel), n+1, m[0])
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk skills: %v", err)
 	}
 }

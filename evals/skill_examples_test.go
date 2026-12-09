@@ -723,7 +723,7 @@ func TestExtract(t *testing.T) {
 }
 
 func TestGenericsExampleSelfReferentialConstraint(t *testing.T) {
-	code := exampleBlock(t, "skills/go-generics/SKILL.md", "### Self-referential constraints (Go 1.26+)")
+	code := exampleBlock(t, "skills/go-generics/SKILL.md", "### Self-referential constraints")
 	runExampleTest(t, `package example
 import "testing"
 `+code+`

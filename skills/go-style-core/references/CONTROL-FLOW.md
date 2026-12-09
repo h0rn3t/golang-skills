@@ -2,12 +2,11 @@
 
 > Sources: Go specification, For statements; Effective Go, For; [COMPATIBILITY.md](COMPATIBILITY.md)
 > Authority: normative
-> Minimum Go: integer range and per-iteration declared variables Go 1.22; iterator functions Go 1.23
 > Last verified: 2026-09-10
 
 ## Choose the Loop by Its Semantics
 
-On Go 1.22+, `for i := range n` expresses a simple count; do not mechanically
+`for i := range n` expresses a simple count; do not mechanically
 replace a loop whose bound changes during iteration. A scoped `go fix -diff`
 previews supported modernization.
 
@@ -17,14 +16,14 @@ previews supported modernization.
 - Map iteration order is unspecified. Sort keys explicitly when order is part
   of the result contract.
 - String range produces a byte offset and a rune, not a byte value.
-- Variables declared by a loop are per-iteration with Go 1.22+ language
-  semantics; assignments to preexisting variables still reuse those variables.
-  Check `go.mod` and file constraints before removing a capture workaround.
+- Variables declared by a loop are per-iteration; assignments to preexisting
+  variables still reuse those variables, so a capture copy of one of those
+  stays.
 
 ## Iterator Functions
 
 For a collection naturally consumed once, consider `iter.Seq[T]` or
-`iter.Seq2[K, V]` (Go 1.23+) instead of materializing a temporary slice.
+`iter.Seq2[K, V]` instead of materializing a temporary slice.
 Use slice results when callers need indexing, reuse, or an existing API contract.
 
 ```go

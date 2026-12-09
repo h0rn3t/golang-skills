@@ -89,7 +89,7 @@ handler forever on the first abandoned request.
 
 When a computation can be broken into independent pieces, parallelize it across
 CPU cores using a `sync.WaitGroup` to wait for completion. Use `WaitGroup.Go`
-(Go 1.25+) so the add/done bookkeeping stays coupled to the goroutine:
+so the add/done bookkeeping stays coupled to the goroutine:
 
 ```go
 type Vector []float64

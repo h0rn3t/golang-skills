@@ -1,8 +1,7 @@
 # Architecture of an Existing Monolith
 
 > Sources: [go.dev/doc/modules/layout](https://go.dev/doc/modules/layout); [`go help list`](https://go.dev/cmd/go/#hdr-List_packages_or_modules); [Executing transactions](https://go.dev/doc/database/execute-transactions); [Working with Errors in Go](https://go.dev/blog/go1.13-errors); [go.dev/blog/package-names](https://go.dev/blog/package-names); [Google Go interface guidance](https://google.github.io/styleguide/go/decisions.html#interfaces); Fowler, *Branch by Abstraction*
-> Authority: target shapes are advisory. The dependency rules below are project policy, not requirements of the Go language.
-> Minimum Go: 1.27 project baseline. Do not change a repository's `go.mod`, toolchain, or pinned linters as a side effect of an architecture refactor.
+> Authority: target shapes are advisory. The dependency rules below are project policy, not requirements of the Go language. Do not change a repository's `go.mod`, toolchain, or pinned linters as a side effect of an architecture refactor.
 > Last verified: 2026-09-13.
 
 The compiler restricts access to `internal/` packages and rejects import cycles. It does not enforce service boundaries, data ownership, or transaction semantics. Those need executable checks and behavior tests.

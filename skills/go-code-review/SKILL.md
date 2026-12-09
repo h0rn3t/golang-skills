@@ -6,9 +6,6 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 
 # Go Code Review Checklist
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)); the HTTP and
-> database rows route to skills that carry their own version notes.
-
 ## Resource Routing
 
 - `../go-style-core/SKILL.md` - Load on every review before the first finding (Review Procedure step 2); its convention files fix the report language.
@@ -121,7 +118,7 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 - [ ] **Server timeouts**: `http.Server` with `ReadHeaderTimeout` set; no bare `http.ListenAndServe` → [go-http](../go-http/SKILL.md)
 - [ ] **Bounded bodies**: `http.MaxBytesReader` before decoding; `r.Context()` passed downstream → [go-http](../go-http/SKILL.md)
 - [ ] **Error mapping**: Sentinels map to status codes; 500 responses never carry `err.Error()` → [go-http](../go-http/SKILL.md)
-- [ ] **Clients**: Per-dependency `*http.Client` with `Timeout`; a clone of `http.DefaultTransport`, never a literal (no HTTP/2 without `ForceAttemptHTTP2`), with `SendPingTimeout` on long-lived HTTP/2; `NewRequestWithContext`; body closed on every path, no drain needed (Go 1.27) → [go-http](../go-http/SKILL.md#clients)
+- [ ] **Clients**: Per-dependency `*http.Client` with `Timeout`; a clone of `http.DefaultTransport`, never a literal (no HTTP/2 without `ForceAttemptHTTP2`), with `SendPingTimeout` on long-lived HTTP/2; `NewRequestWithContext`; body closed on every path, no drain needed → [go-http](../go-http/SKILL.md#clients)
 - [ ] **Partial updates**: a PATCH unmarshals onto the loaded writable fields; an absent member stays, `null` clears it, and an unknown member or `password_hash` is a 400 → [go-http](../go-http/SKILL.md#partial-updates)
 
 ## Database
@@ -149,7 +146,7 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 - [ ] **The bar held**: a check the diff silences, skips, deletes, or loosens instead of fixing the code — the `bar` findings of `pre-review.sh --new-from-rev`, plus a removed table case the script cannot see — is a Should Fix without a reason a reviewer can check, a Must Fix when it hides a failure the diff causes → [go-linting](../go-linting/SKILL.md#holding-the-bar)
 - [ ] **Examples**: Include runnable `Example` functions or tests demonstrating usage → [go-documentation](../go-documentation/SKILL.md)
 - [ ] **Useful test failures**: Messages include what was wrong, inputs, got, and want; order is `got != want` → [go-testing](../go-testing/SKILL.md)
-- [ ] **Real transports**: Prefer a test server over mocking HTTP: `httptest.NewTestServer(t, h)` (Go 1.27+) when every request goes through `srv.Client()`, which is the only client that reaches the in-memory server — `srv.URL` is empty until the first `srv.Client()` and `http://example.com` after it, so another client sends the request to the real host; code under test that builds its own client gets `srv.Start()` before any `Client()` (after one, `Start` panics `Server already started`), which listens on loopback and sets `srv.URL`. At a 1.26 directive, `httptest.NewServer(h)` plus `t.Cleanup(srv.Close)` → [go-testing](../go-testing/SKILL.md)
+- [ ] **Real transports**: Prefer a test server over mocking HTTP: `httptest.NewTestServer(t, h)` when every request goes through `srv.Client()`, which is the only client that reaches the in-memory server — `srv.URL` is empty until the first `srv.Client()` and `http://example.com` after it, so another client sends the request to the real host; code under test that builds its own client gets `srv.Start()` before any `Client()` (after one, `Start` panics `Server already started`), which listens on loopback and sets `srv.URL` → [go-testing](../go-testing/SKILL.md)
 - [ ] **Test context**: Tests use `t.Context()`, not `context.Background()`; work inside `t.Cleanup` uses `context.WithoutCancel(t.Context())`, since `t.Context()` is canceled before cleanup runs → [go-testing](../go-testing/SKILL.md)
 - [ ] **No sleep-based waits**: Timing tests use `synctest`, not `time.Sleep` → [go-testing](../go-testing/SKILL.md)
 

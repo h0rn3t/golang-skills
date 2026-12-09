@@ -6,10 +6,6 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 
 # Go Error Handling
 
-> Compatibility: Baseline Go 1.27 (see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md)). `errors.AsType[T]`
-> requires Go 1.26+; `errors.Is`/`errors.As` and `%w` work on every supported
-> release.
-
 ## Resource Routing
 
 - `scripts/check-errors.sh` - Run when checking string-based error matching and log-and-return patterns; `--bare-return` adds the opt-in bare `return err` review.
@@ -79,9 +75,8 @@ non-nil interface
 
 ### Matching a typed error
 
-Use `errors.AsType[T]` (Go 1.26+) — it returns the value instead of writing
-through a pointer. `go fix -errorsastype ./...` (Go 1.27 toolchain) rewrites
-the old form.
+Use `errors.AsType[T]` — it returns the value instead of writing through a
+pointer. `go fix -errorsastype ./...` rewrites the `errors.As` form.
 
 ### Matching multiple typed errors
 

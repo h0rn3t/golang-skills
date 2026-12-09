@@ -2,7 +2,6 @@
 
 > Sources: `go doc runtime`, `go doc runtime/pprof`, `go doc runtime/trace`, `go doc testing`; `$GOROOT/doc/godebug.md`; go.dev/doc/diagnostics; go.dev/doc/articles/race_detector; github.com/go-delve/delve docs
 > Authority: normative for flags and env vars; advisory for the workflows
-> Minimum Go: 1.27 baseline; per-item versions inline
 > Last verified: 2026-10-01
 
 Commands to run, grouped by what they capture. Every example assumes
@@ -43,7 +42,7 @@ report; none belongs in the diff.
 | `GODEBUG=inittrace=1` | Time and allocation per package `init` | Slow startup |
 | `GODEBUG=http2debug=2` | HTTP/2 frame log | Client/server stall on HTTP/2 |
 | `GOMAXPROCS=1` | One P | Making an ordering bug reproduce |
-| `GOMEMLIMIT=500MiB` | Soft limit on Go runtime-managed memory (Go 1.19+) | Tuning memory/GC tradeoffs; excludes native allocations and is not an RSS cap or leak diagnosis |
+| `GOMEMLIMIT=500MiB` | Soft limit on Go runtime-managed memory | Tuning memory/GC tradeoffs; excludes native allocations and is not an RSS cap or leak diagnosis |
 | `GOFLAGS=-race` | Race detector on for every build in the shell | CI parity locally |
 
 `GODEBUG` accepts a comma-separated list. The Go-version-compat settings
@@ -61,11 +60,7 @@ finding for [go-security](../../go-security/SKILL.md).
 curl -fsS --max-time 10 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=1' # grouped counts
 ```
 
-The `goroutineleak` profile follows the toolchain that built the binary, not
-the `go` directive: Go 1.27 toolchain (1.26 needs
-`GOEXPERIMENT=goroutineleakprofile`; otherwise the endpoint answers 404
-`Unknown profile` and `pprof.Lookup` returns nil). `debug=1` lists leaked
-stacks only; `debug=2` falls back to dumping every goroutine, the leaked ones
+In the `goroutineleak` profile, `debug=1` lists leaked stacks only; `debug=2` falls back to dumping every goroutine, the leaked ones
 marked `(leaked)`; the plain endpoint returns a pprof profile for
 `go tool pprof`. Every read runs a leak-detecting GC cycle first, so capture it
 deliberately rather than scraping it on an interval, and `Profile.Count()`
@@ -76,9 +71,7 @@ Programmatic (requires existing instrumentation or an authorized code change):
 
 ```go
 pprof.Lookup("goroutine").WriteTo(w, 2)  // every goroutine, as ?debug=2; runtime.Stack truncates silently at len(buf)
-if p := pprof.Lookup("goroutineleak"); p != nil { // nil on a 1.26 toolchain without the GOEXPERIMENT
-    p.WriteTo(w, 1)                      // leaked goroutines only
-}
+pprof.Lookup("goroutineleak").WriteTo(w, 1) // leaked goroutines only
 ```
 
 Grouping a `debug=2` dump by top frame:
@@ -138,7 +131,7 @@ Programmatic, and the flight recorder for after-the-fact capture:
 ```go
 trace.Start(f); defer trace.Stop()      // runtime/trace, whole-program
 
-fr := trace.NewFlightRecorder(trace.FlightRecorderConfig{MinAge: 5 * time.Second}) // Go 1.25+
+fr := trace.NewFlightRecorder(trace.FlightRecorderConfig{MinAge: 5 * time.Second})
 fr.Start()
 // ... on a latency alarm:
 fr.WriteTo(f)                            // the last ~5 s of trace, from the ring buffer
@@ -207,7 +200,7 @@ runtime.ReadMemStats(&m)                 // stop-the-world; fine for a debug end
 metrics.Read(samples)                    // runtime/metrics: cheap, per-metric, the modern form
 runtime.NumGoroutine()                   // plot it
 debug.SetTraceback("all")                // programmatic GOTRACEBACK
-debug.SetCrashOutput(f, debug.CrashOptions{})   // Go 1.23+: crash trace to a file
+debug.SetCrashOutput(f, debug.CrashOptions{})   // crash trace to a file
 debug.ReadBuildInfo()                    // module path, VCS revision, -race, settings
 ```
 
@@ -227,6 +220,6 @@ comparison (`GOFLAGS=-mod=mod`) rewrites `go.mod` and `go.sum`; run it only in
 an isolated worktree (`git worktree add ../cmp HEAD`), never in the tree under
 investigation.
 
-`t.Context()` (Go 1.24+) is canceled when the test ends — a goroutine still
+`t.Context()` is canceled when the test ends — a goroutine still
 running after that is what `-race` and goroutine-leak checks catch.
 [go-testing](../../go-testing/SKILL.md) owns the test shape.

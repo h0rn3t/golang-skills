@@ -23,4 +23,4 @@ keeps the large input alive. See [strings.Clone](https://pkg.go.dev/strings#Clon
 
 When writing to an `io.Writer`, use `fmt.Fprintf` directly instead of building a
 temporary string with `fmt.Sprintf`. When appending to a `[]byte` already in
-hand, `buf = fmt.Appendf(buf, ...)` (Go 1.19+) skips the string as well.
+hand, `buf = fmt.Appendf(buf, ...)` skips the string as well.

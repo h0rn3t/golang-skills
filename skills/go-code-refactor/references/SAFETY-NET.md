@@ -2,7 +2,6 @@
 
 > Sources: Feathers, *Working Effectively with Legacy Code*; `go help testflag`; `go tool cover` docs; golang.org/x/tools/cmd/deadcode
 > Authority: project policy for the tiers; advisory for the seam mechanics
-> Minimum Go: 1.27 baseline
 > Last verified: 2026-09-06
 
 How much caution a refactor needs is set by how well tested **the code you are

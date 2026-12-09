@@ -2,7 +2,6 @@
 
 > Sources: `crypto/*`, `crypto/tls`, `crypto/subtle`, `net/http` package docs; go.dev/blog/fips140; OWASP Password Storage Cheat Sheet
 > Authority: normative for stdlib API choices; project policy for the argon2 default
-> Minimum Go: 1.24 for `crypto/pbkdf2`, `crypto/hkdf`, `crypto/sha3`, `crypto/mlkem`, `rand.Text`; 1.26 for `crypto/hpke`
 > Last verified: 2026-10-26
 
 Rule zero: **do not invent cryptography**. Every primitive below is a stdlib
@@ -103,7 +102,7 @@ salt) is neither and falls to GPU brute force at billions per second.
 |---|---|---|
 | `argon2.IDKey` (argon2id) | `golang.org/x/crypto/argon2` | Default. `x/crypto` is Go-team maintained; the module is already indirect in most services |
 | `bcrypt.GenerateFromPassword` | `golang.org/x/crypto/bcrypt` | Existing bcrypt stores; above 72 bytes `GenerateFromPassword` returns `ErrPasswordTooLong`, so a longer policy pre-hashes to a fixed encoding (base64 of HMAC-SHA256) |
-| `pbkdf2.Key` | `crypto/pbkdf2` (Go 1.24+) | Stdlib-only constraint or FIPS 140 mode; ≥600 000 iterations with SHA-256 |
+| `pbkdf2.Key` | `crypto/pbkdf2` | Stdlib-only constraint or FIPS 140 mode; ≥600 000 iterations with SHA-256 |
 
 ```go
 salt := make([]byte, 16)
@@ -162,10 +161,10 @@ suppress it on that line with the reason, as
 
 | Need | Call |
 |---|---|
-| URL-safe secret string (session ID, reset token) | `rand.Text()` (Go 1.24+, 128 bits, base32) |
+| URL-safe secret string (session ID, reset token) | `rand.Text()` (128 bits, base32) |
 | Raw key material | `rand.Read(buf)`, no error check ([go-defensive](../../go-defensive/SKILL.md#crypto-rand) owns the contract) |
 | UUID | stdlib `uuid` on the dependency ladder ([go-packages](../../go-packages/SKILL.md)) |
-| Nonce for AES-GCM | `cipher.NewGCMWithRandomNonce` (Go 1.24+) for new formats; explicit nonces only when the protocol requires them |
+| Nonce for AES-GCM | `cipher.NewGCMWithRandomNonce` for new formats; explicit nonces only when the protocol requires them |
 
 A token that must expire carries its expiry server-side (a store lookup) or
 inside a signed payload (HMAC) — never trust a client-supplied expiry. When
@@ -183,9 +182,8 @@ before `exp` carries an ID looked up server-side.
 
 ## Encryption at rest
 
-Authenticated encryption only. `AES-GCM` (`cipher.NewGCMWithRandomNonce`,
-Go 1.24+, for a new format) or
-`chacha20poly1305` (`x/crypto`); unauthenticated modes (`NewCBCEncrypter`,
+Authenticated encryption only. `AES-GCM` (`cipher.NewGCMWithRandomNonce`
+for a new format) or `chacha20poly1305` (`x/crypto`); unauthenticated modes (`NewCBCEncrypter`,
 `NewCTR`, the deprecated `NewOFB`/`NewCFB*`) let an attacker flip bits
 undetected.
 
@@ -202,8 +200,8 @@ nil for the nonce to both `Seal` and `Open`. Retain `cipher.NewGCM` when an
 existing protocol requires explicit nonces, and preserve its format and
 uniqueness rules. Never reuse a nonce with the same key.
 
-Derive per-purpose keys from one master with `hkdf.Key` (`crypto/hkdf`, Go
-1.24+) instead of reusing a key across purposes. GCM's 96-bit nonce limits a
+Derive per-purpose keys from one master with `hkdf.Key` (`crypto/hkdf`)
+instead of reusing a key across purposes. GCM's 96-bit nonce limits a
 single key to ~2³² messages before the birthday bound matters — rotate or use
 `chacha20poly1305.NewX` (192-bit nonce) for high-volume streams. Prefix each
 stored ciphertext with a key ID, so rows written before a rotation still open.
@@ -228,23 +226,21 @@ included, is [go-http](../../go-http/SKILL.md#server-construction)'s.
 - `InsecureSkipVerify: true` outside a test with a local self-signed server is
   a finding, always. For a private CA, set `RootCAs`.
 - **`CurvePreferences`**: the default already negotiates the post-quantum
-  hybrids — `X25519MLKEM768` (Go 1.24+), `SecP256r1MLKEM768` and
-  `SecP384r1MLKEM1024` (Go 1.26+) — so an explicit list is needed only to add
-  standalone `MLKEM1024` (Go 1.27+), which is opt-in (`defaultCurveEnabled` in
-  `crypto/tls` returns false for it). The review finding is a list that
-  **omits** the hybrids: one written before 1.24 downgrades every handshake to
-  classical key exchange. A list that includes them is deliberate hardening;
-  keep it.
+  hybrids — `X25519MLKEM768`, `SecP256r1MLKEM768`, and `SecP384r1MLKEM1024`
+  — so an explicit list is needed only to add standalone `MLKEM1024`, which
+  is opt-in (`defaultCurveEnabled` in `crypto/tls` returns false for it).
+  The review finding is a list that **omits** the hybrids: it downgrades
+  every handshake to classical key exchange. A list that includes them is
+  deliberate hardening; keep it.
 - `GODEBUG=tlsrsakex=1`-style knobs re-enable removed weak options; treat
   their presence as a finding. `tlsrsakex`, `tls3des`, `tls10server`, and
-  `tlsunsafeekm` were removed in Go 1.27: a `godebug` line in `go.mod` or a
+  `tlsunsafeekm` are removed: a `godebug` line in `go.mod` or a
   `//go:debug` directive naming one fails the build, while an environment
   pin (`GODEBUG=tlsrsakex=1` in a Dockerfile) makes the binary refuse to
   start — neither weakens TLS quietly, but the second one is a crash loop
   discovered at deploy.
-- Go 1.27 makes `x509.SystemCertPool` honor `SSL_CERT_FILE` and `SSL_CERT_DIR`
-  on Windows and macOS as well as Linux: an environment variable can now
-  replace the platform trust store. Audit it wherever the environment is not
+- `x509.SystemCertPool` honors `SSL_CERT_FILE` and `SSL_CERT_DIR` on Windows
+  and macOS as well as Linux: an environment variable can replace the platform trust store. Audit it wherever the environment is not
   yours; `GODEBUG=x509sslcertoverrideplatform=0` restores the platform store.
 - mTLS: `ClientAuth: tls.RequireAndVerifyClientCert` with `ClientCAs`; identity
   comes from `r.TLS.VerifiedChains[0][0]`
@@ -254,7 +250,7 @@ included, is [go-http](../../go-http/SKILL.md#server-construction)'s.
   with build-time `GOFIPS140`, check its supported algorithms and deployment
   requirements, and verify the binary with `go version -m`. See the
   [Go FIPS documentation](https://go.dev/blog/fips140).
-- Post-quantum *signatures*: Go 1.27 advertises the `tls.MLDSA44`/`MLDSA65`/
+- Post-quantum *signatures*: `crypto/tls` advertises the `tls.MLDSA44`/`MLDSA65`/
   `MLDSA87` schemes by default, but they are used only once a chain is issued
   with `x509.MLDSA` keys (`crypto/mldsa`, FIPS 204) — the certificate, not
   `tls.Config`, is the opt-in. Public CAs do not issue ML-DSA certificates
@@ -273,8 +269,7 @@ included, is [go-http](../../go-http/SKILL.md#server-construction)'s.
 - A reset token is `rand.Text()`, stored hashed, bound to one user and one
   purpose, valid for minutes, consumed by one conditional delete, and revoked
   when a newer one is issued.
-- CSRF for state-changing requests: `http.NewCrossOriginProtection` (Go 1.25+)
-  in [go-http](../../go-http/SKILL.md). Without `Sec-Fetch-Site` it compares
+- CSRF for state-changing requests: `http.NewCrossOriginProtection` in [go-http](../../go-http/SKILL.md). Without `Sec-Fetch-Site` it compares
   `Origin` with `Host`, and it allows a request that carries neither; add a
   per-session token in a hidden field only when state-changing requests can
   arrive with neither `Sec-Fetch-Site` nor `Origin`.
@@ -292,8 +287,8 @@ included, is [go-http](../../go-http/SKILL.md#server-construction)'s.
 
 ## Deprecated and replaced
 
-| Avoid | Use | Since |
-|---|---|---|
-| `cipher.NewOFB`, `NewCFB*` | AEAD (`NewGCMWithRandomNonce`, or `NewGCM` for an existing nonce format) or `NewCTR` + HMAC | Go 1.24 deprecates |
-| `rsa.EncryptPKCS1v15` for new designs | `rsa.EncryptOAEP` for an existing RSA format; for a new one, `crypto/hpke` (Go 1.26+) `Seal`/`Open` with `hpke.MLKEM768X25519()`, never a hand-built KEM + KDF + AEAD | Go 1.26 |
-| `golang.org/x/crypto/{sha3,hkdf,pbkdf2}` | `crypto/{sha3,hkdf,pbkdf2}` | Go 1.24 |
+| Avoid | Use |
+|---|---|
+| `cipher.NewOFB`, `NewCFB*` | AEAD (`NewGCMWithRandomNonce`, or `NewGCM` for an existing nonce format) or `NewCTR` + HMAC |
+| `rsa.EncryptPKCS1v15` for new designs | `rsa.EncryptOAEP` for an existing RSA format; for a new one, `crypto/hpke` `Seal`/`Open` with `hpke.MLKEM768X25519()`, never a hand-built KEM + KDF + AEAD |
+| `golang.org/x/crypto/{sha3,hkdf,pbkdf2}` | `crypto/{sha3,hkdf,pbkdf2}` |

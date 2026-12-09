@@ -2,7 +2,6 @@
 
 > Sources: https://pkg.go.dev/log/slog; https://prometheus.io/docs/practices/histograms/; https://opentelemetry.io/docs/languages/go/
 > Authority: advisory
-> Minimum Go: `cmp.Or` 1.22; `http.Request.Pattern` 1.23; `slog.NewMultiHandler` 1.26
 > Last verified: 2026-10-30
 
 > **Advisory**: for a production service, in the stack the project already
@@ -23,9 +22,8 @@ A feature in a service is not done until an operator can see it fail:
   never user IDs, full URLs, or request bodies. The route label is the
   pattern the mux will match, read before `next` with
   `_, route := mux.Handler(r)` (`""` for a 404 or 405), labelled
-  `cmp.Or(route, "unmatched")` (Go 1.22+). The `Pattern` field (Go 1.23+) of
-  a request the middleware passed on is set only when `next` is the mux
-  itself: a wrapper in between that passes `r.WithContext(…)`, like
+  `cmp.Or(route, "unmatched")`. The `Pattern` field of a request the
+  middleware passed on is set only when `next` is the mux itself: a wrapper in between that passes `r.WithContext(…)`, like
   go-security's auth wrapper, leaves it empty.
 - **Logs** — structured key-value records carrying the request or trace ID,
   which needs the enriched logger or context handler described in

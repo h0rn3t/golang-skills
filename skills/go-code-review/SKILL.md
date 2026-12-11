@@ -1,6 +1,6 @@
 ---
 name: go-code-review
-description: Use when reviewing Go code, checking community style, or preparing to submit a Go PR, including a final review of Go changes without an explicit style-review request.
+description: Use when reviewing Go code, PRs, MRs or patches, including small diffs pasted inline, agent-written changes, community style checks and final self-review before submission.
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 ---
 
@@ -14,7 +14,12 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 
 ## Review Procedure
 
-1. **Settle the scope.** A diff (`git diff`, a PR, named files) is the scope.
+1. **Settle the scope.** Use the supplied diff, PR/MR, named files or inline
+   patch. Read the request, PR/MR
+   description and available linked tickets and specs first. Identify each
+   acceptance criterion and what must stay unchanged. Read changed tests
+   before implementation. Compare both with those requirements, including
+   changed expectations and missing cases. Name unavailable context.
    No diff → non-test code, riskiest packages first. Risk order picks files —
    Security → HTTP → Database → Concurrency → the rest; the section order below
    applies within a file. A module with more than one binary: review the one the
@@ -47,7 +52,10 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
    they fix the report language, error style, and test style, and outrank
    every rule here — except the idiom: an older form kept for consistency with
    the package is a finding ([Write Current Go](../go-style-core/SKILL.md#write-current-go)).
-3. Map in-scope packages to their nearest `go.mod`. For a repository-wide
+3. For an inline patch without a matching checkout, review the supplied
+   evidence only. Mark local checks unavailable and cite hunk or symbol
+   when file or line numbers are missing. Otherwise map in-scope packages
+   to their nearest `go.mod`. For a repository-wide
    review, identify modules from the layout. From each module root run
    `bash <installed-skill-dir>/scripts/pre-review.sh ./...` (or a narrower
    package target) and `go fix -diff <packages in the diff>` if any. Report
@@ -56,33 +64,21 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
    moves. On a PR, first match `git rev-parse HEAD` to its head SHA with a
    clean `git status --porcelain`, or label results as the local tree's.
    With no diff, add `--limit 50`: unbounded, a whole
-   module's findings fill the context. Write the path itself into the command:
-   `<installed-skill-dir>` is the base directory the host printed when
-   it loaded this skill, or the directory this SKILL.md was read from (under
-   Codex, `~/.codex/skills/go-code-review` or `~/.agents/skills/go-code-review`);
-   exit 127 means the path is wrong. A project with no golangci-lint
-   config is linted with the go-linting baseline where it is installed; the
-   output's `config` says which configuration ran. Report what the tools find
-   before the checklist; never spend review attention on what a tool reports.
-   Fix only when the request asks for fixes, and then follow
-   [go-code](../go-code/SKILL.md#workflow) steps 2–3 before the first edit:
-   `go-style-core`, which carries the idiom card, and the owners the edit
-   needs. The rows below carry no line for what `gofmt`, `go vet`, `revive`,
-   `godot`, `staticcheck`, `gosec`, and `modernize` report — doc-comment
-   form, error-string case, naming case, `interface{}`, `math/rand`, import
-   order — so a category whose linter is `unavailable`, or not enabled in the
-   config that ran, is reviewed by hand or listed under Not Reviewed.
+   module's findings fill the context. See [Check details](#check-details).
+   Report tool results before the checklist. Fix only on request, following
+   [go-code](../go-code/SKILL.md#workflow) steps 2–3 before editing.
 4. **Subtract first**: before any style row, ask of each added block what could
    stop existing — the Less Code section below. Unneeded growth is a Should Fix.
 5. Read the scope file-by-file; for each file, check the categories below in order
-6. Report every finding, at every severity — one you could not prove is
-   `plausible`, never dropped; filtering is the reader's pass, not yours —
-   unless the request names a severity: then report that severity, plus one
-   line counting the findings at the others
+6. **Try to disprove each candidate.** Trace callers, guards, contracts
+   and tests. Drop a claim ruled out on every applicable path. One guarded
+   caller cannot clear another. Keep unresolved findings as `plausible`
+   with the missing evidence. Report all severities unless filtered by the
+   request, then count the others. Zero findings is valid.
 7. Report through `assets/review-template.md`, grouped by severity; findings
    carry the information, prose stays short ([go-style-core](../go-style-core/SKILL.md#how-much-to-say))
 
-> **Validation**: Every finding names a file and line, and carries its
+> **Validation**: Cite file and line when available. Each finding carries its
 > `verified` / `plausible` marker — a guess dressed as `verified` costs trust.
 > Name the checks you actually ran; a linter that was not installed or tests
 > that did not run are `unavailable`, never presented as clean. Gate result per
@@ -187,7 +183,7 @@ go test -count=1 -overlay="$m/overlay.json" ./internal/pay/   # which test fails
 
 ## Design
 
-- [ ] **Reduced, not relocated**: a restructuring makes declarations, branches, or packages stop existing; the same count moved to another file or layer is a finding, not a cleanup → [go-code-refactor](../go-code-refactor/SKILL.md#delete-before-you-restructure)
+- [ ] **Reduced, not relocated**: trace one scenario across the resulting files, even for a small diff. Name any added responsibility or state the reader must track and propose a simpler path → [go-code-refactor](../go-code-refactor/SKILL.md#delete-before-you-restructure)
 - [ ] **Feature logic in its owner**: a branch, type, or query for one feature added to a shared package (`util`, `common`, `internal/platform`, a global `models`), or a special case for one caller inside a function others share, moves to the package that owns the concept → [ARCHITECTURE.md](../go-code-refactor/references/ARCHITECTURE.md#when-the-smell-is-architectural)
 - [ ] **The same switch again**: a case added in lock-step to the same switch over a type tag or state, at its third site, is a missing table or interface; one switch is not → [CATALOG.md](../go-code-refactor/references/CATALOG.md#replace-repeated-switch-with-polymorphism)
 - [ ] **One change**: a diff that restructures and changes behavior is two changes; ask for the split, or name the hunks that claim to preserve behavior and hold them to that → [go-code-refactor](../go-code-refactor/SKILL.md#what-identical-behavior-means)
@@ -205,7 +201,7 @@ go test -count=1 -overlay="$m/overlay.json" ./internal/pay/   # which test fails
 
 ## Dependencies
 
-- [ ] **One module per bump**: each changed `require` line has a reason; a minor or major bump had its release notes read, the indirect versions it raised in `go.mod` and `go.sum` are reviewed with it, and a bulk `go get -u` is split → [go-packages](../go-packages/SKILL.md#adding-and-auditing-dependencies)
+- [ ] **One module per bump**: justify each changed `require`. Check release notes against used APIs even for patches. Review indirect changes in `go.mod` and `go.sum` and split bulk `go get -u` updates → [go-packages](../go-packages/SKILL.md#adding-and-auditing-dependencies)
 - [ ] **The `go` line**: raising the `go` directive changes language semantics and `GODEBUG` defaults at once; it is its own change, never a rider on a feature → [MODERNIZATION.md](../go-code-refactor/references/MODERNIZATION.md#tier-3--report-dont-apply)
 
 ## Style
@@ -238,6 +234,21 @@ go test -count=1 -overlay="$m/overlay.json" ./internal/pay/   # which test fails
 ## Documentation
 
 - [ ] **Package comments**: Package comment appears adjacent to package clause with no blank line → [go-documentation](../go-documentation/SKILL.md)
+
+## Check details
+
+Use the installed skill directory reported by the host, or the directory
+containing this file. Exit 127 indicates a missing command or wrong path.
+Check the script's `config` for the lint configuration actually used. When
+the project has none, the installed go-linting baseline applies if available.
+Avoid repeating tool findings. Check categories with unavailable or disabled
+linters by hand or list them under Not Reviewed.
+
+Check the author's claims against the reviewed revision. For a fix, look for
+the original failure and passing regression test. For speedups, compare
+workloads and baseline measurements. For deployment claims, look for evidence
+after rollout. A skipped test or a successful build cannot prove behavior.
+Separate reported results from your own checks in the template.
 
 ## Related Skills
 

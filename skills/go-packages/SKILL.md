@@ -56,8 +56,11 @@ not have (v1, v3, v5, custom sources).
 
 - **Upgrade one module per change** — `go get <module>@<version>`, not
   `go get -u ./...` — so a failure names its cause and the revert is one line;
-  modules that release together count as one. A minor bump needs its release
-  notes read, a major one its migration notes, and a `v0` minor may break.
+  modules that release together count as one. Read release notes for every
+  direct upgrade, including patches, and migration notes for majors. A `v0`
+  minor may break. Match changed defaults, encoding, errors and timeouts to
+  APIs actually used. Flag missing coverage for affected behavior and name
+  the test needed. Say when notes are unavailable.
   Minimal version selection raises the indirect requirements the new version
   declares: the `// indirect` and `go.sum` lines are part of the diff, and
   `go mod graph | grep <module>@` names who pulled a surprise version. Tests

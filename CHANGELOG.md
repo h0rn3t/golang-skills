@@ -6,6 +6,30 @@ All notable changes to this repository are documented here.
 
 ### Changed
 
+- Go performance guidance separates benchmark gains from correctness checks
+  and production impact. It covers comparable workloads, experiment records,
+  regression tests and diagnosing latency before and after rollout.
+
+- Go implementation checks uncertain assumptions early and verifies each
+  completed behavior before extending it. New examples cover streaming,
+  shared contracts and staged rollouts.
+
+- Go reviews compare tests and code with acceptance criteria, check findings
+  against callers and distinguish author claims from observed results.
+  Short review questions with inline Go patches route to go-code-review.
+  Refactor reviews trace state across files and dependency reviews check
+  patch releases against the APIs in use.
+
+- Go implementation pauses dependent steps on unexpected failures and retains
+  the first diagnostic. Troubleshooting covers test attribution, failed
+  reproductions and temporary probes. The prompt hook recognizes compiler
+  and test output and questions about broken Go changes.
+
+- go-project-instructions targets GPT-6.3 Astra and Claude Opus 5.5.
+  It uses recurring mistakes to guide edits, preserves explicit policy
+  when code diverges, and compares on-demand routing and cost per
+  successful task after checking quality on both hosts.
+
 - CI: `actions/checkout`, `actions/setup-go`, `actions/setup-node`, and
   `actions/upload-artifact` move to v7, which run on Node.js 24 instead of
   the deprecated Node.js 20; the `evals` job installs Claude Code on

@@ -62,3 +62,17 @@ A feature in a service is not done until an operator can see it fail:
   never on the public mux ([go-security](../../go-security/SKILL.md#http-surface)
   owns the rule); [go-troubleshooting](../../go-troubleshooting/SKILL.md) owns
   reading them.
+
+## Verify a service optimization
+
+Use the service's existing SLO and dashboard. For a p99 complaint, compare
+the same route's p99 across versions at similar request rates, payload mix
+and cache state. Prefer concurrent canary and control traffic when available.
+Aggregate histogram buckets across replicas before calculating the percentile.
+Check sample volume, completed throughput, timeouts and error rate alongside
+latency. Fast failures or dropped requests can make the tail look better.
+
+Record versions, windows and the query with the result. Keep a monitor on
+the original metric against the agreed budget. If traffic or telemetry is
+insufficient, report the gap and the comparison still needed. Load tests
+describe only the tested environment and offered load.

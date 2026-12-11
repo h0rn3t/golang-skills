@@ -11,7 +11,7 @@ Findings: N (Must Fix X, Should Fix Y, Nits Z) this round. Use
 Prior blockers: [finding ID or file:line, fixed | open | unverified | pre-existing, evidence].
 Include this line when rechecking prior blockers, including ones on unchanged
 code. State what evidence is missing for an unverified blocker.
-[Brief description of the changes]
+[Goal and any unmet or unverified acceptance criteria, with evidence]
 Needs a human: [changed CI workflows, auth, payment, release or installer
 paths] — omit the line when the diff touches none; a review covers these but
 does not stand in for a person's approval.
@@ -23,6 +23,7 @@ comparison shows it is pre-existing or the defect is fixed.
 
 ## Findings
 
+For inline snippets without locations, cite the hunk or symbol.
 Every finding carries how it was established: `verified` names the run that
 proved it, `plausible` admits it was only read. Mark a finding `pre-existing`
 after its location when it was present on the base and the change did not
@@ -46,6 +47,11 @@ Findings are numbered once across all severities, so the author can answer
 
 ### Nits
 4. [file:line] Description of minor suggestion
+
+## Verification Claims
+Only for claims the author made. For each, give the claim, supporting or
+contradictory evidence at the reviewed revision, and any gap. Distinguish
+author or CI results from checks run during this review.
 
 ## Automated Checks
 Gate result per go-linting (PASS/FAIL/INCOMPLETE) with the checks actually run,

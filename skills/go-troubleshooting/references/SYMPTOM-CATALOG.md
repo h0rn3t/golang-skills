@@ -9,6 +9,7 @@ pattern alone rarely proves ownership, causality, or a leak.
 
 ## Contents
 
+- [Latency regressions](#latency-regressions)
 - [Panics by message](#panics-by-message)
 - [Hangs](#hangs)
 - [Leaks and growth](#leaks-and-growth)
@@ -19,6 +20,21 @@ pattern alone rarely proves ownership, causality, or a leak.
 - [Environment differences](#environment-differences)
 
 ---
+
+## Latency regressions
+
+Compare slow and healthy requests for the same route and payload size.
+Start with the affected routes, then narrow by timing and load.
+
+| Scope | First measurement |
+|---|---|
+| One route | Compare trace spans for SQL count and duration, upstream waits and time in the handler. Profile CPU if local computation dominates. |
+| Many routes | Check shared dependencies, CPU throttling and heap pressure. Compare deltas of `db.Stats().WaitCount` and `WaitDuration` with query execution time before changing pool size. |
+| Intermittent spikes | Align slow traces with GC, scheduling delays, lock waits and dependency spikes in the same window. |
+| Only under load | Plot queue depth, pool waits and throughput against offered load. Capture block and mutex profiles at the onset of saturation. |
+
+For pool diagnosis follow [go-database](../../go-database/SKILL.md).
+After rollout [check the same latency percentile](../../go-logging/references/OBSERVABILITY.md#verify-a-service-optimization).
 
 ## Panics by message
 
@@ -87,6 +103,8 @@ and serialization before choosing a runtime capture.
 
 | Symptom | Mechanism | Confirm | Owner |
 |---|---|---|---|
+| Consistent failure after an edit | Regression, outdated expectation, or existing failure | Compare the assertion and actual result independently with the requirement. If behavior violates it, fix the implementation. Change an expectation only with evidence of the intended result and retain coverage. Resolve ambiguous intent before editing either side. | this skill |
+| An apparently unrelated test fails | Shared dependency, initialization, process state or baseline failure | Compare the same command, inputs, environment and failure signature before and after the edit. Trace shared paths if new. Without comparable evidence leave attribution open. | this skill |
 | Passes alone, fails with the package | Shared package-level state; `t.Parallel` tests touching a global; `os.Chdir`; shared temp file name | `-shuffle=on` changes the failure; replay the seed with `-v`, then bisect the tests that ran before it with `-run` until the pair remains | [go-testing](../../go-testing/SKILL.md) |
 | Fails 1 in N | Race; `time.Sleep`-based ordering; map iteration order assumed | `-race -count=100`; rewrite under `synctest` | [go-testing](../../go-testing/SKILL.md) |
 | Hangs | Goroutine waiting on a channel the test never feeds; `wg.Wait` with a missing `Done` | `-timeout 30s` dump | [go-concurrency](../../go-concurrency/SKILL.md) |

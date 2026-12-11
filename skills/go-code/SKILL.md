@@ -16,6 +16,7 @@ its `SKILL.md` is in context: the `Skill` tool where the host has one, else a re
 - `../go-linting/SKILL.md` — With a shell, load alongside go-style-core at step 2; its gate and receipt verifier close step 6.
 - `../go-security/SKILL.md` — Load before a security-sensitive edit. Use `../go-security/references/REVIEW.md` for the [Security Check](#security-check) on a changed trust boundary.
 - `references/INTENSITY.md` — Read when the prompt carries `lite` or `ultra` (`/go-code ultra <task>`, `ultra mode`): what each level changes.
+- `references/INCREMENTAL-IMPLEMENTATION.md` — Read for uncertain dependencies, shared contracts or staged rollouts.
 - `references/NEW-CODE-EXAMPLES.md` — Read for examples of Contract Tables, Plain Code bodies, budgeted helpers, and business-rule chains.
 - `../go-code-refactor/references/LADDER.md` — Read before the first edit on every task, unless `## The Restraint Ladder` is already in context (the plugin's session-start hook prints it): step 5 climbs it for each added entity.
 - `../go-code-refactor/references/OVER-ENGINEERING.md` — Read its replacement table only when seeking a simpler existing API.
@@ -23,11 +24,9 @@ its `SKILL.md` is in context: the `Skill` tool where the host has one, else a re
 ## Workflow
 
 1. **Resolve invocation.** `$go-code <task>` or `/go-code <task>` selects Go
-   work; a leading `lite`, `full`, or `ultra` sets the restraint level
-   ([INTENSITY.md](references/INTENSITY.md)), not the task. An invocation inserts this file only; steps 2 and 3 load the
-   rest. As a modifier (`/opsx:apply add-auth /go-code`) it is never a change
-   name or path, and the host keeps workflow state, checkpoints, and
-   delegation policy.
+   work. Leading `lite`, `full` or `ultra` sets [restraint](references/INTENSITY.md).
+   Only this file loads automatically. As a modifier (`/opsx:apply add-auth /go-code`)
+   it never names a change or path. The host owns state, checkpoints and delegation.
 2. **Load `go-style-core` and read the code.** With a shell, load `go-linting`
    in the same initial Skill message. `go-style-core` carries the
    idiom card. Then inspect repository instructions, `go.mod` (its `go`
@@ -51,22 +50,25 @@ its `SKILL.md` is in context: the `Skill` tool where the host has one, else a re
    describes before the first production edit: a case written after the body
    checks only what the body already does. When the [Security Check](#security-check)
    finds an affected boundary, its cases go in this table.
-5. **Implement the authorized scope.** Every task — new code, a fix, a
-   restructuring — climbs the restraint ladder in
-   [LADDER.md](../go-code-refactor/references/LADDER.md#the-restraint-ladder)
-   before each helper, type, layer, interface, option, or import it adds,
-   once per entity, and a fix lands at the root cause the ladder names. New
-   code takes the [Plain Code](#plain-code) form, counts every package-level
-   declaration that survives the ladder in the
-   [Declaration Budget](#declaration-budget), and gets the
-   [Delete Pass](#delete-pass) once its cases pass. Restructuring follows the
-   [delete-first priority](../go-code-refactor/SKILL.md#delete-before-you-restructure). Preserve
-   required behavior, validation, security controls, and meaningful tests. A
-   task that does not ask for a dependency adds none; other module changes
-   follow [go-packages](../go-packages/SKILL.md#dependency-ladder), and tests
-   keep the repository's assertion style
-   ([go-testing](../go-testing/SKILL.md#assertions-match-the-repository)). Resolve routine choices without stopping; ask only
-   for missing information that changes correctness, scope, or authorization.
+5. **Implement the authorized scope.** Follow
+   [Incremental Implementation](#incremental-implementation). Every task — new code, a fix,
+   a restructuring — climbs the restraint ladder in [LADDER.md](../go-code-refactor/references/LADDER.md#the-restraint-ladder)
+   before each new helper, type, layer, interface, option or import. Fix the
+   root cause it identifies. For new code follow [Plain Code](#plain-code),
+   count surviving package declarations in the [Declaration Budget](#declaration-budget)
+   and run the [Delete Pass](#delete-pass) once all cases pass. Restructure
+   [delete-first](../go-code-refactor/SKILL.md#delete-before-you-restructure).
+   Preserve required behavior, validation, security controls, meaningful tests
+   and [assertion style](../go-testing/SKILL.md#assertions-match-the-repository).
+   Add dependencies only on request. Follow [go-packages](../go-packages/SKILL.md#dependency-ladder)
+   for module changes. Resolve routine choices. Ask only when missing information
+   changes correctness, scope or authorization.
+   On unexpected failure, pause dependent steps. Keep independent work moving.
+   Continue test-first work when a new case fails for the expected reason.
+   Preserve the first failure and [investigate](../go-troubleshooting/SKILL.md#investigation-loop)
+   before editing further on that path. Resume once a verified correction
+   clears the failure or evidence shows it cannot affect the next step.
+   Report any remaining failed check.
 6. **Reader Pass, then verify and report.** Start with the current task's diff
    and keep simplifications within the authorized scope. Read surrounding
    code and callers as needed to check contracts and the order of effects.
@@ -82,25 +84,21 @@ its `SKILL.md` is in context: the `Skill` tool where the host has one, else a re
    Contract Table file with that gate.
    Hook receipts count only as [go-linting](../go-linting/SKILL.md#verification-gate)
    verifies them. Without a shell, read each case against its code path.
-   Report in this [format](../go-style-core/SKILL.md#how-much-to-say):
+   Use the [closing report](#close-with-the-gate) and [report length](../go-style-core/SKILL.md#how-much-to-say).
 
-   ```text
-   <what the change does, in one sentence>
-   checks: gofmt pass · build pass · vet pass · test -race pass · fix pass (2 pre-existing hunks) · lint pass · govulncheck skipped (no dependency change)
-   added package-level declarations: 1 — parseLimit: handleList, handleSearch
-   security: body sets only title and due (case: owner_id in body → 400) · read scoped to caller's tenant (case: other tenant → 404)
-   <one sentence per material gap, or nothing>
-   ```
+## Incremental Implementation
 
-   Name the test file and result, not each case. New code always carries the
-   `security:` line: the control and its case, or `no trust boundary changed`.
+Test assumptions that could invalidate the design before relying on them. For multiple
+behaviors, complete one observable path across layers at a time. With a
+shell, run focused cases for that path and affected callers before building
+on it. Keep completed paths buildable. Only expected failures of pending
+cases may remain from this change. A local fix needs no artificial split.
+Leave commits to the host and the final gate to step 6.
 
 ## Route Before The First Edit
 
-The third column adds its owners under the condition it states, and always
-where it states none. Prefer the
-narrower owner when topics overlap; a local or unexported identifier alone
-does not require `go-naming` or `go-documentation`.
+Load column three unless its condition is false. Prefer the narrower owner on overlap.
+A local or unexported name alone needs neither `go-naming` nor `go-documentation`.
 
 | Task touches | Skill | Also load |
 |---|---|---|
@@ -156,22 +154,30 @@ before editing and on the final diff; report on step 6's `security:` line.
 
 ## Close With The Gate
 
-Select checks with [go-linting](../go-linting/SKILL.md#verification-gate) for
-the requested scope; a repository gate replaces the defaults rather than
-joining them. Bundled scripts add evidence the gate lacks:
+Select scope with [go-linting](../go-linting/SKILL.md#verification-gate). A repository gate
+replaces the defaults. Bundled scripts add evidence the gate lacks.
 
 - Error handling: `bash <installed-skill-dir>/../go-error-handling/scripts/check-errors.sh ./...`.
 - Work a request sizes: `bash <installed-skill-dir>/../go-security/scripts/check-bounds.sh ./...`.
 - Exported API documentation: `bash <installed-skill-dir>/../go-documentation/scripts/check-docs.sh --limit 30 <path the task touched>`.
 - Before submitting: [go-code-review](../go-code-review/SKILL.md).
 
-`<installed-skill-dir>` is the directory the host loaded this file from; each
-command runs from the project with that path written out, through `bash`: an
-install can drop the scripts' executable bit.
+Run from the project. Substitute this file’s directory for `<installed-skill-dir>`
+and use `bash` since installation can drop the executable bit.
 
 Run routine checks inline. The report carries only results observed for the
 current diff and scope, each as `pass`, `fail`, `unavailable (reason)`, or
 `skipped (reason)` per go-linting.
+Name the test file and result, not each case. New code always carries the
+`security:` line: the control and its case, or `no trust boundary changed`.
+
+```text
+<what the change does, in one sentence>
+checks: gofmt pass · build pass · vet pass · test -race pass · fix pass (2 pre-existing hunks) · lint pass · govulncheck skipped (no dependency change)
+added package-level declarations: 1 — parseLimit: handleList, handleSearch
+security: body sets only title and due (case: owner_id in body → 400) · read scoped to caller's tenant (case: other tenant → 404)
+<one sentence per material gap, or nothing>
+```
 
 ## Writing New Code
 

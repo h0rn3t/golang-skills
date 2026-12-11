@@ -13,6 +13,7 @@ start; tracker access is optional.
 - [Establish a Concrete Case](#establish-a-concrete-case)
 - [Verify What Actually Runs](#verify-what-actually-runs)
 - [Compare a Working Case](#compare-a-working-case)
+- [When Reproduction Fails](#when-reproduction-fails)
 - [Keep Hypotheses Testable](#keep-hypotheses-testable)
 - [Close in the Requested Mode](#close-in-the-requested-mode)
 
@@ -79,6 +80,20 @@ A successful request for a different ID can hide a collision or absent row.
 A local success against different data does not refute a production symptom.
 Use [data-flow tracing](DATA-FLOW-TRACING.md) to identify which difference first
 changes the relevant value or path.
+
+## When Reproduction Fails
+
+Pick the row that best explains the difference from the failing run. Vary
+one condition while keeping the others fixed.
+
+| Clue | Next comparison |
+|---|---|
+| Only under particular timing | Force the suspected ordering with a barrier or `testing/synctest` where supported. Use `-race` for conflicting accesses. |
+| Only on one host or CI | Compare binary, toolchain, architecture, build tags and effective settings. Replay the differing setting. |
+| Only after earlier work | Replay the failing seed or request sequence against fresh state, then narrow the preceding operations. |
+| Only for particular records | Reduce the sanitized fixture while preserving relationships, ordering and missing values. |
+| Only near saturation | In a controlled environment match concurrency and resource limits, then vary one and compare queue or pool waits. |
+| No discriminating clue | Specify the smallest safe capture for the next occurrence, the trigger and which outcomes would separate the hypotheses. |
 
 ## Keep Hypotheses Testable
 

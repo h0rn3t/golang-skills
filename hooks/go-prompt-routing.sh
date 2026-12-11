@@ -11,14 +11,14 @@
 #   review wording    -> go-code-review    (review, audit, ...)
 #   refactor wording  -> go-code-refactor  (refactor, clean up, simplify, split, ...)
 #   other Go work     -> go-code           (implement, write, add, fix, ...)
-#   pasted Go trace   -> go-troubleshooting (panic: or fatal error: with a goroutine header, no work verb)
+#   Go diagnosis      -> go-troubleshooting (trace, test failure, compiler diagnostic or regression question)
 #   prose edits       -> no note           (translate into a human language, grammar)
 #
 # Go work is a prompt that names Go (the word Go, golang, a .go file, go.mod,
 # goroutines, a go subcommand) or a prompt sent from a directory holding
 # go.mod or *.go files within two levels. A read-only question about Go code
-# gets no note: it starts no edit router. A pasted panic or goroutine trace is
-# the exception, since its diagnosis is go-troubleshooting work. Text an IDE
+# gets no note: it starts no edit router. Failure questions and Go diagnostic output
+# select go-troubleshooting. Text an IDE
 # host adds to the prompt (<ide_opened_file>, <ide_selection>) is removed
 # before any of these tests.
 #
@@ -199,7 +199,7 @@ fi
 # A diagnosis edits nothing: one skill, named before the answer.
 if [[ "$skill" == "go-troubleshooting" ]]; then
     printf 'golang-skills: this prompt looks like %s.\n' "$kind"
-    printf 'Before answering, load the `%s` skill (Skill tool, name `%s`%s); it traces the fault back to where the bad value came from before any fix.\n' "$(q "$skill")" "$(q "$skill")" "$(read_alt "$skill")"
+    printf 'Before answering, load the `%s` skill (Skill tool, name `%s`%s); identify the first divergence and how to confirm the cause.\n' "$(q "$skill")" "$(q "$skill")" "$(read_alt "$skill")"
     exit 0
 fi
 # The router line names go-style-core the way it names the router: "load the

@@ -1,0 +1,65 @@
+# Incremental Implementation
+
+> Sources: [go-code](../SKILL.md#workflow) and [Addy Osmani’s incremental implementation](https://github.com/addyosmani/agent-skills/blob/main/skills/incremental-implementation/SKILL.md)
+> Authority: advisory
+> Last verified: 2026-12-12 against the go-code workflow
+
+Use the [workflow](../SKILL.md#workflow) within the host's current task.
+Choose the first check by what could force a different implementation.
+
+| Situation | First evidence |
+|---|---|
+| Several independent behaviors | One complete request and its observable effect |
+| Uncertain infrastructure behavior | A test through the component that could invalidate the design |
+| Shared contract | Compatibility cases for the actual producer and consumers |
+| Local correction | One regression case that fails before the fix and passes after |
+
+## One behavior at a time
+
+For Create, List and Export on shared storage, write the [Contract Table](../SKILL.md#contract-table)
+for all known clauses before production edits. Include rejected requests
+and promised absence of side effects. Keep the test package compilable.
+If later entry points do not exist yet, exercise the existing router or
+public surface where possible. A test filter cannot hide a compile error.
+
+1. Complete Create through storage. Check the response and read back the
+   persisted record. Verify that rejected input leaves storage unchanged.
+2. Complete List. Check that it returns the created record. Rerun affected
+   Create cases if a shared query or mapping changed.
+3. Complete Export. Check the real route, including cancellation and any
+   delivery guarantees. Run the final gate on the integrated change.
+
+A pending List case can fail for the expected missing behavior while Create
+passes. A failing Create case after the shared mapping changes blocks work
+that relies on that mapping. Follow [step 5](../SKILL.md#workflow). Keep all
+cases enabled for the final gate. Report unavailable checks as gaps.
+
+## Prove the assumption first
+
+If Export must stream and middleware may buffer, probe that boundary before
+building the exporter. Use a real HTTP client and server with the middleware
+installed. Flush one chunk and hold the producer open. Require the client
+to read that chunk before releasing the producer. Bound the wait and release
+the producer on failure too. A complete body after close proves only content.
+
+If the probe fails, isolate the buffering layer before extending Export.
+Independent Create work can proceed. Repeat the check through the finished
+route. The probe alone cannot establish that the exporter flushes.
+
+## Shared contracts and staged rollouts
+
+For a message format change, capture old and new payloads and the values
+each consumer must observe. Check the real codec. A new Go interface is
+unnecessary when existing entry points expose the behavior.
+
+1. Verify the updated consumer reads both formats before switching writers.
+2. Check the new producer against that consumer. During mixed deployment,
+   retain old writes until every active reader can accept the new format.
+3. Identify the last safe rollback point. Once new messages are queued,
+   reverting the reader may strand them even if the writer rolls back.
+   Retire old reads only when authorized and old messages can no longer replay.
+
+When rollout requires a switch, prefer an existing flag. Preserve the current
+default unless the contract changes it. Test both states and state when
+to remove the switch. A local implementation step alone needs no flag.
+Follow [go-database](../../go-database/SKILL.md) for schema changes.

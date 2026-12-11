@@ -6,10 +6,35 @@
 
 ## Contents
 
+- [Match the workload](#match-the-workload)
+- [Experiment record](#experiment-record)
 - [Writing Benchmarks](#writing-benchmarks)
 - [Using benchstat for Comparison](#using-benchstat-for-comparison)
 - [Profiles from Benchmarks](#profiles-from-benchmarks)
 - [Common Mistakes](#common-mistakes)
+
+## Match the workload
+
+Keep the request mix, input sizes and distribution, concurrency, CPU quota,
+memory limit and dependency state comparable. Match the measurement budget
+and warm-up. Separate cold misses from warm hits and reset mutable fixtures
+between runs. A snapshot freezes test files but cannot reset a database or
+an external cache. Rebaseline if conditions drift.
+
+Check completed work too. Count rows, writes and errors on both sides. A
+faster run that stopped processing half the batch failed the comparison.
+
+## Experiment record
+
+Use the existing issue, PR draft or final report. Include the workload,
+test result and verdict line for each experiment. For example, on the same
+single-row parser with one worker, a summary might read
+
+| Hypothesis | Before → after | Decision | Evidence |
+|---|---|---|---|
+| Pool scratch space | 840 → 825 ns/op | Drop | Second noisy verdict, tests pass |
+| Reserve known capacity | 840 → 610 ns/op | Keep | Significant gain, tests pass |
+| Skip malformed rows | 610 → 490 ns/op | Reject | Error contract test fails despite measured gain |
 
 ## Writing Benchmarks
 
@@ -139,7 +164,7 @@ profile, says where. Contention shows only in a `RunParallel` benchmark, and
 Profiling a running service, `pprof` endpoints, execution traces, and reading
 the output belong to
 [go-troubleshooting](../../go-troubleshooting/references/DIAGNOSTIC-TOOLS.md).
-After each change `bench-compare.sh --verdict` decides
+After each change `bench-compare.sh --verdict` measures the gain
 ([the speed loop](../SKILL.md#benchmarking-and-profiling)); `benchstat` reads a
 refactor's `--save`/`--baseline` comparison. Then re-profile for the next
 bottleneck.
@@ -147,6 +172,14 @@ bottleneck.
 ---
 
 ## Common Mistakes
+
+| Shortcut | Check first |
+|---|---|
+| “A pointer saves a copy.” | Inspect escape decisions at the caller and compare allocations. |
+| “More goroutines will help.” | Measure idle CPU and contention at realistic concurrency. |
+| “Just cache it.” | Measure repeated load cost and establish acceptable staleness. |
+| “Raise the pool limit.” | Separate pool waits from execution and find what holds connections. |
+| “The benchmark passed.” | Check behavior tests and compare the metric behind the original request. |
 
 ### Compiler Elision with `b.Loop`
 

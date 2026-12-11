@@ -179,7 +179,7 @@ var (
 	// An audit for what can stop existing is the over-engineering audit of
 	// go-code-refactor (docs/RULE_OWNERSHIP.md), not a review.
 	subtract = words(`over-?engineer\w*|over-?abstract\w*|dead code|what (?:can|could|should) (?:we|i|be) (?:delete|remove|cut)\w*`)
-	work     = words(`implement(?:s|ed|ing)?|write|add|create|build|make|fix\w*|bug\w*|stub\w*|not implemented|fill in|` +
+	edit     = words(`implement(?:s|ed|ing)?|write|add|create|make|fix\w*|bug\w*|stub\w*|not implemented|fill in|` +
 		`реаліз\w*|реализ\w*|напиш\w*|напис\w*|дода\w*|добав\w*|виправ\w*|исправ\w*|створ\w*|созда\w*|зроби|сделай|баг\w*|` +
 		`почин\w*|поправ\w*|допиш\w*|заполн\w*`)
 	navigate = words(`explain|find|locate|where|who calls|how does|show|trace|understand|` +
@@ -193,8 +193,17 @@ var (
 	// (review-2026-10-22.md, review/audit, reviewer).
 	reviewAsked = regexp.MustCompile(`(?i)(?:^\s*|` + wb + `(?:do|run|perform|please|you|let'?s|сделай|сделать|зроби|зробити|проведи|провести)\s+(?:an?\s+|the\s+)?)` +
 		`(?:code[ -]|код[ -])?(?:review|рев['ʼ’]?[ьи]?ю)[.,!?:;]*(?:\s|$)`)
+	// Short review questions need a Go patch in the prompt itself.
+	inlineQuestion = regexp.MustCompile(`(?i)^\s*(?:посмотри (?:этот )?diff|можно мержить|тут вс[её] нормально|проверь исправление|перевір виправлення|can (?:we|i) merge)[?!:. ]*\r?\n`)
+	goPatch        = regexp.MustCompile(`(?m)^(?:\+\+\+ |--- )[^\r\n]+\.go\r?$`)
 	// The working tree as what a review is of.
-	changeNoun = words(`changes?|diffs?|PR|MR|(?:pull|merge) request|commits?|изменени\w*|змін\w*|правк\w*|коммит\w*|коміт\w*`)
+	changeNoun   = words(`changes?|diffs?|PR|MR|(?:pull|merge) request|commits?|изменени\w*|змін\w*|правк\w*|коммит\w*|коміт\w*`)
+	buildWord    = words(`build`)
+	diagnose     = words(`why|diagnose|investigate|debug|чому|почему|розбери|разбери`)
+	failure      = words(`fails?|failed|failing|breaks?|broke|broken|stopped working|doesn't compile|впав|упал|падає|падает|зламал\w*|сломал\w*|не збирається|не собирается`)
+	goDiagnostic = regexp.MustCompile(`(?m)^[ \t]*--- FAIL: (?:Test|Example|Fuzz|Benchmark)\S* \([0-9.]+s\)` +
+		`|_test\.go:\d+: got .+, want ` +
+		`|\.go:\d+:\d+: (?:undefined:|cannot |syntax error:|too many |not enough |declared and not used:|.* imported and not used)`)
 	panicLine  = regexp.MustCompile(wb + `(?:panic|fatal error): `)
 	goroutineN = regexp.MustCompile(wb + `goroutine \d+ \[`)
 
@@ -434,21 +443,30 @@ func promptParse() {
 	if proofread.MatchString(prompt) || (translate.MatchString(prompt) && humanLanguage.MatchString(prompt)) {
 		return
 	}
+	if inlineQuestion.MatchString(prompt) && goPatch.MatchString(prompt) {
+		emit("go-code-review", "a Go code review", "note")
+		return
+	}
 	// A prompt that does not name Go counts as Go work only when it asks for
-	// a review of Go, or when the working directory holds Go and the prompt
+	// a review of Go, contains Go diagnostic output, or when the working directory holds Go and the prompt
 	// names a code element, by a noun or by a path to Go source; "add a line
 	// to the README" must not fire.
-	goWork := namesGo(prompt) || reviewsGo(prompt, cwd) ||
+	diagnostic := goDiagnostic.MatchString(prompt)
+	goWork := diagnostic || namesGo(prompt) || reviewsGo(prompt, cwd) ||
 		(hasGoFiles(cwd) && (codeNoun.MatchString(prompt) || len(targetFiles(prompt, cwd, true)) > 0))
 	if !goWork {
 		return
 	}
 	question := navigate.MatchString(prompt) && (strings.HasSuffix(strings.TrimSpace(prompt), "?") || questionStart.MatchString(prompt))
-	// A pasted runtime trace with no work verb asks what went wrong; review
-	// is checked before the work verbs, since a review prompt asks for "the
-	// fix" too.
+	// "build" can name the failed check. Keep explicit edit and review
+	// requests on their routers even when the user includes the failure.
+	wantsEdit := edit.MatchString(prompt)
+	work := wantsEdit || buildWord.MatchString(prompt)
 	switch {
-	case panicLine.MatchString(prompt) && goroutineN.MatchString(prompt) && !work.MatchString(prompt):
+	case !wantsEdit && !review.MatchString(prompt) && !refactorWords.MatchString(prompt) &&
+		(diagnostic || (diagnose.MatchString(prompt) && failure.MatchString(prompt))):
+		emit("go-troubleshooting", "a Go failure to diagnose", "note")
+	case panicLine.MatchString(prompt) && goroutineN.MatchString(prompt) && !work:
 		emit("go-troubleshooting", "a pasted Go panic or goroutine trace", "note")
 	case question:
 	case subtract.MatchString(prompt):
@@ -457,7 +475,7 @@ func promptParse() {
 		emit("go-code-review", "a Go code review", "note")
 	case refactorWords.MatchString(prompt):
 		emit("go-code-refactor", "a behavior-preserving refactor", "note")
-	case work.MatchString(prompt):
+	case work:
 		emit("go-code", "Go code to write, implement, or fix", "note")
 	case speedRequest.MatchString(prompt):
 		emit("go-code", "a request to make Go code faster", "note")

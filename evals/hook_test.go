@@ -1253,6 +1253,29 @@ func TestPromptRouting(t *testing.T) {
 		}
 	})
 
+	t.Run("inline diff review", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct {
+			request, path string
+			want          bool
+		}{
+			{"Review this patch", "calc.go", true},
+			{"Посмотри этот diff", "calc.go", true},
+			{"Можно мержить?", "calc.go", true},
+			{"Тут всё нормально?", "calc.go", true},
+			{"Проверь исправление", "calc.go", true},
+			{"Перевір виправлення", "calc.go", true},
+			{"Можно мержить?", "calc.py", false},
+			{"Apply this patch", "calc.go", false},
+		} {
+			prompt := tc.request + "\n+++ b/" + tc.path + "\n@@ -1 +1 @@\n-// old\n+// new"
+			code, out := promptEvent(t, t.TempDir(), "inline", t.TempDir(), prompt)
+			if code != 0 || strings.Contains(out, "`golang-skills:go-code-review`") != tc.want {
+				t.Errorf("%s %s: want review %t, exit %d, output %q", tc.request, tc.path, tc.want, code, out)
+			}
+		}
+	})
+
 	// The review corpus prompt says "what is wrong, and the fix": `fix` used to
 	// send it to go-code with the condition "before the first edit", which a
 	// review never reaches. The review note names go-code-review alone, with no
@@ -1610,6 +1633,35 @@ func TestPromptRouting(t *testing.T) {
 		}
 		if _, out := promptEvent(t, t.TempDir(), "p30", t.TempDir(), "Fix this: "+trace); !strings.Contains(out, "`golang-skills:go-code`") || strings.Contains(out, "go-troubleshooting") {
 			t.Errorf("fix request with a trace: stdout %q; want go-code", out)
+		}
+	})
+
+	t.Run("diagnostic routing", func(t *testing.T) {
+		t.Parallel()
+		const compiler = "./worker.go:18:9: undefined: parse"
+		const failure = "--- FAIL: TestParse (0.00s)\n    parse_test.go:21: got 2, want 1"
+		for _, tc := range []struct{ prompt, want string }{
+			{compiler, "go-troubleshooting"},
+			{failure, "go-troubleshooting"},
+			{"--- FAIL: TestParse (0.02s)", "go-troubleshooting"},
+			{"parse_test.go:21: got 2, want 1", "go-troubleshooting"},
+			{"Why did this Go diff break TestEmpty?", "go-troubleshooting"},
+			{"Why did go build fail after this diff?", "go-troubleshooting"},
+			{"Чому впав тест у parse.go після зміни?", "go-troubleshooting"},
+			{"Почему этот Go тест падает после diff?", "go-troubleshooting"},
+			{"Explain why this Go function broke after the diff", "go-troubleshooting"},
+			{"Fix this: " + compiler, "go-code"},
+			{"Review this Go diff\n" + failure, "go-code-review"},
+			{"Refactor parse.go\n" + compiler, "go-code-refactor"},
+			{"Run go test ./...", ""},
+			{"Where is parse.go:18:9: used?", ""},
+			{"Why did npm test fail?", ""},
+			{"Translate into English: " + compiler, ""},
+		} {
+			code, out := promptEvent(t, t.TempDir(), "diag", t.TempDir(), tc.prompt)
+			if code != 0 || (tc.want == "" && out != "") || (tc.want != "" && !strings.Contains(out, "golang-skills:"+tc.want+"`")) {
+				t.Errorf("%q: exit %d, stdout %q, want %q", tc.prompt, code, out, tc.want)
+			}
 		}
 	})
 

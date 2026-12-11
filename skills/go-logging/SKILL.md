@@ -9,7 +9,7 @@ description: Use when choosing a logging approach, configuring slog, writing str
 
 - `references/LEVELS-AND-CONTEXT.md` - Read when choosing log levels, deciding logger-in-context versus explicit parameters, or excluding sensitive fields.
 - `references/LOGGING-PATTERNS.md` - Read when configuring slog handlers, logging HTTP requests, testing handlers, or migrating from `log.Printf`.
-- `references/OBSERVABILITY.md` - Read when adding metrics, histograms, or a route label, correlating logs with OpenTelemetry traces, wiring propagation or sampling, or exposing profiles in a production service.
+- `references/OBSERVABILITY.md` - Read when verifying a service optimization after rollout, adding metrics, histograms, or a route label, correlating logs with OpenTelemetry traces, wiring propagation or sampling, or exposing profiles in a production service.
 
 ## Choosing a Logger
 
@@ -122,6 +122,12 @@ http.Error(w, "internal error", http.StatusInternalServerError)
 ---
 
 ## Production Observability
+
+During diagnosis, log only the fields that distinguish the remaining causes.
+Exclude sensitive data before emission, even locally. Remove temporary probes
+after the experiment. A permanent signal needs an operator action it informs,
+a bounded cost and a gap in existing telemetry. Add it separately within scope
+using the service's normal levels and fields.
 
 A feature in a service is not done until an operator can see it fail: a
 metric for its operations and errors, logs and traces joined by the trace ID,

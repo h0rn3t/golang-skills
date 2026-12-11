@@ -10,7 +10,7 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 
 - `scripts/bench-compare.sh` - Run when comparing benchmark results, saving baselines, or producing JSON benchmark metadata.
 - `scripts/bench-verdict.go` - The statistics helper `bench-compare.sh --verdict` builds and calls; `scripts/bench-verdict_test.go` holds its unit tests. Neither is run or read directly.
-- `references/BENCHMARKS.md` - Read when writing benchmarks, using benchstat, or profiling with pprof.
+- `references/BENCHMARKS.md` - Read when writing benchmarks, comparing workloads, recording experiments, using benchstat, or profiling with pprof.
 - `references/STRING-OPTIMIZATION.md` - Read when optimizing concatenation or memory retained by substrings.
 - `references/ZERO-ALLOCATION.md` - Read when the profile shows allocation and GC, or a hot path must reach 0 allocs/op: reading `-gcflags=-m`, escape causes, append-style APIs, pooling traps.
 - `references/RUNTIME.md` - Read when setting `GOMAXPROCS`, `GOGC`, `GOMEMLIMIT`, or a PGO profile, or removing `automaxprocs`.
@@ -150,6 +150,11 @@ A request to make Go code faster runs these steps in order, from the project.
 The defaults above (`strconv` for a lone value, a capacity known at the call
 site, `strings.Builder` in a loop) need none of them.
 
+Before measuring, name the target metric and check prior attempts in the
+issue or PR. Repeat a rejected idea only if the workload, implementation or
+evidence changed. [Match the workload](references/BENCHMARKS.md#match-the-workload)
+on both sides and establish which behavior tests pass before editing.
+
 1. **A benchmark of the path the caller runs**, before any production edit:
    an existing `Benchmark*` that covers it, or a new one in
    `*_bench_test.go`. Its inputs have production's size and variety — a cache
@@ -177,7 +182,7 @@ site, `strings.Builder` in a loop) need none of them.
    reads — making it free saves less than 5% — and the report gives its share
    and where the time went instead.
 4. **One change, from the cheapest class** in [Fix Order](#fix-order).
-5. **The verdict decides**, run serially, never beside another benchmark:
+5. **The verdict decides the measured gain.** Run serially, never beside another benchmark.
 
    ```bash
    bash "<installed-skill-dir>/scripts/bench-compare.sh" --verdict .perf-snap/1 --filter '^BenchmarkX$' ./path/to/pkg
@@ -188,23 +193,41 @@ site, `strings.Builder` in a loop) need none of them.
    defaults and raises the bar each row must clear. The cost is per matching
    row, sub-benchmarks included: N rows take about N × 25 s, so past four
    name one sub-benchmark in `--filter` or give the call a timeout above the
-   host's default (120 s in Claude Code). `keep` (exit 0) keeps the
-   change; `revert` reverts it; `noisy` raises
-   `--count` or `--benchtime` and asks once more, and a change is never kept
-   on `noisy`. A second `noisy` is reported as no measurable change: rerunning
-   until a `keep` appears picks the noise, not the change. A `keep` on `allocs/op` or `B/op` alone is a speedup only where the
-   profile spent its time in allocation or GC; otherwise it is reported as
-   fewer allocations. After a kept change, profile again and name the next
+   host's default (120 s in Claude Code).
+
+   **Check correctness before accepting `keep` (exit 0).** The verdict runs
+   benchmarks with ordinary tests disabled. Run the affected behavior tests
+   separately and retain the project's verification gate. Reject a new
+   regression even on `keep`. Preserve validation, errors, required writes
+   and freshness. Never weaken or skip a test to retain a gain. If checks
+   cannot run, report the measurement with correctness unverified and leave
+   acceptance pending.
+
+   `revert` drops the experiment. On `noisy`, raise `--count` or
+   `--benchtime` and retry once. Never keep a change on `noisy`. After a second
+   `noisy`, report no measurable change. Report a `keep` on `allocs/op` or
+   `B/op` alone as fewer allocations or bytes per operation.
+
+   After a kept change, profile again and name the next
    hotspot; chase it only within the request, and snapshot the kept code into
    a new directory (`.perf-snap/2`) before that next change: against the first snapshot, a
    second change that is slower still reads `keep` on the first one's gain.
    A last verdict against the first snapshot gives the total.
-6. **Guard an allocation win** with an [allocation test](#allocation-guard)
-   when the change exists to remove allocations.
-7. **Report** each kept change with its verdict line and the production lines
-   it added, and each reverted attempt with its reason, so the next change
-   does not try a dead idea again. "Faster" needs a `keep` on `sec/op`;
-   without a verdict the comparison is reported as skipped.
+6. **Guard the original metric.** Use an [allocation test](#allocation-guard)
+   for allocations. For time per operation retain the benchmark and compare repeated
+   samples in CI where available. For fewer round trips assert query or
+   upstream call counts as input grows. For coalescing synchronize overlapping
+   misses and assert one load per key. For streaming verify the first chunk
+   arrives while the source is still open. Avoid elapsed-time assertions in
+   unit tests. For a service SLO also check
+   [production latency](../go-logging/references/OBSERVABILITY.md#verify-a-service-optimization).
+7. **Report** [each attempt](references/BENCHMARKS.md#experiment-record), with its
+   verdict line. Include production lines added for each kept change and
+   the reason for each rejection. "Faster" needs a `keep` on `sec/op`;
+   without a verdict the comparison is reported as skipped. Limit the claim
+   to the measured path. A serializer's `sec/op` or a `RunParallel` result
+   cannot establish endpoint p95 or production throughput. Mark production
+   impact unverified when comparable service measurements are unavailable.
 
 A behavior-preserving refactor asks a different question — did anything get
 slower — and keeps `--save`/`--baseline` with `benchstat`

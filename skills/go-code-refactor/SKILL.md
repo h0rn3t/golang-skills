@@ -150,7 +150,8 @@ Keep mechanical edits attributable and respect `go.mod` and the risk tiers in
 ### 4. Refactor in verifiable steps
 
 Use small, attributable transformations with focused checks between meaningful
-steps. For dependent packages, work in dependency order; shared helpers go first.
+steps. Work in dependency order, shared helpers first. Check that each
+affected package builds before moving to its callers.
 Reuse unchanged passing results and finish with the required repository gate.
 For independent packages, follow the host's delegation policy and
 [go-style-core](../go-style-core/SKILL.md#how-much-to-say).
@@ -229,6 +230,13 @@ Work in that order — delete, then shorten, then restructure — and read the n
 line count after each step. Growth is a new declaration, layer, indirection,
 file, or dependency, and it needs a reason in the report; a guard clause or a
 named constant is a name, not growth.
+
+Trace the same scenario before and after. Which states, modes, implicit
+dependencies and invariants must a reader remember across layer boundaries?
+Where would the next case need edits? If a split scatters the same decisions,
+show which branch or handoff can disappear. Even for a small diff, check
+whether the resulting file takes on an unrelated responsibility. Suggest a
+natural boundary when it does. File length alone proves nothing.
 
 A helper the refactor adds meets one of the four
 [Declaration Budget](../go-code/SKILL.md#declaration-budget) rules — two call

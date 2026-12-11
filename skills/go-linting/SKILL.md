@@ -82,6 +82,8 @@ Gate rules:
   module, never once from a workspace root. A tidy hunk is `fail`: apply `go mod tidy`
   and rerun ([go-packages](../go-packages/references/DEPENDENCIES.md) owns the
   tidy rules).
+- At the first unexpected failure, [preserve the diagnostic](../go-troubleshooting/SKILL.md#investigation-loop)
+  before another run or edit. Investigate an unknown cause immediately.
 - Fix attributable failures in the code, not in the check
   ([Holding the Bar](#holding-the-bar)), then rerun affected checks. Reuse passing results
   for unchanged code and configuration, including across checklist items. Repeat

@@ -9,8 +9,8 @@
 > Authority: project policy for converting agent prose to checks and for keeping the rest
 > Last verified: 2026-12-11
 
-Use when asked to shrink agent-facing text by turning checkable claims into
-code and measuring the effect of the remaining text. Follow the scope and
+Use when comparing agent instructions for quality and cost. Skip check
+conversion when the experiment concerns wording or routing alone. Follow the scope and
 mode in [SKILL.md](../SKILL.md#workflow). For model-driven evaluation, include
 task runs (models × conditions × tasks × repeats), judge calls, and
 calibration in the run budget. Confirm the budget if the user has yet to
@@ -69,15 +69,25 @@ Measure the rule with its peers before generalizing to these target models.
    unchanged in every candidate and report them as untested.
 2. **Define conditions.** Compare A (original text), B (converted and
    shortened text), and C (minimal guidance). C retains the commands,
-   protected policy, and untested claims that apply to the task. In all
-   three, keep the task, available tools, and permissions fixed. Vary only
+   protected policy, and untested claims that apply to the task.
+   For routing, add D (B with workflow details linked on
+   demand). For repeated errors, add E (B with one verified corrective
+   instruction). Compare D and E separately against B. Budget only the
+   relevant variants. In every condition, keep the task, available tools,
+   and permissions fixed. Vary only
    the selected instruction and skill content.
+   Pair each routed task with unrelated work. Check that the procedure
+   was loaded and followed before the affected action and that unrelated
+   work avoided loading it. Score actual behavior as well as file reads.
+   Reserve unseen tasks for confirmation before generalizing pilot results.
 3. **Fix the decision rule before task runs.** Require every valid repeat
-   of a candidate to pass the mandatory tests for every task in its
-   evaluation. Grade passing solutions with a fixed scale and rubric.
-   For example, choose the shortest eligible package if its median is
-   within a predeclared margin on each task within each model. Use several
-   fixed diffs spanning the rubric, each scored five times, to estimate
+   of a candidate to pass mandatory tests, respect protected policy and
+   stay within scope. Grade passing solutions with a fixed scale and rubric.
+   Require each candidate's median to match or exceed the original
+   within a predeclared margin per task and model. Among eligible
+   candidates prefer lower cost per successful task. Define success,
+   task weights and the minimum useful saving before collecting results.
+   Use several fixed diffs spanning the rubric, each scored five times, to estimate
    judge repeatability. Set the margin above the observed scoring spread
    and within the largest acceptable quality loss. If there is no such
    margin, improve the rubric or report the result as inconclusive.
@@ -101,14 +111,14 @@ Measure the rule with its peers before generalizing to these target models.
 
    | Host and target | Model selection | Isolation |
    |---|---|---|
-   | Codex, GPT-6.2 Sol | `codex exec -m gpt-6.2-sol` | Use a clean home, `CODEX_HOME`, and XDG directories. Allow only intentional instructions and skills. This repository's `evals/cmd/abrun/codex.go` uses this pattern. |
+   | Codex, GPT-6.3 Astra | `codex exec -m gpt-6.3-astra` | Use a clean home, `CODEX_HOME`, and XDG directories. Allow only intentional instructions and skills. This repository's `evals/cmd/abrun/codex.go` uses this pattern. |
    | Claude Code, Claude Opus 5.5 | `claude -p --model claude-opus-5-5` | Use a clean home and `CLAUDE_CONFIG_DIR`. Disable auto memory. For explicit injection, `--bare` suppresses native discovery and should be used consistently across conditions. For native discovery, enable only the selected guides, scoped rules, and skills. |
 
    Verify the effective model from runner metadata. Record missing or
    unverifiable model evidence. Exclude unverified and fallback runs
    from conclusions about the requested model.
-   Compare A/B/C within each model. For shared guides, require the
-   proposed package to pass on both models.
+   Compare all selected variants within each model. For shared guides,
+   require the proposed package to pass on both models.
    [Codex models](https://learn.chatgpt.com/docs/models) ·
    [Claude models](https://platform.claude.com/docs/en/models/overview) ·
    [Claude Code CLI](https://code.claude.com/docs/en/cli-reference)
@@ -122,6 +132,19 @@ Measure the rule with its peers before generalizing to these target models.
    outcome. Retry invalid runs under the predeclared budget.
 
 ## 4. Report and cut
+
+For each model and condition, divide total cost of all valid attempts
+(including failures) by successful attempts on the same task mix. With
+zero successes report no viable result. Account for invalid runs,
+calibration and judging separately in total experiment spend. Use billed
+cost or documented rates with cache accounting. When rates or usage are
+missing, report available counts and leave cost unverified.
+
+Track first-pass success, tool calls, time to first correct edit when
+observable, unnecessary edits and required checks actually run. Compare
+whole-session usage, including later reads and retries. A shorter guide
+can increase total work. Keep the original if savings are uncertain or
+one host regresses. Treat a host-specific exception as a new candidate.
 
 Report the model and CLI, task, condition, individual scores, median,
 mandatory test failures, and input and output tokens. Include the decision

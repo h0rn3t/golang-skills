@@ -1,6 +1,6 @@
 ---
 name: go-troubleshooting
-description: Use when investigating a bug or ticket in a Go service whose cause is unknown — wrong or missing results, tenant-specific behavior, a regression, stage/prod/CI differences, a panic, hang, deadlock, leak, unexplained CPU/RSS growth, or a flaky test. Also use for pasted stack traces, profiles, logs, or requests to find a Go issue's root cause, even without the word debug. Does not cover rewriting ticket text, implementing an already-diagnosed fix alone (use its topic skill), or optimizing a known bottleneck (see go-performance).
+description: Use when investigating a Go failure or ticket whose cause is unknown — wrong or missing results, tenant-specific behavior, a regression, stage/prod/CI differences, a panic, hang, deadlock, leak, unexplained CPU/RSS growth, or a flaky test. Also use when a build or test breaks or a user asks why an inline diff or function failed, even if the cause looks obvious. Use for pasted compiler diagnostics, assertion failures, stack traces, profiles, logs, or requests to find a Go issue's root cause, even without the word debug. Does not cover rewriting ticket text, implementing an already-diagnosed fix alone (use its topic skill), or optimizing a known bottleneck (see go-performance).
 ---
 
 # Go Troubleshooting
@@ -11,10 +11,10 @@ code version, and a check that could disprove them.
 
 ## Resource Routing
 
-- `references/TICKET-INVESTIGATION.md` - Read for tickets, regressions, tenant-specific failures, environment differences, or an incomplete report.
+- `references/TICKET-INVESTIGATION.md` - Read for tickets, regressions, tenant-specific failures, environment differences, a failed reproduction, or an incomplete report.
 - `references/DATA-FLOW-TRACING.md` - Read for wrong/missing results or a failure crossing layers.
 - `references/DIAGNOSTIC-TOOLS.md` - Read before capturing profiles, stacks, or traces, using `GODEBUG`/`GOTRACEBACK`, or choosing `pprof`, `dlv`, or the race detector.
-- `references/SYMPTOM-CATALOG.md` - Read for unclear runtime/build symptoms or edits that do not affect behavior.
+- `references/SYMPTOM-CATALOG.md` - Read for latency regressions, unexpected test failures, unclear runtime/build symptoms or edits that do not affect behavior.
 
 ## Scope and Starting Evidence
 
@@ -33,7 +33,11 @@ capture and keep collecting; end the turn on it only when no capture is left.
 
 ## Investigation Loop
 
-1. **Pin the failure.** Record expected vs actual, a concrete input/request ID,
+1. **Pin the failure.** Before retrying, clearing caches, regenerating files or
+   changing dependencies or settings, keep the first sanitized diagnostic,
+   command, relevant diff and seed. If the error changes, track both until
+   the original case runs past its failure point and satisfies its contract.
+   Record expected vs actual, a concrete input/request ID,
    time, affected tenant/role/data, frequency, and scope. Shrink a reproduction
    without deleting the condition that triggers it (concurrency, load, or state).
    Once it fails, remove one remaining input, caller, config value, data row, or
@@ -63,7 +67,9 @@ capture and keep collecting; end the turn on it only when no capture is left.
    before changing code. If no reproduction exists, use historical evidence or
    propose the smallest targeted capture; do not guess a patch or instrument
    everything. Tag every temporary log with one prefix for the investigation,
-   such as `[DEBUG-a4f2]`, so removing them is a single search.
+   such as `[DEBUG-a4f2]`, so removing them is a single search. Apply
+   [go-logging](../go-logging/SKILL.md#production-observability) before
+   adding probes or proposing a permanent signal.
 4. **Test a hypothesis.** State mechanism, supporting evidence, and an experiment
    with different predicted outcomes if it is right or wrong. When more than one
    cause is still plausible, write down each one's prediction before testing

@@ -1,6 +1,6 @@
 ---
 name: go-project-instructions
-description: Use when asked to audit, create, update, or reconcile AGENTS.md or CLAUDE.md for a Go repository, including stale build or test commands, changed module or workspace layout, and conflicting agent instructions; also when asked to shrink agent-facing text (guides, skills, Cursor rules, agent docs) by moving checkable rules into linters, types, and tests and keeping only what blind ablation runs show earns its context. Ordinary Go work that only reads those files belongs to the skill for that work.
+description: Use when asked to audit, create, update, reconcile, or optimize AGENTS.md or CLAUDE.md for a Go repository, including stale commands, changed module layout, conflicting rules, repeated agent mistakes, or excessive context and tool use. Also use for moving agent guidance into checks or comparing instruction variants for task quality and cost. Ordinary Go work that only reads those files belongs to the skill for that work.
 ---
 
 # Go Project Instructions
@@ -8,7 +8,7 @@ description: Use when asked to audit, create, update, or reconcile AGENTS.md or 
 Keep the instructions agents load tied to durable project rules and the
 commands developers and CI actually use.
 
-Target GPT-6.2 Sol in Codex and Claude Opus 5.5 in Claude Code. Use the
+Target GPT-6.3 Astra in Codex and Claude Opus 5.5 in Claude Code. Use the
 host's actual instruction discovery when auditing either setup. When both
 hosts use the repository, verify the effective guidance for each host.
 
@@ -17,17 +17,17 @@ hosts use the repository, verify the effective guidance for each host.
 - [Codex project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md) for directory scope, overrides, and instruction discovery.
 - [Claude Code project instructions](https://code.claude.com/docs/en/memory) for discovery, `@path` imports, and scoped rules.
 - [references/CHECK-MAP.md](references/CHECK-MAP.md) when step 4 meets a rule a tool could check: guide wording mapped to golangci-lint linters, `gosec` rules, `govulncheck`, and gate commands, each marked full or partial, and how to convert a rule.
-- [references/INSTRUCTION-ABLATION.md](references/INSTRUCTION-ABLATION.md) when the user asks to turn agent-facing prose (guides, skills, Cursor rules, agent docs) into linters, types, and tests, and to prove by blind A/B/C runs which remaining text earns its context.
+- [references/INSTRUCTION-ABLATION.md](references/INSTRUCTION-ABLATION.md) for comparing task outcomes, routing, and cost across guide variants, with or without moving rules into checks.
 
 ## Workflow
 
 1. **Set the scope and mode.** Start at the target repository root or the
    directory the user names. Audit, review, and dry-run requests are
    read-only. Update or create requests authorize the requested files and
-   scopes. A request to replace agent-facing prose with checks and measure
-   what stays follows
-   [INSTRUCTION-ABLATION.md](references/INSTRUCTION-ABLATION.md) instead of
-   steps 3-6. The same scope and project policy limits apply to that path.
+   scopes. For a measured comparison, inventory the relevant evidence in
+   steps 2–5, then evaluate candidates with
+   [INSTRUCTION-ABLATION.md](references/INSTRUCTION-ABLATION.md) before
+   publishing edits. Keep audits read-only and respect the run budget.
    When updating both guides, use their existing locations and
    create a missing counterpart where the host can discover it. When
    updating one guide, read the other for context and report conflicts
@@ -55,10 +55,20 @@ hosts use the repository, verify the effective guidance for each host.
    test commands, tags, service prerequisites, integration opt-ins, and
    linter or generator configuration where relevant. Verify architecture
    and package paths against the source tree and durable design docs.
-4. **Classify every rule, not only checkable claims.** For each rule or
-   bullet in the guides in scope, assign exactly one class and record the
-   evidence; when several fit, take the first in this list:
-   - **false**: contradicted by the repository: a tool for another host
+   For efficiency work, use available review feedback or supplied task
+   traces to identify repeated mistakes. For each proposed change name
+   the mistaken action, the desired action and how to observe it. Verify
+   the fix against current project evidence. Keep transient failures,
+   session details and raw logs out of guides. Treat savings as hypotheses
+   until measured.
+4. **Classify every rule.** Mark owner policy and mandatory constraints
+   independently of class. Preserve their force, scope and exceptions
+   even when older code violates them. Treat a disputed obligation as
+   conflicting. For all other rules, classify factual descriptions
+   separately from obligations. Assign each rule exactly one class and
+   record the evidence. Use the first applicable class below, subject
+   to the policy protections in step 5.
+   - **false**: a factual claim contradicted by the repository, such as a tool for another host
      (`gh` on GitLab), a build flag the Dockerfile lacks, a CI step that
      does not exist, a dependency not in `go.mod`. Cite the file. Drop it
      or reword it to the observed state.
@@ -97,10 +107,10 @@ hosts use the repository, verify the effective guidance for each host.
    or conflict, record the guide path and the supporting repository path
    and line or target. Use executable configuration for factual claims
    about how the project builds and tests. Preserve explicit project policy
-   unless the user authorizes changing it. Policy means project-specific
-   decisions (classes project and conflicting). Generic, enforced, false,
-   and duplicate rules are not policy because they carry an RFC-style
-   keyword: an update request authorizes removing them. Never drop a
+   unless the user authorizes changing it. A keyword like MUST alone
+   cannot establish owner policy. Remove a protected rule only with an
+   authorized equivalent check or a retained copy in every affected
+   scope, keeping required actions visible. Never drop a
    conflicting rule without the user's choice. Convert a convertible rule
    only when the request asks to replace guide text with checks, or
    answers an audit that listed it with an update it does not narrow;
@@ -133,7 +143,8 @@ hosts use the repository, verify the effective guidance for each host.
    temporary observations out of persistent instructions.
    Hold every guide to these rules:
    - **Always-loaded text is a budget.** The root guide and its imports
-     carry only rules that apply to every task. A procedure one workflow
+     carry universal rules and brief triggers for task-specific actions.
+     A procedure one workflow
      needs (release, migrations, profiling) goes in a maintained doc,
      nested guide, or path-scoped rule that loads with that work, linked in
      one line from the root that says what the target holds and when to
@@ -142,16 +153,15 @@ hosts use the repository, verify the effective guidance for each host.
    - **Rules are concrete.** "Run `make check` from `services/api` before
      committing" replaces "test your changes"; "handlers live in
      `internal/http/`" replaces "keep files organized". A rule the agent
-     cannot act on or check is reworded or dropped. Write a rule as a
-     prohibition ("never import `internal/db` from `internal/http/`") or
-     a prescription with its reason, not as a conditional ("if you touch
-     X, consider Y"), which agents follow least; keep the rule's scope
-     and exceptions.
-   - **The code wins over a stale guide.** A new or rewritten root guide
-     carries one line: where this guide and the code disagree, follow
-     the existing code and report the conflict. Agents otherwise follow a
-     stale guide over the code they read, and rewrite working code to
-     match it.
+     cannot act on or check needs clarification. State the trigger and
+     required action directly. For example, “Before schema edits, read
+     `docs/migrations.md` and obtain review.”
+     Avoid vague qualifiers such as “consider”. Keep the obligation in
+     the loaded guide and link the detailed procedure on demand.
+   - **Resolve stale descriptions narrowly.** In a new or rewritten root
+     guide, tell agents to follow existing conventions when descriptive
+     guidance is stale and report the discrepancy. Explicit policy and
+     task acceptance criteria still apply.
    - **The agent verifies its own change.** List the build, lint, and test
      commands it runs before calling a change done, through the entry point
      CI already uses (`make check`, a Taskfile target, a script), with tool
@@ -180,10 +190,18 @@ hosts use the repository, verify the effective guidance for each host.
    documented commands only when required by the repository or requested
    by the user, with their prerequisites and side effects understood.
    Report inspected commands separately from observed execution results.
+   For each changed route, trace one relevant and one unrelated task.
+   From each intended Codex launch directory, check that the trigger is
+   visible before the decision, including launches above nested guides.
+   In Claude Code, distinguish always-expanded imports from ordinary
+   links and check when path rules activate. A rule loaded after the
+   decision cannot guide it. Report static predictions separately from
+   observed document reads, actions and costs.
    For an audit, give findings and suggested wording with evidence
    locations, and list every rule classified generic, enforced, false,
    conflicting, or duplicate in a table with its class, location, and
-   evidence, plus the always-loaded line count after removing them. List
+   evidence, plus the always-loaded line count after proposed removals.
+   Exclude unresolved conflicts and protected obligations from cuts. List
    convertible rules in a second table with location, check and rule ID,
    the configuration line to add, and the findings it reports on the tree
    when measured, plus the always-loaded line count after converting them. An

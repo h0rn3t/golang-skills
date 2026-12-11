@@ -219,7 +219,7 @@ explores. The time-capped fuzz run for a parser at a trust boundary is
 > **Validation**: The full run, with `-race` and the pipeline's flags, belongs
 > to the [go-linting](../go-linting/SKILL.md) gate, once, at the end of the
 > task. Rerunning the cases in hand between steps is the router's workflow
-> ([go-code](../go-code/SKILL.md#delete-pass)), not a second gate.
+> ([go-code](../go-code/SKILL.md#incremental-implementation)), not a second gate.
 
 ---
 

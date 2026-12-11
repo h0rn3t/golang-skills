@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.60.0] - 2026-12-12
+
 ### Changed
 
 - Go performance guidance separates benchmark gains from correctness checks

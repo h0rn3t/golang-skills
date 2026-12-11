@@ -4,6 +4,13 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- CI: `actions/checkout`, `actions/setup-go`, `actions/setup-node`, and
+  `actions/upload-artifact` move to v7, which run on Node.js 24 instead of
+  the deprecated Node.js 20; the `evals` job installs Claude Code on
+  Node.js 26 (current LTS) instead of the end-of-life Node.js 20.
+
 ## [1.59.3] - 2026-12-11
 
 ### Added

@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.59.3] - 2026-12-11
+
 ### Added
 
 - go-project-instructions: a `convertible` class for a guide rule that a

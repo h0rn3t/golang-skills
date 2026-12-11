@@ -276,7 +276,7 @@ temporary directory does. The log rotates at 4 MB;
 
 `evals/` contains the structural Go test suite, fixtures, golden tests, and
 the optional `evalrun`/`abrun` harnesses. It contains **115 trigger evals** and
-**77 quality evals**; `evalrun -kind quality -ids 65,66 -n 3 -no-skill` runs
+**78 quality evals**; `evalrun -kind quality -ids 65,66 -n 3 -no-skill` runs
 chosen cases repeatedly without the plugin, the control a new case is checked
 against, and `-go-doc` lets the sessions check an API with `go doc`. Model-driven eval output is local scratch data and is not
 stored in this repository. The suite also checks every `SKILL.md` against
@@ -366,7 +366,7 @@ only the fixture package. Sessions have `Read`, `Glob`, `Grep`, `Edit`, and
 - **trigger evals** (115 prompts): only the `Skill` tool, three turns; a case
   passes when every expected skill fires, and a negative case only when no
   Go skill does.
-- **quality evals** (77 prompts): read-only tools and fixture files; a second,
+- **quality evals** (78 prompts): read-only tools and fixture files; a second,
   plugin-free Claude session grades the answer against the case's assertions,
   and a case passes only when every assertion does. The `no-skill` bars rerun
   the same cases without the plugin.

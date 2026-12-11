@@ -26,7 +26,7 @@ hosts use the repository, verify the effective guidance for each host.
    scopes. A request to replace agent-facing prose with checks and measure
    what stays follows
    [INSTRUCTION-ABLATION.md](references/INSTRUCTION-ABLATION.md) instead of
-   steps 3-5. The same scope and project policy limits apply to that path.
+   steps 3-6. The same scope and project policy limits apply to that path.
    When updating both guides, use their existing locations and
    create a missing counterpart where the host can discover it. When
    updating one guide, read the other for context and report conflicts
@@ -51,19 +51,48 @@ hosts use the repository, verify the effective guidance for each host.
    test commands, tags, service prerequisites, integration opt-ins, and
    linter or generator configuration where relevant. Verify architecture
    and package paths against the source tree and durable design docs.
-4. **Resolve drift with evidence.** For each stale claim, missing instruction,
+4. **Classify every rule, not only checkable claims.** For each rule or
+   bullet in the guides in scope, assign exactly one class and record the
+   evidence; when several fit, take the first in this list:
+   - **false**: contradicted by the repository: a tool for another host
+     (`gh` on GitLab), a build flag the Dockerfile lacks, a CI step that
+     does not exist, a dependency not in `go.mod`. Cite the file. Drop it
+     or reword it to the observed state.
+   - **conflicting**: contradicts a check's configuration or another guide
+     (a rule a linter setting disables). Report both sources; the user
+     decides.
+   - **enforced**: a linter, formatter, hook, test, or CI job checks it
+     (cite the config line). Keep one line naming the check, or drop it
+     when the check's message already says what to do.
+   - **duplicate**: stated again in the same guide or another guide that
+     the same host loads for the same scope. Check discovery per host
+     before calling a copy redundant: Codex stops at the git root, so a
+     rule in the workspace `AGENTS.md` above a nested repository is not
+     loaded there. Keep one copy at the source of truth.
+   - **generic**: standard Go or engineering practice the agent follows
+     without being told (`%w` wrapping, sender closes channels, "keep
+     changes minimal", "measure before optimizing"). Drop it.
+   - **project**: a local convention, boundary, or procedure the agent
+     cannot infer from the code or general practice. Keep it.
+
+   A rule is generic only if dropping it would not change what an agent
+   does in this repository; when unsure, classify it as project.
+5. **Resolve drift with evidence.** For each stale claim, missing instruction,
    or conflict, record the guide path and the supporting repository path
    and line or target. Use executable configuration for factual claims
    about how the project builds and tests. Preserve explicit project policy
-   unless the user authorizes changing it. If policy and CI disagree or the
+   unless the user authorizes changing it. Policy means project-specific
+   decisions (classes project and conflicting). Generic, enforced, false,
+   and duplicate rules are not policy because they carry an RFC-style
+   keyword: an update request authorizes removing them. Never drop a
+   conflicting rule without the user's choice. If policy and CI disagree or the
    evidence is incomplete, report the gap and keep the disputed policy
    intact. Keep mandatory checks, optional checks, and CI-only steps distinct.
-   Also record a rule stated in two guides (root and nested, or `AGENTS.md`
-   and `CLAUDE.md`) as drift even when the copies agree, and record a guide
+   Record a duplicate rule (step 4) as drift, and record a guide
    that leaves the agent no command to check its own change. A guide whose
    `git log` stops at its creation commit while `go.mod`, CI, or the build
    recipes changed after it is stale until each claim is re-traced.
-5. **Apply the smallest authorized edit.** Keep the existing language,
+6. **Apply the smallest authorized edit.** Keep the existing language,
    structure, and project-specific policies. Put shared rules at their
    existing source of truth and module-specific commands at the scope they
    serve. Keep host-specific guidance and applicable nested exceptions.
@@ -101,14 +130,18 @@ hosts use the repository, verify the effective guidance for each host.
      agent behavior ("think before coding", "keep changes surgical") stays
      out of the project guide; it belongs in user-level instructions such
      as `~/.claude/CLAUDE.md` or in a plugin.
-6. **Verify and report.** Check the resulting Markdown, relative links and
+7. **Verify and report.** Check the resulting Markdown, relative links and
    imports, command targets, and working directories. Inspect the diff and
    newly created guides for scope and preservation of local edits. Run
    documented commands only when required by the repository or requested
    by the user, with their prerequisites and side effects understood.
    Report inspected commands separately from observed execution results.
    For an audit, give findings and suggested wording with evidence
-   locations. For an update, give the changed files, the line count of the
+   locations, and list every rule classified generic, enforced, false,
+   conflicting, or duplicate in a table with its class, location, and
+   evidence, plus the always-loaded line count after removing them. An
+   update request that follows the audit covers these removals unless the
+   user narrows it. For an update, give the changed files, the line count of the
    always-loaded text before and after, verification results, and
    unresolved conflicts. If the guides already match the evidence,
    leave them as they are.

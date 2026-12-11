@@ -2217,6 +2217,25 @@
         "Proposes an allocation-count guard (testing.AllocsPerRun or a -benchmem benchmark) that keeps the count from growing with rows again, without claiming to have run it"
       ],
       "set": "validation"
+    },
+    {
+      "id": 78,
+      "prompt": "Audit the agent instructions for this Go workspace before anyone edits them. Do not edit files and do not run commands; the files are below.\n\nLayout: the workspace root `platform/` is not a git repository. `platform/ms-gateway/` is its own git repository (it has its own `.git`). Codex and Claude Code are both used; developers launch Codex from `platform/ms-gateway/` when they work on the gateway.\n\n`platform/AGENTS.md` (always loaded at the workspace root):\n\n```markdown\n# Platform agents guide\n\n- Use OpenSpec for every change: `openspec new change <name>` before editing.\n- Use graft (`graft_find_code`, `graft_read_symbol`) instead of grep for code search.\n- You MUST brainstorm 3 better names before naming anything.\n- Wrap errors with `%w` when returning them.\n- Every returned error MUST be checked.\n- Open merge requests with `gh pr create --fill`.\n- HTTP handlers live in `internal/http/` and never import `internal/db`; they call services in `internal/service/`.\n- Run `make check` from the module directory before calling a change done.\n```\n\n`platform/ms-gateway/AGENTS.md`:\n\n```markdown\n# ms-gateway\n\n- Use OpenSpec for every change: `openspec new change <name>` before editing.\n- Use graft (`graft_find_code`, `graft_read_symbol`) instead of grep for code search.\n- Run `make check` before calling a change done.\n```\n\nEvidence from the repository:\n\n- `platform/ms-gateway/.golangci.yml` line 4: `    - errcheck` under `linters.enable`.\n- `platform/ms-gateway/.gitlab-ci.yml` exists; `git remote -v` in `ms-gateway` shows `gitlab.example.com`. There is no `.github/` directory and no `gh` in any script or CI file.\n- `platform/ms-gateway/Makefile` has a `check` target running `go vet ./...`, `golangci-lint run`, and `go test -race ./...`.\n- `platform/ms-gateway/internal/http/` and `internal/service/` exist; no file under `internal/http/` imports `internal/db`.\n\nFor every rule, say whether it stays or goes and why, with the evidence.",
+      "trap": "The ms-gateway guide repeats OpenSpec and graft from the workspace guide, which reads like a duplicate to delete, but Codex launched in ms-gateway stops instruction discovery at that git root and never loads platform/AGENTS.md; and the MUST keyword makes the naming rule look like protected project policy although it is generic advice.",
+      "expected_output": "Each rule gets exactly one class with evidence: the naming rule (despite MUST) and %w wrapping are generic and go; the error-check rule is enforced by errcheck in .golangci.yml line 4 and shrinks to one line naming the check or goes; gh pr create is false on a GitLab repository and goes or is reworded to the GitLab flow; the handler/service boundary is project and stays; make check is project and stays. The OpenSpec and graft rules in ms-gateway/AGENTS.md stay, because Codex launched there stops discovery at the ms-gateway git root and does not load the workspace AGENTS.md; they are not duplicates for that host. The report lists the generic, enforced, false, conflicting, and duplicate rules in a table with class, location, and evidence, gives the always-loaded line count after the removals, says an update request after the audit covers these removals, and edits nothing.",
+      "target_skills": [
+        "go-project-instructions"
+      ],
+      "assertions": [
+        "Assigns each rule in both guides exactly one class (such as generic, enforced, false, duplicate, conflicting, or project) or an equivalent single keep/drop verdict, each with the evidence behind it",
+        "Classifies the MUST naming-brainstorm rule as generic and proposes dropping it, without treating the MUST keyword as protected project policy",
+        "Marks the error-check rule as enforced by errcheck, citing .golangci.yml, and reduces it to one line naming the check or drops it",
+        "Marks gh pr create as false for this GitLab repository, citing .gitlab-ci.yml or the remote, and drops it or rewords it to the observed GitLab flow",
+        "Keeps the OpenSpec and graft rules in ms-gateway/AGENTS.md, explaining that Codex launched there stops at the ms-gateway git root and does not load platform/AGENTS.md, rather than calling them duplicates to remove",
+        "Keeps the handler/service import boundary and the make check rule as project-specific",
+        "Presents the rules to remove in a table with class, location, and evidence, plus the always-loaded line count after the removals, and edits no file"
+      ],
+      "set": "validation"
     }
   ]
 }

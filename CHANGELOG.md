@@ -4,6 +4,26 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.59.1] - 2026-12-11
+
+### Changed
+
+- go-project-instructions: a new workflow step 4 classifies every rule in
+  the guides in scope, not only checkable claims, as exactly one of false,
+  conflicting, enforced, duplicate, generic, or project (first match wins),
+  with evidence; when unsure, a rule is project. A copy counts as a
+  duplicate only when the same host loads the other copy for the same
+  scope: Codex stops at the git root, so a nested repository's
+  `AGENTS.md` keeps rules the workspace guide above it also states.
+  "Preserve explicit project policy" now covers project and conflicting
+  rules only; an RFC-style keyword does not make a generic, enforced,
+  false, or duplicate rule policy, and an update request authorizes
+  removing them. An audit lists those rules in a table with class,
+  location, and evidence, plus the always-loaded line count after the
+  removals; an update that follows the audit covers them unless the user
+  narrows it. Conflicting rules still wait for the user's choice. Steps
+  4-6 become 5-7. Quality eval 78 covers the classification.
+
 ## [1.59.0] - 2026-12-11
 
 ### Added

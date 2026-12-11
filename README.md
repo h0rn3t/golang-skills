@@ -4,7 +4,7 @@
 
 AI [Agent Skills](https://agentskills.io/) for writing idiomatic,
 production-quality Go 1.27 code. The pack contains **25 modular skills**,
-**88 reference files**, **12 bundled scripts**, and **6 asset templates**.
+**91 reference files**, **13 bundled scripts**, and **6 asset templates**.
 The Claude Code plugin also ships a `go-verify` agent, read-only security
 agents for deep audits (mapper, auditor, validator, attack-path,
 business-logic, supply-chain, and judge), two opt-in agents that test and
@@ -91,7 +91,7 @@ checks whether the effect is still reachable.
 
 ## Bundled Scripts
 
-**12 scripts automate** common checks. They support `--help`, structured
+**13 scripts automate** common checks. They support `--help`, structured
 `--json` output, and documented exit codes; analysis scripts also support
 `--limit`, and file-writing scripts require `--force`.
 
@@ -239,11 +239,14 @@ The native Codex plugin uses `hooks/codex.json` and adapts `apply_patch` to
 the post-edit checker; its skill-load gate stays off. The native Cursor plugin
 installs its routing rule automatically and runs no hooks.
 
-After each `.go` edit the post-edit hook runs gofmt, `go vet`, `go fix -diff`,
-the package's tests (`go test -short`), and golangci-lint with the
-repository's own config, without asking: repository code runs (`TestMain`,
-`init`). Review an untrusted change with `GOLANG_SKILLS_EDIT_TESTS=off` and
-`GOLANG_SKILLS_EDIT_LINT=off`. A lint config that loads `custom:` plugins is
+After each `.go` edit the post-edit hook runs gofmt, go-security's
+`check-bounds.sh` (work a request sizes with no bound: a response body read
+whole, an errgroup without a limit, a goroutine per request), `go vet`,
+`go fix -diff`, the package's tests (`go test -short`), and golangci-lint with
+the repository's own config, without asking: repository code runs
+(`TestMain`, `init`). Review an untrusted change with
+`GOLANG_SKILLS_EDIT_TESTS=off` and `GOLANG_SKILLS_EDIT_LINT=off`;
+`GOLANG_SKILLS_EDIT_BOUNDS=off` turns the bounds check off. A lint config that loads `custom:` plugins is
 replaced by the bundled baseline. In a git checkout the hook also notes each
 function in the edited file that the work since HEAD pushed past cyclomatic
 complexity 10, or grew while past it: advice, never a failed check.

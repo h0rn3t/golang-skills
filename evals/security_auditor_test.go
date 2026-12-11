@@ -105,6 +105,15 @@ func TestSecurityAuditWorkflow(t *testing.T) {
 			t.Errorf("AUDIT.md family table lacks %s", family)
 		}
 	}
+	// Сімейства без небезпечного виклику мають власний метод discovery; рядок
+	// таблиці веде до нього, інакше worker читає лише власників контролів.
+	for family, method := range map[string]string{"LOGIC": "BUSINESS-LOGIC.md", "RESOURCES": "RESOURCES.md", "SUPPLY": "SUPPLY-CHAIN.md"} {
+		_, row, _ := strings.Cut(audit, "| `"+family+"` |")
+		row, _, _ = strings.Cut(row, "\n")
+		if !strings.Contains(row, "]("+method+")") {
+			t.Errorf("AUDIT.md %s row does not link its discovery method %s", family, method)
+		}
+	}
 
 	// Правило COMPLETE: пропуск будь-якої з умов знову дозволив би закрити
 	// аудит із недослідженим рядком чи неперевіреною інвентаризацією.

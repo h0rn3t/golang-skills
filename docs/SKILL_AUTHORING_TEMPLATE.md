@@ -147,7 +147,7 @@ outside this repository.
 - Include exactly one `## Resource Routing` section, and list every bundled
   file under `references/`, `scripts/`, and `assets`.
 - Include a `## Related Skills` section for handoffs to owner skills.
-- Keep core files at or below 400 lines and 26 KB; use references for long
+- Keep core files at or below 400 lines and 27 KB; use references for long
   examples, edge cases, and source-sensitive details. Both caps are ceilings on
   growth, not targets: cut a skill only on measured evidence, never to hit a
   number. Lines alone do not bound tokens, and Claude Code re-attaches only

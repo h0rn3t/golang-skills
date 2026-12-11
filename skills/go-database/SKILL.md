@@ -10,6 +10,7 @@ description: Use when writing or reviewing Go SQL queries, transactions, reposit
 ## Resource Routing
 
 - `references/SQL-PATTERNS.md` - Read when writing the rows loop, a transaction helper, nullable columns, batch lookups, keyset pagination, or pool settings — the full code for each rule below.
+- `references/SQLSERVER.md` - Read for SQL Server (go-mssqldb): its parameters, the written row's ID, a check-then-write under `READ_COMMITTED_SNAPSHOT`, keyset pages, long ID lists, sequences, and the error numbers to match. The PostgreSQL spellings in this file do not run there.
 - [references/POSTGRESQL.md](references/POSTGRESQL.md) - Read for PostgreSQL schema design, constraints, indexes, upserts, or migrations on live tables. Check the target PostgreSQL version; these rules do not apply to other databases.
 
 ## Stdlib First
@@ -140,6 +141,16 @@ return nil
   deferred rollback undoes the other side. A bare `ExecContext` succeeds on
   zero rows and would commit the debit alone. The whole transfer is in
   [SQL-PATTERNS.md](references/SQL-PATTERNS.md#transaction-helper).
+- A precondition of a write — the record's state, the actor's membership or
+  permission, an active account, a cooldown — is part of the write: the
+  `UPDATE` names it in its `WHERE` and the code requires one changed row, or
+  the transaction reads it with a row lock before writing. A check made before
+  `BeginTx`, or through `db` beside `tx`, is stale by the time the write lands,
+  and two concurrent requests both pass it.
+- A sequential number comes from the database: a sequence or identity column,
+  or an insert under the unique constraint that retries on its violation.
+  `SELECT MAX(number) + 1` then `INSERT` hands two concurrent requests the
+  same number.
 - Check the `Commit` error; under Repeatable Read or Serializable any statement
   can also fail with 40001, so the retry reruns the whole transaction on
   either ([SQL-PATTERNS.md](references/SQL-PATTERNS.md)).
@@ -165,9 +176,8 @@ queries; [go-security](../go-security/SKILL.md) owns the threat model.
 
 A query inside `for _, o := range orders` is the most common performance bug in
 a service. Fix it with one query — `= ANY` over the IDs as one array
-parameter (pgx), an expanded `IN (...)`, or a `JOIN` — then map in Go.
-Unbounded lists take a `LIMIT` and keyset pagination (`WHERE id >` the last ID
-served, `ORDER BY id`); deep `OFFSET` scans everything it skips.
+parameter (pgx), an expanded `IN (...)`, or a `JOIN` — then map in Go. The
+list it reads still takes a bound ([Bounded Reads](#bounded-reads)).
 
 Measure before restructuring: the plan on the real database decides whether
 an index or a rewrite is the fix. Plain `EXPLAIN` only plans; `EXPLAIN
@@ -175,6 +185,33 @@ an index or a rewrite is the fix. Plain `EXPLAIN` only plans; `EXPLAIN
 changes data and fires its triggers — analyze one on a copy, inside a
 transaction that ends in `ROLLBACK`.
 [go-performance](../go-performance/SKILL.md) owns the benchmark discipline.
+
+---
+
+## Bounded Reads
+
+> **Normative**: A query whose result grows with use returns at most a page:
+> `LIMIT` and a keyset cursor. A list that is short today is still a list.
+
+- The children of one record grow too: comments, history, versions, audit
+  events, the steps of a route. A read the contract allows in full — a fixed
+  reference table — says so beside the query, naming the clause that allows
+  it; silence is not that decision.
+- Keyset, not deep `OFFSET`: `WHERE (created_at, id) < (?, ?) ORDER BY
+  created_at DESC, id DESC LIMIT ?`, the cursor being the last row's sort key.
+  `OFFSET` reads every row it skips, so a page number from the client is a
+  cost the client picks. A limit or page from input is clamped to a server
+  maximum before the query.
+- An export streams: `rows.Next` feeds a streaming writer (`csv.Writer`, a
+  spreadsheet library's stream writer) under a row cap counted while reading.
+  Past the cap it fails with an error naming the cap, or becomes a background
+  job whose file is its own resource
+  ([go-security](../go-security/references/ACCESS-CONTROL.md#every-door-to-the-same-effect)).
+  A slice of every row, then the whole file in memory, holds both at once.
+- A list the client sends — IDs to check, rows to restore — has a maximum
+  length checked when the request is decoded, before SQL is built. Every
+  driver caps the parameters of one statement; a long list goes as one array
+  or table-valued parameter, not as expanded placeholders.
 
 ---
 

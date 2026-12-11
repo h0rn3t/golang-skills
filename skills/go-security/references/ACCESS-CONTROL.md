@@ -116,8 +116,11 @@ operation, list:
   job re-checks a membership that can be revoked between enqueue and run.
 - **Restore, undelete, re-import**: authorize against today's ACLs, not the
   ones in the snapshot.
-- **Check-then-act** on a quota, balance, coupon, or one-time invite: two
-  concurrent requests both pass the read. One conditional
+- **Check-then-act** on a quota, balance, coupon, or one-time invite, and on
+  any precondition of a write: the record's state, the actor's membership in
+  the group that decides, an account still active when its password is set.
+  Two concurrent requests both pass the read, and a group decision recorded
+  after the member was removed still counts. One conditional
   `UPDATE … WHERE remaining >= $1` that reports the rows it changed, or a
   locked row ([go-database](../../go-database/SKILL.md#transactions) owns the
   form). `go test -race` sees no race between two transactions.

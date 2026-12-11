@@ -89,11 +89,14 @@ func TestUsageLog(t *testing.T) {
 func TestUsageCheck(t *testing.T) {
 	data := usageEnv(t, "")
 	run := t.TempDir()
-	statuses := map[string]string{"gofmt": "pass", "vet": "fail", "fix": "pass", "test": "skipped", "lint": "fail"}
+	statuses := map[string]string{"gofmt": "pass", "bounds": "fail", "vet": "fail", "fix": "pass", "test": "skipped", "lint": "fail"}
 	for check, status := range statuses {
 		r := receipt{Version: 1, Check: check, Status: status}
-		if check == "lint" {
+		switch check {
+		case "lint":
 			r.Diagnostic = "/m/a.go:9:1: G104: Errors unhandled (gosec)\n"
+		case "bounds":
+			r.Diagnostic = "Unbounded work found:\n\n  /m/a.go:12  [csv-readall] csv.Reader.ReadAll holds every row\n  /m/a.go:30  [csv-readall] csv.Reader.ReadAll holds every row\n\nTotal: 2 finding(s)\n"
 		}
 		if err := atomicJSON(filepath.Join(run, check+".json"), r); err != nil {
 			t.Fatalf("write %s receipt: %v", check, err)
@@ -101,7 +104,7 @@ func TestUsageCheck(t *testing.T) {
 	}
 	mustUsage(t, "check", "s2", run)
 
-	want := []usageEvent{{Session: "s2", Event: "check", Checks: statuses, Linters: map[string]int{"gosec/G104": 1}}}
+	want := []usageEvent{{Session: "s2", Event: "check", Checks: statuses, Linters: map[string]int{"gosec/G104": 1, "check-bounds/csv-readall": 2}}}
 	if got := usageLines(t, data); !reflect.DeepEqual(got, want) {
 		t.Errorf("usage log after one edit-hook run:\n got %+v\nwant %+v", got, want)
 	}

@@ -4,8 +4,8 @@ Shell scripts keep their current command-line UX and emit stable JSON when
 called with `--json`. Exit codes are part of the contract: `0` means no
 findings or successful generation, `1` means findings or tool-reported issues,
 and `2` means usage/environment errors (a helper that does not build included) or,
-for `check-naming.sh`, `check-docs.sh`, and `check-errors.sh`, a file that does
-not parse.
+for `check-naming.sh`, `check-docs.sh`, `check-errors.sh`, and `check-bounds.sh`,
+a file that does not parse.
 
 ## Findings Scripts
 
@@ -44,6 +44,20 @@ in `doc.go` counts.
 It skips `_test.go` and generated files and, as `go ./...` does, vendor,
 testdata, and names beginning with `.` or `_`; it exits 2 when its helper does
 not build.
+
+`go-security/scripts/check-bounds.sh` has the same shape:
+
+```json
+{"findings":[{"file":"path","line":1,"rule":"readall-response-body","message":"text"}],"total":1,"truncated":false}
+```
+
+`rule` is one of `readall-response-body`, `readall-decompressed`,
+`csv-readall`, `xlsx-getrows`, `xlsx-unzip-limit`, `errgroup-unbounded`,
+`goroutine-per-request`, `make-unchecked-size`, and
+`suppression-without-reason`. A `// check-bounds:ok <reason>` comment removes
+the findings on its own line and the next; one without a reason removes
+nothing and is itself a finding. It skips what `check-errors.sh` skips and
+exits 2 when its helper does not build.
 
 `go-code-refactor/scripts/check-debt.sh` — exit 1 counts only `no-trigger`
 markers, since a marker naming a ceiling and a fix is tracked debt, not a
@@ -122,8 +136,8 @@ No-Go-file targets are successful empty scans and include a status marker:
 {"interfaces":[],"missing":[],"count_interfaces":0,"count_missing":0,"truncated":false,"status":"no_go_files"}
 ```
 
-A file that does not parse does not stop `check-naming.sh`, `check-docs.sh`, or
-`check-errors.sh`:
+A file that does not parse does not stop `check-naming.sh`, `check-docs.sh`,
+`check-errors.sh`, or `check-bounds.sh`:
 the other files are still checked and their findings reported, the JSON adds
 `"status":"parse_error"` and a `parse_errors` list, and the run exits `2`:
 

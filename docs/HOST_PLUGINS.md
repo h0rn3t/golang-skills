@@ -44,6 +44,7 @@ when routing is a project requirement.
 The helper needs bash and Go 1.27 or newer. It compiles into the user cache on
 first use. `GOLANG_SKILLS_EDIT_TESTS=off` and `GOLANG_SKILLS_EDIT_LINT=off`
 disable package tests and lint respectively, as in the Claude integration;
+`GOLANG_SKILLS_EDIT_BOUNDS=off` skips go-security's `check-bounds.sh`, and
 `GOLANG_SKILLS_EDIT_COMPLEXITY=off` drops the cyclomatic-growth note.
 Each post-edit run also adds a line to the local usage log, which
 `GOLANG_SKILLS_USAGE_LOG=off` stops; the README describes it and its `stats`

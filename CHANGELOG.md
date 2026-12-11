@@ -4,6 +4,107 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.59.0] - 2026-12-11
+
+### Added
+
+- go-security `scripts/check-bounds.sh`: a syntax check, standard library
+  only, for the bounds a request's work can lack — `io.ReadAll` of a response
+  body or a decompressed stream without `io.LimitReader`, `csv.Reader.ReadAll`,
+  excelize `GetRows` and a workbook opened without `UnzipSizeLimit`, an
+  errgroup `Go` in a loop with no `SetLimit`, a `go` statement in an HTTP
+  handler, and `make` sized by an unchecked `strconv` result. It shares the
+  scripts' contract (`--json`, `--limit`, exit 0/1/2, `no_go_files`,
+  `parse_error`) and takes `// check-bounds:ok <reason>`; a directive without
+  a reason is itself a finding. gosec's G110 and G120 stay with the lint
+  check. The edit hook runs it on each edited non-test file as a file-scoped
+  `bounds` receipt, like gofmt (`GOLANG_SKILLS_EDIT_BOUNDS=off` turns it off);
+  the gate summary lists it for a direct run, the Stop gate checks a
+  `bounds: pass (hook)` claim, and the usage log counts its rules. RESOURCES.md,
+  go-http, go-concurrency, and go-code's closing gate name the check beside
+  the rules it covers; their text is unchanged. Fixtures:
+  `evals/fixtures/bounds/`. The SKILL.md size ceiling rises from 26 KB to
+  27 KB (`maxSkillBytes`): go-code had 16 bytes left for its gate line.
+- Bounds on the work a request can cause. go-database `## Bounded Reads`: a
+  collection that grows with use, the children of one record included, takes
+  a page and a keyset cursor; a page number from input is clamped; an export
+  streams under a row cap; a list the client sends has a maximum length
+  before SQL is built; a full read the contract allows is recorded beside the
+  query. go-security `RESOURCES.md` adds XLSX and CSV import bounds and the
+  maximum length of a collection the client sends to the decoder table, and
+  owns the discovery method of the `RESOURCES` audit family (what grows, the
+  owner of each bound, the candidate's growth source); AUDIT.md routes the
+  family to it. go-concurrency names a goroutine started per request or event
+  as fan-out across requests; go-resilience states the overflow policy of
+  that queue and the outbox for effects the contract requires.
+  SECRETS-AND-CRYPTO `### Messages a request sends`: a per-recipient cooldown,
+  checked and reserved in one statement, for every email, one-time code, call,
+  or push a request makes the server send. go-http: the body cap comes before
+  every layer that reads the body, and a `Content-Type` exempted from it gets
+  its own; go-logging OBSERVABILITY: request bodies stay out of traces.
+  go-code's Security Check asks what the input can cost; go-security's Quick
+  Reference and go-code-review's checklist carry the same bound.
+- Write-time preconditions. go-database `## Transactions`: any precondition
+  of a write — the record's state, membership, an active account, a cooldown —
+  sits in the write's `WHERE` with one changed row required, or is read under
+  a row lock in the same transaction; a sequential number comes from a
+  sequence or a unique constraint, never `MAX + 1`. New
+  `references/SQLSERVER.md` (go-mssqldb): parameters, `OUTPUT` instead of
+  `RETURNING`, `UPDLOCK`/`HOLDLOCK` under `READ_COMMITTED_SNAPSHOT`, keyset
+  pages without row-value comparison, the 2,100-parameter ceiling and lists
+  as one table-valued or JSON parameter, sequences, and error numbers 1205,
+  2601, 2627, 8003. go-security: check-then-act in ACCESS-CONTROL and the
+  Quick Reference covers state, membership, and an active account; an account
+  disable revokes pending reset, invite, and set-password tokens, and a token
+  is consumed only while the account is active; the writable fields of a
+  request depend on its action and state. `SIGNATURES.md` adds the check of a
+  signature and certificate a client submits — over the server's copy of the
+  document, chained at the signing time, bound to the user's identifier —
+  before the state changes, with a tested example. go-code's Security Check
+  asks whether the precondition still holds at the write.
+- What crosses the boundary outside the HTTP response. go-security's Quick
+  Reference keeps error detail server-side on every channel the client sees —
+  an import report or export, an email, a notification — not only the
+  response. INJECTION.md: the server decides an upload's type at intake from
+  its bytes and an extension allowlist, and an outbound proxy matches the
+  whole path from a fixed set. SECRETS-AND-CRYPTO `Keeping secrets out of
+  output`: Bcc addresses go only into the envelope, and a mail header value
+  from input is rejected on CR or LF.
+- evals: review fixture `approvals` seeds nine defects of these classes — an
+  unbounded child-collection read, a precondition read before the write
+  transaction, a recovery cooldown as `COUNT` then `INSERT`, set-password links
+  that survive deactivation, a goroutine per audit event, Bcc in the `To`
+  header, a CSV import read whole, database error text in the import report,
+  and a client signature stored unverified — each beside a correct bait.
+  Implement fixture `casefile`: hidden tests check the page bound and cursor
+  of a comment list, an import rejected past its row cap before any write,
+  one recovery mail for concurrent requests, a password refused when the
+  account is deactivated before the write, and an import report without
+  database detail. Measured with `abrun` on the opencode runner
+  (`muse-ember-1.1-free`, `-n 3`, arms `no-skill`, `reference` = 1.58.0,
+  `baseline` = this tree): on `approvals` every arm finds 0.96 of the defects,
+  and either skill tree halves the bait hits (0.33 → 0.17); on `casefile` the
+  hidden tests pass in 1 of 3 `no-skill` runs and in 3 of 3 for both skill
+  trees. The new rules show no difference from 1.58.0 on these fixtures for
+  this model, so no effect is claimed; the raw JSON is kept outside the
+  repository.
+
+### Changed
+
+- go-security: inbound webhook signatures moved unchanged from
+  `SECRETS-AND-CRYPTO.md` to the new `references/SIGNATURES.md`, which owns
+  signatures made by someone else; the decoder size bounds (JSON, XML, regex,
+  a size parsed from input, compressed input, fetched bodies, multipart) moved
+  unchanged from `INJECTION.md` to the new `references/RESOURCES.md`.
+  `INJECTION.md#decoding-untrusted-structures` keeps the struct-target rule,
+  the response mirror, and `encoding/gob`, and links the moved table.
+- go-code: the two go-style-core reference rows and the two go-packages rows
+  of the routing table are merged, each pair into one row with the same owner;
+  the Resource Routing pointer to `JSON-V2.md` is removed, since the routing
+  table row and Plain Code already route there; the LADDER line's note on the
+  session-start hook is shortened. The Security Check gains two questions
+  within the file's size ceiling.
+
 ## [1.58.0] - 2026-12-11
 
 ### Added

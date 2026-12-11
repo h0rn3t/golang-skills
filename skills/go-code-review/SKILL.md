@@ -128,7 +128,7 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 - [ ] **Context on queries**: `QueryContext`/`ExecContext`/`BeginTx`, never the ctx-less forms → [go-database](../go-database/SKILL.md)
 - [ ] **Rows lifecycle**: `defer rows.Close()` and `rows.Err()` checked after the loop → [go-database](../go-database/SKILL.md)
 - [ ] **Transactions**: `defer tx.Rollback()` right after `BeginTx`; `Commit` error checked; only `tx` used inside → [go-database](../go-database/SKILL.md)
-- [ ] **No query per row**: Batch with `ANY`/`IN` or a join; placeholders, never string-built SQL → [go-database](../go-database/SKILL.md)
+- [ ] **No query per row**: Batch with `ANY`/`IN` or a join; placeholders, never string-built SQL → [go-database](../go-database/SKILL.md#bounded-reads)
 - [ ] **Exhausted pool**: `WaitCount` climbing is fixed where connections are held — rows left open, a transaction kept across a network call — not by raising `SetMaxOpenConns` past the process budget → [go-database](../go-database/SKILL.md#sqldb-is-a-pool)
 
 ## Concurrency
@@ -183,6 +183,7 @@ go test -count=1 -overlay="$m/overlay.json" ./internal/pay/   # which test fails
 ## Performance
 
 - [ ] **Cache key and load**: only a measured expensive read-mostly value is cached; the key holds every input, the tenant or caller from `ctx` included; one stated expiry; a failed load is not kept; concurrent misses share one load and the lock is not held across it; growth is bounded → [go-performance](../go-performance/SKILL.md#caching)
+- [ ] **Bounded work per request**: every collection the request reads or exports, every list it accepts, every goroutine, message, and decode it starts has a bound set before the work, or a decision citing the contract that allows the full read; a cap applied after the slice is built, or a body limit after the middleware that read the body, is no bound → [RESOURCES.md](../go-security/references/RESOURCES.md#what-grows), [go-database](../go-database/SKILL.md#bounded-reads)
 
 ## Design
 

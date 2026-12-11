@@ -229,7 +229,7 @@ completed check.
 
 Where the Claude Code plugin hook runs, it checks each edit of a `.go` file
 and records `pass`, `fail`, `skipped` or `unavailable` per check; it never blocks
-an edit that already happened. It runs `gofmt -l` on
+an edit that already happened. It runs `gofmt -l` and go-security's `check-bounds.sh` on
 the file and `go vet`, `go fix -diff`, `go test -short` (no `-race`), and
 `golangci-lint` on the file's package: vet and test output covers the whole
 package, fix hunks and lint findings in other files of the package arrive as a

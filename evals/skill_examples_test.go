@@ -241,10 +241,94 @@ func TestWithCORS(t *testing.T) {
 `)
 }
 
+// The submitted-signature check accepts only a signature over the server's
+// document, by a signing certificate that chains to the roots at the signing
+// time and was issued to the user the request acts for.
+func TestSecurityExampleSubmittedSignature(t *testing.T) {
+	code := exampleBlock(t, "skills/go-security/references/SIGNATURES.md", "## Signatures the client submits")
+	runExampleTest(t, `package example
+import ("crypto/ecdsa"; "crypto/elliptic"; "crypto/rand"; "crypto/sha256"; "crypto/x509"; "crypto/x509/pkix"; "errors"; "fmt"; "math/big"; "testing"; "time")
+`+code+`
+func issue(t *testing.T, subject pkix.Name, usage x509.KeyUsage, pub *ecdsa.PublicKey, parent *x509.Certificate, parentKey *ecdsa.PrivateKey, notAfter time.Time) *x509.Certificate {
+	t.Helper()
+	tmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(time.Now().UnixNano()),
+		Subject:               subject,
+		NotBefore:             time.Unix(1_600_000_000, 0),
+		NotAfter:              notAfter,
+		KeyUsage:              usage,
+		BasicConstraintsValid: true,
+		IsCA:                  parent == nil,
+	}
+	if parent == nil {
+		parent = tmpl
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, parent, pub, parentKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cert
+}
+
+func TestVerifySubmittedSignature(t *testing.T) {
+	newKey := func() *ecdsa.PrivateKey {
+		k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return k
+	}
+	caKey, otherCAKey, userKey := newKey(), newKey(), newKey()
+	far, signedAt := time.Unix(1_900_000_000, 0), time.Unix(1_700_000_000, 0)
+	const caUsage = x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature
+	ca := issue(t, pkix.Name{CommonName: "root"}, caUsage, &caKey.PublicKey, nil, caKey, far)
+	otherCA := issue(t, pkix.Name{CommonName: "other root"}, caUsage, &otherCAKey.PublicKey, nil, otherCAKey, far)
+	user := pkix.Name{CommonName: "A. User", SerialNumber: "1234567890"}
+	namesake := pkix.Name{CommonName: "A. User", SerialNumber: "999"}
+	mine := issue(t, user, x509.KeyUsageDigitalSignature, &userKey.PublicKey, ca, caKey, far)
+	roots := x509.NewCertPool()
+	roots.AddCert(ca)
+	doc := []byte("request 42, version 3")
+	digest := sha256.Sum256(doc)
+	sig, err := ecdsa.SignASN1(rand.Reader, userKey, digest[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name    string
+		doc     []byte
+		cert    *x509.Certificate
+		wantErr bool
+	}{
+		{name: "valid", doc: doc, cert: mine},
+		{name: "other document", doc: []byte("request 42, version 4"), cert: mine, wantErr: true},
+		{name: "issued to a namesake", doc: doc, cert: issue(t, namesake, x509.KeyUsageDigitalSignature, &userKey.PublicKey, ca, caKey, far), wantErr: true},
+		{name: "untrusted issuer", doc: doc, cert: issue(t, user, x509.KeyUsageDigitalSignature, &userKey.PublicKey, otherCA, otherCAKey, far), wantErr: true},
+		{name: "not for signing", doc: doc, cert: issue(t, user, x509.KeyUsageKeyEncipherment, &userKey.PublicKey, ca, caKey, far), wantErr: true},
+		{name: "expired when signed", doc: doc, cert: issue(t, user, x509.KeyUsageDigitalSignature, &userKey.PublicKey, ca, caKey, time.Unix(1_650_000_000, 0)), wantErr: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := verifySubmittedSignature(tt.doc, sig, tt.cert.Raw, roots, nil, signedAt, "1234567890")
+			if gotErr := err != nil; gotErr != tt.wantErr {
+				t.Fatalf("verifySubmittedSignature(%s) error = %v, want error presence = %t", tt.name, err, tt.wantErr)
+			}
+			if !tt.wantErr && got.Subject.CommonName != "A. User" {
+				t.Errorf("verifySubmittedSignature(%s) certificate subject = %q, want the verified signer", tt.name, got.Subject.CommonName)
+			}
+		})
+	}
+}
+`)
+}
+
 // The webhook check accepts only the exact signed bytes inside the tolerance
 // window and returns the body it verified.
 func TestSecurityExampleWebhook(t *testing.T) {
-	code := exampleBlock(t, "skills/go-security/references/SECRETS-AND-CRYPTO.md", "### Inbound webhook signatures")
+	code := exampleBlock(t, "skills/go-security/references/SIGNATURES.md", "## Inbound webhook signatures")
 	runExampleTest(t, `package example
 import ("crypto/hmac"; "crypto/sha256"; "encoding/hex"; "errors"; "io"; "net/http"; "net/http/httptest"; "strconv"; "strings"; "testing"; "time")
 `+code+`

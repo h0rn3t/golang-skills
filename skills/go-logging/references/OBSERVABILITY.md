@@ -47,6 +47,14 @@ A feature in a service is not done until an operator can see it fail:
   `sdktrace.ParentBased(sdktrace.TraceIDRatioBased(r))`: a bare one ignores
   the caller's decision, so services with different ratios or samplers split
   the trace.
+- **Request bodies** — left out of traces. The agents default to none
+  (`otelhttp` records no body; the Elastic Go agent's
+  `ELASTIC_APM_CAPTURE_BODY` defaults to `off`), and middleware that builds a
+  request for the agent passes no body while capture is off. Capture, when
+  an operator needs it, covers small allowlisted content types on routes that
+  carry no secret, after the body cap
+  ([go-http](../../go-http/SKILL.md#middleware) owns that order): every
+  captured body is a copy in memory and in the trace store.
 - **Dashboards and alerts** — a metric nobody queries is not observability:
   land each one in the project's dashboards and alert rules, or say plainly
   that it shipped unwired.

@@ -78,17 +78,17 @@ func TestHookReceipts(t *testing.T) {
 			t.Fatalf("clean hook = (%d, %q, %q), want exit 0 with context", code, out, msg)
 		}
 		r := read(t, state)
-		if len(r) != 5 {
-			t.Fatalf("receipts = %v, want five explicit checks", r)
+		if len(r) != 6 {
+			t.Fatalf("receipts = %v, want six explicit checks", r)
 		}
-		for _, check := range []string{"gofmt", "vet", "fix"} {
+		for _, check := range []string{"gofmt", "bounds", "vet", "fix"} {
 			v := r[check]
 			if v.Status != "pass" || v.ExitCode == nil || *v.ExitCode != 0 || !v.Reusable || v.Before == "" || v.Before != v.After || len(v.Command) == 0 || v.ToolVersion == "" || v.Started == "" || v.Ended == "" {
 				t.Errorf("%s receipt = %+v, want complete reusable pass", check, v)
 			}
 		}
-		if r["gofmt"].Scope["kind"] != "file" || r["vet"].Scope["kind"] != "package" {
-			t.Errorf("receipt scopes = %v, want file gofmt and package vet", r)
+		if r["gofmt"].Scope["kind"] != "file" || r["bounds"].Scope["kind"] != "file" || r["vet"].Scope["kind"] != "package" {
+			t.Errorf("receipt scopes = %v, want file gofmt and bounds, package vet", r)
 		}
 		for _, check := range []string{"test", "lint"} {
 			if r[check].Status != "skipped" || r[check].ExitCode != nil || r[check].Reusable {
@@ -101,6 +101,41 @@ func TestHookReceipts(t *testing.T) {
 		}
 		if code, out := receiptCommand(t, "verify", paths[0]); code != 0 {
 			t.Fatalf("verify hook result from shell = (%d, %q), want current pass", code, out)
+		}
+	})
+	// check-bounds.sh runs on the edited file like gofmt: its finding blocks
+	// the edit with the rule named, and the switch records a skip with its
+	// reason rather than a silent pass.
+	t.Run("bounds finding, switch, and test file", func(t *testing.T) {
+		t.Parallel()
+		path, state := module(t), t.TempDir()
+		src := "package receipt\n\nimport (\n\t\"io\"\n\t\"net/http\"\n)\n\nfunc Fetch(resp *http.Response) ([]byte, error) {\n\treturn io.ReadAll(resp.Body)\n}\n"
+		if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		payload := routingPayload("PostToolUse", "bounds", "Write", map[string]any{"file_path": path})
+		code, _, msg := hookOutput(t, script, state, payload, "GOLANG_SKILLS_EDIT_LINT=off", "GOLANG_SKILLS_EDIT_TESTS=off", "GOWORK=off")
+		if code != 2 || !strings.Contains(msg, "check-bounds") || !strings.Contains(msg, path+":9") || !strings.Contains(msg, "[readall-response-body]") {
+			t.Fatalf("bounds finding: exit %d, stderr %q; want 2 naming check-bounds, %s:9, and the rule", code, msg, path)
+		}
+		if v := read(t, state)["bounds"]; v.Status != "fail" || v.ExitCode == nil || *v.ExitCode != 1 || !strings.HasSuffix(v.Config, "check-bounds.sh") {
+			t.Errorf("bounds receipt = %+v, want fail with exit 1 and the script as config", v)
+		}
+
+		off := t.TempDir()
+		hookOutput(t, script, off, payload, "GOLANG_SKILLS_EDIT_BOUNDS=off", "GOLANG_SKILLS_EDIT_LINT=off", "GOLANG_SKILLS_EDIT_TESTS=off", "GOWORK=off")
+		if v := read(t, off)["bounds"]; v.Status != "skipped" || v.Reason != "disabled by GOLANG_SKILLS_EDIT_BOUNDS" {
+			t.Errorf("bounds off: receipt = %+v, want skipped with the switch as reason", v)
+		}
+
+		testFile := filepath.Join(filepath.Dir(path), "fetch_test.go")
+		if err := os.WriteFile(testFile, []byte("package receipt\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		tests := t.TempDir()
+		hookOutput(t, script, tests, routingPayload("PostToolUse", "bounds-test", "Write", map[string]any{"file_path": testFile}), "GOLANG_SKILLS_EDIT_LINT=off", "GOLANG_SKILLS_EDIT_TESTS=off", "GOWORK=off")
+		if v := read(t, tests)["bounds"]; v.Status != "skipped" || v.Reason != "test file" {
+			t.Errorf("bounds on a test file: receipt = %+v, want skipped as a test file", v)
 		}
 	})
 	t.Run("exit zero with no test run is not a test pass", func(t *testing.T) {
@@ -195,10 +230,15 @@ func TestHookReceipts(t *testing.T) {
 			t.Fatal(err)
 		}
 		hookOutput(t, script, state, routingPayload("PostToolUse", "no-module", "Write", map[string]any{"file_path": path}), "GOWORK=off")
-		for check, v := range read(t, state) {
-			if check != "gofmt" && (v.Status != "skipped" || v.ExitCode != nil || v.Reusable || len(v.Command) == 0) {
+		receipts := read(t, state)
+		for check, v := range receipts {
+			if check != "gofmt" && check != "bounds" && (v.Status != "skipped" || v.ExitCode != nil || v.Reusable || len(v.Command) == 0) {
 				t.Errorf("outside module %s = %+v, want skipped with planned command", check, v)
 			}
+		}
+		// The file checks read syntax only and need no module.
+		if v := receipts["bounds"]; v.Status != "pass" || !v.Reusable {
+			t.Errorf("outside module bounds = %+v, want a reusable pass", v)
 		}
 	})
 	t.Run("typecheck failure explains skipped dependent checks", func(t *testing.T) {

@@ -194,7 +194,7 @@ updating the record.
 
 Spread across `evals/eval_test.go`; an ordinary edit trips them:
 
-- `SKILL.md` at most 400 lines and 26 KB, largest fenced block at most 40
+- `SKILL.md` at most 400 lines and 27 KB, largest fenced block at most 40
   lines; references at most 300 lines, with a `## Contents` TOC when over 100
   and holding more than one section. `TestCompactionKeepsPerEditRules` pins
   the sections that must sit in the first 5,000 tokens.

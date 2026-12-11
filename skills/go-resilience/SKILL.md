@@ -134,6 +134,11 @@ Bound admission **before** spawning unbounded goroutines. Choose reject, wait,
 or durable backpressure from the caller's contract; do not silently drop work
 that must be retained. Both admission and waiting need cancellation/lifetime
 bounds. Isolate expensive tenants or dependencies without unbounded per-key state.
+A queue of side effects a request leaves behind (audit records, emails,
+notifications) states which policy it takes when full; an effect the contract
+requires is written to an outbox in the transaction of the change it records
+([durable handoff](references/RETRIES-AND-IDEMPOTENCY.md#durable-duplicate-handling)),
+not to a queue that drops it.
 
 Release a dependency's per-attempt concurrency permit during backoff; retain a
 separate bound on pending logical work. Rate tokens govern attempts over time,

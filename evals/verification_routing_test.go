@@ -133,7 +133,7 @@ func TestVerificationRouting(t *testing.T) {
 	for _, row := range result.Checks {
 		credits[row.Check] = row.Credit
 	}
-	if !credits["vet"] || !credits["fix"] || credits["gofmt"] || credits["test"] || credits["lint"] {
+	if !credits["vet"] || !credits["fix"] || credits["gofmt"] || credits["bounds"] || credits["test"] || credits["lint"] {
 		t.Errorf("credits = %v, want package vet/fix only", credits)
 	}
 	if code, msg := check("go vet . && go test -race ."); code != 0 {
@@ -157,6 +157,18 @@ func TestVerificationRouting(t *testing.T) {
 	}
 	if out := stop("checks: vet pass (hook) · fix pass (hook)"); strings.Contains(out, `"decision": "block"`) {
 		t.Errorf("same-generation credits = %q, want retained", out)
+	}
+	// The bounds receipt covers one file, so the package gate never credits
+	// it; its own verifier, with the hook's command, does.
+	if out := stop("checks: vet pass (hook) · bounds pass (hook)"); !strings.Contains(out, `"decision": "block"`) || !strings.Contains(out, "bounds") {
+		t.Errorf("bounds claimed before its verifier = %q, want corrective block", out)
+	}
+	bounds := filepath.Join(root, "skills", "go-security", "scripts", "check-bounds.sh")
+	if code, out := receiptCommand(t, "verify", filepath.Join(paths[0], "bounds.json"), dir, "bash", bounds, file); code != 0 {
+		t.Fatalf("individual bounds = (%d,%q), want success", code, out)
+	}
+	if out := stop("checks: vet pass (hook) · bounds pass (hook)"); strings.Contains(out, `"decision": "block"`) {
+		t.Errorf("verified bounds credit = %q, want retained", out)
 	}
 	if err := os.WriteFile(file, []byte("package verifyroute\n\nfunc Value() int { return 2 }\n"), 0o644); err != nil {
 		t.Fatal(err)

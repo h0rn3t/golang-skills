@@ -151,8 +151,8 @@ func TestUsageLog(t *testing.T) {
 			t.Fatalf("usage log after one edit-hook run = %+v, want one check event of session u4 at %s", got, version)
 		}
 		checks := got[0].Checks
-		if len(checks) != 5 || checks["gofmt"] != "pass" || checks["vet"] != "pass" {
-			t.Errorf("check event statuses = %v, want all five checks with gofmt and vet passing", checks)
+		if len(checks) != 6 || checks["gofmt"] != "pass" || checks["bounds"] != "pass" || checks["vet"] != "pass" {
+			t.Errorf("check event statuses = %v, want all six checks with gofmt, bounds, and vet passing", checks)
 		}
 	})
 

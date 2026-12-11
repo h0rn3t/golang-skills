@@ -28,6 +28,13 @@
 #              on 2026-09-30 one edit of a large test file printed 40 lines of
 #              findings older than the session, on every edit.
 #              GOLANG_SKILLS_EDIT_LINT=off disables it.
+#   bounds     skills/go-security/scripts/check-bounds.sh on the edited file
+#              (not a _test.go): io.ReadAll of a response body or a
+#              decompressed stream, a csv or excelize read of the whole file,
+#              an errgroup without SetLimit in a loop, a goroutine per
+#              request, make sized by an unchecked strconv result. Syntax
+#              only, so it runs without a module, as gofmt does.
+#              GOLANG_SKILLS_EDIT_BOUNDS=off disables it.
 #   complexity functions in the edited file that the work since HEAD pushed
 #              past cyclomatic 10, or grew while past it (the baseline is the
 #              package at HEAD; a return-only `if err != nil` is not counted;
@@ -126,6 +133,24 @@ if [[ "$fmt_status" -ne 0 ]]; then
     findings+="$(section "gofmt: failed (exit $fmt_status):" "$unformatted")"$'\n'
 elif [[ -n "$unformatted" ]]; then
     findings+="gofmt: $file is not gofmt-formatted (run gofmt -w)"$'\n'
+fi
+
+# The bounds receipt's config is the script: an edit of its rules makes the
+# receipt stale. Exit 2 (a parse, usage, or build error) is a note: gofmt
+# already reports a file that does not parse.
+bounds_script="$GOLANG_SKILLS_HOOK_ROOT/skills/go-security/scripts/check-bounds.sh"
+if [[ "$file" == *_test.go ]]; then
+    skip_check bounds skipped "test file" bash "$bounds_script" "$file"
+elif [[ "${GOLANG_SKILLS_EDIT_BOUNDS:-on}" == "off" ]]; then
+    skip_check bounds skipped "disabled by GOLANG_SKILLS_EDIT_BOUNDS" bash "$bounds_script" "$file"
+else
+    bounds_status=0
+    bounds_out="$(config="$bounds_script"; run_check bounds 30 bash "$bounds_script" "$file" 2>&1)" || bounds_status=$?
+    if [[ "$bounds_status" -eq 1 ]]; then
+        findings+="$(section "check-bounds $file:" "$bounds_out")"$'\n'
+    elif [[ "$bounds_status" -ne 0 ]]; then
+        notes+="$(section "check-bounds unavailable (exit $bounds_status):" "$bounds_out")"$'\n'
+    fi
 fi
 
 # go vet and go fix need a module; receipts distinguish skips from success.

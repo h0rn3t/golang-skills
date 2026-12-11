@@ -26,7 +26,7 @@ import (
 // the verifier credits a receipt only while its inputs are unchanged. It
 // records evidence; the gate policy lives in the scripts.
 
-var checkNames = []string{"gofmt", "vet", "fix", "test", "lint"}
+var checkNames = []string{"gofmt", "bounds", "vet", "fix", "test", "lint"}
 
 const inputBudget = 128 << 20
 
@@ -211,6 +211,10 @@ func snapshot(file, check, config, filterKind, receiptDir string) (sum string, p
 	}
 	work := env["GOWORK"]
 	extras := []string{executable, env["GOENV"], config}
+	if check == "bounds" && config != "" {
+		// config is check-bounds.sh; the helper it builds is an input too.
+		extras = append(extras, strings.TrimSuffix(config, ".sh")+"-ast.go")
+	}
 	if work != "" && work != "off" {
 		extras = append(extras, work, work+".sum")
 	}
@@ -299,7 +303,7 @@ func (in *inputs) moduleRoots(env map[string]string, check, cwd string) []string
 	var pending []string
 	if gomod := env["GOMOD"]; gomod != "" && gomod != os.DevNull && isFile(gomod) {
 		pending = append(pending, filepath.Dir(resolve(gomod)))
-	} else if check == "gofmt" {
+	} else if check == "gofmt" || check == "bounds" {
 		roots[cwd] = true
 	} else {
 		in.problem("no module")
@@ -486,6 +490,15 @@ func statusFor(check string, code int, output string) string {
 			return "fail"
 		}
 		return "pass"
+	case "bounds":
+		// check-bounds.sh: 1 is findings, 2 a usage, build, or parse error.
+		switch code {
+		case 0:
+			return "pass"
+		case 1:
+			return "fail"
+		}
+		return "unavailable"
 	}
 	if code == 0 {
 		return "pass"
@@ -663,7 +676,7 @@ func run(args []string) (int, error) {
 	absFile, _ := filepath.Abs(file)
 	target := filepath.Dir(resolve(file))
 	kind := "package"
-	if check == "gofmt" {
+	if check == "gofmt" || check == "bounds" {
 		kind, target = "file", resolve(file)
 	}
 	r := receipt{
@@ -771,8 +784,8 @@ func verifyGate(directory, target string) (int, error) {
 			continue
 		}
 		valid, problems := current(r, directory)
-		// The batch selects package checks. File gofmt and short tests
-		// still need the selected broader formatting and race gate.
+		// The batch selects package checks. File gofmt, file bounds, and
+		// short tests still need the selected broader gate.
 		eligible := r.Cwd == target && r.Scope == scope{"package", target}
 		switch check {
 		case "vet":

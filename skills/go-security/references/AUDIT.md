@@ -126,21 +126,21 @@ table names where the checks live; this file does not repeat them.
 
 | Family | Area | Checks live in | Typical CWE |
 |---|---|---|---|
-| `AUTHN` | Identity, sessions, OAuth, signed tokens, webhook signatures, mTLS | [SECRETS-AND-CRYPTO.md](SECRETS-AND-CRYPTO.md), [ACCESS-CONTROL.md](ACCESS-CONTROL.md) | 287, 306, 347 |
+| `AUTHN` | Identity, sessions, OAuth, signed tokens, webhook and client-submitted signatures, mTLS | [SECRETS-AND-CRYPTO.md](SECRETS-AND-CRYPTO.md), [SIGNATURES.md](SIGNATURES.md), [ACCESS-CONTROL.md](ACCESS-CONTROL.md) | 287, 306, 347 |
 | `AUTHZ` | Object and function authorization, tenant isolation, alternate admin routes | [ACCESS-CONTROL.md](ACCESS-CONTROL.md), [go-database](../../go-database/SKILL.md) | 284, 639, 862, 863 |
 | `INJECT` | SQL, command, template, XSS, SSRF, paths, uploads, redirects | [INJECTION.md](INJECTION.md), [go-defensive](../../go-defensive/SKILL.md) | 22, 78, 79, 89, 918 |
 | `SECRETS` | Secret handling, TLS, crypto choices, sensitive logging, disclosure | [SECRETS-AND-CRYPTO.md](SECRETS-AND-CRYPTO.md), [go-logging](../../go-logging/SKILL.md) | 200, 295, 312, 327, 532, 798 |
 | `PROTOCOL` | Server limits, middleware order, proxy trust, input parsing | [go-http](../../go-http/SKILL.md), [the HTTP surface](../SKILL.md#http-surface) | 20, 444 |
 | `CONCURRENCY` | Data races, TOCTOU, aliasing, `unsafe` and cgo boundaries | [go-concurrency](../../go-concurrency/SKILL.md), [go-defensive](../../go-defensive/SKILL.md) | 362, 367, 119 |
 | `LOGIC` | Business invariants, state transitions, transaction atomicity, replay | [BUSINESS-LOGIC.md](BUSINESS-LOGIC.md), [go-database](../../go-database/SKILL.md), [go-resilience](../../go-resilience/SKILL.md) | 841, 837, 294, 362 |
-| `RESOURCES` | Unbounded work, missing cancellation, overload | [go-resilience](../../go-resilience/SKILL.md), [go-context](../../go-context/SKILL.md) | 400, 770 |
+| `RESOURCES` | Unbounded work, missing cancellation, overload | [RESOURCES.md](RESOURCES.md), [go-resilience](../../go-resilience/SKILL.md), [go-context](../../go-context/SKILL.md) | 400, 405, 407, 770 |
 | `SUPPLY` | Dependency CVEs, module directives, build-time code, CI and container builds | [SUPPLY-CHAIN.md](SUPPLY-CHAIN.md), [go-linting](../../go-linting/SKILL.md), [go-packages](../../go-packages/SKILL.md) | 1104, 494, 829 |
 
 A CWE is a guide, not an assignment: choose it from the proven mechanism, and
-leave it empty when the mechanism is uncertain. `LOGIC` and `SUPPLY` have a
-discovery method of their own, because neither has a dangerous call to search
-for: invariants and the sequences that break them, and who else can put code
-into the build.
+leave it empty when the mechanism is uncertain. `LOGIC`, `RESOURCES`, and
+`SUPPLY` have a discovery method of their own, because none has a dangerous
+call to search for: invariants and the sequences that break them, what grows
+and who sets its size, and who else can put code into the build.
 
 Read the frameworks the code actually uses before mapping entries: Fiber,
 Gin, Echo, and chi register routes and middleware in their own calls (`app.Use`,

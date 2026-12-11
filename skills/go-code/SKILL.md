@@ -17,8 +17,7 @@ its `SKILL.md` is in context: the `Skill` tool where the host has one, else a re
 - `../go-security/SKILL.md` — Load before a security-sensitive edit. Use `../go-security/references/REVIEW.md` for the [Security Check](#security-check) on a changed trust boundary.
 - `references/INTENSITY.md` — Read when the prompt carries `lite` or `ultra` (`/go-code ultra <task>`, `ultra mode`): what each level changes.
 - `references/NEW-CODE-EXAMPLES.md` — Read for examples of Contract Tables, Plain Code bodies, budgeted helpers, and business-rule chains.
-- `../go-http/references/JSON-V2.md` — Read when choosing a JSON API or changing wire defaults.
-- `../go-code-refactor/references/LADDER.md` — Read before the first edit on every task, unless `## The Restraint Ladder` is already in context (the plugin's session-start hook prints from that heading to the end of the file): step 5 climbs it for each added entity.
+- `../go-code-refactor/references/LADDER.md` — Read before the first edit on every task, unless `## The Restraint Ladder` is already in context (the plugin's session-start hook prints it): step 5 climbs it for each added entity.
 - `../go-code-refactor/references/OVER-ENGINEERING.md` — Read its replacement table only when seeking a simpler existing API.
 
 ## Workflow
@@ -114,13 +113,12 @@ does not require `go-naming` or `go-documentation`.
 | interfaces, embedding, test doubles, pointer vs value receivers | [go-interfaces](../go-interfaces/SKILL.md) | — |
 | function API design, constructor configuration, ordering, signatures, `Printf` helpers | [go-functions](../go-functions/SKILL.md) | — |
 | slices, maps, arrays, sets | [go-data-structures](../go-data-structures/SKILL.md) | — |
-| declaration, enum, or initialization decisions | [go-style-core references](../go-style-core/SKILL.md#resource-routing) | — |
-| loop/switch mechanics or statement scoping decisions | [go-style-core references](../go-style-core/SKILL.md#resource-routing) | — |
+| declaration, enum, initialization, loop/switch, or statement scoping decisions | [go-style-core references](../go-style-core/SKILL.md#resource-routing) | — |
 | type parameters, constraints, generic methods | [go-generics](../go-generics/SKILL.md) | — |
 | `slog`, log levels, request-scoped fields, metrics and trace correlation | [go-logging](../go-logging/SKILL.md) | [go-security](../go-security/SKILL.md) if a secret or PII could reach a log line |
 | panic/recover and `Must` helpers, a deferred closure or a written file's `Close`, boundary copies, mutable globals, nil/aliasing/overflow traps, `time.Time`/`Duration` values | [go-defensive](../go-defensive/SKILL.md) | — |
 | a cache, hot paths, allocations, benchmarks | [go-performance](../go-performance/SKILL.md) | [go-troubleshooting](../go-troubleshooting/SKILL.md) if the cause of slowness is unknown |
-| package layout, imports, dependencies | [go-packages](../go-packages/SKILL.md) | — |
+| package layout, imports, dependencies; CLI entry point, flags, `main`/`run` | [go-packages](../go-packages/SKILL.md) | — |
 | restructuring or deleting existing code | [go-code-refactor](../go-code-refactor/SKILL.md) | — |
 | linter config, CI checks | [go-linting](../go-linting/SKILL.md) | — |
 | HTTP handlers, routing, middleware, servers, clients; gRPC services and clients | [go-http](../go-http/SKILL.md) ([GRPC.md](../go-http/references/GRPC.md) for gRPC) | [go-security](../go-security/SKILL.md) for new or changed entry points or when input reaches a file, shell, URL, or template |
@@ -129,21 +127,27 @@ does not require `go-naming` or `go-documentation`.
 | retries, idempotency, circuit breakers, overload, backpressure, fallback | [go-resilience](../go-resilience/SKILL.md) | the HTTP, SQL, context, or concurrency owner when its mechanics change |
 | ticket, wrong result, environment regression, panic, hang, leak, flaky test; cause unknown | [go-troubleshooting](../go-troubleshooting/SKILL.md) | the owner of the mechanism once found |
 | JSON and other wire formats, struct tags | [go-http](../go-http/SKILL.md) ([JSON-V2.md](../go-http/references/JSON-V2.md)) | [go-defensive](../go-defensive/SKILL.md) (tags) |
-| CLI entry point, flags, `main`/`run` | [go-packages](../go-packages/SKILL.md) | — |
 | a list of findings from a review or audit | the rows the findings name | per area, not per task |
 
 ## Security Check
 
 An entry point the task adds or changes that reads client input or returns
-stored data is a trust boundary; a changed control (shared middleware, a
-tenant filter, a path or URL check; fixes too) or protected operation
-changes every entry point behind it. Before the Contract Table, answer, each with allowed and
+stored data is a trust boundary; a changed control (middleware, a tenant
+filter, a path or URL check, a fix) or protected operation changes every
+entry point behind it. Before the Contract Table, answer each with allowed and
 denied cases through those entry points:
 
 - **Who may act?** The operation uses the principal and tenant the check saw,
   not ones the input names.
-- **What may the input set?** Decode into the client-writable fields, never
-  the stored record: its `Role`, `ID`, or owner field is set by any sender.
+- **What may the input set?** Decode into the client-writable fields of this
+  action and state, never the stored record: its `Role`, `ID`, or owner field
+  is set by any sender.
+- **What can the input cost?** Each list it reads, exports, or sends, and each
+  goroutine and message it starts, is bounded
+  ([RESOURCES.md](../go-security/references/RESOURCES.md)).
+- **Does the precondition hold at the write?** State, membership, an active
+  account: in the write's `WHERE` or a locked row
+  ([go-database](../go-database/SKILL.md#transactions)).
 - **What does the answer expose?** No hash, token, or internal field in the
   response, error body, or log line.
 
@@ -157,6 +161,7 @@ the requested scope; a repository gate replaces the defaults rather than
 joining them. Bundled scripts add evidence the gate lacks:
 
 - Error handling: `bash <installed-skill-dir>/../go-error-handling/scripts/check-errors.sh ./...`.
+- Work a request sizes: `bash <installed-skill-dir>/../go-security/scripts/check-bounds.sh ./...`.
 - Exported API documentation: `bash <installed-skill-dir>/../go-documentation/scripts/check-docs.sh --limit 30 <path the task touched>`.
 - Before submitting: [go-code-review](../go-code-review/SKILL.md).
 

@@ -116,7 +116,10 @@ Set `Content-Type` yourself: without one, `net/http` sniffs the first 512
 bytes, and client text that starts with markup is served as `text/html`. Add
 `X-Content-Type-Options: nosniff` in middleware.
 
-A file the client uploaded and later downloads is input on the way out: its
+At intake the server decides a file's type from its bytes
+(`http.DetectContentType` or the format's signature) and an extension
+allowlist; the `Content-Type` the client sent decides nothing. A file the
+client uploaded and later downloads is input on the way out: its
 stored `Content-Type` is whatever the uploader sent, and served inline from
 your origin an uploaded `text/html` runs with your cookies. Serve it as an
 attachment with a type you derived, or from a separate origin that holds no
@@ -160,7 +163,8 @@ from **inside** your network: cloud metadata endpoints (`169.254.169.254`),
 syntax, not intent.
 
 Where the legitimate hosts are known, an **allowlist** of scheme, host by
-whole label, and port is the defense. The first request, each redirect, and a
+whole label, port, and for a proxy the whole path from a fixed set is the
+defense. The first request, each redirect, and a
 second URL from the same record are the same input; a check in the client's
 transport sees them all:
 
@@ -246,7 +250,7 @@ the dial resolves again, and the attacker's DNS can answer differently then.
 ## Redirects and headers
 
 `net/http` rejects CR and LF in header values, so classic header injection is
-closed. What remains:
+closed; mail headers are not ([SECRETS-AND-CRYPTO.md](SECRETS-AND-CRYPTO.md#keeping-secrets-out-of-output)). What remains:
 
 - **Host header**: absolute URLs built from `r.Host` (password-reset links)
   follow whatever the client sent. Use a configured canonical host.
@@ -275,18 +279,14 @@ fragments. See the [WHATWG URL parser](https://url.spec.whatwg.org/#relative-sla
 
 ## Decoding untrusted structures
 
-Decoders are parsers running on attacker bytes; bound them.
-
-| Input | Bound |
-|---|---|
-| JSON | Require one complete bounded document; use the [HTTP decoding rules](../../go-http/SKILL.md#handler-shape) or [JSON v2 example](../../go-http/references/JSON-V2.md#one-bounded-request-document) |
-| XML | a size cap before `xml.Unmarshal`; `encoding/xml` expands no entity a DTD declares (`&b;` is a syntax error), so billion-laughs does not apply |
-| Regex on input | RE2 is linear — Go's `regexp` is safe; a third-party PCRE engine is not |
-| `strconv.Atoi` into a size | range-check before `make([]T, n)`; a size multiplied from client values (`w*h*4`) is bounded factor by factor before the multiply (`0 < w <= maxW`, `0 < h <= limit/(4*w)`): a check on the wrapped product passes |
-| Compressed input (`Content-Encoding: gzip`, a `.gz` upload) | `MaxBytesReader` caps the compressed bytes only; read the `gzip.Reader` through `io.LimitReader(zr, limit+1)` and reject at `limit+1` bytes |
-| Body of an outbound fetch | `io.LimitReader(resp.Body, limit+1)` and reject at `limit+1` bytes, as go-http's Bounded Response Bodies does: the SSRF check bounds where the client connects, not how much it reads |
-| Multipart upload | Cap the body before `ParseMultipartForm` (`gosec` G120 reports the call even so: [suppress it with the cap as the reason](../SKILL.md#a-taint-finding-on-a-defended-line)); `maxMemory` only sets the memory/disk threshold. Check file sizes and count; use `MultipartReader` with per-part limits when early rejection matters |
-| Struct target | Decode into a request type holding only the client-writable fields, never into the storage model — a `Role`, `OrgID`, or `IsAdmin` field on it is set by whoever sends the body |
+Decoder size bounds are in [RESOURCES.md](RESOURCES.md#decoder-bounds). What a
+decoded document may set is this file's: decode into a request type holding
+only the client-writable fields, never into the storage model — a `Role`,
+`OrgID`, or `IsAdmin` field on it is set by whoever sends the body. The
+writable fields depend on the action and the record's state: one upsert type
+shared by every action lets each set what only one may, so each action gets
+its own request type, or an allowlist of fields per state checked before the
+write.
 
 The response is the mirror image: `json.Marshal` writes every exported field,
 so a storage record encoded as the response ships the `PasswordHash`,

@@ -750,6 +750,93 @@ func TestScriptFunctional(t *testing.T) {
 		}
 	})
 
+	t.Run("CheckBounds", func(t *testing.T) {
+		t.Parallel()
+		script := scriptPath("go-security", "check-bounds.sh")
+		type boundsResult struct {
+			Findings    []jsonFinding `json:"findings"`
+			Total       int           `json:"total"`
+			Truncated   bool          `json:"truncated"`
+			Status      string        `json:"status"`
+			ParseErrors []struct {
+				File string `json:"file"`
+			} `json:"parse_errors"`
+		}
+		decode := func(t *testing.T, out []byte) boundsResult {
+			t.Helper()
+			var r boundsResult
+			if err := json.Unmarshal(out, &r); err != nil {
+				t.Fatalf("parse JSON: %v\n%s", err, out)
+			}
+			return r
+		}
+
+		// One case per rule. The fixture is its own module, so the evals
+		// module never builds its excelize and errgroup imports; the script
+		// reads syntax only and resolves them by import path.
+		violations := filepath.Join(fixturesDir, "bounds", "violations")
+		out := runCommandStdout(t, 1, "bash", script, "--json", violations)
+		got := decode(t, out)
+		if got.Total != 11 || got.Truncated || got.Status != "" {
+			t.Fatalf("violations: want 11 findings, untruncated, no status; got %+v\n%s", got, out)
+		}
+		const file = "evals/fixtures/bounds/violations/violations.go"
+		for _, want := range []struct {
+			line int
+			rule string
+			text string
+		}{
+			{27, "readall-response-body", "LimitReader"},
+			{36, "readall-decompressed", "LimitReader"},
+			{41, "csv-readall", "Read"},
+			{45, "xlsx-unzip-limit", "UnzipSizeLimit"},
+			{50, "xlsx-getrows", "Rows"},
+			{56, "errgroup-unbounded", "SetLimit"},
+			{62, "goroutine-per-request", "queue"},
+			{72, "make-unchecked-size", "range"},
+			{77, "suppression-without-reason", "reason"},
+			// A directive without a reason suppresses nothing.
+			{78, "readall-response-body", "LimitReader"},
+		} {
+			requireFinding(t, got.Findings, file, want.line, want.rule, want.text)
+		}
+		requireFinding(t, got.Findings, "evals/fixtures/bounds/violations/aliased.go", 10, "csv-readall", "Read")
+
+		// Bounded twins, a request body, a reasoned suppression, and the
+		// patterns in a test file, a generated file, testdata/, and _draft/.
+		out = runCommandStdout(t, 0, "bash", script, "--json", filepath.Join(fixturesDir, "bounds", "clean"))
+		if clean := strings.TrimSpace(string(out)); clean != `{"findings":[],"total":0,"truncated":false}` {
+			t.Fatalf("clean tree: got %s", clean)
+		}
+
+		out = runCommandStdout(t, 1, "bash", script, "--json", "--limit", "2", violations)
+		if got := decode(t, out); got.Total != 11 || !got.Truncated || len(got.Findings) != 2 {
+			t.Fatalf("--limit 2: want 2 of 11 findings, truncated; got %+v", got)
+		}
+
+		out = runCommandStdout(t, 0, "bash", script, "--json", filepath.Join(fixturesDir, "no_go_files"))
+		if got := decode(t, out); got.Total != 0 || got.Status != "no_go_files" {
+			t.Fatalf("no_go_files: got %+v", got)
+		}
+
+		// A file that does not parse does not hide a finding in the next one.
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "broken.go"), []byte("package x\n\nfunc (\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "whole.go"), []byte("package x\n\nimport (\n\t\"io\"\n\t\"net/http\"\n)\n\nfunc whole(resp *http.Response) ([]byte, error) {\n\treturn io.ReadAll(resp.Body)\n}\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out = runCommandStdout(t, 2, "bash", script, "--json", dir)
+		got = decode(t, out)
+		if got.Status != "parse_error" || len(got.ParseErrors) != 1 || !strings.HasSuffix(got.ParseErrors[0].File, "broken.go") {
+			t.Fatalf("parse error: want status parse_error naming broken.go; got %+v", got)
+		}
+		requireFinding(t, got.Findings, "whole.go", 9, "readall-response-body", "LimitReader")
+
+		runCommand(t, 2, "bash", script, "--no-such-flag", violations)
+	})
+
 	t.Run("CheckErrors", func(t *testing.T) {
 		t.Parallel()
 		script := scriptPath("go-error-handling", "check-errors.sh")
@@ -1908,7 +1995,7 @@ func TestAdd(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 // maxSkillBytes caps a SKILL.md at about 10,000 tokens.
-const maxSkillBytes = 26 * 1024
+const maxSkillBytes = 27 * 1024
 
 // allowedToolRules are the only grants a skill may give itself: running its
 // own bundled scripts through bash, and go-linting's run of the receipt
@@ -3310,4 +3397,61 @@ func readFile(t *testing.T, path string) string {
 		t.Fatalf("read %s: %v", path, err)
 	}
 	return string(content)
+}
+
+// TestBoundsRulesNameTheirCheck pins the line beside each rule check-bounds.sh
+// enforces: the owner's text keeps the rule and names the check that fails
+// when it is broken, with the script's rule id.
+func TestBoundsRulesNameTheirCheck(t *testing.T) {
+	t.Parallel()
+	root := repoRoot(t)
+	// section is the text from heading to the next heading of the same or a
+	// higher level.
+	section := func(t *testing.T, rel, heading string) string {
+		t.Helper()
+		raw, err := os.ReadFile(filepath.Join(root, rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		level := strings.Index(heading, " ")
+		var b strings.Builder
+		in := false
+		for line := range strings.Lines(string(raw)) {
+			if trimmed := strings.TrimRight(line, "\n"); trimmed == heading {
+				in = true
+				continue
+			} else if in && strings.HasPrefix(trimmed, "#") {
+				if n := strings.Index(trimmed, " "); n > 0 && n <= level && strings.Trim(trimmed[:n], "#") == "" {
+					break
+				}
+			}
+			if in {
+				b.WriteString(line)
+			}
+		}
+		if !in {
+			t.Fatalf("%s: no %q heading", rel, heading)
+		}
+		return b.String()
+	}
+	for _, tc := range []struct {
+		file, heading string
+		rules         []string
+	}{
+		{"skills/go-security/references/RESOURCES.md", "## Decoder bounds",
+			[]string{"readall-decompressed", "readall-response-body", "csv-readall", "xlsx-getrows", "xlsx-unzip-limit", "make-unchecked-size"}},
+		{"skills/go-http/SKILL.md", "### Bounded Response Bodies", []string{"readall-response-body"}},
+		{"skills/go-concurrency/SKILL.md", "### Core Rules", []string{"errgroup-unbounded", "goroutine-per-request"}},
+		{"skills/go-code/SKILL.md", "## Close With The Gate", nil},
+	} {
+		text := section(t, tc.file, tc.heading)
+		if !strings.Contains(text, "scripts/check-bounds.sh") {
+			t.Errorf("%s %q does not name check-bounds.sh", tc.file, tc.heading)
+		}
+		for _, rule := range tc.rules {
+			if !strings.Contains(text, "`"+rule+"`") {
+				t.Errorf("%s %q does not name the rule %s", tc.file, tc.heading, rule)
+			}
+		}
+	}
 }

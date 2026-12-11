@@ -67,6 +67,7 @@ func TestCommandForms(t *testing.T) {
 		{"bash /p/hooks/go-check-receipt.sh --gate /r /pkg", []string{"verifier"}},
 		{"bash /elsewhere/go-check-receipt.sh --gate /r /pkg", nil},
 		{"go mod tidy; ls", nil},
+		{"bash /x/skills/go-security/scripts/check-bounds.sh --json ./...", []string{"check"}},
 	}
 	for _, tt := range tests {
 		var got []string
@@ -214,5 +215,23 @@ func TestEncode(t *testing.T) {
 	want := "{\"decision\": \"block\", \"reason\": \"a <b> \\u0457\", \"n\": [\"x\", \"y\"]}"
 	if got != want {
 		t.Errorf("encode = %s, want %s", got, want)
+	}
+}
+
+func TestStatusForBounds(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		code int
+		want string
+	}{
+		{0, "pass"},
+		{1, "fail"},        // findings
+		{2, "unavailable"}, // usage, helper build, or parse error
+		{127, "unavailable"},
+	}
+	for _, tt := range tests {
+		if got := statusFor("bounds", tt.code, ""); got != tt.want {
+			t.Errorf(`statusFor("bounds", %d, "") = %q, want %q`, tt.code, got, tt.want)
+		}
 	}
 }

@@ -81,8 +81,18 @@ func usageMain(args []string) error {
 				continue // a check the hook never reached left no receipt
 			}
 			e.Checks[check] = r.Status
-			if check == "lint" && r.Status == "fail" {
-				e.Linters = linterCounts(r.Diagnostic)
+			if r.Status != "fail" || (check != "lint" && check != "bounds") {
+				continue
+			}
+			if e.Linters == nil {
+				e.Linters = map[string]int{}
+			}
+			if check == "lint" {
+				maps.Copy(e.Linters, linterCounts(r.Diagnostic))
+				continue
+			}
+			for _, m := range boundsFinding.FindAllStringSubmatch(r.Diagnostic, -1) {
+				e.Linters["check-bounds/"+m[1]]++
 			}
 		}
 		if len(e.Checks) == 0 {
@@ -144,6 +154,9 @@ var lintFinding = regexp.MustCompile(`(?m)^/.*?:\d+(?::\d+)?: (?:([A-Za-z][\w-]*
 // linter's first word is text from the code, such as the identifier in
 // predeclared's "max: shadows predeclared identifier", and stays out of the
 // log.
+// boundsFinding is one check-bounds.sh text line: "  path:line  [rule] message".
+var boundsFinding = regexp.MustCompile(`(?m)^\s+\S+:\d+\s+\[([a-z-]+)\] `)
+
 var ruleLinters = map[string]bool{
 	"gocritic": true, "gosec": true, "govet": true, "modernize": true, "revive": true, "staticcheck": true,
 }

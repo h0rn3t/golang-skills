@@ -32,7 +32,12 @@ holds a reference to the channel.
 5. **Bound fan-out** — `errgroup.Group.SetLimit(n)` when `go.mod` already
    requires `golang.org/x/sync`, otherwise a buffered-channel semaphore with
    `wg.Go`; never one
-   goroutine per element of an unbounded input
+   goroutine per element of an unbounded input. A goroutine a handler or
+   service starts per request or event — an audit record, an email, a
+   notification — is the same fan-out across requests: hand the work to a
+   bounded queue drained by a fixed set of workers, with the overflow policy
+   and the outbox for events that must not be lost from
+   [go-resilience](../go-resilience/SKILL.md#overload-and-recovery)
 
 ```go
 // Good: a fixed pair of tasks, both joined before returning
@@ -45,6 +50,9 @@ wg.Wait()
 `process` must honor `ctx` and must not panic; `WaitGroup.Go` does not propagate
 errors or cancel tasks. For variable-size input or sibling cancellation on
 error, use the bounded `errgroup` pattern in `references/ADVANCED-PATTERNS.md`.
+`bash <installed-skill-dir>/../go-security/scripts/check-bounds.sh` reports an
+errgroup `Go` in a loop with no `SetLimit` (`errgroup-unbounded`) and a `go`
+statement in an HTTP handler (`goroutine-per-request`).
 
 **Test for leaks** with `synctest.Test`, which fails when a goroutine
 started in its bubble is still *durably* blocked once the test function

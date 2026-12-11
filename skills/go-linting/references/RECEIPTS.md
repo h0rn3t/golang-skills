@@ -36,7 +36,7 @@ granting credit. This is a workflow guard, not a shell sandbox.
 
 - A later edit to any input, config, dependency or build environment
   invalidates it; completion order alone never selects a receipt.
-- File-only gofmt and package vet do not satisfy a wider repository gate;
+- File-only gofmt and check-bounds, and package vet, do not satisfy a wider repository gate;
   new-findings-only lint does not satisfy full lint.
 - Hook tests use `-short` without `-race`. Run build, the required race check,
   broader fix/lint and applicable govulncheck whenever matching evidence is

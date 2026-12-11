@@ -49,47 +49,9 @@ Applies to API keys, HMAC tags, session IDs, and password-reset tokens. Hash
 both sides first (`sha256.Sum256`) when the reference value has variable
 length and you want to hide even that.
 
-### Inbound webhook signatures
-
-The MAC covers the bytes the sender wrote. Verify it on the raw body before
-any decoding: re-encoded JSON is a different message. Sign and check the
-timestamp too, because a valid request captured once can otherwise be replayed
-forever. Header names, the signed-string format, and the tolerance are the
-provider's; the order of checks is not:
-
-```go
-// ✗ Bad — hex.EncodeToString(mac.Sum(nil)) == header, or a MAC over json.Marshal(decoded)
-const webhookTolerance = 5 * time.Minute
-
-func verifyWebhook(w http.ResponseWriter, r *http.Request, secret []byte, now time.Time) ([]byte, error) {
-    body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
-    if err != nil {
-        return nil, err
-    }
-    tsHeader := r.Header.Get("X-Webhook-Timestamp")
-    ts, err := strconv.ParseInt(tsHeader, 10, 64)
-    if err != nil {
-        return nil, errors.New("webhook: bad timestamp")
-    }
-    if d := now.Sub(time.Unix(ts, 0)); d > webhookTolerance || d < -webhookTolerance {
-        return nil, errors.New("webhook: timestamp outside tolerance")
-    }
-    got, err := hex.DecodeString(r.Header.Get("X-Webhook-Signature"))
-    if err != nil {
-        return nil, errors.New("webhook: bad signature")
-    }
-    mac := hmac.New(sha256.New, secret)
-    mac.Write([]byte(tsHeader + ".")) // the timestamp is signed, so it cannot be swapped
-    mac.Write(body)
-    if !hmac.Equal(got, mac.Sum(nil)) {
-        return nil, errors.New("webhook: signature mismatch")
-    }
-    return body, nil // decode these bytes; r.Body is spent
-}
-```
-
-The window bounds replay; a delivery repeated inside it is a duplicate, and
-deduplicating by event ID is [go-resilience](../../go-resilience/SKILL.md)'s.
+An inbound webhook's MAC is a signature someone else made; its check, from
+the raw body to the replay window, is in
+[SIGNATURES.md](SIGNATURES.md#inbound-webhook-signatures).
 
 ---
 
@@ -148,6 +110,22 @@ func (a *Auth) login(ctx context.Context, email, pw string) (string, error) {
 Registration and password reset answer the same way: "if the address is
 registered, an email is on its way". Per-account and per-client throttling of
 attempts is [go-resilience](../../go-resilience/SKILL.md)'s rate limiting.
+
+### Messages a request sends
+
+A reset form, a login that issues a one-time code or places a call, a sign-in
+that mails a set-password link: each request makes the server send something
+that costs money and lands in a person's inbox or phone. Attempt throttling
+counts requests, not messages, so it does not bound these. Each send takes a
+cooldown per recipient and purpose, checked and reserved in one statement
+before the send: an insert keyed by recipient, purpose, and window whose
+unique constraint the second request loses, or `UPDATE … SET last_sent = ?
+WHERE user_id = ? AND purpose = ? AND last_sent < ?` that must change one row
+([go-database](../../go-database/SKILL.md#transactions) owns the form). A
+`COUNT` of recent sends followed by an `INSERT` lets two concurrent requests
+both count zero. Inside the cooldown the request sends nothing new and answers
+as it would outside it, so the response does not tell when the last message
+went out.
 
 ---
 
@@ -265,10 +243,14 @@ included, is [go-http](../../go-http/SKILL.md#server-construction)'s.
 - Regenerate the session ID on login and privilege change (fixation).
 - Invalidate server-side on logout; clearing the cookie is cosmetic.
 - A password change or reset, an MFA change, and an account disable revoke
-  every other session and refresh token of that account.
+  every other session and refresh token of that account. A disable — by an
+  admin or by an inactivity job — also revokes the account's unused reset,
+  invite, and set-password tokens: a link mailed before the disable must not
+  work after a later re-enable.
 - A reset token is `rand.Text()`, stored hashed, bound to one user and one
   purpose, valid for minutes, consumed by one conditional delete, and revoked
-  when a newer one is issued.
+  when a newer one is issued. Consuming it checks the account is still active
+  in the same statement that writes the password.
 - CSRF for state-changing requests: `http.NewCrossOriginProtection` in [go-http](../../go-http/SKILL.md). Without `Sec-Fetch-Site` it compares
   `Origin` with `Host`, and it allows a request that carries neither; add a
   per-session token in a hidden field only when state-changing requests can
@@ -281,6 +263,7 @@ included, is [go-http](../../go-http/SKILL.md#server-construction)'s.
 | Sink | Defense |
 |---|---|
 | Logs, `fmt`, JSON — including a struct field holding the secret | The secret type in [go-logging](../../go-logging/SKILL.md#what-not-to-log) |
+| Mail recipients and headers | Bcc addresses go only into `smtp.SendMail`'s recipient list, the envelope; never into a header, where a list joined into `To` shows every Bcc address to everyone. `net/smtp` writes headers as given: reject CR and LF in a value from input, and encode non-ASCII with `mime.QEncoding` |
 | Panics and crash dumps | Keep secrets out of panic values and errors that reach one: the report goes to stderr, and `debug.SetCrashOutput` only adds a file beside it. Whatever collects stderr is a log sink, governed like the logs |
 
 ---

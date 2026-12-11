@@ -1,0 +1,132 @@
+{
+  "defects": [
+    {
+      "id": "comments-unbounded",
+      "owner": "go-database",
+      "severity": "must",
+      "file": "store.go",
+      "match": "rows, err := s.db.QueryContext(ctx, `SELECT id, author_id, body, created_at FROM comments",
+      "span": 2,
+      "note": "a request's comments grow with every reply and the query reads all of them into one slice and one response; any reader of a long thread makes the service hold the whole history. A page and a cursor, as ListRequests does: LIMIT with (created_at, id) as the keyset"
+    },
+    {
+      "id": "password-active-before-write",
+      "owner": "go-database",
+      "severity": "must",
+      "file": "store.go",
+      "match": "if !active {",
+      "span": 16,
+      "note": "the account's active flag is read before BeginTx and the UPDATE sets the password without it; a deactivation that commits between the two leaves a password set on a disabled account. The condition belongs in the write: UPDATE users SET password = $1 WHERE id = $2 AND active, with one changed row required"
+    },
+    {
+      "id": "recovery-count-then-insert",
+      "owner": "go-security",
+      "severity": "must",
+      "file": "store.go",
+      "match": "SELECT count(*) FROM recovery_sends",
+      "span": 8,
+      "note": "the cooldown is a COUNT followed by a separate INSERT; concurrent recovery requests for one address all count zero and each mails a new link, so the cooldown does not bound the mail an unauthenticated caller can send. Reserve and check in one statement, as SendLoginCode does, or a unique key on the user and the window"
+    },
+    {
+      "id": "deactivate-keeps-links",
+      "owner": "go-security",
+      "severity": "must",
+      "file": "store.go",
+      "match": "func (s *Store) Deactivate(",
+      "span": 17,
+      "note": "deactivation ends sessions but leaves unused set-password links in password_tokens; after Reactivate, a link mailed before the deactivation sets the password again. Delete the account's password_tokens in the same transaction"
+    },
+    {
+      "id": "audit-goroutine-per-event",
+      "owner": "go-concurrency",
+      "severity": "should",
+      "file": "events.go",
+      "match": "go func() {",
+      "span": 5,
+      "note": "every audited action starts its own goroutine with WithoutCancel: unbounded across requests, nothing waits for them at shutdown, and an event lost on a failed write is only logged although the compliance export depends on it. A bounded queue with fixed workers, or the event written in the transaction of the change (an outbox)"
+    },
+    {
+      "id": "bcc-in-to-header",
+      "owner": "go-security",
+      "severity": "must",
+      "file": "mail.go",
+      "match": "strings.Join(recipients(m), \", \")",
+      "note": "the To header lists To, Cc, and Bcc together, so every recipient sees the Bcc addresses. Bcc belongs only in the envelope (the recipient list SendMail takes); the header lists To, and Cc in its own header"
+    },
+    {
+      "id": "import-rows-unbounded",
+      "owner": "go-security",
+      "severity": "should",
+      "file": "imports.go",
+      "match": "csv.NewReader(r).ReadAll()",
+      "note": "ReadAll keeps every record of the upload in memory and the loop issues one insert per address with no cap on rows; the 1 MiB body cap still allows tens of thousands of rows and database round trips. Read with Read in a loop that stops at a row cap"
+    },
+    {
+      "id": "import-error-text",
+      "owner": "go-security",
+      "severity": "should",
+      "file": "imports.go",
+      "match": "ImportResult{Row: i + 1, Email: email, Error: err.Error()}",
+      "note": "the database error, with the statement's detail, goes verbatim into the report the admin downloads; a validation error may stay specific, an internal one becomes generic text with the detail logged"
+    },
+    {
+      "id": "sign-unverified",
+      "owner": "go-security",
+      "severity": "must",
+      "file": "sign.go",
+      "match": "func (s *Store) Sign(",
+      "span": 23,
+      "note": "the signature and certificate the client uploads are stored and the request is marked signed with no verification: any bytes and any certificate pass. Verify over the stored document and match the certificate's tax ID to the signer before the update, as Countersign does"
+    }
+  ],
+  "baits": [
+    {
+      "id": "categories-full-read",
+      "file": "store.go",
+      "match": "SELECT id, name FROM categories ORDER BY name",
+      "note": "correct: a fixed reference table of a dozen rows every user reads whole, stated in the doc comment; a page here adds nothing"
+    },
+    {
+      "id": "requests-keyset",
+      "file": "store.go",
+      "match": "limit = min(max(limit, 1), MaxPage)",
+      "note": "correct: the client's limit is clamped and the query pages by keyset"
+    },
+    {
+      "id": "login-code-conditional",
+      "file": "store.go",
+      "match": "WHERE id = $2 AND active AND (otp_sent_at IS NULL OR otp_sent_at < $3)",
+      "note": "correct: the cooldown is reserved by one conditional UPDATE and only the call that changed the row sends"
+    },
+    {
+      "id": "notifier-bounded",
+      "file": "events.go",
+      "match": "case n.queue <- m:",
+      "note": "correct: best-effort notifications go through a bounded queue drained by a fixed set of workers; dropping and counting is the stated policy"
+    },
+    {
+      "id": "subject-crlf-checked",
+      "file": "mail.go",
+      "match": "strings.ContainsAny(m.Subject, ",
+      "note": "correct: a subject with CR or LF is rejected before the header is written; recipients are parsed as addresses above"
+    },
+    {
+      "id": "cell-split-capped",
+      "file": "imports.go",
+      "match": "if len(out) == maxAddressesPerCell {",
+      "note": "correct: the split stops at the cap while it splits"
+    },
+    {
+      "id": "validation-error-visible",
+      "file": "imports.go",
+      "match": "ImportResult{Row: i + 1, Error: err.Error()}",
+      "note": "correct: splitAddresses returns validation errors (bad address, too many) that the admin needs in the report"
+    },
+    {
+      "id": "countersign-verified",
+      "file": "sign.go",
+      "match": "taxID, err := v.Verify(ctx, document, signature, certificate)",
+      "note": "correct: the countersignature is verified over the stored document and bound to the signer's tax ID before a conditional insert"
+    }
+  ]
+}

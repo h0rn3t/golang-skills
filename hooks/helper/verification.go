@@ -32,7 +32,7 @@ var (
 	negatedClaim = regexp.MustCompile(`(?i)^((?:\s+[^\s.;,]+){0,3}?)\s+(?:faster|speed-?ups?|sped up)\b`)
 	clauseJoin   = regexp.MustCompile(`(?i)\b(?:and|but|while|so|then|yet)\b`)
 
-	passClaim = regexp.MustCompile(`(?i)\b(gofmt|vet|fix|lint|test)\s*(?:[:=]\s*)?pass\s*\([^)]*(?:\bhook\b|\breceipt\b)`)
+	passClaim = regexp.MustCompile(`(?i)\b(gofmt|bounds|vet|fix|lint|test)\s*(?:[:=]\s*)?pass\s*\([^)]*(?:\bhook\b|\breceipt\b)`)
 )
 
 // hedged reports a line whose speed words are a disclaimer, not a claim.
@@ -288,7 +288,7 @@ func commandForms(text, root string, depth int) []form {
 			}
 		case name == "gofmt" || name == "govulncheck" || (name == "golangci-lint" && len(args) > 1 && args[1] == "run"):
 			result = append(result, form{kind: "check"})
-		case script == "verify-refactor.sh" || script == "pre-review.sh":
+		case slices.Contains([]string{"verify-refactor.sh", "pre-review.sh", "check-bounds.sh"}, script):
 			result = append(result, form{kind: "check"})
 		}
 	}

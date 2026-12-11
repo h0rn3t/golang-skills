@@ -173,6 +173,15 @@ logging → auth → mux. Wrap `http.ResponseWriter` only to capture status and
 keep it transparent; use `http.NewResponseController(w)` for deadlines and
 flushing instead of asserting optional interfaces.
 
+The body cap comes before every layer that reads the body. Telemetry that
+copies the body into a trace — or only reads it to build a request for the
+agent, as fasthttp's `PostBody()` does — request logging, and audit sit
+inside the cap, and so does any layer registered with
+`app.Use` before the route groups. A group that exempts a `Content-Type`
+(multipart, a file upload) from the API's cap gets a cap of its own, not none.
+[go-logging](../go-logging/references/OBSERVABILITY.md) keeps bodies out of
+traces.
+
 ## Server Construction
 
 Construct an `http.Server`; bare `http.ListenAndServe` sets no timeouts.
@@ -262,6 +271,9 @@ if len(body) > maxBody {
 }
 return json.Unmarshal(body, dst)
 ```
+
+`bash <installed-skill-dir>/../go-security/scripts/check-bounds.sh` reports
+`io.ReadAll` of a body without the limit (`readall-response-body`).
 
 ## Partial Updates
 

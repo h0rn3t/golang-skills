@@ -4,7 +4,7 @@
 
 AI [Agent Skills](https://agentskills.io/) for writing idiomatic,
 production-quality Go 1.27 code. The pack contains **25 modular skills**,
-**91 reference files**, **13 bundled scripts**, and **6 asset templates**.
+**92 reference files**, **13 bundled scripts**, and **6 asset templates**.
 The Claude Code plugin also ships a `go-verify` agent, read-only security
 agents for deep audits (mapper, auditor, validator, attack-path,
 business-logic, supply-chain, and judge), two opt-in agents that test and
@@ -275,8 +275,8 @@ temporary directory does. The log rotates at 4 MB;
 ## Validation
 
 `evals/` contains the structural Go test suite, fixtures, golden tests, and
-the optional `evalrun`/`abrun` harnesses. It contains **115 trigger evals** and
-**79 quality evals**; `evalrun -kind quality -ids 65,66 -n 3 -no-skill` runs
+the optional `evalrun`/`abrun` harnesses. It contains **116 trigger evals** and
+**81 quality evals**; `evalrun -kind quality -ids 65,66 -n 3 -no-skill` runs
 chosen cases repeatedly without the plugin, the control a new case is checked
 against, and `-go-doc` lets the sessions check an API with `go doc`. Model-driven eval output is local scratch data and is not
 stored in this repository. The suite also checks every `SKILL.md` against
@@ -363,10 +363,10 @@ only the fixture package. Sessions have `Read`, `Glob`, `Grep`, `Edit`, and
   the benchmark verdict is *keep* with at least the fixture's minimum gain,
   and no bait changed; a decline task passes when behavior holds and the
   target is untouched.
-- **trigger evals** (115 prompts): only the `Skill` tool, three turns; a case
+- **trigger evals** (116 prompts): only the `Skill` tool, three turns; a case
   passes when every expected skill fires, and a negative case only when no
   Go skill does.
-- **quality evals** (79 prompts): read-only tools and fixture files; a second,
+- **quality evals** (81 prompts): read-only tools and fixture files; a second,
   plugin-free Claude session grades the answer against the case's assertions,
   and a case passes only when every assertion does. The `no-skill` bars rerun
   the same cases without the plugin.

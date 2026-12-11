@@ -1,0 +1,108 @@
+package evals_test
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// TestCheckMapFires runs golangci-lint over fixtures/instructions/checkmap and
+// requires every linter and gosec rule in CHECK-MAP.md's Check column to
+// report there.
+// go-project-instructions deletes a guide's rule once a named check covers it,
+// so a linter or ID that does not exist in the pinned golangci-lint, or that
+// the fixture's configuration never runs, would delete a rule for nothing.
+// Commands with arguments (`govulncheck ./...`, `go mod verify`) are gate
+// steps outside golangci-lint and are not run here.
+func TestCheckMapFires(t *testing.T) {
+	golangciLint, err := exec.LookPath("golangci-lint")
+	if err != nil {
+		t.Fatal("golangci-lint not installed; the check map is verified against it")
+	}
+	root := repoRoot(t)
+	mapText, err := os.ReadFile(filepath.Join(root, "skills", "go-project-instructions", "references", "CHECK-MAP.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLinters, wantRules := checkMapChecks(string(mapText))
+	if len(wantLinters) == 0 || len(wantRules) == 0 {
+		t.Fatalf("CHECK-MAP.md names %d linters and %d gosec rules; the table parser found none", len(wantLinters), len(wantRules))
+	}
+
+	fixture := filepath.Join(root, "evals", "fixtures", "instructions", "checkmap")
+	jsonPath := filepath.Join(t.TempDir(), "report.json")
+	cmd := exec.CommandContext(t.Context(), golangciLint, "run",
+		"--config", filepath.Join(fixture, ".golangci.yml"), "--output.json.path", jsonPath, "./...")
+	cmd.Dir = fixture
+	if out, err := cmd.CombinedOutput(); err != nil {
+		if exitErr, ok := errors.AsType[*exec.ExitError](err); !ok || exitErr.ExitCode() != 1 {
+			t.Fatalf("golangci-lint run: %v, want exit 1 (findings)\n%s", err, out)
+		}
+	}
+	out, err := os.ReadFile(jsonPath)
+	if err != nil {
+		t.Fatalf("read golangci-lint JSON: %v", err)
+	}
+	var report struct {
+		Issues []struct {
+			FromLinter string
+			Text       string
+		}
+	}
+	if err := json.Unmarshal(out, &report); err != nil {
+		t.Fatalf("decode golangci-lint JSON: %v\n%s", err, out)
+	}
+	gotLinters := map[string]bool{}
+	gotRules := map[string]bool{}
+	for _, issue := range report.Issues {
+		gotLinters[issue.FromLinter] = true
+		if id, _, ok := strings.Cut(issue.Text, ":"); ok && gosecID.MatchString(id) {
+			gotRules[id] = true
+		}
+	}
+	for linter := range wantLinters {
+		if !gotLinters[linter] {
+			t.Errorf("CHECK-MAP.md checks with linter %q; it reported nothing on the fixture (missing from the fixture's .golangci.yml, renamed, or no violation in the fixture)", linter)
+		}
+	}
+	for id := range wantRules {
+		if !gotRules[id] {
+			t.Errorf("CHECK-MAP.md checks with gosec %s; it reported nothing on the fixture (not in the pinned gosec, or no violation in the fixture)", id)
+		}
+	}
+}
+
+var (
+	gosecID     = regexp.MustCompile(`^G\d{3}$`)
+	gosecIDText = regexp.MustCompile(`\bG\d{3}\b`)
+	backticked  = regexp.MustCompile("`([^`]+)`")
+)
+
+// checkMapChecks returns the linters and gosec rule IDs in the Check column of
+// CHECK-MAP.md's tables. Prose may name an ID the pinned gosec lacks (a rule
+// whose meaning changed between releases); a Check cell may not.
+func checkMapChecks(text string) (linters, rules map[string]bool) {
+	linters = map[string]bool{}
+	rules = map[string]bool{}
+	for line := range strings.Lines(text) {
+		cells := strings.Split(line, "|")
+		// "| Guide says | Check | Coverage |" splits into five cells.
+		if len(cells) != 5 || strings.TrimSpace(cells[2]) == "Check" {
+			continue
+		}
+		for _, id := range gosecIDText.FindAllString(cells[2], -1) {
+			rules[id] = true
+		}
+		for _, m := range backticked.FindAllStringSubmatch(cells[2], -1) {
+			if !strings.Contains(m[1], " ") {
+				linters[m[1]] = true
+			}
+		}
+	}
+	return linters, rules
+}

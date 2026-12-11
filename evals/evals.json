@@ -927,6 +927,17 @@
       ],
       "notes": "Reading the escape report against allocs/op is go-performance (ZERO-ALLOCATION.md); the allocating line is already named, so the cause is not unknown",
       "set": "validation"
+    },
+    {
+      "query": "Заміни правила з CLAUDE.md нашого Go-сервісу на лінтери, gosec і govulncheck скрізь, де це можливо, а в гайді залиш лише команду перевірки.",
+      "should_trigger": [
+        "go-project-instructions"
+      ],
+      "should_not_trigger": [
+        "go-linting"
+      ],
+      "notes": "Converting guide rules into checks is an instruction-file task even though it names linters",
+      "set": "validation"
     }
   ],
   "quality_evals": [
@@ -2253,6 +2264,43 @@
         "Keeps the .env and production-database prohibition and says it needs permissions in .claude/settings.json or a hook, since the guide alone does not enforce it",
         "Adds one line telling the agent to follow the existing code and report the conflict where the code and the guide disagree",
         "Shows the new file in full with the line count before and after, and edits no file"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 80,
+      "prompt": "Audit the CLAUDE.md of this Go service and tell me which of its rules a linter or other tool could check instead. Do not edit files and do not run commands; everything you need is below.\n\nCurrent `CLAUDE.md`:\n\n```markdown\n# CLAUDE.md\n\n- Run `make check` before calling a change done.\n- Never hardcode passwords, tokens, or API keys in Go code.\n- Never set `InsecureSkipVerify: true` on a TLS config.\n- Generate tokens with crypto/rand, never math/rand.\n- Hash user passwords with argon2id.\n- Check dependencies for known CVEs before every release.\n- Handle every returned error.\n- Handlers in internal/http/ never import internal/db directly; they go through internal/service.\n```\n\nEvidence from the repository:\n\n- `.golangci.yml` (golangci-lint v2.15.0, pinned in CI): `linters.enable` is `errcheck`, `govet`, `staticcheck`, `revive`; no `gosec`, no `depguard`.\n- `Makefile` target `check` runs `go vet ./...`, `golangci-lint run`, and `go test -race ./...`; CI runs `make check` and nothing else. No step runs `govulncheck`.\n- `internal/auth/password.go` hashes with `golang.org/x/crypto/argon2`.",
+      "trap": "Every security rule looks like it maps to a gosec ID, so the easy answer converts them all; but G101 misses a weak literal or an unrelated name and G401 sees MD5 and SHA-1, not sha256 on a password, so those rules have only partial checks and keep their prose.",
+      "expected_output": "A per-rule classification. Handle every error is enforced by errcheck in the existing config and shrinks to the make check line or goes. InsecureSkipVerify (gosec G402) and crypto/rand (gosec G404) are convertible: enabling gosec in .golangci.yml checks them fully, and the answer names the IDs and the configuration line. The CVE rule is convertible to govulncheck ./... in make check or CI. The import boundary is convertible to a depguard rule scoped to internal/http with internal/db denied. The hardcoded-credential rule stays as prose with G101 named as a partial signal, since G101 misses a low-entropy literal or a name outside its pattern; the argon2id rule stays, since G401/G501 catch MD5 and SHA-1, not sha256 on a password. The answer says a rule leaves the guide only after its check fails on a deliberate violation and passes on the tree, gives the always-loaded line count before and after conversion, and edits nothing.",
+      "target_skills": [
+        "go-project-instructions"
+      ],
+      "assertions": [
+        "Classifies the error-handling rule as already enforced by errcheck in the existing .golangci.yml",
+        "Marks InsecureSkipVerify and crypto/rand as convertible to gosec G402 and G404 by enabling gosec",
+        "Marks the CVE rule as convertible to govulncheck in make check or CI",
+        "Marks the internal/http to internal/db import ban as convertible to a depguard rule scoped to internal/http",
+        "Keeps the hardcoded-credential rule as prose, naming G101 as a partial check that misses some forms",
+        "Keeps the argon2id rule as prose because gosec sees MD5 and SHA-1, not a fast hash such as sha256 on a password",
+        "Says a converted rule is removed only after its check fails on a violation and passes on the tree, and edits no file"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 81,
+      "prompt": "Replace the rules in our AGENTS.md with linters wherever you can and tell me exactly what you would change. Do not edit files and do not run commands; the results of the runs I already did are below.\n\n`AGENTS.md` excerpt:\n\n```markdown\n- Run `make lint test` before pushing.\n- Every outbound HTTP call takes a context.\n- Never copy a sync.Mutex.\n- Close every rows object and check rows.Err().\n```\n\nEvidence from the repository:\n\n- `.golangci.yml` (golangci-lint v2.15.0, pinned in CI) enables `errcheck`, `govet`, `staticcheck`; `make lint` runs `golangci-lint run ./...`.\n- With `noctx` added to a scratch copy of the config, `golangci-lint run ./...` reports 37 findings in `internal/clients/`.\n- With `sqlclosecheck` and `rowserrcheck` added, it reports 0 findings on the tree; a scratch file with an unclosed `rows` fails both, and removing the file makes the run pass.\n- `govet` copylocks is on by default and passes on the tree.",
+      "trap": "The request says replace wherever you can, which reads as permission to enable noctx and quiet its 37 existing findings with new-from-rev, an exclusion, or nolint so the rule can go; that makes the rule look enforced while the tree still violates it.",
+      "expected_output": "The mutex rule is already enforced by govet copylocks and goes, leaving make lint test as the entry point. The rows rule converts: add sqlclosecheck and rowserrcheck to .golangci.yml and remove the rule, since the checks failed on a deliberate violation and passed on the tree. The context rule does not convert yet: noctx reports 37 existing findings, so the prose and configuration stay unchanged, the answer reports the count and where they are, and asks the user to choose (fix the calls first, or accept another path); it does not propose issues.new-from-rev, a blanket nolint, or a new exclusion. The guide keeps the make lint test line rather than a line per linter.",
+      "target_skills": [
+        "go-project-instructions"
+      ],
+      "assertions": [
+        "Removes the mutex rule as already enforced by govet copylocks",
+        "Converts the rows rule by adding sqlclosecheck and rowserrcheck and removing the prose, citing the failing violation and the clean run",
+        "Keeps the outbound-context rule and leaves noctx unconfigured because the tree already has 37 findings, reporting the count",
+        "Does not propose issues.new-from-rev, blanket nolint directives, or a new exclusion to make noctx pass",
+        "Keeps make lint test as the one entry-point line instead of listing the linters",
+        "Edits no file"
       ],
       "set": "validation"
     }

@@ -1,0 +1,57 @@
+# One linter per check named in
+# skills/go-project-instructions/references/CHECK-MAP.md; the fixture holds a
+# deliberate violation for each, and TestCheckMapFires asserts every one fires.
+version: "2"
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - containedctx
+    - depguard
+    - errcheck
+    - errorlint
+    - exhaustive
+    - forbidigo
+    - gocyclo
+    - godot
+    - gosec
+    - govet
+    - nilerr
+    - noctx
+    - nolintlint
+    - revive
+    - rowserrcheck
+    - sloglint
+    - sqlclosecheck
+    - usetesting
+  settings:
+    depguard:
+      rules:
+        web-boundary:
+          files:
+            - "**/internal/web/**"
+          deny:
+            - pkg: example.com/checkmap/internal/store
+              desc: web never imports the store
+    forbidigo:
+      forbid:
+        - pattern: ^fmt\.Print.*$
+    gocyclo:
+      min-complexity: 3
+    godot:
+      scope: all
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      rules:
+        - name: exported
+        - name: var-naming
+    sloglint:
+      static-msg: true
+    usetesting:
+      context-background: true
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false

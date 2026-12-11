@@ -4,6 +4,24 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- go-project-instructions: a `convertible` class for a guide rule that a
+  tool the project does not yet run could check over the rule's whole
+  scope (a golangci-lint linter, a `gosec` rule, `govulncheck`, a `go vet`
+  analyzer, `go mod tidy -diff`). The audit lists such rules with the
+  check, rule ID, and configuration line; a request to replace guide text
+  with checks converts them, removing a rule only after its check fails on
+  a deliberate violation and passes on the tree, and stopping when the
+  tree already has findings. A check that sees one form of the violation
+  leaves the rule as prose. `references/CHECK-MAP.md` maps common guide
+  wording to checks, marked full or partial, with the gosec catalogue
+  taken from the version golangci-lint v2.15.0 bundles (v2.29.0) rather
+  than the securego.io rule page, which stops at seven rules.
+  `TestCheckMapFires` runs golangci-lint over
+  `evals/fixtures/instructions/checkmap/` and fails when a linter or gosec
+  ID the map names reports nothing there.
+
 ## [1.59.2] - 2026-12-11
 
 ### Changed

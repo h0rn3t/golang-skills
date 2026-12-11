@@ -16,6 +16,7 @@ hosts use the repository, verify the effective guidance for each host.
 
 - [Codex project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md) for directory scope, overrides, and instruction discovery.
 - [Claude Code project instructions](https://code.claude.com/docs/en/memory) for discovery, `@path` imports, and scoped rules.
+- [references/CHECK-MAP.md](references/CHECK-MAP.md) when step 4 meets a rule a tool could check: guide wording mapped to golangci-lint linters, `gosec` rules, `govulncheck`, and gate commands, each marked full or partial, and how to convert a rule.
 - [references/INSTRUCTION-ABLATION.md](references/INSTRUCTION-ABLATION.md) when the user asks to turn agent-facing prose (guides, skills, Cursor rules, agent docs) into linters, types, and tests, and to prove by blind A/B/C runs which remaining text earns its context.
 
 ## Workflow
@@ -65,8 +66,18 @@ hosts use the repository, verify the effective guidance for each host.
      (a rule a linter setting disables). Report both sources; the user
      decides.
    - **enforced**: a linter, formatter, hook, test, or CI job checks it
-     (cite the config line). Keep one line naming the check, or drop it
+     over the rule's whole scope (cite the config line). A check excluded
+     for part of that scope (an ID in `gosec.excludes`, a path exclusion)
+     does not count there. Keep one line naming the check, or drop it
      when the check's message already says what to do.
+   - **convertible**: a tool the project could run checks the rule over
+     its whole scope, but no configuration runs it: a golangci-lint
+     linter, a `gosec` rule, `govulncheck`, a `go vet` analyzer,
+     `go mod tidy -diff`, or a test. Name the tool, the rule ID, and the
+     missing configuration line; [CHECK-MAP.md](references/CHECK-MAP.md)
+     maps common wording to checks. A check that sees only one form of the
+     violation (`full` versus `partial` there) leaves the rule in the
+     class it would have without it.
    - **duplicate**: stated again in the same guide or another guide that
      the same host loads for the same scope. Check discovery per host
      before calling a copy redundant: Codex stops at the git root, so a
@@ -90,7 +101,17 @@ hosts use the repository, verify the effective guidance for each host.
    decisions (classes project and conflicting). Generic, enforced, false,
    and duplicate rules are not policy because they carry an RFC-style
    keyword: an update request authorizes removing them. Never drop a
-   conflicting rule without the user's choice. If policy and CI disagree or the
+   conflicting rule without the user's choice. Convert a convertible rule
+   only when the request asks to replace guide text with checks, or
+   answers an audit that listed it with an update it does not narrow;
+   that request authorizes the lint configuration, CI step, and build
+   target in scope. Follow
+   [Converting a Rule](references/CHECK-MAP.md#converting-a-rule): the rule
+   leaves the guide only after its check fails on a deliberate violation
+   and passes on the tree. Findings already in the tree stop the
+   conversion: the prose and configuration stay as they are, and the
+   report gives the count. Without such a request the rule stays, and the
+   report names its check. If policy and CI disagree or the
    evidence is incomplete, report the gap and keep the disputed policy
    intact. Keep mandatory checks, optional checks, and CI-only steps distinct.
    Record a duplicate rule (step 4) as drift, and record a guide
@@ -138,7 +159,9 @@ hosts use the repository, verify the effective guidance for each host.
      command for one package (`go test ./internal/billing/...`) to run
      while iterating.
    - **Enforced rules name their check.** A rule a linter, hook, or CI job
-     enforces gets one line naming that check, not a restatement. A rule
+     enforces gets one line naming that check, not a restatement; rules
+     converted to checks leave one line naming the command CI runs them
+     through, not a line per rule. A rule
      that must never break and has no check stays as written; report that
      a check is missing instead of strengthening the wording. A guide is
      advice, not a control: a boundary on secrets, production hosts, or
@@ -160,7 +183,10 @@ hosts use the repository, verify the effective guidance for each host.
    For an audit, give findings and suggested wording with evidence
    locations, and list every rule classified generic, enforced, false,
    conflicting, or duplicate in a table with its class, location, and
-   evidence, plus the always-loaded line count after removing them. An
+   evidence, plus the always-loaded line count after removing them. List
+   convertible rules in a second table with location, check and rule ID,
+   the configuration line to add, and the findings it reports on the tree
+   when measured, plus the always-loaded line count after converting them. An
    update request that follows the audit covers these removals unless the
    user narrows it. For an update, give the changed files, the line count of the
    always-loaded text before and after, verification results, and
@@ -180,3 +206,4 @@ other modules when their checks differ.
 
 - [go-style-core](../go-style-core/SKILL.md#house-style-wins) for project rules and local conventions.
 - [go-linting](../go-linting/SKILL.md#verification-gate) when the request also changes the validation gate itself.
+- [go-security](../go-security/SKILL.md#quick-reference) for what a `gosec` finding means and which security rules no tool fully checks.

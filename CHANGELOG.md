@@ -4,6 +4,22 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- go-project-instructions: guides get shorter and harder to misread, per
+  published context-file studies. A repository overview, directory tree,
+  or README summary is generic and goes; a new guide is written from the
+  traced evidence, not from `/init`, and keeps only locations a name or
+  listing would mislead about. Rules are written as prohibitions or
+  prescriptions with a reason, not conditionals. A new or rewritten root
+  guide carries one line giving the existing code precedence over a stale
+  guide. A slow full check gets a one-package command beside it. Security
+  boundaries are reported as needing host permissions or a hook, since a
+  guide is advice. Other agent rule files in scope (`.cursor/rules/`,
+  `.github/copilot-instructions.md`, `GEMINI.md`) are checked for
+  divergent rules. Quality eval 79 covers rewriting a stale `/init`
+  guide.
+
 ## [1.59.1] - 2026-12-11
 
 ### Changed

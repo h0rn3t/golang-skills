@@ -39,7 +39,10 @@ hosts use the repository, verify the effective guidance for each host.
    discovery from the task's launch directory, including configured fallback
    names and the combined byte limit. For Claude Code, check the configured
    choice of instruction files, expanded imports, and rules loaded on path
-   access. Preserve existing import and symlink arrangements. Before
+   access. List other agent rule files in the scope (`.cursor/rules/`,
+   `.github/copilot-instructions.md`, `GEMINI.md`) and report rules that
+   diverge from the guides; edit them only when named in the request.
+   Preserve existing import and symlink arrangements. Before
    editing through a shared arrangement,
    check that its target and affected guides are within the authorized
    scope. Inspect local changes before applying a patch.
@@ -71,7 +74,9 @@ hosts use the repository, verify the effective guidance for each host.
      loaded there. Keep one copy at the source of truth.
    - **generic**: standard Go or engineering practice the agent follows
      without being told (`%w` wrapping, sender closes channels, "keep
-     changes minimal", "measure before optimizing"). Drop it.
+     changes minimal", "measure before optimizing"), and a repository
+     overview, directory tree, or README summary the agent gets by listing
+     or reading the tree. Drop it.
    - **project**: a local convention, boundary, or procedure the agent
      cannot infer from the code or general practice. Keep it.
 
@@ -99,10 +104,12 @@ hosts use the repository, verify the effective guidance for each host.
    When creating both root files, write shared rules in `AGENTS.md` and
    import it with `@AGENTS.md` in `CLAUDE.md`. A `CLAUDE.md` that only tells
    the agent in words to read `AGENTS.md` gets the import instead: prose
-   loads the file only if the agent decides to open it. For a new guide, include the
-   project layout, commands with working directories and prerequisites, and
-   durable local constraints that an agent needs. Keep secrets, local
-   machine paths, and temporary observations out of persistent instructions.
+   loads the file only if the agent decides to open it. For a new guide,
+   write each line from the evidence of steps 3-4, not from `/init` or a
+   generated summary: commands with working directories and prerequisites,
+   locations a name or tree listing would mislead about, and durable local
+   constraints that an agent needs. Keep secrets, local machine paths, and
+   temporary observations out of persistent instructions.
    Hold every guide to these rules:
    - **Always-loaded text is a budget.** The root guide and its imports
      carry only rules that apply to every task. A procedure one workflow
@@ -114,15 +121,29 @@ hosts use the repository, verify the effective guidance for each host.
    - **Rules are concrete.** "Run `make check` from `services/api` before
      committing" replaces "test your changes"; "handlers live in
      `internal/http/`" replaces "keep files organized". A rule the agent
-     cannot act on or check is reworded or dropped.
+     cannot act on or check is reworded or dropped. Write a rule as a
+     prohibition ("never import `internal/db` from `internal/http/`") or
+     a prescription with its reason, not as a conditional ("if you touch
+     X, consider Y"), which agents follow least; keep the rule's scope
+     and exceptions.
+   - **The code wins over a stale guide.** A new or rewritten root guide
+     carries one line: where this guide and the code disagree, follow
+     the existing code and report the conflict. Agents otherwise follow a
+     stale guide over the code they read, and rewrite working code to
+     match it.
    - **The agent verifies its own change.** List the build, lint, and test
      commands it runs before calling a change done, through the entry point
      CI already uses (`make check`, a Taskfile target, a script), with tool
-     versions as CI pins them.
+     versions as CI pins them. When that check is slow, also name the
+     command for one package (`go test ./internal/billing/...`) to run
+     while iterating.
    - **Enforced rules name their check.** A rule a linter, hook, or CI job
      enforces gets one line naming that check, not a restatement. A rule
      that must never break and has no check stays as written; report that
-     a check is missing instead of strengthening the wording.
+     a check is missing instead of strengthening the wording. A guide is
+     advice, not a control: a boundary on secrets, production hosts, or
+     destructive commands needs host permissions or a hook, and the
+     report says which is missing.
    - **New rules need evidence.** Add a rule from configuration, explicit
      policy, an agent mistake the user reports as recurring, or a review
      finding the agent should have known from the repository, not from

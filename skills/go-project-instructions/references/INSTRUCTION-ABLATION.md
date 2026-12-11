@@ -3,9 +3,11 @@
 > Sources: project policy, this plugin's `evals/cmd/abrun`, and published
 > [context-file](https://arxiv.org/abs/2602.11988)
 > [ablations](https://arxiv.org/abs/2607.27250) and
-> [rule experiments](https://arxiv.org/abs/2604.11088)
+> [rule experiments](https://arxiv.org/abs/2604.11088),
+> [stale guides](https://arxiv.org/abs/2610.30571), and
+> [policy wording](https://arxiv.org/abs/2611.04367)
 > Authority: project policy for converting agent prose to checks and for keeping the rest
-> Last verified: 2026-12-08
+> Last verified: 2026-12-11
 
 Use when asked to shrink agent-facing text by turning checkable claims into
 code and measuring the effect of the remaining text. Follow the scope and

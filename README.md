@@ -4,9 +4,12 @@
 
 AI [Agent Skills](https://agentskills.io/) for writing idiomatic,
 production-quality Go 1.27 code. The pack contains **25 modular skills**,
-**82 reference files**, **10 bundled scripts**, and **5 asset templates**.
-The Claude Code plugin also ships a `go-verify` agent, a read-only
-`go-security-auditor` agent, and hooks for routing and post-edit verification.
+**88 reference files**, **12 bundled scripts**, and **6 asset templates**.
+The Claude Code plugin also ships a `go-verify` agent, read-only security
+agents for deep audits (mapper, auditor, validator, attack-path,
+business-logic, supply-chain, and judge), two opt-in agents that test and
+fix the findings you permit, and hooks for routing and post-edit
+verification.
 
 The guidance is derived from the [Google Go Style Guide](https://google.github.io/styleguide/go/),
 [Effective Go](https://go.dev/doc/effective_go), the [Uber Go Style Guide](https://github.com/uber-go/guide/blob/master/style.md),
@@ -25,24 +28,79 @@ build recipes, and CI. For example, ask “Update AGENTS.md and CLAUDE.md for
 this Go repo. Verify the commands against CI.”
 
 For a deep security audit rather than a review, ask for it explicitly, for
-example “Use go-security-auditor to audit this Go module. Read-only.” The
-Claude Code session follows [`AUDIT.md`](skills/go-security/references/AUDIT.md)
-in `go-security` as coordinator: it inventories entry points, keeps a
-coverage ledger, starts `go-security-auditor` workers for discovery and for
-independent validation votes, and reports `result` and `completion` with
-every check that did not run. Other hosts follow the same reference in one
-context.
+example “Run a deep security audit of this Go module with the security
+agents. Read-only.” The Claude Code session follows
+[`AUDIT.md`](skills/go-security/references/AUDIT.md) in `go-security` as
+coordinator, with the agents
+[`ORCHESTRATION.md`](skills/go-security/references/ORCHESTRATION.md) names:
+`go-security-mapper` builds the application map, a separate context reviews
+that map for missed entry points, `go-security-auditor` workers search one
+family each and return candidates without a status
+(`go-business-logic-auditor` takes business invariants,
+`go-supply-chain-auditor` the build's trust in dependencies, CI, and
+images), and `go-security-validator` casts each vote from the position that
+the claim is wrong. The coordinator decides every candidate by
+[`VALIDATION.md`](skills/go-security/references/VALIDATION.md); after dedup,
+`go-security-attack-path` looks for findings that combine across a boundary
+none crosses alone. The run's records stay outside the audited tree with
+`audit-store.sh`, a later audit can be compared with an earlier one by
+finding fingerprint, and the report gives `result` and `completion` with
+every check that did not run; `go-security-judge` then checks the report
+against the run's records and asks for another look where a claim has no
+evidence. Other hosts follow the same references in one context.
+
+### Running a security audit
+
+Install the plugin ([Installation](#installation)), open Claude Code in the
+module, and name the scope and the mode in the request. The mode sets the
+budget in [`AUDIT.md`](skills/go-security/references/AUDIT.md#modes-and-budgets);
+without one the audit runs in `full`.
+
+| Mode | Ask, for example | What runs |
+|---|---|---|
+| `quick` | “Run a quick security audit of the diff against main. Read-only.” | high-risk entries only, 1 vote per candidate |
+| `full` | “Run a full security audit of ./internal/api with the security agents. Read-only.” | every applicable family, the coverage ledger, 1 vote per candidate |
+| `deep` | “Run a security audit of this module in deep mode with the security agents; cast one vote per candidate on a different model. Read-only.” | `full` plus build variants and backward tracing, 3 votes per candidate |
+
+`deep` starts the most agents (up to 72 validation tasks), most of them on
+Opus; start with `quick` or `full` on a package before a whole module. The
+report opens with `result`, `completion`, `mode`, `execution` (the models
+that ran, and `multi-model` when one candidate's votes came from different
+models), and `coverage`.
+
+The run store lives under
+`${XDG_STATE_HOME:-~/.local/state}/golang-skills/security-audit/`, never in
+the audited tree, and the report names its path. Check a report against it,
+pick up an interrupted run, or compare with a previous audit (the script is
+under the plugin's `skills/go-security/scripts/`):
+
+```bash
+bash audit-store.sh status --store <store>              # coverage and completion
+bash audit-store.sh resume --store <store> --target .   # what is still open
+bash audit-store.sh diff --store <store> --baseline <old-store>/baseline.jsonl
+```
+
+An audit changes no file, and asking for one is not asking for fixes. To fix
+findings, ask separately and name them, for example “Fix findings F1 and F3
+from the audit.” [`REMEDIATION.md`](skills/go-security/references/REMEDIATION.md)
+then runs its own workflow: `go-security-test-engineer` writes a test that
+shows the effect in an isolated copy, `go-security-remediator` fixes the
+root cause and its variants through `go-code` without touching contracts or
+neighboring code, and a validator that never saw the remediator's reasoning
+checks whether the effect is still reachable.
 
 ## Bundled Scripts
 
-**10 scripts automate** common checks. They support `--help`, structured
+**12 scripts automate** common checks. They support `--help`, structured
 `--json` output, and documented exit codes; analysis scripts also support
 `--limit`, and file-writing scripts require `--force`.
 
-The plugin includes `agents/go-verify.md`, `agents/go-security-auditor.md`, routing hooks under `hooks/`, and
+The plugin includes `agents/go-verify.md`, the security agents beside it
+under `agents/`, routing hooks under `hooks/`, and
 the manifests under `.claude-plugin/`. In a Go project the hooks print the
 restraint ladder at session start and into each subagent except `go-verify`,
-`go-security-auditor`, and the host's Explore, claude-code-guide, and statusline-setup; `/go-code ultra
+the read-only security agents (the test engineer and the remediator write
+Go, so they get the ladder and stay under the routing gate), and the host's Explore, claude-code-guide, and statusline-setup; `/go-code ultra
 <task>` or `lite mode` changes its level for the session, and
 `GOLANG_SKILLS_LADDER=lite|ultra` sets the level a session starts at, and `off`
 turns it off. When Claude Fable 5.2 or Mythos 5.2 loads `go-code-refactor`, the

@@ -17,7 +17,25 @@
 // security audit with the plugin's go-security-auditor agent instead, gives
 // plugin sessions the Agent tool, and scores the report against the same keys.
 // The audit prompt replaces a fixture's own diff prompt, so such a fixture is
-// audited as a whole package. -corpus perf asks for a speed-up, or for one the
+// audited as a whole package. -audit -team (claude, with -shell go) asks the
+// session to coordinate the plugin's security agents instead — mapper,
+// auditor, validator — and to keep the run store with audit-store.sh; the
+// report records audit "team" and steps counts the agents started by type.
+// -arms tools adds an arm that runs no model: gosec through golangci-lint and
+// govulncheck on the fixture, their file:line scored by the same key, and a
+// missing tool an error of the run rather than a recall of zero. Every review
+// result carries precision, recall, F1, the false-positive rate on baits,
+// validation accuracy (key defects kept as findings, baits listed as
+// rejected), and the cost per true finding; each arm adds reproducibility,
+// the mean pairwise Jaccard of the found defects across repetitions. A
+// metric with an empty denominator is null (audit.go). -remediate (claude,
+// with -shell go) turns the review corpus into a fixing task: the session
+// gets the fixture's findings with permission to fix them and edits the
+// files; afterwards the fixture's own tests and the hidden exploit tests
+// under _golden/<fixture>/ run against what it left, and the score is the
+// remediation success rate (defects whose exploit test now passes) and the
+// regression rate (runs after which the build, go vet, the fixture's own
+// tests, or the lint count got worse) (remediate.go). -corpus perf asks for a speed-up, or for one the
 // profile says is not worth having, and scores the harness's own benchmark
 // verdict (perf.go).
 //
@@ -206,11 +224,21 @@ type options struct {
 	goplsPath string
 	// shell gives every claude session a Bash tool: "go" allows the Go
 	// toolchain, cd, and bash for the bundled scripts — the shell a user's
-	// session has, which the default arms leave out.
+	// session has, which the default arms leave out. An opencode session has
+	// an unrestricted bash by default; "go" narrows it to the same commands.
 	shell string
 	// audit runs the review corpus with auditPrompt and the Agent tool, so the
 	// plugin's go-security-auditor can be measured by the same key.
 	audit bool
+	// team робить -audit координованим: промпт просить запускати
+	// спеціалізованих агентів безпеки за ORCHESTRATION.md (audit.go).
+	team bool
+	// voteModel — модель агента go-security-validator-alt під -team в
+	// opencode, чий task не приймає моделі: голос іншою моделлю в deep.
+	voteModel string
+	// remediate дає сесії review-корпусу знахідки фікстури з дозволом їх
+	// виправити і скорить результат прихованими exploit-тестами (remediate.go).
+	remediate bool
 	// mutants caps the bugs injected into the code a run leaves, to count how
 	// many the run's own tests catch (mutate.go); 0 leaves the score out.
 	mutants int
@@ -229,7 +257,7 @@ func main() {
 	flag.StringVar(&o.out, "out", "", "write the JSON report to this file")
 	flag.StringVar(&o.referenceRoot, "reference-root", "", "alternate plugin root for a reference arm")
 	flag.StringVar(&o.gopls, "gopls", "", "give each claude session gopls: mcp (the gopls MCP server) or cli (Bash allowed for gopls only); default neither")
-	flag.StringVar(&o.shell, "shell", "", "give each claude session a shell: go (Bash allowed for go, gofmt, golangci-lint, govulncheck, cd, and bash for the bundled scripts); default none")
+	flag.StringVar(&o.shell, "shell", "", "give each claude or opencode session a shell: go (Bash allowed for go, gofmt, golangci-lint, govulncheck, cd, and bash for the bundled scripts); default: none for claude, opencode's own unrestricted bash for opencode")
 	flag.StringVar(&o.rescore, "rescore", "", "re-score the review results of this saved JSON report against the current keys and print the summary; -out writes the re-scored report")
 	flag.IntVar(&o.mutants, "mutants", 0, "inject up to this many small bugs into the code each run leaves and count how many the run's own tests catch (default 0: not scored)")
 	flag.IntVar(&o.reps, "n", 2, "repetitions per fixture per arm")
@@ -239,6 +267,9 @@ func main() {
 	flag.BoolVar(&o.verbose, "verbose", false, "print the model's final message for every run")
 	flag.BoolVar(&o.keep, "keep", false, "keep every run's scratch tree, including successful source and model tests (.model)")
 	flag.BoolVar(&o.audit, "audit", false, "review corpus only, claude or opencode runner: ask for a deep security audit with the go-security-auditor agent and give plugin sessions the agent (claude: the Agent tool; opencode: the agent as a subagent with edits denied); scored by the same keys")
+	flag.StringVar(&o.voteModel, "vote-model", "", "with -team and -runner opencode: add go-security-validator-alt, the validator pinned to this model, and ask the coordinator to cast the different-model vote through it")
+	flag.BoolVar(&o.team, "team", false, "with -audit and -shell go: ask for a coordinated audit with the plugin's security agents (mapper, auditor, validator) and the audit-store.sh run store; the report records audit \"team\" and counts agent starts by type")
+	flag.BoolVar(&o.remediate, "remediate", false, "review corpus only, claude runner with -shell go: hand the session the fixture's findings with permission to fix them, let it edit, then score the hidden exploit tests (remediation success rate) and what the fix broke (regression rate)")
 	flag.BoolVar(&o.repair, "repair", false, "grant one repair turn for an independent contract failure or production line growth in a refactor")
 	flag.BoolVar(&o.judge, "judge", false, "after the runs, ask a blind pairwise judge which arm's production code reads better (through the claude CLI, whatever -runner is)")
 	flag.StringVar(&o.judgeModel, "judge-model", judgeModelDefault, "model the -judge comparisons ask")
@@ -402,6 +433,8 @@ type result struct {
 	// run has no golden test: it is valid when the session ended, the fixture
 	// still builds and was not edited, and there is a review to score.
 	Review *reviewScore `json:"review,omitempty"`
+	// Remediation — оцінка режиму -remediate; nil поза ним.
+	Remediation *remediationScore `json:"remediation,omitempty"`
 	// Perf is the perf corpus's score; nil on the other corpora. perfJob is
 	// the measurement still owed for it, run serially after every session.
 	Perf    *perfScore `json:"perf,omitempty"`
@@ -499,7 +532,8 @@ type result struct {
 	GoplsRoute string `json:"gopls_route,omitempty"`
 	GoplsCalls int    `json:"gopls_calls,omitempty"`
 	// Commands counts the shell calls across every turn: the codex runner's
-	// shell, and Bash in a claude session run with -shell or -gopls cli.
+	// shell, opencode's bash, and Bash in a claude session run with -shell or
+	// -gopls cli.
 	Commands int `json:"commands,omitempty"`
 	// SkillReads counts a claude session's Read calls per skill file across
 	// every turn, keyed "go-http/SKILL.md" or "go-http/references/JSON-V2.md".
@@ -529,19 +563,23 @@ type result struct {
 }
 
 type report struct {
-	Prompt   string    `json:"prompt"`
-	Corpus   string    `json:"corpus"`
-	Runner   string    `json:"runner"`
-	Model    string    `json:"model,omitempty"`
-	Effort   string    `json:"effort,omitempty"`
-	Gopls    string    `json:"gopls,omitempty"`
-	Shell    string    `json:"shell,omitempty"`
-	Audit    bool      `json:"audit,omitempty"`
-	Reps     int       `json:"reps"`
-	Seed     int64     `json:"seed"`
-	Arms     []arm     `json:"arms"`
-	Results  []result  `json:"results"`
-	Finished time.Time `json:"finished"`
+	Prompt string    `json:"prompt"`
+	Corpus string    `json:"corpus"`
+	Runner string    `json:"runner"`
+	Model  string    `json:"model,omitempty"`
+	Effort string    `json:"effort,omitempty"`
+	Gopls  string    `json:"gopls,omitempty"`
+	Shell  string    `json:"shell,omitempty"`
+	Audit  auditMode `json:"audit,omitempty"`
+	// Remediate позначає звіт режиму -remediate; RemediationRates — його
+	// частки за arm.
+	Remediate        bool                        `json:"remediate,omitempty"`
+	RemediationRates map[string]remediationRates `json:"remediation_rates,omitempty"`
+	Reps             int                         `json:"reps"`
+	Seed             int64                       `json:"seed"`
+	Arms             []arm                       `json:"arms"`
+	Results          []result                    `json:"results"`
+	Finished         time.Time                   `json:"finished"`
 	// Rescored is set when the review scores were recomputed against amended
 	// keys after the run; the sessions and their outputs are the originals.
 	Rescored time.Time `json:"rescored,omitzero"`
@@ -552,6 +590,8 @@ type report struct {
 	// tree is listed, so one no session read shows as 0. Claude runner only;
 	// the control arm has no tree and no entry.
 	SkillReads map[string]map[string]int `json:"skill_reads,omitempty"`
+	// ReviewMetrics — частки аудиту за arm на review-корпусі (audit.go).
+	ReviewMetrics map[string]armAuditMetrics `json:"review_metrics,omitempty"`
 }
 
 type job struct {
@@ -583,7 +623,7 @@ func run(o options) error {
 	}
 	// A perf fixture carries its own prompt in its key; -prompt still overrides.
 	if o.prompt == "" && o.corpus != corpusPerf {
-		o.prompt = corpusPrompt(o.corpus, o.audit)
+		o.prompt = defaultPrompt(o)
 	}
 	if o.variants == "" {
 		o.variants = filepath.Join(abDir, "variants")
@@ -602,7 +642,8 @@ func run(o options) error {
 	if err := validate(abDir, tasks); err != nil {
 		return err
 	}
-	if _, err := exec.LookPath(o.runner); err != nil {
+	// Arm tools не запускає сесій: без інших arms CLI агента не потрібен.
+	if _, err := exec.LookPath(o.runner); err != nil && strings.TrimSpace(o.arms) != toolsArm {
 		return exitError{2, missingRunner(o.runner)}
 	}
 	if _, err := exec.LookPath("go"); err != nil {
@@ -631,7 +672,12 @@ func run(o options) error {
 				return err
 			}
 		}
-		homes, err := opencodeHomes(arms, o.audit)
+		if o.voteModel != "" {
+			if err := checkOpencodeModel(o.voteModel); err != nil {
+				return err
+			}
+		}
+		homes, err := opencodeHomes(arms, o.audit, o.shell, o.voteModel)
 		defer homes()
 		if err != nil {
 			return err
@@ -666,7 +712,7 @@ func run(o options) error {
 		fmt.Printf("scratch trees kept under %s\n\n", o.keepRoot)
 	}
 
-	rep := report{Prompt: o.prompt, Corpus: o.corpus, Runner: o.runner, Model: o.model, Effort: o.effort, Gopls: o.gopls, Shell: o.shell, Audit: o.audit, Reps: o.reps, Seed: o.seed, Arms: arms, Results: make([]result, len(jobs))}
+	rep := report{Prompt: o.prompt, Corpus: o.corpus, Runner: o.runner, Model: o.model, Effort: o.effort, Gopls: o.gopls, Shell: o.shell, Audit: o.auditMode(), Remediate: o.remediate, Reps: o.reps, Seed: o.seed, Arms: arms, Results: make([]result, len(jobs))}
 	var mu sync.Mutex
 	forEach(o.parallel, len(jobs), func(i int) {
 		res := runOne(o, abDir, jobs[i].arm, jobs[i].task, jobs[i].rep)
@@ -680,6 +726,12 @@ func run(o options) error {
 		measurePerfResults(o, root, rep.Results)
 	}
 	rep.Finished = time.Now()
+	switch {
+	case o.remediate:
+		rep.RemediationRates = remediationSummary(rep)
+	case o.corpus == corpusReview:
+		rep.ReviewMetrics = reviewMetrics(rep)
+	}
 	if o.runner == runnerClaude {
 		rep.SkillReads = armSkillReads(arms, rep.Results)
 	}
@@ -719,6 +771,26 @@ func validateOptions(o options) error {
 	if o.audit && (o.corpus != corpusReview || (o.runner != runnerClaude && o.runner != runnerOpencode)) {
 		return exitError{2, "-audit needs -corpus " + corpusReview + " and -runner " + runnerClaude + " or " + runnerOpencode}
 	}
+	// Координований аудит запускає агентів (-audit) і скрипт сховища
+	// (-shell go); без будь-якого з них це був би той самий -audit з іншим
+	// промптом.
+	if o.team && (!o.audit || o.shell != shellGo) {
+		return exitError{2, "-team needs -audit and -shell " + shellGo}
+	}
+	if o.voteModel != "" && (!o.team || o.runner != runnerOpencode) {
+		return exitError{2, "-vote-model needs -team and -runner " + runnerOpencode}
+	}
+	if armNamed(o.arms, toolsArm) && o.corpus != corpusReview {
+		return exitError{2, "the " + toolsArm + " arm needs -corpus " + corpusReview}
+	}
+	// Виправлення редагує файли і запускає тести: потрібен shell. Знахідки
+	// вже відомі, тож аудит, arm без моделі та власний промпт тут зайві.
+	if o.remediate && (o.corpus != corpusReview || o.runner != runnerClaude || o.shell != shellGo) {
+		return exitError{2, "-remediate needs -corpus " + corpusReview + ", -runner " + runnerClaude + " and -shell " + shellGo}
+	}
+	if o.remediate && (o.audit || o.team || o.prompt != "" || armNamed(o.arms, toolsArm)) {
+		return exitError{2, "-remediate excludes -audit, -team, -prompt, and the " + toolsArm + " arm"}
+	}
 	switch o.runner {
 	case runnerClaude, runnerCopilot, runnerCodex, runnerGrok:
 	case runnerOpencode:
@@ -742,8 +814,8 @@ func validateOptions(o options) error {
 	if o.shell != "" && o.shell != shellGo {
 		return exitError{2, "-shell must be " + shellGo}
 	}
-	if o.shell != "" && o.runner != runnerClaude {
-		return exitError{2, "-shell is only supported by the " + runnerClaude + " runner"}
+	if o.shell != "" && o.runner != runnerClaude && o.runner != runnerOpencode {
+		return exitError{2, "-shell is only supported by the " + runnerClaude + " and " + runnerOpencode + " runners"}
 	}
 	if o.reps <= 0 {
 		return exitError{2, "-n must be greater than zero"}
@@ -883,6 +955,9 @@ func buildArms(root, referenceRoot, variantsDir, only string) ([]arm, func(), er
 		arms = append(arms, arm{Name: referenceArm, Source: referenceRoot})
 	}
 	arms = append(arms, arm{Name: "baseline", Source: root})
+	if armNamed(only, toolsArm) {
+		arms = append(arms, arm{Name: toolsArm})
+	}
 	entries, err := os.ReadDir(variantsDir)
 	if err != nil && !os.IsNotExist(err) {
 		return nil, cleanup, fmt.Errorf("read variants: %w", err)
@@ -903,7 +978,7 @@ func buildArms(root, referenceRoot, variantsDir, only string) ([]arm, func(), er
 	}
 
 	for i, a := range arms {
-		if a.Name == controlArm {
+		if a.Name == controlArm || a.Name == toolsArm {
 			continue
 		}
 		dir, err := os.MkdirTemp("", "abrun-arm-")
@@ -1035,7 +1110,8 @@ func runOne(o options, abDir string, a arm, taskName string, rep int) (res resul
 		if res.perfJob != nil {
 			return // measurePerfResults removes it once the tree is measured
 		}
-		_ = os.RemoveAll(work) // best-effort cleanup after the result is recorded
+		_ = os.RemoveAll(work)               // best-effort cleanup after the result is recorded
+		_ = os.RemoveAll(teamStateDir(work)) // сховище -team; без нього каталогу немає
 	}()
 
 	pkgDir := filepath.Join(work, taskName)
@@ -1046,6 +1122,9 @@ func runOne(o options, abDir string, a arm, taskName string, rep int) (res resul
 	if err := os.WriteFile(filepath.Join(work, "go.mod"), []byte("module abeval\n\ngo 1.27\n"), 0o644); err != nil {
 		res.Err = err.Error()
 		return res
+	}
+	if a.Name == toolsArm {
+		return runToolsArm(o, abDir, work, taskName, res)
 	}
 	before, err := analyze(pkgDir)
 	if err != nil {
@@ -1147,6 +1226,15 @@ func runOne(o options, abDir string, a arm, taskName string, rep int) (res resul
 		}
 	}
 	prompt = fmt.Sprintf(prompt, taskName)
+	var remediationKey reviewKey
+	if o.remediate {
+		if remediationKey, err = loadReviewKey(filepath.Join(golden, reviewKeyFile), filepath.Join(abDir, taskName)); err != nil {
+			res.Err = fmt.Sprintf("review key: %v", err)
+			return res
+		}
+		prompt = strings.Replace(prompt, findingsToken, remediationFindings(remediationKey), 1)
+		res.FixturePrompt = prompt
+	}
 	base := filepath.Join(golden, reviewBaseDir)
 	if _, err := os.Stat(base); err == nil && o.corpus == corpusReview && o.prompt == reviewPrompt {
 		own, err := fixturePrompt(golden)
@@ -1175,6 +1263,9 @@ func runOne(o options, abDir string, a arm, taskName string, rep int) (res resul
 		return res
 	}
 
+	if o.remediate {
+		return finishRemediation(o, abDir, work, taskName, remediationKey, res)
+	}
 	if o.corpus == corpusReview {
 		// The review is the final message; the key is resolved against the
 		// pristine fixture in the repository, never the scratch copy.
@@ -1184,6 +1275,7 @@ func runOne(o options, abDir string, a arm, taskName string, rep int) (res resul
 			return res
 		}
 		score := scoreReview(key, res.Output)
+		score.setCost(res.Cost)
 		res.Review = &score
 		return res
 	}
@@ -1275,6 +1367,7 @@ func runSession(o options, a arm, work, prompt string) sessionTurn {
 	case runnerOpencode:
 		t.out, t.err = opencodeSession(o, a.home, work, prompt)
 		t.skills, t.final, t.cost = parseOpencodeStream(t.out)
+		t.commands = opencodeCommands(t.out)
 	case runnerCopilot:
 		t.out, t.err = copilotSession(o, a, work, prompt)
 		t.skills, t.final, t.cost = parseCopilotStream(t.out)
@@ -1475,6 +1568,10 @@ func assertionsOnly(failure string) string {
 // tool so it cannot reach a skill the operator installed outside the plugin.
 func claudeSession(o options, armDir, work, prompt string) ([]byte, error) {
 	tools := sessionTools(o.corpus, armDir != "", o.audit)
+	if o.remediate {
+		// Виправлення редагує: набір інструментів implement-корпусу.
+		tools = sessionTools(corpusImplement, armDir != "", false)
+	}
 	args := []string{
 		"-p", prompt,
 		"--output-format", "stream-json", "--verbose",
@@ -1503,8 +1600,16 @@ func claudeSession(o options, armDir, work, prompt string) ([]byte, error) {
 	if o.effort != "" {
 		args = append(args, "--effort", o.effort)
 	}
+	if o.team {
+		// audit-store.sh кладе сховище за замовчуванням під XDG_STATE_HOME:
+		// поза scratch-деревом, яке аудитується, і поза домівкою оператора.
+		return claudeEnv(o.timeout, work, []string{"XDG_STATE_HOME=" + teamStateDir(work)}, args...)
+	}
 	return claude(o.timeout, work, args...)
 }
+
+// teamStateDir — каталог стану сесії -team поруч зі scratch-деревом.
+func teamStateDir(work string) string { return work + "-state" }
 
 // Routes for -gopls.
 const (
@@ -2310,11 +2415,16 @@ func normalizeSkill(s string) string {
 }
 
 func claude(timeout time.Duration, dir string, args ...string) ([]byte, error) {
+	return claudeEnv(timeout, dir, nil, args...)
+}
+
+// claudeEnv — claude з додатковими змінними середовища поверх evalplugin.Env.
+func claudeEnv(timeout time.Duration, dir string, env []string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "claude", args...)
 	cmd.Dir = dir
-	cmd.Env = evalplugin.Env()
+	cmd.Env = append(evalplugin.Env(), env...)
 	out, err := commandOutput(cmd)
 	if ctx.Err() != nil {
 		return out, fmt.Errorf("timed out after %s", timeout)
@@ -2391,6 +2501,10 @@ func firstLine(s string) string {
 }
 
 func printResult(r result, verbose bool) {
+	if r.Remediation != nil {
+		printRemediationResult(r, verbose)
+		return
+	}
 	if r.Review != nil {
 		printReviewResult(r, verbose)
 		return
@@ -2451,6 +2565,14 @@ func printResult(r result, verbose bool) {
 func resultStatus(r result) string {
 	if r.HarnessFailure {
 		return "HRN"
+	}
+	// Виправлення, що нічого не змінило чи зламало збірку, — це результат
+	// моделі, а не помилка прогону: воно входить у частки.
+	if r.Remediation != nil {
+		if r.Err != "" || r.Leaked {
+			return "ERR"
+		}
+		return "ok "
 	}
 	if r.Review != nil {
 		if r.Err != "" || !r.Build || r.Edited || r.Leaked || r.Output == "" {
@@ -2731,6 +2853,10 @@ func summarizeArm(rep report, name string) armSummary {
 // pass their model tests (if present) and hidden golden test.
 // Failed sessions remain visible in the counts.
 func printSummary(rep report) {
+	if rep.Remediate {
+		printRemediationSummary(rep)
+		return
+	}
 	switch rep.Corpus {
 	case corpusReview:
 		printReviewSummary(rep)

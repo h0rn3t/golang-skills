@@ -6,7 +6,7 @@ This repository packages Go-focused Agent Skills; it is not a Go application and
 
 - `skills/go-*/`: runtime skills. Keep each `SKILL.md` with its optional `references/`, `scripts/`, and `assets/`.
 - `evals/`: the only Go module; contains structural tests, fixtures, golden cases, and the `evalrun`/`abrun` runners.
-- `hooks/` and `agents/`: Claude Code routing, post-edit hooks, and the optional `go-verify` agent.
+- `hooks/` and `agents/`: Claude Code routing, post-edit hooks, the optional `go-verify` agent, and the security-audit agents.
 - `docs/`: authoring, ownership, script-contract, and release policy. `source/` contains licensed upstream snapshots and is not edited.
 
 ## Build, Test, and Development Commands

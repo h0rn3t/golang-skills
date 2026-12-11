@@ -4,6 +4,142 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.58.0] - 2026-12-11
+
+### Added
+
+- README: how to run a security audit — the request for each mode, what
+  each runs, the report header, and the `audit-store.sh` commands that check
+  a report, resume a run, and compare with a previous audit.
+- go-security: `references/VALIDATION.md` owns the validation of a deep-audit
+  candidate — what a validator gets and returns, the procedure, the focus of a
+  vote, the candidate statuses, `evidence_level`, the decision rule, and the
+  mechanism and control vocabulary a finding's fingerprint is built from.
+  `references/ORCHESTRATION.md` owns who coordinates, the agent roster with
+  models, what each task carries and returns, the run store outside the
+  audited tree, the coverage review of the inventory, resuming a run, and the
+  one-context path. AUDIT.md keeps the phases, the ledger, the families,
+  dedup, and the verdict, and routes to both.
+- go-security: `assets/audit-contracts.schema.json`, one JSON Schema (draft
+  2020-12) for the records a deep audit exchanges — task, inventory, graph,
+  ledger row, candidate, vote, finding, tool run, test run, attack path,
+  review request, remediation, baseline entry — written in the subset of
+  keywords the store checks. `scripts/audit-store.sh` keeps a run's records
+  outside the audited tree (`init` refuses a store inside it), checks each
+  record against the schema and the rules a shape cannot state before storing
+  it (`add`), computes coverage and `completion` from the stored ledger,
+  candidates, and coverage review (`status`), prints a finding's fingerprint
+  (`fingerprint`), classifies findings against a previous run as `NEW`,
+  `EXISTING`, `FIXED`, `REGRESSED`, `ACCEPTED_RISK`, or `NOT_RECHECKED`
+  (`diff`), and refuses to continue a run whose tree changed (`resume`).
+  `docs/SCRIPT_JSON_CONTRACTS.md` has its JSON; `TestScriptFunctional/AuditStore`
+  and `TestAuditContractsSchema` pin it against `evals/fixtures/security/`.
+- `agents/go-security-mapper.md` (Sonnet, read-only) builds the application
+  map of a deep audit — entry points, middleware in registration order, trust
+  boundaries, sensitive operations, build variants, outbound clients — and
+  judges nothing. `agents/go-security-validator.md` (Opus, read-only) casts
+  one vote on one claim from the position that the claim is wrong, without the
+  discoverer's verdict; it also answers a resolve question and runs the
+  coverage review of the map. Both are started only by an explicit deep-audit
+  request or by name. The SubagentStart hooks stay silent for them, in both
+  name forms. `TestSecurityTeam` pins each security agent's model, tools,
+  trigger, and owner reference.
+- abrun, review corpus: every result carries `precision`, `recall`, `f1`,
+  `fp_rate` on baits, `validation_accuracy` (key defects kept as findings,
+  baits listed under a rejected-candidates heading), and
+  `cost_per_true_finding`; the report's `review_metrics` adds
+  `reproducibility` per arm, the mean pairwise Jaccard of `found_ids` across
+  repetitions. A metric with an empty denominator is `null`. `-arms tools`
+  adds an arm that runs no model — gosec through golangci-lint and
+  govulncheck on the fixture, scored by the same key; a missing tool is an
+  error of the run, left out of the means. `-audit -team` (with `-shell go`)
+  asks for an audit coordinated across the security agents, records
+  `audit: "team"`, and counts agent starts by `subagent_type` in `steps`.
+  With `-runner opencode`, `-vote-model <model>` adds
+  `go-security-validator-alt`, the validator pinned to that model, since
+  opencode's task tool takes no model, and asks the coordinator to cast the
+  deep mode's different-model vote through it.
+- abrun: `-remediate` (review corpus, claude runner, `-shell go`) hands the
+  session the fixture's findings with permission to fix them and lets it
+  edit; afterwards the fixture's own tests and hidden exploit tests from
+  `_golden/<fixture>/` run against the tree it left. A result's `remediation`
+  holds the defects whose exploit test now passes and whether the run
+  regressed (the build, `go vet`, a test of the fixture, or the lint count);
+  `remediation_rates` gives the success and regression rate per arm. The
+  `payouts`, `console`, and new `tenantlink` fixtures carry exploit tests and
+  a reference fix under `fixed/`; `TestExploitTestsFailThenPass` proves each
+  test fails on the fixture and passes with that fix. `tenantlink` is a
+  review fixture of two services — a gateway route that skips the tenant
+  check and a reports service that reads with an all-tenants service
+  identity — for the cross-service attack path.
+- go-security: `scripts/security-map.sh` builds a security graph of a Go
+  module with `go list`, `go/parser`, and `go/types` and no new module:
+  entry points (net/http `ServeMux`, chi, gin, echo, fiber, gorilla/mux, gRPC
+  `Register…Server`, Temporal workflows and activities, cobra commands and
+  `main`, queue consumers, cron jobs), middleware and handler wrappers, sinks
+  (SQL, `os/exec`, files, outbound HTTP, `template.HTML`, `unsafe`, cgo),
+  `//go:build` constraints with the variants a node belongs to, and syntactic
+  call edges. Routes registered from a table or a variable, calls through an
+  interface with no single implementation in the module, function values,
+  reflection, and plugins are listed under `unresolved`, and the script
+  exits 1 when that list is not empty; `limits` states what the graph leaves
+  out by construction. It downloads nothing and runs no repository code. The
+  mapper agent and ORCHESTRATION.md start the application map from it;
+  `TestScriptFunctional/SecurityMap` pins it against
+  `evals/fixtures/security-map/`.
+- go-security: three discovery methods for a deep audit, each with a
+  read-only agent. `references/ATTACK-PATHS.md` and
+  `agents/go-security-attack-path.md` (Opus) look, after dedup in `full` and
+  `deep`, for chains of validated findings and hardening items that cross a
+  boundary none crosses alone — inside one service, between services, or
+  through a service account; a path is validated by the same decision rule
+  and has its own rank. `references/BUSINESS-LOGIC.md` and
+  `agents/go-business-logic-auditor.md` (Opus) derive invariants and walk the
+  sequences that break them — repeated delivery, retries, concurrent
+  requests, check-then-act across transactions, Temporal activities, queue
+  consumers — and record an unsettled business rule as a limitation, not a
+  candidate. `references/SUPPLY-CHAIN.md` and
+  `agents/go-supply-chain-auditor.md` (Sonnet) open one ledger row per scope
+  item — vulnerable symbols, module directives, verification settings,
+  build-time code, linked code, CI, container builds, provenance — so a clean
+  `govulncheck` closes only its own row. AUDIT.md's `LOGIC` and `SUPPLY` rows
+  and a new attack-paths phase route to them; the SubagentStart hooks stay
+  silent for all three agents.
+- go-security: `references/REMEDIATION.md`, an opt-in workflow for fixing
+  audit findings that never starts from an audit: a recorded permission
+  naming the findings, only `verified` and `plausible` ones (a hardening item
+  by name), a test that shows the effect before the fix and passes after it,
+  in an isolated copy on synthetic data, a fix bounded to the root cause and
+  its variants with exported contracts held and a contract change asked
+  first, the verification gate, and re-validation of the diff by a context
+  that did not write it. `agents/go-security-test-engineer.md` (Sonnet) and
+  `agents/go-security-remediator.md` (Opus) carry it out; both write Go, so
+  the SubagentStart hooks give them the routing note and the ladder and the
+  routing gate applies. `agents/go-security-judge.md` (Opus, read-only)
+  reviews an audit's or a remediation's report against the run's records and
+  returns review requests; it changes no status.
+
+### Changed
+
+- Deep security audits: `completion: COMPLETE` now needs no `pending`,
+  `blocked`, or `partial` ledger row, a decision for every material
+  candidate, and a closed coverage review of the inventory; a `partial` row
+  used to pass. A `refute` whose control holds no longer rejects a candidate
+  that a `confirm` reached by a path around that control: the conflict goes to
+  a separate resolve vote, and the candidate stays `pending` until it returns.
+  A context that did not build the inventory reviews it before the ledger
+  opens. Discovery returns candidates without a status: `go-security-auditor`
+  with `role: discover` proposes, and its `role: validate` stays for sessions
+  without the validator agent. The report template
+  gains a fingerprint per finding, an attack-paths section, and the coverage
+  review.
+- abrun: `-shell go` now works with `-runner opencode`. The arm home's
+  `opencode.json` limits bash to `go`, `gofmt`, `golangci-lint`,
+  `govulncheck`, `cd`, and `bash`, the commands a claude `-shell go` session
+  may run; without `-shell` an opencode session keeps opencode's own
+  unrestricted bash, as before. opencode results now count shell calls in
+  `commands` (tool `bash` in opencode 1.x, `shell` in 2.x).
+
 ## [1.57.1] - 2026-12-10
 
 ### Changed

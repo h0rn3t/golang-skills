@@ -1,0 +1,1 @@
+{"id": "C1", "family": "AUTHZ", "claim": "CWE-639 in the invoice handler", "module": "example.com/ledger", "caller": "unauthenticated client", "source": {"file": "main.go", "line": 11}, "missing_control": "owner check on the invoice", "resource": "invoice", "entries": ["E1"]}

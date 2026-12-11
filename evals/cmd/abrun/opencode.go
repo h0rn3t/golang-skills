@@ -23,14 +23,33 @@ import (
 
 // opencodeConfig is written into every arm home. It pins down what the arms are
 // not allowed to differ in: no session sharing, no autoupdate mid-run, and the
-// same step ceiling the claude runner passes as --max-turns.
+// same step ceiling the claude runner passes as --max-turns. The %s slot holds
+// the -shell permission line, empty without -shell.
 const opencodeConfig = `{
   "$schema": "https://opencode.ai/config.json",
   "share": "disabled",
-  "autoupdate": false,
+  "autoupdate": false,%s
   "agent": { "build": { "steps": %d } }
 }
 `
+
+// opencodePermission returns the config line that limits bash to
+// shellGoCommands under -shell go, or "" without -shell: the build agent then
+// keeps opencode's default, where --auto approves every command. opencode
+// applies the rules in written order, last match wins; json.Marshal sorts the
+// keys and "*" sorts before every command, so the catch-all deny comes first.
+func opencodePermission(shell string) string {
+	if shell != shellGo {
+		return ""
+	}
+	rules := map[string]string{"*": "deny"}
+	for _, c := range shellGoCommands {
+		rules[c] = "allow"
+		rules[c+" *"] = "allow"
+	}
+	line, _ := json.Marshal(map[string]any{"bash": rules}) // a map of strings always marshals
+	return "\n  \"permission\": " + string(line) + ","
+}
 
 // opencodeHomes gives every arm its own HOME and records it on the arm.
 //
@@ -39,7 +58,7 @@ const opencodeConfig = `{
 // just as much as the skilled arms do: run under the operator's own home it
 // would load whatever go-* skills they have installed globally and stop being a
 // control. The returned cleanup removes every home and is safe to call on error.
-func opencodeHomes(arms []arm, audit bool) (func(), error) {
+func opencodeHomes(arms []arm, audit bool, shell, voteModel string) (func(), error) {
 	var homes []string
 	cleanup := func() {
 		for _, home := range homes {
@@ -56,7 +75,7 @@ func opencodeHomes(arms []arm, audit bool) (func(), error) {
 			return cleanup, err
 		}
 		homes = append(homes, home)
-		if err := writeOpencodeHome(home, a.dir, auth, audit); err != nil {
+		if err := writeOpencodeHome(home, a.dir, auth, audit, shell, voteModel); err != nil {
 			return cleanup, fmt.Errorf("prepare %s arm home: %w", a.Name, err)
 		}
 		if err := checkOpencodeSkills(home, a.Name, a.dir); err != nil {
@@ -85,8 +104,9 @@ func opencodeAuth() ([]byte, error) {
 	return data, nil
 }
 
-// writeOpencodeHome lays out one arm home: the shared config, the credentials,
-// and the arm's skills — under audit also its agents, as opencode subagents.
+// writeOpencodeHome lays out one arm home: the shared config (with the -shell
+// permission), the credentials, and the arm's skills — under audit also its
+// agents, as opencode subagents.
 // armDir is the materialized plugin tree, or empty for the control arm, which
 // gets a home with no skills directory at all.
 // opencodeCatalog reads the operator's cached model catalog; a missing one is
@@ -107,12 +127,12 @@ func opencodeCatalog() ([]byte, error) {
 	return data, err
 }
 
-func writeOpencodeHome(home, armDir string, auth []byte, audit bool) error {
+func writeOpencodeHome(home, armDir string, auth []byte, audit bool, shell, voteModel string) error {
 	config := filepath.Join(home, ".config", "opencode")
 	if err := os.MkdirAll(config, 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(config, "opencode.json"), []byte(fmt.Sprintf(opencodeConfig, maxSteps)), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(config, "opencode.json"), fmt.Appendf(nil, opencodeConfig, opencodePermission(shell), maxSteps), 0o644); err != nil {
 		return err
 	}
 	// The model catalog opencode resolves -model against lives in its cache. A
@@ -151,7 +171,7 @@ func writeOpencodeHome(home, armDir string, auth []byte, audit bool) error {
 		return nil
 	}
 	if audit {
-		if err := writeOpencodeAgents(filepath.Join(config, "agent"), filepath.Join(armDir, "agents")); err != nil {
+		if err := writeOpencodeAgents(filepath.Join(config, "agent"), filepath.Join(armDir, "agents"), voteModel); err != nil {
 			return err
 		}
 	}
@@ -162,7 +182,9 @@ func writeOpencodeHome(home, armDir string, auth []byte, audit bool) error {
 // subagent in dst. Only the description and the body carry over: the Claude
 // tools list and model alias mean nothing to opencode, so the subagent runs on
 // the session's model and is denied edits, as the auditor's own Limits ask.
-func writeOpencodeAgents(dst, src string) error {
+// opencode's task tool takes no model, so a voteModel adds altValidator: the
+// validator pinned to that model, for the deep mode's different-model vote.
+func writeOpencodeAgents(dst, src, voteModel string) error {
 	files, err := filepath.Glob(filepath.Join(src, "*.md"))
 	if err != nil || len(files) == 0 {
 		return err
@@ -175,21 +197,35 @@ func writeOpencodeAgents(dst, src string) error {
 		if err != nil {
 			return err
 		}
-		agent, err := opencodeAgent(data)
+		agent, err := opencodeAgent(data, "")
 		if err != nil {
 			return fmt.Errorf("%s: %w", f, err)
 		}
 		if err := os.WriteFile(filepath.Join(dst, filepath.Base(f)), agent, 0o644); err != nil {
 			return err
 		}
+		if voteModel == "" || filepath.Base(f) != "go-security-validator.md" {
+			continue
+		}
+		alt, err := opencodeAgent(data, voteModel)
+		if err != nil {
+			return fmt.Errorf("%s: %w", f, err)
+		}
+		if err := os.WriteFile(filepath.Join(dst, altValidator+".md"), alt, 0o644); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
+// altValidator is the opencode agent -vote-model adds beside go-security-validator.
+const altValidator = "go-security-validator-alt"
+
 // opencodeAgent converts one Claude Code agent file. The description is
 // written as a JSON string, which YAML reads as a double-quoted scalar: the
 // Claude descriptions carry ": " and backticks a plain scalar cannot hold.
-func opencodeAgent(claude []byte) ([]byte, error) {
+// A non-empty model pins the agent to it and says so in the description.
+func opencodeAgent(claude []byte, model string) ([]byte, error) {
 	rest, ok := bytes.CutPrefix(claude, []byte("---\n"))
 	if !ok {
 		return nil, errors.New("no frontmatter")
@@ -207,11 +243,16 @@ func opencodeAgent(claude []byte) ([]byte, error) {
 	if desc == "" {
 		return nil, errors.New("no description")
 	}
+	pin := ""
+	if model != "" {
+		desc = "The same validator on " + model + ": start it for the vote that must come from a different model. " + desc
+		pin = "model: " + model + "\n"
+	}
 	quoted, err := json.Marshal(desc)
 	if err != nil {
 		return nil, err
 	}
-	return fmt.Appendf(nil, "---\ndescription: %s\nmode: subagent\npermission:\n  edit: deny\n---\n%s", quoted, body), nil
+	return fmt.Appendf(nil, "---\ndescription: %s\n%smode: subagent\npermission:\n  edit: deny\n---\n%s", quoted, pin, body), nil
 }
 
 // opencodeDbPath returns the operator's credential database, or "" when there
@@ -350,6 +391,19 @@ func checkOpencodeVariant(model, variant string) error {
 	}
 	if !slices.Contains(variants, variant) {
 		return exitError{2, fmt.Sprintf("-effort %q: opencode model %s declares variants [%s]", variant, model, strings.Join(variants, ", "))}
+	}
+	return nil
+}
+
+// checkOpencodeModel confirms opencode lists model. opencode 2 prints one
+// provider/model per line and takes no provider argument.
+func checkOpencodeModel(model string) error {
+	out, err := exec.CommandContext(context.Background(), "opencode", "models").Output()
+	if err != nil {
+		return fmt.Errorf("list opencode models: %w", err)
+	}
+	if !slices.Contains(strings.Fields(string(out)), model) {
+		return exitError{2, fmt.Sprintf("opencode lists no model %q", model)}
 	}
 	return nil
 }
@@ -527,4 +581,17 @@ func parseOpencodeStream(out []byte) (skills []string, final string, cost float6
 		}
 	}
 	return sortedKeys(fired), final, cost
+}
+
+// opencodeCommands counts the shell calls in a JSON transcript: the tool is
+// bash in opencode 1.x and shell in 2.x.
+func opencodeCommands(out []byte) int {
+	n := 0
+	for line := range bytes.Lines(out) {
+		var ev opencodeEvent
+		if json.Unmarshal(line, &ev) == nil && ev.Type == "tool_use" && (ev.Part.Tool == "bash" || ev.Part.Tool == "shell") {
+			n++
+		}
+	}
+	return n
 }

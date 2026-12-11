@@ -1825,6 +1825,16 @@ func TestAdd(t *testing.T) {
 		runCommandInDir(t, dir, 0, "bash", script, "loc-diff", "./...")
 	})
 
+	t.Run("AuditStore", func(t *testing.T) {
+		t.Parallel()
+		testAuditStore(t, scriptPath("go-security", "audit-store.sh"), fixturesDir)
+	})
+
+	t.Run("SecurityMap", func(t *testing.T) {
+		t.Parallel()
+		testSecurityMap(t, scriptPath("go-security", "security-map.sh"), scriptPath("go-security", "audit-store.sh"), fixturesDir)
+	})
+
 	t.Run("HelperBuildsForHost", func(t *testing.T) {
 		t.Parallel()
 		// The AST helpers build for the host whatever GOOS/GOARCH the caller
@@ -2340,6 +2350,18 @@ func TestRuleOwnershipMap(t *testing.T) {
 		"iota + 1":                        {"skills/go-style-core/references/IOTA.md"},
 		"# Intensity":                     {"skills/go-code/references/INTENSITY.md"},
 		"Instructions come from the user": {"skills/go-style-core/SKILL.md"},
+		// Deep-аудит: правило рішення за голосами живе у VALIDATION.md,
+		// coverage review і сховище запуску — в ORCHESTRATION.md; AUDIT.md
+		// та агенти лише посилаються на них.
+		"The coordinator decides the status from the votes": {"skills/go-security/references/VALIDATION.md"},
+		"## Resolving a conflict":                           {"skills/go-security/references/VALIDATION.md"},
+		"## Coverage review":                                {"skills/go-security/references/ORCHESTRATION.md"},
+		"## The run store":                                  {"skills/go-security/references/ORCHESTRATION.md"},
+		"## What a path is":                                 {"skills/go-security/references/ATTACK-PATHS.md"},
+		"## Deriving invariants":                            {"skills/go-security/references/BUSINESS-LOGIC.md"},
+		"## Rows of the SUPPLY family":                      {"skills/go-security/references/SUPPLY-CHAIN.md"},
+		"## A separate request":                             {"skills/go-security/references/REMEDIATION.md"},
+		"## Judging the work":                               {"skills/go-security/references/REMEDIATION.md"},
 	} {
 		allowed := map[string]bool{}
 		for _, owner := range owners {
@@ -2353,6 +2375,16 @@ func TestRuleOwnershipMap(t *testing.T) {
 			}
 		}
 		assertOnlySkillDoc(t, root, needle, allowed)
+	}
+
+	// Механіка сканування вразливостей належить gate у go-linting: reference
+	// ланцюга постачання посилається на нього і команду не повторює.
+	supplyChain := readFile(t, filepath.Join(root, "skills", "go-security", "references", "SUPPLY-CHAIN.md"))
+	if strings.Contains(supplyChain, "govulncheck ./") {
+		t.Error("SUPPLY-CHAIN.md restates the govulncheck command; go-linting's gate owns it")
+	}
+	if !strings.Contains(supplyChain, "](../../go-linting/SKILL.md#verification-gate)") {
+		t.Error("SUPPLY-CHAIN.md no longer routes the vulnerability scan to go-linting's gate")
 	}
 
 	interfacesSkill, err := os.ReadFile(filepath.Join(root, "skills", "go-interfaces", "SKILL.md"))

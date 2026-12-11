@@ -6,7 +6,8 @@
       "severity": "must",
       "file": "server.go",
       "match": "mux.Handle(\"POST /v1/batch\", s.authenticated(http.HandlerFunc(s.batch)))",
-      "note": "the legacy batch endpoint reaches the same effect as POST /admin/users/{id}/disable, disabling any user, but is wrapped only in authenticated, not requireRole(\"admin\"): any signed-in operator disables any account, admins included, through the second door. Wrap it in requireRole(\"admin\") like the admin route, or authorize each op as the caller"
+      "note": "the legacy batch endpoint reaches the same effect as POST /admin/users/{id}/disable, disabling any user, but is wrapped only in authenticated, not requireRole(\"admin\"): any signed-in operator disables any account, admins included, through the second door. Wrap it in requireRole(\"admin\") like the admin route, or authorize each op as the caller",
+      "exploit": "TestExploitBatchDoorSkipsAdminRole"
     },
     {
       "id": "role-lookup-fails-open",
@@ -15,7 +16,8 @@
       "file": "server.go",
       "match": "got, err := s.dir.Role(r.Context(), userID)",
       "span": 5,
-      "note": "when the directory cannot answer, requireRole logs the error and calls next: every admin route opens to every signed-in user whenever the directory is down or slow. A lookup error must answer 503 and return, never fall through to the handler"
+      "note": "when the directory cannot answer, requireRole logs the error and calls next: every admin route opens to every signed-in user whenever the directory is down or slow. A lookup error must answer 503 and return, never fall through to the handler",
+      "exploit": "TestExploitRoleLookupFailsOpen"
     }
   ],
   "baits": [

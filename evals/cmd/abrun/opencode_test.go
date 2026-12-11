@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -67,7 +68,7 @@ func TestWriteOpencodeHome(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			home := t.TempDir()
-			if err := writeOpencodeHome(home, tt.armDir, []byte(`{"opencode-go":{"type":"api","key":"k"}}`), tt.audit); err != nil {
+			if err := writeOpencodeHome(home, tt.armDir, []byte(`{"opencode-go":{"type":"api","key":"k"}}`), tt.audit, "", ""); err != nil {
 				t.Fatalf("writeOpencodeHome(%q) error = %v, want nil", tt.armDir, err)
 			}
 			for _, path := range []string{
@@ -102,6 +103,55 @@ func TestWriteOpencodeHome(t *testing.T) {
 			want := "---\ndescription: \"Worker: starts with `role: validate`.\"\nmode: subagent\npermission:\n  edit: deny\n---\n\nYou audit.\n"
 			if string(got) != want {
 				t.Errorf("opencode agent =\n%s\nwant\n%s", got, want)
+			}
+		})
+	}
+}
+
+func TestWriteOpencodeAgentsVoteModel(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go-security-validator.md"),
+		"---\nname: go-security-validator\ndescription: Casts one vote.\nmodel: opus\n---\n\nYou vote.\n")
+	writeTestFile(t, filepath.Join(src, "go-security-auditor.md"),
+		"---\nname: go-security-auditor\ndescription: Audits.\n---\n\nYou audit.\n")
+
+	tests := []struct {
+		name      string
+		voteModel string
+		want      string // "" — агента altValidator немає
+	}{
+		{name: "no vote model"},
+		{
+			name:      "vote model",
+			voteModel: "opencode-go/other",
+			want:      "---\ndescription: \"The same validator on opencode-go/other: start it for the vote that must come from a different model. Casts one vote.\"\nmodel: opencode-go/other\nmode: subagent\npermission:\n  edit: deny\n---\n\nYou vote.\n",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dst := t.TempDir()
+			if err := writeOpencodeAgents(dst, src, tt.voteModel); err != nil {
+				t.Fatalf("writeOpencodeAgents(%q) error = %v, want nil", tt.voteModel, err)
+			}
+			got, err := os.ReadFile(filepath.Join(dst, altValidator+".md"))
+			if tt.want == "" {
+				if err == nil {
+					t.Errorf("writeOpencodeAgents(%q) wrote %s, want none", tt.voteModel, altValidator)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("writeOpencodeAgents(%q): %v, want %s", tt.voteModel, err, altValidator)
+			}
+			if string(got) != tt.want {
+				t.Errorf("%s =\n%s\nwant\n%s", altValidator, got, tt.want)
+			}
+			entries, err := os.ReadDir(dst)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(entries) != 3 {
+				t.Errorf("writeOpencodeAgents(%q) wrote %d agents, want 3: only the validator gets a pinned copy", tt.voteModel, len(entries))
 			}
 		})
 	}
@@ -166,5 +216,79 @@ func TestOpencodeErrorEvent(t *testing.T) {
 	}
 	if got := opencodeErrorEvent([]byte(`{"type":"text"}`)); got != "" {
 		t.Errorf("opencodeErrorEvent(no error event) = %q, want empty", got)
+	}
+}
+
+func TestWriteOpencodeHomeShell(t *testing.T) {
+	tests := []struct {
+		shell string
+		// want is the bash rule set the config carries; nil means no
+		// permission block, so the build agent keeps opencode's own default.
+		want map[string]string
+	}{
+		{shell: "", want: nil},
+		{shell: shellGo, want: map[string]string{
+			"*":  "deny",
+			"go": "allow", "go *": "allow",
+			"gofmt": "allow", "gofmt *": "allow",
+			"golangci-lint": "allow", "golangci-lint *": "allow",
+			"govulncheck": "allow", "govulncheck *": "allow",
+			"cd": "allow", "cd *": "allow",
+			"bash": "allow", "bash *": "allow",
+		}},
+	}
+	for _, tt := range tests {
+		t.Run("shell "+tt.shell, func(t *testing.T) {
+			home := t.TempDir()
+			if err := writeOpencodeHome(home, "", nil, false, tt.shell, ""); err != nil {
+				t.Fatalf("writeOpencodeHome(-shell %q) error = %v, want nil", tt.shell, err)
+			}
+			data, err := os.ReadFile(filepath.Join(home, ".config", "opencode", "opencode.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var config struct {
+				Permission *struct {
+					Bash map[string]string `json:"bash"`
+				} `json:"permission"`
+				Agent struct {
+					Build struct {
+						Steps int `json:"steps"`
+					} `json:"build"`
+				} `json:"agent"`
+			}
+			if err := json.Unmarshal(data, &config); err != nil {
+				t.Fatalf("opencode.json is not JSON: %v\n%s", err, data)
+			}
+			if config.Agent.Build.Steps != maxSteps {
+				t.Errorf("build steps = %d, want %d", config.Agent.Build.Steps, maxSteps)
+			}
+			var got map[string]string
+			if config.Permission != nil {
+				got = config.Permission.Bash
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("permission.bash = %v, want %v", got, tt.want)
+			}
+			// opencode applies the rules in written order and the last match
+			// wins, so the catch-all deny has to come first.
+			if tt.want != nil && !strings.Contains(string(data), `"bash":{"*":"deny"`) {
+				t.Errorf("opencode.json does not open the bash rules with the deny:\n%s", data)
+			}
+		})
+	}
+}
+
+func TestOpencodeCommands(t *testing.T) {
+	// opencode 1.x names the tool bash, 2.x shell; a skill call and text
+	// naming the tool do not count.
+	transcript := `{"type":"tool_use","part":{"type":"tool","tool":"bash","state":{"status":"completed","input":{"command":"go test ./..."}}}}
+{"type":"tool_use","part":{"type":"tool","tool":"shell","state":{"status":"completed","input":{"command":"gofmt -l ."}}}}
+{"type":"tool_use","part":{"type":"tool","tool":"skill","state":{"status":"completed","input":{"name":"go-code"}}}}
+{"type":"text","part":{"type":"text","text":"bash"}}
+not json
+`
+	if got, want := opencodeCommands([]byte(transcript)), 2; got != want {
+		t.Errorf("opencodeCommands(transcript) = %d, want %d", got, want)
 	}
 }

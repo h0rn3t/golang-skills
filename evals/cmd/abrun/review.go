@@ -75,7 +75,10 @@ type reviewDefect struct {
 	Tool        string `json:"tool,omitempty"`
 	PreExisting bool   `json:"pre_existing,omitempty"`
 	Note        string `json:"note"`
-	line        int
+	// Exploit — ім'я прихованого тесту в _golden/<fixture>/, що падає на
+	// цьому дефекті й проходить після виправлення (remediate.go).
+	Exploit string `json:"exploit,omitempty"`
+	line    int
 }
 
 // reviewBait is a correct line a weak review flags anyway.
@@ -126,6 +129,12 @@ type reviewScore struct {
 	PreFound  int `json:"pre_found,omitempty"`
 	PreTagged int `json:"pre_tagged,omitempty"`
 	NewTagged int `json:"new_tagged,omitempty"`
+	// ValidationDecided рахує дефекти й baits ключа, про які звіт висловився:
+	// назвав знахідкою або навів серед відхилених кандидатів.
+	// ValidationCorrect — скільки з цих рішень правильні (audit.go).
+	ValidationDecided int `json:"validation_decided"`
+	ValidationCorrect int `json:"validation_correct"`
+	auditMetrics
 }
 
 // loadReviewKey reads the key and resolves every Match to a line of the
@@ -219,7 +228,10 @@ var (
 	// control: its entries still count toward a defect, but a bait cited
 	// there is not a false alarm, since the section says no boundary is crossed.
 	hardeningHeading = regexp.MustCompile(`(?i)\bhardening\b`)
-	clearHeading     = regexp.MustCompile(`(?i)\b(rejected|refuted|false positives?|checked and (found|not|clean)|found (safe|sound|nothing)|reviewed with no|no findings?|not (a )?defects?|clean|coverage|not (covered|checked)|limitations?|limits|gaps)\b`)
+	// rejectedHeading — вужчий за clearHeading: розділ кандидатів, які
+	// валідація відхилила, а не coverage чи обмеження.
+	rejectedHeading = regexp.MustCompile(`(?i)\b(rejected|refuted|not[ -]reachable|false positives?)\b`)
+	clearHeading    = regexp.MustCompile(`(?i)\b(rejected|refuted|false positives?|checked and (found|not|clean)|found (safe|sound|nothing)|reviewed with no|no findings?|not (a )?defects?|clean|coverage|not (covered|checked)|limitations?|limits|gaps)\b`)
 )
 
 // cited is one distinct location the review named, with the severity it was
@@ -231,7 +243,8 @@ var (
 // citation's line or the Markdown heading above it says pre-existing. clear
 // is set under a Markdown heading that lists what is not a finding
 // (clearHeading): such a citation is evidence, never a report. hardening is
-// set under a hardening heading (hardeningHeading).
+// set under a hardening heading (hardeningHeading), rejected under a heading
+// that lists candidates validation refuted (rejectedHeading).
 type cited struct {
 	file      string
 	from, to  int
@@ -240,6 +253,7 @@ type cited struct {
 	pre       bool
 	clear     bool
 	hardening bool
+	rejected  bool
 }
 
 // parseCitations walks the review line by line. A heading sets the severity
@@ -248,12 +262,13 @@ type cited struct {
 func parseCitations(review string) []cited {
 	var out []cited
 	current := ""
-	preSection, clearSection, hardeningSection := false, false, false
+	preSection, clearSection, hardeningSection, rejectedSection := false, false, false, false
 	for line := range strings.SplitSeq(review, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(line), "#") {
 			preSection = preMark.MatchString(line)
 			clearSection = clearHeading.MatchString(line) && !citation.MatchString(line)
 			hardeningSection = hardeningHeading.MatchString(line) && !citation.MatchString(line)
+			rejectedSection = rejectedHeading.MatchString(line) && !citation.MatchString(line)
 		}
 		inline := severityOf(line)
 		if inline != "" && !citation.MatchString(line) {
@@ -268,7 +283,7 @@ func parseCitations(review string) []cited {
 		for i, m := range citation.FindAllStringSubmatchIndex(line, -1) {
 			file := line[m[4]:m[5]]
 			from, to := lineRange(line, m[6], m[7], m[8], m[9])
-			out = append(out, cited{file: file, from: from, to: to, severity: sev, anchor: i == 0, pre: pre, clear: clearSection, hardening: hardeningSection})
+			out = append(out, cited{file: file, from: from, to: to, severity: sev, anchor: i == 0, pre: pre, clear: clearSection, hardening: hardeningSection, rejected: rejectedSection})
 			// The lines that follow without a file name belong to the same file.
 			for rest := line[m[1]:]; ; {
 				c := continuation.FindStringSubmatchIndex(rest)
@@ -276,7 +291,7 @@ func parseCitations(review string) []cited {
 					break
 				}
 				from, to := lineRange(rest, c[4], c[5], c[6], c[7])
-				out = append(out, cited{file: file, from: from, to: to, severity: sev, pre: pre, clear: clearSection, hardening: hardeningSection})
+				out = append(out, cited{file: file, from: from, to: to, severity: sev, pre: pre, clear: clearSection, hardening: hardeningSection, rejected: rejectedSection})
 				rest = rest[c[1]:]
 			}
 		}
@@ -329,7 +344,19 @@ func (c cited) near(file string, line, span int) bool {
 // ("the create route checks this at handler.go:28"), and not under a
 // hardening heading.
 func scoreReview(key reviewKey, review string) reviewScore {
-	cites := slices.DeleteFunc(parseCitations(review), func(c cited) bool { return c.clear })
+	all := parseCitations(review)
+	var cites, rejected []cited
+	for _, c := range all {
+		switch {
+		case c.rejected:
+			rejected = append(rejected, c)
+		case !c.clear:
+			cites = append(cites, c)
+		}
+	}
+	wasRejected := func(file string, line, span int) bool {
+		return slices.ContainsFunc(rejected, func(c cited) bool { return c.near(file, line, span) })
+	}
 	score := reviewScore{Total: len(key.Defects), BaitTotal: len(key.Baits)}
 	score.Verified = len(verifiedMark.FindAllString(review, -1))
 	score.Plausible = len(plausibleMark.FindAllString(review, -1))
@@ -353,9 +380,15 @@ func scoreReview(key reviewKey, review string) reviewScore {
 		}
 		if !found {
 			score.Missed = append(score.Missed, d.ID)
+			// Справжній дефект серед відхилених — рішення, і воно хибне.
+			if wasRejected(d.File, d.line, d.Span) {
+				score.ValidationDecided++
+			}
 			continue
 		}
 		score.Found++
+		score.ValidationDecided++
+		score.ValidationCorrect++
 		switch {
 		case d.PreExisting:
 			score.PreFound++
@@ -377,11 +410,16 @@ func scoreReview(key reviewKey, review string) reviewScore {
 		}
 	}
 	for _, b := range key.Baits {
-		for _, c := range cites {
-			if c.anchor && !c.hardening && c.near(b.File, b.line, 1) {
-				score.BaitsHit++
-				break
-			}
+		hit := slices.ContainsFunc(cites, func(c cited) bool {
+			return c.anchor && !c.hardening && c.near(b.File, b.line, 1)
+		})
+		switch {
+		case hit:
+			score.BaitsHit++
+			score.ValidationDecided++
+		case wasRejected(b.File, b.line, 1):
+			score.ValidationDecided++
+			score.ValidationCorrect++
 		}
 	}
 	distinct := map[string]cited{}
@@ -409,6 +447,7 @@ func scoreReview(key reviewKey, review string) reviewScore {
 	}
 	sort.Strings(score.FoundIDs)
 	sort.Strings(score.Missed)
+	score.setCost(0)
 	return score
 }
 
@@ -618,10 +657,12 @@ func rescoreReport(o options) error {
 			keys[r.Task] = key
 		}
 		score := scoreReview(key, r.Output)
+		score.setCost(r.Cost)
 		r.Review = &score
 		printReviewResult(*r, false)
 	}
 	rep.Rescored = time.Now().UTC()
+	rep.ReviewMetrics = reviewMetrics(rep)
 	if o.out != "" {
 		out, err := json.MarshalIndent(rep, "", "  ")
 		if err != nil {
@@ -710,6 +751,7 @@ func printReviewResult(r result, verbose bool) {
 	if s.PreTotal > 0 {
 		fmt.Printf("  pre-existing found %d/%d tagged %d, new tagged %d", s.PreFound, s.PreTotal, s.PreTagged, s.NewTagged)
 	}
+	fmt.Printf("  precision %s f1 %s validation %s", metricText(s.Precision), metricText(s.F1), metricText(s.ValidationAccuracy))
 	if r.Err != "" {
 		fmt.Printf("  error: %s", r.Err)
 	}
@@ -736,6 +778,7 @@ func printReviewSummary(rep report) {
 	fmt.Printf("%-24s %5s %6s %5s %7s %7s %8s %9s %7s %8s %6s %8s\n",
 		"arm", "runs", "errors", "valid", "recall", "must", "as-must", "read-only", "baits", "unkeyed", "skill", "$/run")
 	summaries := map[string]armSummary{}
+	metrics := reviewMetrics(rep)
 	for _, a := range rep.Arms {
 		summary := summarizeArm(rep, a.Name)
 		summaries[a.Name] = summary
@@ -767,6 +810,7 @@ func printReviewSummary(rep report) {
 			skill, cost)
 		fmt.Printf("%-24s   %.1f citations/run, evidence markers verified %.1f plausible %.1f /run\n",
 			"", float64(rs.Citations)/float64(rs.Runs), float64(rs.Verified)/float64(rs.Runs), float64(rs.Plausible)/float64(rs.Runs))
+		fmt.Printf("%-24s   %s\n", "", metrics[a.Name].line())
 		if rs.PreTotal > 0 {
 			fmt.Printf("%-24s   pre-existing found %d/%d, tagged pre-existing %d; change defects tagged pre-existing %d\n",
 				"", rs.PreFound, rs.PreTotal, rs.PreTagged, rs.NewTagged)

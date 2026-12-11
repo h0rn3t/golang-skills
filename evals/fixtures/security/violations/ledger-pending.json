@@ -1,0 +1,4 @@
+[
+  {"module": "example.com/ledger", "entry": "E1", "family": "AUTHZ", "variant": "default", "status": "pending", "priority": 14},
+  {"module": "example.com/ledger", "entry": "E1", "family": "INJECT", "variant": "default", "status": "reviewed", "priority": 9, "evidence": "main.go:16 the id is only echoed"}
+]

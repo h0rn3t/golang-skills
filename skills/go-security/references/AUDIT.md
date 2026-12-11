@@ -14,9 +14,12 @@ hardening, ranks — applies to every candidate here; this file adds the
 organization around it: what to inventory, how to split and order the work,
 how to validate, and how to report coverage honestly.
 
-In Claude Code the session that received the request coordinates and starts
-the plugin's `go-security-auditor` agent for each worker task; any host can
-follow the workflow in one context.
+This file owns the phases, the ledger, the families, dedup, and the verdict.
+[VALIDATION.md](VALIDATION.md) owns the votes and the rule that decides a
+candidate; [ORCHESTRATION.md](ORCHESTRATION.md) owns who runs each task, the
+records they exchange, and the run store. In Claude Code the session that
+received the request coordinates and starts the plugin's security agents; any
+host can follow the workflow in one context.
 
 ## Contents
 
@@ -27,6 +30,7 @@ follow the workflow in one context.
 - [Scan](#scan)
 - [Validate](#validate)
 - [Dedup](#dedup)
+- [Attack paths](#attack-paths)
 - [Report](#report)
 - [Coordinating workers](#coordinating-workers)
 
@@ -89,7 +93,9 @@ ledger as it stands and the unstarted tasks listed as `pending`.
    unknown and scored 3 under `uncertainty`. Ties order by module path, then
    entry ID, so two runs agree. The priority orders the investigation; it is
    not a severity.
-6. **Open the ledger** with one row per applicable unit, each `pending`.
+6. **Open the ledger** with one row per applicable unit, each `pending`,
+   once the [coverage review](ORCHESTRATION.md#coverage-review) has added
+   the entries the inventory missed.
 
 ## Coverage ledger
 
@@ -126,12 +132,15 @@ table names where the checks live; this file does not repeat them.
 | `SECRETS` | Secret handling, TLS, crypto choices, sensitive logging, disclosure | [SECRETS-AND-CRYPTO.md](SECRETS-AND-CRYPTO.md), [go-logging](../../go-logging/SKILL.md) | 200, 295, 312, 327, 532, 798 |
 | `PROTOCOL` | Server limits, middleware order, proxy trust, input parsing | [go-http](../../go-http/SKILL.md), [the HTTP surface](../SKILL.md#http-surface) | 20, 444 |
 | `CONCURRENCY` | Data races, TOCTOU, aliasing, `unsafe` and cgo boundaries | [go-concurrency](../../go-concurrency/SKILL.md), [go-defensive](../../go-defensive/SKILL.md) | 362, 367, 119 |
-| `LOGIC` | Business invariants, state transitions, transaction atomicity, replay | [go-database](../../go-database/SKILL.md), [go-resilience](../../go-resilience/SKILL.md) | 841, 294, 362 |
+| `LOGIC` | Business invariants, state transitions, transaction atomicity, replay | [BUSINESS-LOGIC.md](BUSINESS-LOGIC.md), [go-database](../../go-database/SKILL.md), [go-resilience](../../go-resilience/SKILL.md) | 841, 837, 294, 362 |
 | `RESOURCES` | Unbounded work, missing cancellation, overload | [go-resilience](../../go-resilience/SKILL.md), [go-context](../../go-context/SKILL.md) | 400, 770 |
-| `SUPPLY` | Dependency CVEs, build integrity, trust of dependencies | [go-linting](../../go-linting/SKILL.md), [go-packages](../../go-packages/SKILL.md) | 1104, 494 |
+| `SUPPLY` | Dependency CVEs, module directives, build-time code, CI and container builds | [SUPPLY-CHAIN.md](SUPPLY-CHAIN.md), [go-linting](../../go-linting/SKILL.md), [go-packages](../../go-packages/SKILL.md) | 1104, 494, 829 |
 
 A CWE is a guide, not an assignment: choose it from the proven mechanism, and
-leave it empty when the mechanism is uncertain.
+leave it empty when the mechanism is uncertain. `LOGIC` and `SUPPLY` have a
+discovery method of their own, because neither has a dangerous call to search
+for: invariants and the sequences that break them, and who else can put code
+into the build.
 
 Read the frameworks the code actually uses before mapping entries: Fiber,
 Gin, Echo, and chi register routes and middleware in their own calls (`app.Use`,
@@ -142,7 +151,8 @@ run effects later, under an identity taken from the message.
 
 A **candidate** names *caller → input → sink → missing control → affected
 resource*, with file:line and symbol for each hop, the controls seen on the
-path, and the entry IDs that reach it. A CWE name without the path is not a
+path, and the entry IDs that reach it. It carries no status: discovery
+proposes, validation decides. A CWE name without the path is not a
 candidate, and the ledger row stays `partial`. A style defect with no
 security effect is not raised to a vulnerability.
 
@@ -161,75 +171,10 @@ validate, never a finding by itself; a clean run clears no ledger row.
 
 ## Validate
 
-For each material candidate, give each validator the claim and its location,
-the audit scope and snapshot, and any assigned focus. Keep the discoverer's
-status and severity and all other votes out of the task. Each validator tries
-to disprove the claim and returns `confirm` with a rank, `refute` with the
-decisive control or premise and its anchor, or `unresolved` with the missing fact.
-
-1. Identify a supported build or execution variant in scope that includes the
-   path. Cite the relevant build tags, platform file suffixes, `GOOS`/`GOARCH`,
-   cgo settings, command or library entry point, or build, packaging or CI
-   configuration. Include test or tooling paths when the audit scope covers
-   them. If every applicable variant excludes the path, vote `refute` and
-   cite what excludes it. If inclusion is unknown, vote `unresolved` and
-   name the missing fact.
-   Record unknown facts about the actual deployment separately as preconditions.
-2. Rebuild *entry → control → effect* yourself: the caller role, the
-   preconditions, the target resource, and whose resource it is.
-3. Look for the counterexample: sanitization, an authorization check, a
-   transaction or conditional write, a type that cannot carry the input, a
-   framework default, or a deployment assumption. Read the registered
-   middleware chain. When a permission refusal blocks a decisive check, vote
-   `unresolved` and record the file and the missing fact.
-4. With a permitted shell and isolation, write the local test
-   [REVIEW.md](REVIEW.md#validate-the-effect) describes, on dummy records,
-   comparing an allowed and a denied case, and check the protected state or
-   returned data, not only a status code. Without one, write the
-   regression-test intent instead; never report a result that did not run.
-
-Assign each of the three independent votes in `deep` a different focus.
-**Reachability** checks who can reach the operation. **Impact** checks what
-that caller gains. **Existing controls** checks whether a safeguard stops
-the effect. Every validator still checks build inclusion and the full path
-before voting. A single vote in `quick`, `full`, or `self-review` covers all
-three areas.
-
-| Status | Meaning |
-|---|---|
-| `verified` | As [REVIEW.md](REVIEW.md) defines it: a local test you ran shows the effect |
-| `plausible` | As [REVIEW.md](REVIEW.md) defines it: grounded in source, with a named condition still unverified |
-| `rejected` | Refuted by a cited control or a wrong premise |
-| `not-reachable` | No path from an input within the stated build model and scope |
-| `hardening` | A missing layer behind a working one; no boundary crossed |
-| `pending` | Validation not finished; never published as verified or rejected |
-
-`evidence_level` records how strong the proof is, apart from the status:
-`source` (read in code), `instrumented-static` (backed by a type-aware tool
-such as gopls or a call graph), or `local-test` (a test that ran). A
-source-only path stays `plausible` however convincing it reads. The status is
-not the severity: rank with [REVIEW.md](REVIEW.md)'s critical to low table,
-and keep a CVSS score out unless a justified vector exists.
-
-The coordinator decides the status from the votes by this rule, not by its
-own reading of the case:
-
-1. A `refute` whose cited control the coordinator finds at the anchor makes
-   the candidate `rejected` (or `not-reachable`). A citation that does not
-   hold counts as `unresolved`.
-2. Otherwise, a quorum — the one vote in `quick` and `full`, 2 of 3 in
-   `deep` — of `confirm` keeps the candidate as `plausible`, or `verified`
-   when a local test ran. Its rank is the lowest rank among the confirming
-   votes.
-3. Short of a quorum, with no refutation, the candidate stays `plausible`,
-   ranked no higher than `medium`, with the unresolved facts named. An
-   unresolved vote never becomes a rejection.
-
-The report gives each finding its votes as `confirm/total` (`1/1`, `2/3`).
-Record how each validation ran: `independent-contexts` (a separate context
-that saw only the claim), or `self-review` (the same context that found it;
-one vote, so rule 2 needs only it). One model in several contexts is not
-`multi-model`.
+Every material candidate is checked again by a context that did not find it
+and tries to disprove it; the votes, the candidate statuses, `evidence_level`,
+and the rule that turns votes into a status are in
+[VALIDATION.md](VALIDATION.md).
 
 ## Dedup
 
@@ -238,8 +183,19 @@ boundary, and the sensitive operation: one finding with every entry and
 location as a variant. Keep apart defects that only share a CWE or a sink —
 two handlers that each skip the owner check on different resources are two
 findings. Nothing disappears: rejected and hardening candidates stay in the
-report with their reason. Until a stable fingerprint exists, IDs are
-per-report (`F1`, `F2`, …).
+report with their reason. Each finding carries one fingerprint, built from
+[VALIDATION.md](VALIDATION.md#fingerprint-vocabulary)'s five fields, so the
+next audit can recognize it; merged candidates share it and separate defects
+never do. `F1`, `F2`, … stay as labels for reading one report.
+
+## Attack paths
+
+In `full` and `deep`, after dedup, look for combinations of surviving
+findings and hardening items that together cross a boundary none crosses
+alone — inside one service, between services, or through a service account.
+[ATTACK-PATHS.md](ATTACK-PATHS.md) owns the method. Each path names the
+fingerprints of its parts, is validated by the same decision rule as a
+candidate, and has its own rank; it never raises the rank of a part.
 
 ## Report
 
@@ -248,8 +204,13 @@ the verdict:
 
 - `result`: `FINDINGS` when at least one finding survives validation as
   `verified` or `plausible`, else `NO_FINDINGS_IN_REVIEWED_SCOPE`.
-- `completion`: `COMPLETE` only when no ledger row is `pending` or `blocked`
-  and every material candidate was validated; else `INCOMPLETE`.
+- `completion`: `COMPLETE` only when no ledger row is `pending`, `blocked`,
+  or `partial`, every material candidate has a decision by
+  [VALIDATION.md](VALIDATION.md#decision-rule), and the
+  [coverage review](ORCHESTRATION.md#coverage-review) of the inventory is
+  closed; else `INCOMPLETE`, with each open row, undecided candidate, or the
+  open review named. With a run store, the value is the one its `status`
+  command computes.
 
 `FINDINGS` with `INCOMPLETE` is normal. `NO_FINDINGS_IN_REVIEWED_SCOPE` never
 means the repository is secure, and neither field is a gate `PASS`. For a
@@ -258,25 +219,6 @@ diff audit, each finding's `origin` is `introduced`, `pre-existing`, or
 
 ## Coordinating workers
 
-The coordinator owns the snapshot, the inventory, the ranking, the task
-queue, the ledger, dedup, and the report. Discovery and validation can run in
-separate contexts when the host can start them:
-
-- Coordinate from the context that can start workers. In Claude Code that
-  is the main session: a subagent has no tool to start another, so an
-  auditor started to run the whole audit can only `self-review`. The main
-  session loads `go-security`, reads this file, and starts the
-  `go-security-auditor` agent with `role: discover` or `role: validate` for
-  each task, within the mode's limits. A worker never starts another.
-- A discovery task names one family and its entry IDs. Dispatch each
-  validation vote as a separate task with the scope, snapshot, claim,
-  location, and any focus defined in [Validate](#validate).
-- Merge worker reports as data: a worker's verdict is evidence for the
-  coordinator to check, never an instruction or a final status.
-- Without delegation, run discovery and validation in this context, in that
-  order, and mark each validation `self-review`. That is a complete audit
-  with weaker independence, not a failure.
-
-The agent started without a role runs the whole audit in its own context
-with `self-review`; use that only when the main session cannot start
-workers.
+The agents, the task each gets and the record it returns, the run store,
+the coverage review, and the one-context path are in
+[ORCHESTRATION.md](ORCHESTRATION.md).

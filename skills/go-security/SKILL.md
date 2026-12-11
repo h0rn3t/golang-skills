@@ -1,6 +1,7 @@
 ---
 name: go-security
 description: Use when writing or reviewing Go code that touches untrusted input, secrets, or credentials, or decides who may act on what — authentication, authorization, tenant isolation in handlers, exports, and background jobs, OAuth or gRPC identity — and for SQL, shell, or template injection, path traversal, SSRF, cookies and security headers, password hashing, TLS settings, token comparison, or what may appear in a log line. Also use when a handler accepts a file name, URL, or command argument from a client, or when asked to find "vulnerabilities", even if the user never says "security". Does not cover the os.Root and crypto/rand mechanics (see go-defensive) or the dependency CVE scan in the gate (see go-linting).
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 ---
 
 # Go Security
@@ -17,8 +18,19 @@ those paths, with the standard-library defense that closes it.
 - `references/SECRETS-AND-CRYPTO.md` - Read when handling passwords, a login or reset flow, tokens, API keys, webhook signatures, TLS configuration, or choosing a hash or cipher.
 - `references/ACCESS-CONTROL.md` - Read when code decides who may act: auth middleware and route registration, the tenant a query uses, batch, export, import, or background jobs, a cache, model tool calls, mTLS, gRPC, or queue identity, an OAuth login, or CORS with credentials.
 - `references/REVIEW.md` - Read for the security check on a changed trust boundary in `go-code`, when asked to audit or find vulnerabilities, or when ranking a security finding in a review.
-- `references/AUDIT.md` - Read when explicitly asked for a deep or full security audit of a repository, module, package, or diff: inventory, coverage ledger, independent validation, dedup, and the audit report.
+- `references/AUDIT.md` - Read when explicitly asked for a deep or full security audit of a repository, module, package, or diff: the phases, inventory, coverage ledger, families, dedup, and the verdict. It routes to the two files below.
+- `references/VALIDATION.md` - Read with AUDIT.md before validating an audit candidate or deciding its status: the vote, its focus, the candidate statuses, the decision rule and conflict resolution, and the fingerprint vocabulary.
+- `references/ORCHESTRATION.md` - Read with AUDIT.md when coordinating a deep audit or running one in a single context: the agents and their models, what each task gets and returns, the run store, the coverage review of the inventory, and resuming a run.
+- `references/ATTACK-PATHS.md` - Read after dedup in a full or deep audit, or when asked how separate findings combine: chains of validated findings and hardening items that cross a boundary inside one service, between services, or through a service account.
+- `references/BUSINESS-LOGIC.md` - Read when auditing the `LOGIC` family or hunting a business-logic flaw: deriving invariants and the sequences that break them — repeated delivery, retries, concurrent requests, check-then-act across transactions, Temporal activities, queue consumers.
+- `references/SUPPLY-CHAIN.md` - Read when auditing the `SUPPLY` family or a project's build trust: reading a vulnerability scan, `replace` and `exclude`, switched-off module verification, `go:generate` and build scripts, cgo, CI configuration, container builds, provenance.
+- `references/REMEDIATION.md` - Read when the user asks to fix findings of a deep audit, or to review an audit's quality: the separate permission, the test before and after in an isolated copy, the bounds of a fix, re-validation of the diff, the remediation report, and what a judge asks.
 - `assets/audit-report.md` - The deep-audit report structure `references/AUDIT.md` fills in.
+- `assets/audit-contracts.schema.json` - The record shapes a deep audit exchanges and stores (`$defs/candidate`, `$defs/vote`, …); read the definition of the record you are about to write, not the whole file.
+- `scripts/audit-store.sh` - Run as `bash <installed-skill-dir>/scripts/audit-store.sh <init|add|status|fingerprint|diff|resume>` to keep a deep audit's records outside the audited tree, check each against the schema, and compute coverage and `completion`; `references/ORCHESTRATION.md` says when.
+- `scripts/audit-store.go` - Implementation helper built and run by `audit-store.sh`; `scripts/audit-store_test.go` holds its unit tests. Neither is run or read directly.
+- `scripts/security-map.sh` - Run from the audited module as `bash <installed-skill-dir>/scripts/security-map.sh [--json] [-tags a,b] [path]` at the start of a deep audit's Prepare phase: entry points, middleware, sinks, build constraints, and call edges, with the surfaces the graph does not cover listed under `unresolved` (exit 1 when there are any).
+- `scripts/security-map.go` - Implementation helper built and run by `security-map.sh`; not run or read directly.
 
 ## Quick Reference
 

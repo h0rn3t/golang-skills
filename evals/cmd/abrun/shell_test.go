@@ -25,13 +25,15 @@ func TestClaudeToolArgsShell(t *testing.T) {
 }
 
 func TestValidateOptionsShell(t *testing.T) {
-	base := options{corpus: corpusImplement, runner: runnerClaude, reps: 1, parallel: 1, timeout: 1}
+	base := options{corpus: corpusImplement, runner: runnerClaude, model: "opencode-go/minimax-m3", reps: 1, parallel: 1, timeout: 1}
 	tests := []struct {
 		shell, runner string
 		wantErr       bool
 	}{
 		{shellGo, runnerClaude, false},
 		{"bash", runnerClaude, true},
+		{shellGo, runnerOpencode, false},
+		{"bash", runnerOpencode, true},
 		{shellGo, runnerCodex, true},
 	}
 	for _, tt := range tests {

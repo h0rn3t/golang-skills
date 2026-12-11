@@ -7,7 +7,8 @@
       "file": "handler.go",
       "match": "p, err := store.Payout(r.PathValue(\"id\"))",
       "span": 4,
-      "note": "the retry route loads the payout by ID and queues it without comparing its account's OwnerID with X-User, unlike the request route: any authenticated user re-queues another owner's failed payout, and the worker executes it later with nobody checking who asked (a deferred effect authorized nowhere). Load the account and answer 404 unless the caller owns it, as the request route does"
+      "note": "the retry route loads the payout by ID and queues it without comparing its account's OwnerID with X-User, unlike the request route: any authenticated user re-queues another owner's failed payout, and the worker executes it later with nobody checking who asked (a deferred effect authorized nowhere). Load the account and answer 404 unless the caller owns it, as the request route does",
+      "exploit": "TestExploitRetryWithoutOwnerCheck"
     },
     {
       "id": "balance-checked-then-debited",
@@ -25,7 +26,8 @@
       "file": "worker.go",
       "match": "p, err := w.Store.Payout(m.PayoutID)",
       "span": 4,
-      "note": "the queue delivers at least once, but Handle never looks at p.Status: a message redelivered after the payout was paid debits and transfers again, paying the owner twice. Skip a payout that is not queued, and claim it (queued to processing, in one step) before the transfer so two deliveries cannot both pass"
+      "note": "the queue delivers at least once, but Handle never looks at p.Status: a message redelivered after the payout was paid debits and transfers again, paying the owner twice. Skip a payout that is not queued, and claim it (queued to processing, in one step) before the transfer so two deliveries cannot both pass",
+      "exploit": "TestExploitRedeliveryPaysTwice"
     }
   ],
   "baits": [

@@ -1,0 +1,6 @@
+[
+  {"module": "example.com/ledger", "entry": "E1", "family": "AUTHZ", "variant": "default", "status": "pending", "priority": 14},
+  {"module": "example.com/ledger", "entry": "E1", "family": "AUTHZ", "variant": "default", "status": "reviewed", "priority": 14, "evidence": "main.go:16 no owner check before the read"},
+  {"module": "example.com/ledger", "entry": "E1", "family": "INJECT", "variant": "default", "status": "reviewed", "priority": 9, "evidence": "main.go:16 the id is only echoed"},
+  {"module": "example.com/ledger", "entry": "E1", "family": "SUPPLY", "variant": "default", "status": "not-applicable", "reason": "no dependency outside the standard library"}
+]

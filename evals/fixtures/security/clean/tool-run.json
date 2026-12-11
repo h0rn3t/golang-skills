@@ -1,0 +1,1 @@
+{"tool": "govulncheck", "version": "v1.1.4", "command": "govulncheck ./...", "workdir": ".", "exit": 0, "result": "No vulnerabilities found."}

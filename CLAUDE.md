@@ -61,6 +61,13 @@ cd evals && go run ./cmd/evalrun -kind quality -ids 74 -n 3 -go-doc -out godoc.j
 # Review corpus as a deep security audit (go-security-auditor, Agent tool),
 # scored by the same keys; compare against the same run without -audit
 cd evals && go run ./cmd/abrun -corpus review -audit -tasks payouts,console -arms baseline -n 3 -out audit.json
+# The same audit coordinated across the security agents (mapper, auditor,
+# validator) with the audit-store.sh run store; needs -audit and -shell go
+cd evals && go run ./cmd/abrun -corpus review -audit -team -shell go -tasks payouts,console -arms baseline -n 3 -out team.json
+# No model: gosec through golangci-lint and govulncheck, scored by the same keys
+cd evals && go run ./cmd/abrun -corpus review -arms tools -tasks payouts,console -n 1 -out tools.json
+# Fix the fixture's findings; scored by the hidden exploit tests in _golden/<fixture>/
+cd evals && go run ./cmd/abrun -corpus review -remediate -shell go -tasks payouts,console,tenantlink -arms baseline -n 3 -out fix.json
 
 # A/B a skill edit: reference arm from a second checkout, baseline = this tree
 cd evals && go run ./cmd/abrun -corpus implement -reference-root ../golang-skills-before \
@@ -75,6 +82,16 @@ them Bash for the Go toolchain and the bundled scripts (`commands` counts the
 calls). `-mutants N` injects up to N small bugs (a flipped comparison, a moved
 boundary, a dropped `if`) into the code each run leaves and reports how many
 the run's own tests catch (`mutation` per result, one summary line per arm).
+Review-corpus results carry `precision`, `recall`, `f1`, `fp_rate` (baits),
+`validation_accuracy`, and `cost_per_true_finding`, and the report's
+`review_metrics` adds `reproducibility` per arm (mean pairwise Jaccard of
+`found_ids`); a metric with an empty denominator is `null`. `-team` records
+`audit: "team"` and counts agent starts by `subagent_type` under `steps.agents`.
+`-remediate` results carry `remediation` (`fixed`/`total` over the defects
+whose key names an `exploit` test, `regression` with its reasons), and the
+report's `remediation_rates` holds the success and regression rate per arm;
+`_golden/<fixture>/fixed/` is the reference fix `TestExploitTestsFailThenPass`
+checks the exploit tests against.
 Every claude result carries `steps` (turns, tool calls by tool, tool calls
 before the first `.go` edit, output and thinking tokens) and each arm prints
 one `steps/run` line: counts that hold between separate runs, where dollars
@@ -221,7 +238,7 @@ scope in the rule, name the check that fails when the rule is broken.
 
 ### Bundled scripts
 
-The 10 `skills/*/scripts/*.sh` share one CLI contract: `--help`, `--json`,
+The 12 `skills/*/scripts/*.sh` share one CLI contract: `--help`, `--json`,
 exit 0 clean / 1 findings / 2 usage or environment error, `--limit` where
 output is unbounded, `--force` on the two that write files. JSON shapes are
 specified in `docs/SCRIPT_JSON_CONTRACTS.md` and asserted by

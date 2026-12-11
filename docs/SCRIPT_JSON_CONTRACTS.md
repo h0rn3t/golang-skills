@@ -357,6 +357,139 @@ Lint and modernization are excluded from the summaries that `diff` compares;
 `diff` judges modernization through `fix`, and lint stays informational. In `baseline`/`after`, `passed` covers the core checks,
 not lint; callers must inspect `lint_status` and honor their repository gate.
 
+## Audit Store
+
+`go-security/scripts/audit-store.sh` keeps a deep audit's records in a
+directory outside the audited tree. It takes a subcommand; options come
+before a record file. Exit 2 always prints one `error:` line on stderr and no
+JSON: an unknown subcommand, option, or `--kind`, a missing or uninitialized
+`--store`, a store inside the audited tree, an invalid `--mode` or `--limit`,
+a changed snapshot on `resume`, or a schema that does not load. `--limit N`
+caps the one list a subcommand prints; `total` stays the full count and
+`truncated` says the list was cut.
+
+`init` — exit 0. Without `--json` it prints the store path alone:
+
+```json
+{"store":"/home/u/.local/state/golang-skills/security-audit/3f2a9c1d0b7e/20261210T114353Z","snapshot":{"target":"/src/app","revision":"f3ecd2e…","dirty":false,"tree_hash":"9d1c…","modules":["example.com/app"],"scope":"module ./...","mode":"full","created":"2026-12-10T11:43:53Z"}}
+```
+
+`revision` is `none` outside a git checkout. `tree_hash` covers the content
+of every `.go`, `go.mod`, `go.sum`, and `go.work` file `./...` would visit
+and, in a checkout, the revision and `git status --porcelain`; `modules` is
+`[]` for a tree with no `go.mod`.
+
+`add --kind KIND` — exit 0 when the record, or every record of a JSON array,
+passes `$defs/KIND` of `assets/audit-contracts.schema.json` and the rules
+below; exit 1 otherwise, with nothing stored:
+
+```json
+{"valid":true,"kind":"ledger-row","stored":2,"file":"coverage-ledger.jsonl","errors":[],"total":0,"truncated":false}
+{"valid":false,"kind":"candidate","stored":0,"errors":[{"field":"/sink","message":"required field is missing"}],"total":1,"truncated":false}
+```
+
+`field` is a JSON pointer into the record; `index` is added when the input
+was an array. Beyond the schema: a `vote` of `refute` needs `control_anchor`,
+`confirm` needs `rank`, `unresolved` needs `missing_fact`; a `ledger-row`
+that is `reviewed` needs `evidence`, `partial` needs `remaining`, `blocked`
+or `not-applicable` needs `reason`; a `test-run` with `ran: true` needs
+`exit`, otherwise `reason`; an `attack-path` needs two `fingerprints`; a
+`remediation` that is `permitted` needs `granted_by`, `not-fixed` or
+`needs-decision` needs `reason`; a `baseline-entry` is accepted only as
+`ACCEPTED_RISK` with `reason` and `date`. A `finding` is stored with the
+fingerprint computed from its five vocabulary fields, and one that states a
+different value is invalid. Records are JSON Lines; a later record with the
+same key (candidate or task `id`, ledger unit, finding `fingerprint`,
+review-request `kind` and `target`) replaces the earlier one when the store
+is read, and `graph` replaces the whole `security-graph.json`.
+
+`status` — exit 0 for `COMPLETE`, 1 for `INCOMPLETE`:
+
+```json
+{"completion":"INCOMPLETE","coverage":{"reviewed":1,"partial":1,"blocked":0,"pending":0,"not_applicable":0,"denominator":2,"ratio":0.5},"groups":[{"by":"family","key":"AUTHZ","reviewed":0,"partial":1,"blocked":0,"pending":0,"not_applicable":0,"denominator":1,"ratio":0}],"candidates":{"total":1,"decided":0,"undecided":1},"coverage_review":"open","reasons":[{"code":"ledger-partial","ref":"example.com/app E1 AUTHZ default","detail":"the batch route was not traced"}],"total":3,"truncated":true}
+```
+
+`ratio` is `reviewed / denominator`, and `null` when the denominator
+(`reviewed + partial + blocked + pending`) is zero. `groups` repeats the
+counts `by` `module`, `family`, and `variant`. `reasons[].code` is
+`ledger-pending`, `ledger-blocked`, `ledger-partial`, `ledger-empty`,
+`candidate-undecided` (no `status`, or `pending`), or `coverage-review-open`
+(no `review-request` of `kind: inventory`, or one with `closed: false`);
+`completion` is `COMPLETE` only when there is none.
+
+`fingerprint` — exit 0; without `--json` the 16 hex digits alone:
+
+```json
+{"fingerprint":"96b48ea85997c54c"}
+```
+
+`diff [--baseline FILE]` — exit 1 when a finding is `NEW` or `REGRESSED`.
+`FILE` is a previous run's `baseline.jsonl`; this run's is written to
+`baseline`, one `entries` element per line:
+
+```json
+{"baseline":"/…/20261210T114353Z/baseline.jsonl","counts":{"NEW":1,"EXISTING":0,"FIXED":1,"REGRESSED":0,"ACCEPTED_RISK":0,"NOT_RECHECKED":0},"entries":[{"fingerprint":"96b48ea85997c54c","state":"NEW","title":"Invoice read without an owner check","severity":"high","family":"AUTHZ","module":"example.com/app","affected_symbol":"main.getInvoice","vulnerability_mechanism":"missing-object-authorization","violated_control":"object-authorization","protected_resource":"invoice","entry_names":["http GET /invoices/{id}"],"similar_to":"0c1d2e3f4a5b6c7d"}],"total":2,"truncated":true}
+```
+
+A baseline entry absent from this run's findings is `FIXED` only when every
+ledger row of its module and family whose entry matches `entry_names` (every
+row of that module and family when it has none) is `reviewed`, and there is
+at least one; otherwise `NOT_RECHECKED`. An entry already `FIXED` stays
+`FIXED` until it is confirmed again, which makes it `REGRESSED`.
+`ACCEPTED_RISK` keeps its `reason` and `date`. `similar_to` names a baseline
+entry with the same module and symbol and another fingerprint.
+
+`resume` — exit 0 when nothing is open, 1 otherwise; `open` holds the
+`status` reasons plus `task-open` and `task-failed` for tasks not `done`:
+
+```json
+{"snapshot":"match","open":[{"code":"ledger-partial","ref":"example.com/app E1 AUTHZ default","detail":"the batch route was not traced"}],"total":1,"truncated":false}
+```
+
+## Security Map
+
+`go-security/scripts/security-map.sh [-tags a,b] [path]` prints a security
+graph of the packages under `path` — the record `$defs/graph` of
+`assets/audit-contracts.schema.json`, so `audit-store.sh add --kind graph`
+accepts its output unchanged. It exits 0 when `unresolved` is empty, 1 when it
+is not, and 2 with an `error:` line and no JSON when `go` is missing, the path
+is not a directory, an option is invalid, or `go list` loads no package (a Go
+file outside any module). It downloads nothing (`GOPROXY=off`), runs no
+repository code, and writes no file.
+
+```json
+{"modules":["example.com/app"],"variant":"default","tags":[],"nodes":[{"id":"N1","kind":"build-constraint","type":"go:build","name":"admin","file":"admin.go","line":3,"variants":["admin"],"excluded":["default"]},{"id":"N2","kind":"entry","type":"http","name":"DELETE /admin/users/{id}","symbol":"registerAdmin","handler":"a.deleteUser","framework":"net/http","file":"admin.go","line":8,"variants":["admin"],"excluded":["default"]},{"id":"N3","kind":"sink","type":"sql","name":"s.db.QueryRowContext","symbol":"(*example.com/app.store).owner","file":"store.go","line":18}],"edges":[{"from":"(*example.com/app.server).get","to":"(*example.com/app.store).owner","kind":"syntactic","file":"server.go","line":26}],"unresolved":[{"kind":"table-registration","file":"main.go","line":65,"symbol":"example.com/app.main","detail":"routes are registered in a loop from rt.pattern; read the table for the entries"}],"limits":["call edges are syntactic: …"],"total_nodes":3,"total_edges":1,"total_unresolved":1,"truncated":false}
+```
+
+- `status` is `no_go_files`, with empty lists and exit 0, when the path holds
+  no Go file; it is absent otherwise.
+- `variant` is `default`, or `tags:a,b` under `-tags`. A node from a file
+  with a `//go:build` line carries the constraint in `variants`; when the
+  file is outside the mapped variant, `excluded` names that variant, and the
+  node was found without type information (its `handler` is source text).
+- `nodes[].kind` is `entry`, `middleware`, `sink`, or `build-constraint`.
+  An entry's `type` is `http`, `grpc`, `temporal-workflow`,
+  `temporal-activity`, `cli`, `consumer`, or `cron`; a sink's is `sql`,
+  `exec`, `file`, `http-client`, `network`, `template`, `unsafe`, or `cgo`.
+  `symbol` is the function the node sits in and `handler` the function it
+  registers, both spelled as `go/types` spells a function
+  (`(*pkg/path.Type).Method`); `wrappers` lists the calls around a route's
+  handler, outermost first; `generated` marks a node from a generated file.
+- Every edge the script writes has `kind: "syntactic"`.
+  `instrumented-static` is for an edge a type-aware tool confirmed, which a
+  mapper adds to its `inventory`, never this script.
+- `unresolved[].kind` is `table-registration` (a route registered in a loop),
+  `dynamic-route` (a route pattern that is not a literal),
+  `interface-dispatch` (a call through an interface of the module with no
+  single implementation in it), `func-value` (a call through a field,
+  package variable, or parameter of function type), `ambiguous-method`
+  (several methods of that name and no type for the receiver), `reflection`,
+  or `plugin`.
+- `limits` states what the graph leaves out by construction, plus one line
+  per package whose types were incomplete. `--limit N` cuts `nodes`,
+  `edges`, and `unresolved` to `N` each; the three `total_*` counts stay
+  complete and `truncated` says a list was cut.
+
 ## Edit-hook Receipts
 
 `hooks/go-vet-on-edit.sh` creates one unique `checks/run.*` directory beneath

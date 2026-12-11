@@ -64,41 +64,71 @@ func TestSecurityAuditorAgent(t *testing.T) {
 	}
 }
 
-// TestSecurityAuditWorkflow pins the vocabulary the report and the agent rely
-// on: every candidate status, ledger status, evidence level, family, and
-// verdict value appears in AUDIT.md, and the report template carries the
-// verdict fields.
+// TestSecurityAuditWorkflow фіксує словник, на який спираються звіт і агенти,
+// у файлі-власнику кожного значення: ledger, сімейства й вердикт — AUDIT.md,
+// голоси, статуси кандидатів і evidence levels — VALIDATION.md.
 func TestSecurityAuditWorkflow(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
-	audit, err := os.ReadFile(filepath.Join(root, "skills", "go-security", "references", "AUDIT.md"))
-	if err != nil {
-		t.Fatalf("read AUDIT.md: %v", err)
-	}
-	for _, want := range []string{
-		"| `verified` |", "| `plausible` |", "| `rejected` |", "| `not-reachable` |", "| `hardening` |", "| `pending` |",
-		"| `reviewed` |", "| `partial` |", "| `blocked` |", "| `not-applicable` |",
-		"`source`", "`instrumented-static`", "`local-test`",
-		"`FINDINGS`", "`NO_FINDINGS_IN_REVIEWED_SCOPE`", "`COMPLETE`", "`INCOMPLETE`",
-		"`independent-contexts`", "`self-review`",
-		"`confirm`", "`refute`", "`unresolved`", "1 vote per candidate", "3 votes per candidate",
+	refs := filepath.Join(root, "skills", "go-security", "references")
+	audit := readFile(t, filepath.Join(refs, "AUDIT.md"))
+	for _, tc := range []struct {
+		file  string
+		wants []string
+	}{
+		{"AUDIT.md", []string{
+			"| `pending` |", "| `reviewed` |", "| `partial` |", "| `blocked` |", "| `not-applicable` |",
+			"`FINDINGS`", "`NO_FINDINGS_IN_REVIEWED_SCOPE`", "`COMPLETE`", "`INCOMPLETE`",
+			"1 vote per candidate", "3 votes per candidate",
+			"](VALIDATION.md)", "](ORCHESTRATION.md)",
+		}},
+		{"VALIDATION.md", []string{
+			"| `verified` |", "| `plausible` |", "| `rejected` |", "| `not-reachable` |", "| `hardening` |", "| `pending` |",
+			"`source`", "`instrumented-static`", "`local-test`",
+			"`independent-contexts`", "`self-review`", "`multi-model`",
+			"`confirm`", "`refute`", "`unresolved`",
+			"| `reachability` |", "| `impact` |", "| `controls` |", "| `resolve` |", "| `inventory` |",
+		}},
+		{"ORCHESTRATION.md", []string{
+			"## Coverage review", "## The run store", "## One context", "`focus: inventory`",
+		}},
 	} {
-		if !strings.Contains(string(audit), want) {
-			t.Errorf("AUDIT.md lacks %s", want)
+		content := readFile(t, filepath.Join(refs, tc.file))
+		for _, want := range tc.wants {
+			if !strings.Contains(content, want) {
+				t.Errorf("%s lacks %s", tc.file, want)
+			}
 		}
 	}
 	for _, family := range []string{"AUTHN", "AUTHZ", "INJECT", "SECRETS", "PROTOCOL", "CONCURRENCY", "LOGIC", "RESOURCES", "SUPPLY"} {
-		if !strings.Contains(string(audit), "| `"+family+"` |") {
+		if !strings.Contains(audit, "| `"+family+"` |") {
 			t.Errorf("AUDIT.md family table lacks %s", family)
 		}
 	}
 
-	report, err := os.ReadFile(filepath.Join(root, "skills", "go-security", "assets", "audit-report.md"))
-	if err != nil {
-		t.Fatalf("read audit-report.md: %v", err)
-	}
-	for _, want := range []string{"result:", "completion:", "snapshot:", "## Coverage Ledger", "## Limitations", "Evidence level", "Regression test intent"} {
-		if !strings.Contains(string(report), want) {
+	// Правило COMPLETE: пропуск будь-якої з умов знову дозволив би закрити
+	// аудит із недослідженим рядком чи неперевіреною інвентаризацією.
+	t.Run("CompleteNeedsEveryRowClosed", func(t *testing.T) {
+		t.Parallel()
+		_, rest, ok := strings.Cut(audit, "- `completion`:")
+		if !ok {
+			t.Fatal("AUDIT.md Report has no `completion` item")
+		}
+		rule, _, _ := strings.Cut(rest, "\n\n")
+		for _, want := range []string{"`pending`", "`blocked`", "`partial`", "has a decision", "coverage review", "`INCOMPLETE`"} {
+			if !strings.Contains(rule, want) {
+				t.Errorf("AUDIT.md completion rule lacks %s:\n%s", want, rule)
+			}
+		}
+	})
+
+	report := readFile(t, filepath.Join(root, "skills", "go-security", "assets", "audit-report.md"))
+	for _, want := range []string{
+		"result:", "completion:", "snapshot:", "## Coverage Ledger", "## Limitations", "Evidence level", "Regression test intent",
+		"| Fingerprint |", "attack paths:", "## Attack Paths", "**Coverage review.**",
+		"| Baseline state |", "baseline:", "## Compared With The Baseline", "`NOT_RECHECKED`, never `FIXED`",
+	} {
+		if !strings.Contains(report, want) {
 			t.Errorf("audit-report.md lacks %q", want)
 		}
 	}

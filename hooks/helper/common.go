@@ -69,12 +69,20 @@ func agentDir(agent string) string {
 }
 
 // skippedAgent reports a subagent that writes no Go: the plugin's go-verify
-// and go-security-auditor and the host's Explore, claude-code-guide, and
-// statusline-setup. A plugin install names the agent "golang-skills:go-verify".
+// and its read-only security agents (the auditor, mapper, validator,
+// attack-path, business-logic, supply-chain, and judge agents) and the host's
+// Explore, claude-code-guide, and statusline-setup. A plugin install names the
+// agent "golang-skills:go-verify". The security agents that write Go
+// (go-security-test-engineer, go-security-remediator) are deliberately
+// absent: they get the routing note and the ladder and stay under the
+// routing gate.
 func skippedAgent(agentType string) bool {
 	name := strings.ToLower(agentType[strings.LastIndex(agentType, ":")+1:])
 	switch name {
-	case "go-verify", "go-security-auditor", "explore", "claude-code-guide", "statusline-setup":
+	case "go-verify", "explore", "claude-code-guide", "statusline-setup",
+		"go-security-auditor", "go-security-mapper", "go-security-validator",
+		"go-security-attack-path", "go-business-logic-auditor", "go-supply-chain-auditor",
+		"go-security-judge":
 		return true
 	}
 	return false

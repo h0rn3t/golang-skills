@@ -1,0 +1,11 @@
+{
+  "module": "example.com/ledger",
+  "entries": [
+    {"id": "E1", "type": "http", "name": "GET /invoices/{id}", "handler": "main.getInvoice", "anchor": {"file": "main.go", "line": 11, "symbol": "main.main"}, "variants": ["default"]}
+  ],
+  "operations": [
+    {"kind": "cross-principal-read", "resource": "invoice", "anchor": {"file": "main.go", "line": 16, "symbol": "main.getInvoice"}, "entries": ["E1"]}
+  ],
+  "variants": [{"name": "default"}],
+  "limitations": ["gopls not available: every edge is syntactic"]
+}

@@ -1,0 +1,4 @@
+[
+  {"subject": "C1", "vote": "confirm", "rank": "high", "path": [{"file": "main.go", "line": 11}, {"file": "main.go", "line": 16}], "evidence_level": "source", "method": "independent-contexts", "agent": "go-security-validator", "model": "opus"},
+  {"subject": "C2", "vote": "refute", "control_anchor": {"file": "main.go", "line": 16, "symbol": "main.getInvoice"}, "premise": "the response is text/plain, not HTML", "evidence_level": "source", "method": "independent-contexts", "agent": "go-security-validator", "model": "opus"}
+]

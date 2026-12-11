@@ -4,9 +4,12 @@
 
 Набір [Agent Skills](https://agentskills.io/) для ідіоматичного та
 production-ready коду на Go 1.27. Пакет містить **25 модульних скілів**,
-**82 довідкові файли**, **10 вбудованих скриптів** і **5 шаблонів-ассетів**.
-Плагін Claude Code також містить агента `go-verify`, read-only агента
-`go-security-auditor` та хуки маршрутизації й перевірки після редагування.
+**88 довідкових файлів**, **12 вбудованих скриптів** і **6 шаблонів-ассетів**.
+Плагін Claude Code також містить агента `go-verify`, read-only агентів
+безпеки для глибокого аудиту (mapper, auditor, validator, attack-path,
+business-logic, supply-chain і judge), двох opt-in агентів, що тестують і
+виправляють дозволені вами знахідки, та хуки маршрутизації й перевірки після
+редагування.
 
 Настанови походять із [Google Go Style Guide](https://google.github.io/styleguide/go/),
 [Effective Go](https://go.dev/doc/effective_go), [Uber Go Style Guide](https://github.com/uber-go/guide/blob/master/style.md)
@@ -25,23 +28,77 @@ production-ready коду на Go 1.27. Пакет містить **25 моду�
 Звір команди з CI».
 
 Для глибокого security-аудиту замість рев'ю попросіть його явно, наприклад
-«Use go-security-auditor to audit this Go module. Read-only.» Сесія Claude Code
-координує аудит за [`AUDIT.md`](skills/go-security/references/AUDIT.md) зі скіла
-`go-security`: інвентаризує точки входу, веде coverage ledger, запускає
-воркерів `go-security-auditor` для пошуку й незалежних голосів валідації і
-звітує `result` та `completion` разом з усіма перевірками, які не
-запускалися. Інші хости виконують той самий reference в
-одному контексті.
+«Run a deep security audit of this Go module with the security agents.
+Read-only.» Сесія Claude Code координує аудит за
+[`AUDIT.md`](skills/go-security/references/AUDIT.md) зі скіла `go-security`
+з агентами, які називає
+[`ORCHESTRATION.md`](skills/go-security/references/ORCHESTRATION.md):
+`go-security-mapper` будує карту застосунку, окремий контекст перевіряє цю
+карту на пропущені точки входу, воркери `go-security-auditor` шукають по
+одному сімейству й повертають кандидатів без статусу
+(`go-business-logic-auditor` бере бізнес-інваріанти,
+`go-supply-chain-auditor` — довіру збірки до залежностей, CI й образів), а
+`go-security-validator` віддає кожен голос із позиції, що твердження хибне.
+Координатор вирішує долю кожного кандидата за
+[`VALIDATION.md`](skills/go-security/references/VALIDATION.md); після dedup
+`go-security-attack-path` шукає знахідки, які разом перетинають межу, якої
+жодна не перетинає сама. Записи запуску лишаються поза перевірюваним
+деревом через `audit-store.sh`, пізніший аудит можна порівняти з попереднім
+за fingerprint знахідки, а звіт подає `result` і `completion` разом з усіма
+перевірками, які не запускалися; далі `go-security-judge` звіряє звіт із
+записами запуску й просить подивитися ще раз там, де твердження не має
+доказів. Інші хости виконують ті самі references в одному контексті.
+
+### Як запустити security-аудит
+
+Встановіть плагін ([Встановлення](#встановлення)), відкрийте Claude Code у
+модулі й назвіть у запиті scope і режим. Режим задає бюджет з
+[`AUDIT.md`](skills/go-security/references/AUDIT.md#modes-and-budgets); без
+нього аудит іде в `full`.
+
+| Режим | Попросіть, наприклад | Що запускається |
+|---|---|---|
+| `quick` | «Run a quick security audit of the diff against main. Read-only.» | лише високоризикові точки входу, 1 голос на кандидата |
+| `full` | «Run a full security audit of ./internal/api with the security agents. Read-only.» | усі застосовні сімейства, coverage ledger, 1 голос на кандидата |
+| `deep` | «Run a security audit of this module in deep mode with the security agents; cast one vote per candidate on a different model. Read-only.» | `full` плюс варіанти збірки й зворотне трасування, 3 голоси на кандидата |
+
+`deep` запускає найбільше агентів (до 72 задач валідації), здебільшого на
+Opus; почніть із `quick` або `full` на одному пакеті, а не на всьому модулі.
+Звіт починається з `result`, `completion`, `mode`, `execution` (моделі, що
+працювали, і `multi-model`, коли голоси за одного кандидата дали різні
+моделі) та `coverage`.
+
+Сховище запуску лежить у
+`${XDG_STATE_HOME:-~/.local/state}/golang-skills/security-audit/`, ніколи не
+в перевірюваному дереві, і звіт називає його шлях. Звірте звіт зі сховищем,
+продовжте перерваний запуск або порівняйте з попереднім аудитом (скрипт
+лежить у `skills/go-security/scripts/` плагіна):
+
+```bash
+bash audit-store.sh status --store <store>              # coverage і completion
+bash audit-store.sh resume --store <store> --target .   # що ще відкрито
+bash audit-store.sh diff --store <store> --baseline <old-store>/baseline.jsonl
+```
+
+Аудит не змінює жодного файлу, і запит на аудит не є запитом на
+виправлення. Щоб виправити знахідки, попросіть про це окремо й назвіть їх,
+наприклад «Fix findings F1 and F3 from the audit.» Тоді
+[`REMEDIATION.md`](skills/go-security/references/REMEDIATION.md) запускає
+власний workflow: `go-security-test-engineer` пише тест, що показує ефект,
+в ізольованій копії, `go-security-remediator` виправляє root cause і його
+variants через `go-code`, не чіпаючи контрактів і сусіднього коду, а
+валідатор, який не бачив міркувань remediator, перевіряє, чи ефект досі
+досяжний.
 
 ## Вбудовані скрипти
 
-**10 скриптів автоматизують** типові перевірки. Вони підтримують `--help`,
+**12 скриптів автоматизують** типові перевірки. Вони підтримують `--help`,
 структурований вивід `--json` і задокументовані коди завершення; аналітичні
 скрипти також мають `--limit`, а скрипти, що пишуть файли, вимагають `--force`.
 
-Плагін містить `agents/go-verify.md`, `agents/go-security-auditor.md`, хуки в `hooks/` і маніфести в
+Плагін містить `agents/go-verify.md`, агентів безпеки поруч із ним у `agents/`, хуки в `hooks/` і маніфести в
 `.claude-plugin/`. У Go-проєкті хуки виводять драбину стриманості на старті
-сесії та в кожного сабагента, крім `go-verify`, `go-security-auditor` і хостових Explore,
+сесії та в кожного сабагента, крім `go-verify`, read-only агентів безпеки (test engineer і remediator пишуть Go, тож отримують драбину й лишаються під routing gate) і хостових Explore,
 claude-code-guide та statusline-setup; `/go-code ultra <задача>` або `lite mode`
 змінює її рівень до кінця сесії, `GOLANG_SKILLS_LADDER=lite|ultra` задає
 рівень на старті сесії, а `off` вимикає її. Коли Claude Fable 5.2 або Mythos 5.2

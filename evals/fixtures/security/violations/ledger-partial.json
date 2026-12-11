@@ -1,0 +1,4 @@
+[
+  {"module": "example.com/ledger", "entry": "E1", "family": "AUTHZ", "variant": "default", "status": "partial", "remaining": "the batch export route to the same read was not traced"},
+  {"module": "example.com/ledger", "entry": "E1", "family": "INJECT", "variant": "default", "status": "reviewed", "evidence": "main.go:16 the id is only echoed"}
+]

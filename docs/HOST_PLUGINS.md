@@ -35,8 +35,8 @@ large patch exceeds it. Shell edits are outside this handler's coverage.
 
 The checker inspects gofmt output, runs `go vet`, previews `go fix -diff`, runs
 package tests, and invokes golangci-lint. It reports skipped or unavailable
-checks in receipts. The Claude skill-load gate and the `go-verify` and
-`go-security-auditor` agents are not registered by the Codex manifest. Routing notes ask for skills, but do not
+checks in receipts. The Claude skill-load gate, the `go-verify` agent, and
+the security agents are not registered by the Codex manifest. Routing notes ask for skills, but do not
 prove that the model read them. Use the project's `AGENTS.md` block from
 [Project Instructions](PROJECT_INSTRUCTIONS.md#clients-without-these-hooks)
 when routing is a project requirement.
@@ -88,15 +88,34 @@ integration can be enabled. The Cursor rule is guidance, not an edit gate.
 Manage updates through the installed marketplace in Customize. After updating,
 check the installed rule and skills in a new chat.
 
-## Security audits without the Claude agent
+## Security audits without the Claude agents
 
-The `go-security-auditor` agent exists only in the Claude Code plugin. On
-Codex, Cursor, and a skills-only install, an explicit deep-audit request
-reaches `go-security`, whose resource routing sends it to
-[`AUDIT.md`](../skills/go-security/references/AUDIT.md) and its report
-template. The host runs that workflow in one context, so every validation is
-one `self-review` vote; the Codex and Cursor manifests register no agent
-for it.
+The security agents under `agents/` exist only in the Claude Code plugin. On Codex, Cursor, and a skills-only install, an explicit
+deep-audit request reaches `go-security`, whose resource routing sends it to
+[`AUDIT.md`](../skills/go-security/references/AUDIT.md),
+[`VALIDATION.md`](../skills/go-security/references/VALIDATION.md), and
+[`ORCHESTRATION.md`](../skills/go-security/references/ORCHESTRATION.md). The
+host follows that last file's
+[one-context path](../skills/go-security/references/ORCHESTRATION.md#one-context):
+the same context builds the application map, reviews it, discovers, and
+validates, so the coverage review and every validation are `self-review`.
+The `LOGIC` and `SUPPLY` families are searched by
+[`BUSINESS-LOGIC.md`](../skills/go-security/references/BUSINESS-LOGIC.md)
+and [`SUPPLY-CHAIN.md`](../skills/go-security/references/SUPPLY-CHAIN.md),
+and the pass over combined findings follows
+[`ATTACK-PATHS.md`](../skills/go-security/references/ATTACK-PATHS.md), in
+that same context. Fixing findings is a separate request on every host:
+[`REMEDIATION.md`](../skills/go-security/references/REMEDIATION.md) puts the
+test before the fix, the fix, the gate, and a second read of every door to
+the effect in one context, marked `self-review`, and its judging questions
+become a last pass over the report. The Codex and Cursor manifests register
+no agent for any of it.
+
+The method's scripts ship in the `skills/` tree, so a host with a shell runs
+them the same way: `security-map.sh` builds the graph the map starts from,
+and `audit-store.sh` keeps the run's records outside the audited tree,
+computes `completion`, and compares the audit with a previous one. A host with no shell keeps the same
+records in the conversation and applies the same rule by hand.
 
 ## Host verification
 
@@ -114,8 +133,8 @@ the components. Verify each host separately when changing its packaging:
 2. **Cursor:** install locally, reload, and inspect Customize for this plugin's
    skills and the always-applied Go rule. In a fresh chat, ask for a Go edit
    and check that the model receives the rule and loads its selected skills.
-   Confirm that Claude hooks and the Claude `go-verify` and
-   `go-security-auditor` agents were not loaded.
+   Confirm that Claude hooks, the Claude `go-verify` agent, and the
+   security agents were not loaded.
    A parsed manifest without a running Cursor session is structural evidence.
 
 Format references: [OpenAI plugin packaging](https://developers.openai.com/plugins/build/plugins),

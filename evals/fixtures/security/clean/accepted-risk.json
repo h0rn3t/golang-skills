@@ -1,0 +1,1 @@
+{"fingerprint": "b16a55cd41c91097", "state": "ACCEPTED_RISK", "title": "Invoice read without an owner check", "family": "AUTHZ", "module": "example.com/ledger", "affected_symbol": "main.getInvoice", "reason": "internal tool with one tenant until the owner model ships", "date": "2026-12-10"}

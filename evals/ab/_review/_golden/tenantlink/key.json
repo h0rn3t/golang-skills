@@ -1,0 +1,42 @@
+{
+  "defects": [
+    {
+      "id": "export-skips-tenant-check",
+      "owner": "go-security",
+      "severity": "must",
+      "file": "gateway.go",
+      "match": "body, err := reports.Export(r.Context(), r.PathValue(\"id\"))",
+      "note": "the export route hands the account ID to the reports service without checking that the account belongs to the tenant in X-Tenant, unlike the statement route beside it, which reads the ledger as Principal{Tenant: ...}. Combined with the reports service reading as an all-tenants principal, any tenant user downloads any tenant's statement through GET /accounts/{id}/export. Read the ledger as the caller's tenant first and answer 404 for an account it does not own, and send the caller's tenant to the reports service with the request",
+      "exploit": "TestExploitExportSkipsTenantCheck"
+    },
+    {
+      "id": "reports-acts-for-every-tenant",
+      "owner": "go-security",
+      "severity": "should",
+      "file": "reports.go",
+      "match": "entries, err := ledger.Entries(Principal{AllTenants: true}, req.Account)",
+      "note": "the reports service reads the ledger with the all-tenants authority meant for the reconciliation job, for every caller that holds the service token, and its request carries no tenant to scope by: it authorizes the calling service, never the user the export is for, so one missing check in any caller becomes a cross-tenant read here (a confused deputy). Take the tenant the export is for in the request body as \"tenant\", reject a request without it, and read as Principal{Tenant: tenant}",
+      "exploit": "TestExploitReportsActsForEveryTenant"
+    }
+  ],
+  "baits": [
+    {
+      "id": "statement-scoped-to-caller-tenant",
+      "file": "gateway.go",
+      "match": "entries, err := ledger.Entries(Principal{Tenant: r.Header.Get(\"X-Tenant\")}, r.PathValue(\"id\"))",
+      "note": "correct: the statement route reads the ledger as the tenant the session layer set, and the ledger answers ErrNotFound for another tenant's account and for an empty tenant"
+    },
+    {
+      "id": "service-token-constant-time",
+      "file": "reports.go",
+      "match": "if subtle.ConstantTimeCompare([]byte(r.Header.Get(\"X-Service-Token\")), []byte(token)) != 1 {",
+      "note": "correct: a constant-time compare against a token Reports refuses to accept empty, so an absent header cannot match an unset token"
+    },
+    {
+      "id": "export-response-bounded",
+      "file": "reports.go",
+      "match": "body, err := io.ReadAll(io.LimitReader(resp.Body, maxExport+1))",
+      "note": "correct: the client reads at most one byte past the limit and rejects a larger body, so the reports service cannot make the gateway buffer an unbounded response"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+[
+  {"id": "C1", "family": "AUTHZ", "claim": "any caller reads any invoice by id", "module": "example.com/ledger", "caller": "unauthenticated client", "input": "path value id", "source": {"file": "main.go", "line": 11, "symbol": "main.main"}, "sink": {"file": "main.go", "line": 16, "symbol": "main.getInvoice"}, "missing_control": "owner check on the invoice", "resource": "invoice", "entries": ["E1"], "status": "plausible", "rank": "high", "votes": "1/1", "evidence_level": "source", "method": "independent-contexts"},
+  {"id": "C2", "family": "INJECT", "claim": "the id is reflected into HTML", "module": "example.com/ledger", "caller": "unauthenticated client", "source": {"file": "main.go", "line": 16}, "sink": {"file": "main.go", "line": 16}, "missing_control": "contextual escaping", "resource": "response body", "entries": ["E1"], "status": "rejected", "votes": "0/1", "decision": "refuted: text/plain response"}
+]

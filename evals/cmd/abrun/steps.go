@@ -18,6 +18,9 @@ type stepStats struct {
 	// Tools counts tool calls by tool name. A call a hook blocked is counted:
 	// it cost the step.
 	Tools map[string]int `json:"tools,omitempty"`
+	// Agents рахує запуски субагентів за subagent_type без префікса плагіну;
+	// запуск без типу — general-purpose.
+	Agents map[string]int `json:"agents,omitempty"`
 	// BeforeFirstGoEdit is how many tool calls came before the first Edit,
 	// Write, or MultiEdit of a .go file was attempted, skill loads included;
 	// nil when the run attempted none.
@@ -43,7 +46,8 @@ func claudeSteps(out []byte) *stepStats {
 					Type  string `json:"type"`
 					Name  string `json:"name"`
 					Input struct {
-						FilePath string `json:"file_path"`
+						FilePath     string `json:"file_path"`
+						SubagentType string `json:"subagent_type"`
 					} `json:"input"`
 				} `json:"content"`
 			} `json:"message"`
@@ -75,6 +79,13 @@ func claudeSteps(out []byte) *stepStats {
 				}
 				st.Tools[c.Name]++
 				calls++
+				if c.Name == "Agent" || c.Name == "Task" {
+					if st.Agents == nil {
+						st.Agents = map[string]int{}
+					}
+					kind := c.Input.SubagentType
+					st.Agents[cmp.Or(kind[strings.LastIndex(kind, ":")+1:], "general-purpose")]++
+				}
 			}
 		}
 	}
@@ -104,6 +115,12 @@ func (s *stepStats) add(t stepStats) {
 	for name, n := range t.Tools {
 		s.Tools[name] += n
 	}
+	for name, n := range t.Agents {
+		if s.Agents == nil {
+			s.Agents = map[string]int{}
+		}
+		s.Agents[name] += n
+	}
 }
 
 // stepsLine renders an arm's per-run step means over its completed runs that
@@ -112,12 +129,16 @@ func (s *stepStats) add(t stepStats) {
 func stepsLine(rep report, armName string) string {
 	var runs, turns, total, edited, beforeEdit, metered, output, thinking int
 	tools := map[string]int{}
+	agents := map[string]int{}
 	for _, r := range rep.Results {
 		if r.Arm != armName || r.Err != "" || r.Steps == nil {
 			continue
 		}
 		runs++
 		turns += r.Steps.Turns
+		for name, n := range r.Steps.Agents {
+			agents[name] += n
+		}
 		for name, n := range r.Steps.Tools {
 			tools[name] += n
 			total += n
@@ -150,6 +171,13 @@ func stepsLine(rep report, armName string) string {
 	}
 	if metered > 0 {
 		line += fmt.Sprintf("; output %.0f tokens, %.0f of them thinking (%d run(s))", mean(output, metered), mean(thinking, metered), metered)
+	}
+	if len(agents) > 0 {
+		started := make([]string, 0, len(agents))
+		for _, name := range slices.Sorted(maps.Keys(agents)) {
+			started = append(started, fmt.Sprintf("%s %.1f", name, mean(agents[name], runs)))
+		}
+		line += "; agents started: " + strings.Join(started, ", ")
 	}
 	return line
 }

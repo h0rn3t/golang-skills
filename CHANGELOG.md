@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.59.2] - 2026-12-11
+
 ### Changed
 
 - go-project-instructions: guides get shorter and harder to misread, per

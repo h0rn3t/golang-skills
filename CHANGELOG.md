@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.62.2] - 2026-12-13
+
 ### Changed
 
 - `go-project-instructions` flags uncited rule IDs, severity labels and text

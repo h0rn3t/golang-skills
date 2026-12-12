@@ -4,6 +4,28 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.62.0] - 2026-12-12
+
+### Added
+
+- `go-security-audit` compares supplied Go compliance requirements with evidence on explicit request, without agents or scans.
+- `evals/cmd/skilldrift` compares a checkout's skills with an installed copy.
+
+### Changed
+
+- Split on-demand guidance into new references: `go-code` NEW-CODE.md,
+  `go-performance` ALLOCATIONS.md and CACHING.md, `go-style-core`
+  REPORTING.md. `go-performance` RUNTIME.md and STRING-OPTIMIZATION.md and
+  `go-generics` CONSTRAINTS.md are removed; their guidance moved into the
+  skill bodies and the new references.
+- New structural tests pin the context budget, guidance contracts, and
+  review examples.
+
+### Fixed
+
+- Route test-only HTTP stubs and recorders to `go-testing`. Keep `go-http` for production behavior.
+- Separate race and ordinary test evidence, align gate conditions, correct HTTP timeout and logging examples, and replace overlapping validation cases.
+
 ## [1.61.1] - 2026-12-12
 
 ### Changed

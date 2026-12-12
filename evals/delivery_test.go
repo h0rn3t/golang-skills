@@ -259,3 +259,32 @@ func hookParagraphs(text string) []string {
 	}
 	return paras
 }
+
+func TestGoOwnerRoutes(t *testing.T) {
+	t.Parallel()
+	router := readFile(t, filepath.Join(repoRoot(t), "skills/go-code/SKILL.md"))
+	for _, tc := range []struct{ trigger, owner, companion string }{
+		{"go.work", "go-packages", ""},
+		{"goroutines", "go-concurrency", "go-context"},
+		{"benchmarks", "go-performance", "go-troubleshooting"},
+		{"untrusted input", "go-security", "go-defensive"},
+		{"retries", "go-resilience", "go-error-handling"},
+		{"preserving behavior", "go-code-refactor", ""},
+	} {
+		found := false
+		for line := range strings.SplitSeq(router, "\n") {
+			cells := strings.Split(line, "|")
+			if len(cells) != 5 || !strings.Contains(cells[1], tc.trigger) {
+				continue
+			}
+			if strings.Contains(cells[2], "["+tc.owner+"]") &&
+				(tc.companion == "" || strings.Contains(cells[3], "["+tc.companion+"]")) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("missing route for %q (owner %q, companion %q)", tc.trigger, tc.owner, tc.companion)
+		}
+	}
+}

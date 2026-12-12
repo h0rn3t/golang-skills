@@ -3,13 +3,16 @@ description: Route Go tasks through the installed golang-skills pack
 alwaysApply: true
 ---
 
-For Go work, use the skills from this plugin before the first edit:
+For Go work, including changes limited to `go.mod`, `go.sum` or `go.work`,
+select the entry skill by intent before editing or reviewing:
 
 1. Load `go-code` to write or fix Go, `go-code-refactor` for a refactor that
    preserves behavior, or `go-code-review` for a review.
 2. For writing, fixing, or refactoring, also load `go-style-core` in full;
    it includes the current Go idiom card.
-3. Load only the owner skills named by the router for this task.
+3. Follow the router's conditions and load the matching owners together.
+   For dependency resolution use `go-packages`. For unexplained slowness
+   start with `go-troubleshooting` before choosing an optimization.
 
 Use the installed skill entries to find their directories. Read each selected
 `SKILL.md` whole, using the plugin-qualified name when the host provides one.

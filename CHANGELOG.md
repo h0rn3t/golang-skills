@@ -4,6 +4,12 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- Cursor now covers module and workspace edits explicitly. Go routing clarifies
+  when retries need error handling and when a refactor changes behavior.
+  Dependency guidance shows how to check the API a build actually uses.
+
 ## [1.60.0] - 2026-12-12
 
 ### Changed

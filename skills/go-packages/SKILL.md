@@ -9,7 +9,7 @@ description: Use when creating or splitting Go packages, organizing imports or d
 
 - `references/IMPORTS.md` - Read when grouping imports, using blank imports, dot imports, or import aliases.
 - `references/PACKAGE-SIZE.md` - Read when splitting packages, avoiding `init`, structuring `main`, or designing CLI flags/subcommands.
-- `references/DEPENDENCIES.md` - Read when running `go mod init` or setting the `go` directive, adding a module, using `replace` or `exclude`, pinning a tool, tidying, or scanning before a release.
+- `references/DEPENDENCIES.md` - Read when checking the API selected by a build or workspace, running `go mod init` or setting the `go` directive, adding a module, using `replace` or `exclude`, pinning a tool, tidying, or scanning before a release.
 
 ## Dependency Ladder
 

@@ -1,11 +1,28 @@
 # Adding and Auditing Dependencies
 
-> Sources: https://go.dev/ref/mod; https://go.dev/doc/toolchain; `go help mod`
+> Sources: https://go.dev/ref/mod; https://pkg.go.dev/cmd/go; https://go.dev/doc/toolchain; `go help mod`
 > Authority: advisory
 > Last verified: 2026-12-09
 
 The one-module-per-bump rule and checksum mismatches stay in
 [SKILL.md](../SKILL.md#adding-and-auditing-dependencies).
+
+## Which API does this build use?
+
+Run from the consuming package with the target build environment and flags.
+Use the import path for package queries and the module path for version queries.
+
+| Question | Check |
+|---|---|
+| Which source files are compiled? | `go env GOWORK` identifies the workspace. Inspect `Dir`, `GoFiles` and `CgoFiles` in `go list -json <package>`, including vendored or local source. |
+| Which module supplies them? | For a module dependency, inspect `Module.Path` above, then `go list -m -json <module>` for `Version` and `Replace`. A local replacement can override the source even when the original version is listed. `go.sum` records checksums. |
+| Does a symbol exist here? | Check `go doc <package>.<Symbol>` and the selected files. Use graft for indexed callers or gopls for semantic references and renames when available. |
+| What could an upgrade provide? | Use `go list -m -versions <module>` and the candidate version on pkg.go.dev for published APIs. |
+
+If public docs disagree with a workspace fork, follow the selected source and
+compile or test the consumer with the target flags before relying on the API.
+
+## Module changes
 
 - **After `go mod init`**, inspect the generated `go` directive against the
   local and CI toolchains: a toolchain writes its own patch level — 1.27.1
@@ -18,7 +35,8 @@ The one-module-per-bump rule and checksum mismatches stay in
 - **Before adding a module**, check the [Dependency Ladder](../SKILL.md#dependency-ladder), license compatibility,
   and maintenance status. Approval policy:
   [go-style-core](../../go-style-core/SKILL.md#house-style-wins).
-- **`replace` and `exclude` apply only in the main module.** A library's
+- **Only main modules supply `go.mod` replacements and exclusions.**
+  An active `go.work` can override module replacements. A library's
   directives are ignored by every module that imports it, and a `replace` to
   a local path never reaches a tag: a library ships its fix as a version
   bump of the dependency. In an application, a committed `replace` to a

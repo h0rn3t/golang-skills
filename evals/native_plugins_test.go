@@ -102,7 +102,10 @@ func TestNativePluginManifests(t *testing.T) {
 	})
 	t.Run("Cursor rule", func(t *testing.T) {
 		rule := readFile(t, filepath.Join(root, "rules/go-skills.mdc"))
-		for _, required := range []string{"alwaysApply: true", "go-code", "go-code-refactor", "go-code-review", "go-style-core", "SKILL.md", "not Go work"} {
+		for _, required := range []string{
+			"alwaysApply: true", "go-code", "go-code-refactor", "go-code-review", "go-style-core",
+			"SKILL.md", "not Go work", "go.mod", "go.sum", "go.work", "go-packages", "go-troubleshooting",
+		} {
 			if !strings.Contains(rule, required) {
 				t.Errorf("Cursor rule missing %q", required)
 			}

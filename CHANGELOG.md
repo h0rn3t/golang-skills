@@ -4,6 +4,12 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- `go-project-instructions` flags uncited rule IDs, severity labels and text
+  that does not affect decisions. Guide edits preserve cited IDs and express
+  required, recommended and optional actions in plain language.
+
 ## [1.62.1] - 2026-12-12
 
 ### Changed

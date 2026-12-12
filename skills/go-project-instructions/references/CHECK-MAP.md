@@ -70,7 +70,7 @@ installing hooks, modifying Git settings or changing the gate.
 ### Mixed rules and overlapping gates
 
 Split by meaning before looking up a tool. For example, given a guide
-with stable IDs and a verified `make check` running lint and race tests:
+with IDs cited in specs and a verified `make check` running lint and race tests:
 
 - **CS-5** requires input structs above two non-context arguments and bans
   context fields. Transfer the field ban to `containedctx` once verified.

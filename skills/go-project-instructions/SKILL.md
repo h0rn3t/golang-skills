@@ -83,6 +83,8 @@ hosts use the repository, verify the effective guidance for each host.
    separately from obligations. Assign each clause exactly one class and
    record the evidence. Use the first applicable class below, subject
    to the policy protections in step 5.
+   Also record uncited rule IDs, severity markers and all-caps emphasis,
+   and lines that would not change what the agent does.
    - **false**: a factual claim contradicted by the repository, such as a tool for another host
      (`gh` on GitLab), a build flag the Dockerfile lacks, a CI step that
      does not exist, a dependency not in `go.mod`. Cite the file. Drop it
@@ -144,8 +146,10 @@ hosts use the repository, verify the effective guidance for each host.
    that leaves the agent no command to check its own change. A guide whose
    `git log` stops at its creation commit while `go.mod`, CI, or the build
    recipes changed after it is stale until each claim is re-traced.
-6. **Apply the smallest authorized edit.** Keep the existing language,
-   structure, and project-specific policies. Put shared rules at their
+6. **Apply the smallest authorized edit.**
+   Keep the existing language, structure, and project-specific policies
+   unless the user asks to restructure or translate; labels and emphasis
+   are formatting, not policy. Put shared rules at their
    existing source of truth and module-specific commands at the scope they
    serve. Keep host-specific guidance and applicable nested exceptions.
    When creating both root files, write shared rules in `AGENTS.md` and
@@ -174,6 +178,22 @@ hosts use the repository, verify the effective guidance for each host.
      `docs/migrations.md` and obtain review.”
      Avoid vague qualifiers such as “consider”. Keep the obligation in
      the loaded guide and link the detailed procedure on demand.
+   - **Labels earn their place.** Rule IDs (`CS-5`, `G-1`) are kept only
+     when something cites them: specs, design docs, commit messages, MR
+     review comments, or CI output. Grep for them first; uncited IDs are
+     dropped together with any "never renumber" rule that exists only to
+     protect them. Severity markers (`MUST`/`SHOULD`/`CAN`, all-caps
+     emphasis) are replaced by wording: a mandatory step is a plain
+     imperative ("Run … before calling a change done"), a recommendation
+     says when it applies ("prefer X where it reads better"), an optional
+     step says "optional". Capitals and emphasis make current models apply
+     a rule too eagerly; they never make a rule clearer.
+   - **Every line changes behavior.** Drop text the agent would do anyway
+     or cannot act on: legends for removed labels, restated tool defaults,
+     CLI command catalogs the host's own skill already provides, CI or
+     Dockerfile internals the agent never runs. Keep what alters a
+     decision: layout, gates with their working directory, prerequisites,
+     and project policy.
    - **Resolve stale descriptions narrowly.** In a new or rewritten root
      guide, tell agents to follow existing conventions when descriptive
      guidance is stale and report the discrepancy. Explicit policy and
@@ -186,7 +206,7 @@ hosts use the repository, verify the effective guidance for each host.
      while iterating.
    - **Group by verification command.** Give one invocation per distinct
      scope, trigger and obligation level. Fold repeated checks into it,
-     including previously enforced clauses. Preserve stable IDs as compact
+     including previously enforced clauses. Preserve cited IDs as compact
      references or retirement notes where required. Keep only the uncovered
      policy in a mixed rule. Report missing checks. A guide is
      advice, not a control: a boundary on secrets, production hosts, or

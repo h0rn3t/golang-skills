@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.61.0] - 2026-12-12
+
 ### Changed
 
 - Go routing starts with diagnosis for root-cause requests and unexplained

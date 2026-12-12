@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.61.1] - 2026-12-12
+
 ### Changed
 
 - `go-project-instructions` now checks each part of a compound rule,

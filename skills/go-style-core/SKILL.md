@@ -13,6 +13,8 @@ the task requires. An ordinary function edit does not require every reference.
 
 ## Resource Routing
 
+- `references/REPORTING.md` - Read for reporting scope and hook evidence.
+
 - `references/PRINCIPLES.md` - Read when resolving a tradeoff between clarity, simplicity, concision, maintainability, and consistency.
 - `references/FORMATTING.md` - Read for line breaks, whitespace, comments, and semicolon mechanics.
 - `references/SCOPE.md` - Read for `var` vs `:=`, grouping declarations, if-init, and reassignment across scopes.
@@ -122,77 +124,20 @@ lists the standard-library replacements beyond the automated modernizers.
 
 > Sources: Go release notes; `$GOROOT/api/go1.*.txt`; `go tool fix help`; `go doc encoding/json/v2`; JetBrains go-modern-guidelines `guidelines.json` at `155dc7c` (54 items, cross-checked one by one 2026-09-13). Last verified: 2026-10-12.
 
-The table lists the forms an older habit still misses. The current forms of
-the other idioms — `range n`, the `slices`, `maps`, and `cmp` helpers, `min`,
-`max`, `clear`, `errors.Is`, `errors.Join`, typed atomics, `strings.Cut`,
-`strings.SplitSeq`, `iter.Seq`, ServeMux patterns, `omitzero`,
-`math/rand/v2`, `t.Context`, `b.Loop` — need no table.
-The list after the table is what goes wrong in them.
-[MODERNIZATION.md](../go-code-refactor/references/MODERNIZATION.md) says
-which swaps change behavior when *existing* code is rewritten;
-[go-data-structures](../go-data-structures/SKILL.md) owns nil against empty.
-
-| Habit | Write |
+| Decision | Owner |
 |---|---|
-| `buf = append(buf, fmt.Sprintf(...)...)` | `buf = fmt.Appendf(buf, ...)` — no intermediate string |
-| `sort.Slice(s, func(i, j int) bool {...})` | `slices.SortFunc(s, func(a, b T) int { return cmp.Compare(a.Key, b.Key) })` — the comparator returns `int`, not `bool`; both are unstable, and `sort.SliceStable` becomes `slices.SortStableFunc` |
-| `wg.Add(1)` and `go func() { defer wg.Done() }()` | `wg.Go(f)` |
-| `time.Sleep` to let goroutines settle | `synctest.Test` and `synctest.Wait` |
-| `tmp := f(); p := &tmp` | `new(f())` — `new(30)` is `*int`; a `*time.Duration` field takes `new(30 * time.Second)` |
-| `var target *T` then `errors.As(err, &target)` | `errors.AsType[*T](err)` — returns the value; replaces `As`, never `Is`; an interface target embeds `error` |
-| `Outer{Inner: Inner{Field: v}}` | `Outer{Field: v}` — promoted fields in a keyed literal; not through a pointer embed, not mixed with the embedded field itself |
-| a package-level generic helper that belongs to one type | a generic method on the type — it cannot satisfy an interface |
-| `strings.LastIndex` plus slicing | `strings.CutLast` — `bytes` has it too |
-| a new UUID dependency for creating and parsing | the standard `uuid` package — a package already on a UUID module keeps it until a migration is asked for |
-| `*u` copied by hand; `url.Values` copied in a loop | `u.Clone()`, `v.Clone()` — only when the old copy's depth matches; shallow-to-deep is a semantic fix, not a refactor ([MODERNIZATION.md](../go-code-refactor/references/MODERNIZATION.md#urlurlclone--urlvaluesclone)) |
-| `encoding/json` in a package with no JSON yet; `json.NewEncoder(w).Encode(v)` | [Choose by target build and wire contract](../go-http/references/JSON-V2.md); a package already on `encoding/json` stays on it until a migration is asked for. With `import json "encoding/json/v2"`: `json.Marshal` then one write — in a handler before the first header ([go-http](../go-http/SKILL.md#handler-shape)) — and `json.UnmarshalRead(r, &v)`; `json.MarshalWrite(w, v)` leaves a truncated body when encoding fails midway and adds no newline; nil slices encode as `[]` and nil maps as `{}`, so no `make` for the wire; `Marshal` fails on invalid UTF-8 and a `time.Duration` field, so its error is checked before anything is written |
-| `httptest.NewServer` with `defer srv.Close()` | `httptest.NewTestServer(t, h)` — in-memory, closed by `t.Cleanup`, and reached only through `srv.Client()`: `srv.URL` is empty until that call and `http://example.com` after it, so any other client reaches the real host; code that dials `srv.URL` with its own client calls `srv.Start()` first (loopback; the cleanup stays) |
+| Existing code modernization | [go-code-refactor](../go-code-refactor/references/MODERNIZATION.md) |
+| Wrapping and `errors.Is(err, target)` | [go-error-handling](../go-error-handling/SKILL.md) |
+| `time.Tick`, synchronization and AfterFunc completion | [go-concurrency](../go-concurrency/SKILL.md) |
+| JSON wire shape including base64 byte slices | [go-http](../go-http/references/JSON-V2.md) |
+| Test clocks and HTTP fixtures | [go-testing](../go-testing/SKILL.md) |
+| Slice ownership, maps and nil semantics | [go-data-structures](../go-data-structures/SKILL.md) |
+| Generic methods and iterators | [go-generics](../go-generics/SKILL.md) |
 
-What goes wrong in the forms written without the table:
-
-- `for i := range n` only when the body changes neither `i` nor `n`.
-- `errors.Is(err, target)`, never `err == target`: `==` sees only the
-  outermost error and misses every `%w` wrap.
-- `min` and `max` on floats: NaN and `-0` differ from a hand-written
-  branch. `clear` on a slice zeroes the elements and keeps the length.
-- `cmp.Or` evaluates every argument; it is wrong when `0` or `false` is a
-  real value rather than a missing one.
-- `slices.Sorted(maps.Keys(m))` is nil for an empty map, which
-  `encoding/json/v2` writes as `[]` and v1 as `null`; under v1, when `[]`
-  must encode, `slices.AppendSeq(make([]K, 0, len(m)), maps.Keys(m))` then
-  `slices.Sort`. `slices.Clone` and `maps.Clone` keep nilness the same way.
-- `slices.Max` and `slices.Min` panic on an empty slice. `slices.Compact`
-  drops adjacent duplicates only, so sort first. `slices.Reverse`,
-  `slices.Compact`, and `slices.DeleteFunc` edit in place, so they run on
-  `slices.Clone(s)` when `s` is kept.
-- `strings.SplitSeq` and `strings.FieldsSeq` only when the slice is not
-  indexed or kept; `strings.Lines` keeps each `\n`. A substring kept from a
-  large input is `strings.Clone`d.
-- `context.AfterFunc` that interrupts a blocking call while the function
-  runs is `stop := context.AfterFunc(ctx, f)` with `defer stop()`; one that
-  runs cleanup whenever the context ends, after the function returns, keeps
-  `stop` in its owner and calls it from `Close` — a `defer stop()` there
-  deregisters the cleanup and it never runs.
-- A typed atomic replaces a mutex only with no compound invariant. Added to
-  an existing struct, it makes every by-value copy of that struct a `go vet`
-  copylocks finding; `atomic.Value` differs from `atomic.Pointer[T]` in nil
-  handling.
-- `for range time.Tick(d)` only in the process's own main loop, run by
-  `main`: `Tick` returns nil for `d <= 0`, so the loop blocks forever where
-  `NewTicker` panicked, and a configured `d` is checked `> 0` first. A
-  spawned goroutine, or a loop that calls `Stop` or `Reset`, keeps
-  `time.NewTicker` plus `select` on its stop channel or `ctx.Done()`.
-- `omitzero` on struct, bool, number, and `time.Time` fields; `omitempty`
-  stays for strings, slices, and maps; on an existing field the wire changes.
-- `math/rand/v2`: a fixed sequence is its own generator,
-  `rand.New(rand.NewPCG(1, 2))`; top-level `rand.Seed` is a no-op, so a
-  seeded run comes out random.
-- A ServeMux pattern with `r.PathValue` replaces a new router dependency; a
-  package already on a router module keeps it.
-- `t.Context()` is cancelled when the test returns, before `t.Cleanup` runs;
-  cleanup that needs a live context uses `context.WithoutCancel(t.Context())`.
-- `for b.Loop()`: `b.N` is unknown until the loop ends, so a fixture sized by
-  `b.N` is restructured, not translated.
+Use `range n` when neither index nor bound changes in the loop.
+Check NaN and signed zero before replacing float comparisons with min/max.
+`cmp.Or` eagerly evaluates arguments and treats zero values as absent.
+Use `strings.CutLast` for a final separator when both pieces are needed.
 
 ## Reduce Nesting
 
@@ -210,35 +155,11 @@ keep the branches when evaluation has side effects or is expensive.
 
 ## How Much To Say
 
-Follow the host's communication requirements. A note on what changed the
-work — a finding, a decision, a blocker, the next check — goes in the same
-message as the next tool call, never in a message of its own: a message with
-no tool call ends the turn, and the work stops there. A read that changed
-nothing earns no note. End the turn with the outcome, observed verification
-results, and material limitations, or with a question only the user can
-answer; never imply a skipped check ran. Size reports, reviews, and design notes to
-the task; use applicable `assets/` templates without filler sections or
-repeated summaries.
-
-Keep routine edits and checks inline. When the user or host authorizes parallel
-work, delegate only bounded, independent tasks with clear ownership and useful
-work remaining locally; do not spawn a second agent merely to repeat a
-completed check.
+See [reporting](references/REPORTING.md).
 
 ### The Edit Hook Record
 
-Where the Claude Code plugin hook runs, it checks each edit of a `.go` file
-and records `pass`, `fail`, `skipped` or `unavailable` per check; it never blocks
-an edit that already happened. It runs `gofmt -l` and go-security's `check-bounds.sh` on
-the file and `go vet`, `go fix -diff`, `go test -short` (no `-race`), and
-`golangci-lint` on the file's package: vet and test output covers the whole
-package, fix hunks and lint findings in other files of the package arrive as a
-count, and in a git checkout lint counts only issues new since HEAD.
-A finding in code the diff touched is fixed before the next step, not reported
-around; one in code the diff did not touch is pre-existing: report it, do not
-fix it. Reusing its results is
-[go-linting](../go-linting/SKILL.md#verification-gate)'s rule; silence is
-never pass.
+See [hook evidence](references/REPORTING.md#the-edit-hook-record).
 
 ## Related Skills
 

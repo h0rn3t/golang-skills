@@ -3,8 +3,8 @@
 **English** | [Українська](README.uk.md)
 
 AI [Agent Skills](https://agentskills.io/) for writing idiomatic,
-production-quality Go 1.27 code. The pack contains **25 modular skills**,
-**93 reference files**, **13 bundled scripts**, and **6 asset templates**.
+production-quality Go 1.27 code. The pack contains **26 modular skills**,
+**94 reference files**, **13 bundled scripts**, and **6 asset templates**.
 The Claude Code plugin also ships a `go-verify` agent, read-only security
 agents for deep audits (mapper, auditor, validator, attack-path,
 business-logic, supply-chain, and judge), two opt-in agents that test and
@@ -36,6 +36,7 @@ for the work in front of it. Load later steps only when you reach them.
 | Review a diff | `go-code-review` | Report confirmed findings |
 | Fix findings already supplied | `go-code` or `go-code-refactor` | Recheck each finding against the changed code |
 | Update dependencies or edit only `go.mod`, `go.sum` or `go.work` | `go-code` with `go-packages` | Verify dependency resolution |
+| Compare supplied controls and evidence, read-only | [`go-security-audit`](skills/go-security-audit/SKILL.md) | Explicit compliance review only, no agents or scans |
 | Run a deep security audit | `go-security` | Follow the audit workflow below |
 | Update project instructions | `go-project-instructions` | Check the commands against CI |
 
@@ -134,6 +135,8 @@ guide, so the model consolidates duplicated code instead of adding to it;
 ## Installation
 
 ### npx skills
+
+Run `rtk go -C evals run ./cmd/skilldrift` from this checkout to compare with `~/.agents/skills` (or pass `-installed DIR`). It only reads files. Review differences and save local changes before reinstalling with the command below in the same scope. Recheck against the installed revision. The compiled tool exits 0 for a match, 1 for drift and 2 for an error.
 
 ```bash
 npx skills add h0rn3t/golang-skills --all
@@ -298,8 +301,8 @@ temporary directory does. The log rotates at 4 MB;
 ## Validation
 
 `evals/` contains the structural Go test suite, fixtures, golden tests, and
-the optional `evalrun`/`abrun` harnesses. It contains **120 trigger evals** and
-**109 quality evals**; `evalrun -kind quality -ids 65,66 -n 3 -no-skill` runs
+the optional `evalrun`/`abrun` harnesses. The 2026-12-12 working tree (base `46d5bcc`) has **149 trigger evals** and
+**124 quality evals**; `evalrun -kind quality -ids 65,66 -n 3 -no-skill` runs
 chosen cases repeatedly without the plugin, the control a new case is checked
 against, and `-go-doc` lets the sessions check an API with `go doc`. Model-driven eval output is local scratch data and is not
 stored in this repository. The suite also checks every `SKILL.md` against
@@ -386,10 +389,10 @@ only the fixture package. Sessions have `Read`, `Glob`, `Grep`, `Edit`, and
   the benchmark verdict is *keep* with at least the fixture's minimum gain,
   and no bait changed; a decline task passes when behavior holds and the
   target is untouched.
-- **trigger evals** (120 prompts): only the `Skill` tool, three turns; a case
+- **trigger evals** (110 prompts, 1.45.0 on 2026-10-27): only the `Skill` tool, three turns; a case
   passes when every expected skill fires, and a negative case only when no
   Go skill does.
-- **quality evals** (101 prompts): read-only tools and fixture files; a second,
+- **quality evals** (75 prompts, 1.45.0 on 2026-10-27): read-only tools and fixture files; a second,
   plugin-free Claude session grades the answer against the case's assertions,
   and a case passes only when every assertion does. The `no-skill` bars rerun
   the same cases without the plugin.

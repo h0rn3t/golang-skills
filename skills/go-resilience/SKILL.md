@@ -75,6 +75,9 @@ loop owns the budget, the wait, and cancellation:
 // hour: base<<20 must fit a Duration.
 func retry(ctx context.Context, attempts int, base, maxWait time.Duration,
     attempt func(context.Context) (retryAfter time.Duration, retryable bool, err error)) error {
+    if base < 0 || maxWait < 0 || base > time.Hour {
+        return errors.New("retry: invalid backoff duration")
+    }
     var err error
     for i := range attempts {
         if ctx.Err() != nil { // before every attempt, the first one included
@@ -85,6 +88,9 @@ func retry(ctx context.Context, attempts int, base, maxWait time.Duration,
         retryAfter, retryable, err = attempt(ctx)
         if err == nil || !retryable || i == attempts-1 {
             return err
+        }
+        if retryAfter < 0 {
+            return errors.Join(err, errors.New("retry: negative retry delay"))
         }
         wait := min(base<<min(i, 20), maxWait) // an uncapped shift overflows to a negative wait
         wait = wait/2 + rand.N(wait/2+1) //nolint:gosec // G404: retry jitter, not a secret; within [wait/2, wait]

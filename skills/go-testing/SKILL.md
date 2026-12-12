@@ -1,6 +1,6 @@
 ---
 name: go-testing
-description: Use when writing, reviewing, or improving Go test code — including table-driven tests, subtests, parallel tests, test helpers, test doubles, and assertions with cmp.Diff. Also use when a user asks to write a test for a Go function, even if they don't mention specific patterns like table-driven tests or subtests. Does not cover benchmark performance testing (see go-performance).
+description: Use when writing, reviewing or explaining Go tests, including synctest, httptest, fake clocks, stub responses, table-driven tests, subtests, t.Parallel, helpers, doubles and cmp.Diff. For test setup alone use go-testing without go-http. Benchmarks belong to go-performance.
 ---
 
 # Go Testing
@@ -30,7 +30,7 @@ description: Use when writing, reviewing, or improving Go test code — includin
   on the table behind it.
 - **`want` comes from outside the code**: a literal or a hand-checked
   fixture, never the function under test, its helpers, or the same formula —
-  `want := a.Price + b.Price` for `Total` passes whatever `Total` does.
+  `want := Total(a, b)` repeats the implementation, including its defects.
 - **One case per input class, plus each boundary**: nil and empty, one and
   many, the limit and one past it, each error path. A row that takes the same
   branch with the same class of input as another is a duplicate.
@@ -222,6 +222,44 @@ explores. The time-capped fuzz run for a parser at a trust boundary is
 > ([go-code](../go-code/SKILL.md#incremental-implementation)), not a second gate.
 
 ---
+
+### Parallel comparisons
+
+When go-cmp is already available, use a literal oracle for independent cases.
+
+```go
+func TestFields(t *testing.T) {
+    for _, tc := range []struct {
+        name, input string
+        want        []string
+    }{
+        {"spaces", "a  b", []string{"a", "b"}},
+        {"tabs", "a\tb", []string{"a", "b"}},
+    } {
+        t.Run(tc.name, func(t *testing.T) {
+            t.Parallel()
+            if diff := cmp.Diff(tc.want, strings.Fields(tc.input)); diff != "" {
+                t.Errorf("Fields(-want +got)\n%s", diff)
+            }
+        })
+    }
+}
+```
+
+### Fake time
+
+```go
+func TestDeadline(t *testing.T) {
+    synctest.Test(t, func(t *testing.T) {
+        ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+        defer cancel()
+        synctest.Sleep(time.Second)
+        if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+            t.Fatalf("deadline error = %v", ctx.Err())
+        }
+    })
+}
+```
 
 ## Test Helpers
 

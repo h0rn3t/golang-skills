@@ -81,8 +81,8 @@ limitRaw := r.FormValue("limit")
 limit, err := strconv.Atoi(limitRaw)
 
 // Also good
-limitStr := r.FormValue("limit")
-limit, err := strconv.Atoi(limitStr)
+rawLimit := r.FormValue("limit")
+limit, err := strconv.Atoi(rawLimit)
 ```
 
 ## Unexported Globals

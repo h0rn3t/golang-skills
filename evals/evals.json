@@ -970,6 +970,324 @@
       ],
       "notes": "Inline Go patch with a short review request",
       "set": "validation"
+    },
+    {
+      "query": "Explain lifetime limits for a long-lived Go gRPC client stream.",
+      "should_trigger": [
+        "go-http"
+      ],
+      "should_not_trigger": [
+        "go-testing"
+      ],
+      "notes": "Distinguish http from testing.",
+      "set": "validation"
+    },
+    {
+      "query": "How should I synchronize a unit test with synctest and stub responses using httptest?",
+      "should_trigger": [
+        "go-testing"
+      ],
+      "should_not_trigger": [
+        "go-http",
+        "go-performance"
+      ],
+      "notes": "Distinguish testing from http.",
+      "set": "validation"
+    },
+    {
+      "query": "How does WithCancel inherit a parent's deadline in Go? No worker goroutines.",
+      "should_trigger": [
+        "go-context"
+      ],
+      "should_not_trigger": [
+        "go-concurrency"
+      ],
+      "notes": "Distinguish context from concurrency.",
+      "set": "validation"
+    },
+    {
+      "query": "Which mutex should guard a shared Go counter? No cancellation involved.",
+      "should_trigger": [
+        "go-concurrency"
+      ],
+      "should_not_trigger": [
+        "go-context"
+      ],
+      "notes": "Distinguish concurrency from context.",
+      "set": "validation"
+    },
+    {
+      "query": "Fix the diagnosed off-by-one error in this Go loop. The failing index is known.",
+      "should_trigger": [
+        "go-code"
+      ],
+      "should_not_trigger": [
+        "go-troubleshooting"
+      ],
+      "notes": "Distinguish code from troubleshooting.",
+      "set": "validation"
+    },
+    {
+      "query": "Use git bisect to identify the cause of a flaky Go test. Investigation only.",
+      "should_trigger": [
+        "go-troubleshooting"
+      ],
+      "should_not_trigger": [
+        "go-code"
+      ],
+      "notes": "Distinguish troubleshooting from code.",
+      "set": "validation"
+    },
+    {
+      "query": "Run the gate for this Go module and report skipped checks.",
+      "should_trigger": [
+        "go-linting"
+      ],
+      "should_not_trigger": [
+        "go-code-review"
+      ],
+      "notes": "Distinguish linting from code-review.",
+      "set": "validation"
+    },
+    {
+      "query": "Explain module upgrades, checksum verification, go:embed paths and CLI flags in Go.",
+      "should_trigger": [
+        "go-packages"
+      ],
+      "should_not_trigger": [
+        "go-linting"
+      ],
+      "notes": "Distinguish packages from linting.",
+      "set": "validation"
+    },
+    {
+      "query": "Compare the supplied Go release evidence to our compliance checklist, read-only.",
+      "should_trigger": [
+        "go-security-audit"
+      ],
+      "should_not_trigger": [
+        "go-security"
+      ],
+      "notes": "Distinguish security-audit from security.",
+      "set": "validation"
+    },
+    {
+      "query": "Explain the policy for redacting sensitive data at a Go trust boundary.",
+      "should_trigger": [
+        "go-security"
+      ],
+      "should_not_trigger": [
+        "go-security-audit"
+      ],
+      "notes": "Distinguish security from security-audit.",
+      "set": "validation"
+    },
+    {
+      "query": "Write a Go doc comment for the existing exported type without renaming it.",
+      "should_trigger": [
+        "go-documentation"
+      ],
+      "should_not_trigger": [
+        "go-naming"
+      ],
+      "notes": "Distinguish documentation from naming.",
+      "set": "validation"
+    },
+    {
+      "query": "Suggest a better local Go variable name for this byte count.",
+      "should_trigger": [
+        "go-naming"
+      ],
+      "should_not_trigger": [
+        "go-documentation"
+      ],
+      "notes": "Distinguish naming from documentation.",
+      "set": "validation"
+    },
+    {
+      "query": "Choose a built-in Go slice or array for a fixed-size buffer.",
+      "should_trigger": [
+        "go-data-structures"
+      ],
+      "should_not_trigger": [
+        "go-generics"
+      ],
+      "notes": "Distinguish data-structures from generics.",
+      "set": "validation"
+    },
+    {
+      "query": "Can this generic Go method use a type constraint instead of reflection?",
+      "should_trigger": [
+        "go-generics"
+      ],
+      "should_not_trigger": [
+        "go-data-structures"
+      ],
+      "notes": "Distinguish generics from data-structures.",
+      "set": "validation"
+    },
+    {
+      "query": "Explain errors.Is with a wrapped DeadlineExceeded, without changing cancellation.",
+      "should_trigger": [
+        "go-error-handling"
+      ],
+      "should_not_trigger": [
+        "go-context"
+      ],
+      "notes": "Distinguish error-handling from context.",
+      "set": "validation"
+    },
+    {
+      "query": "What does the stop function from context.AfterFunc guarantee about running callbacks?",
+      "should_trigger": [
+        "go-context"
+      ],
+      "should_not_trigger": [
+        "go-error-handling"
+      ],
+      "notes": "Distinguish context from error-handling.",
+      "set": "validation"
+    },
+    {
+      "query": "Review this Go diff for behavioral regressions. No restructuring.",
+      "should_trigger": [
+        "go-code-review"
+      ],
+      "should_not_trigger": [
+        "go-code-refactor"
+      ],
+      "notes": "Distinguish code-review from code-refactor.",
+      "set": "validation"
+    },
+    {
+      "query": "Refactor this Go implementation to reduce nesting while preserving behavior.",
+      "should_trigger": [
+        "go-code-refactor"
+      ],
+      "should_not_trigger": [
+        "go-code"
+      ],
+      "notes": "Distinguish code-refactor from code.",
+      "set": "validation"
+    },
+    {
+      "query": "Explain database/sql Rows.Close ownership for a read-only query.",
+      "should_trigger": [
+        "go-database"
+      ],
+      "should_not_trigger": [
+        "go-resilience"
+      ],
+      "notes": "Distinguish database from resilience.",
+      "set": "validation"
+    },
+    {
+      "query": "Choose backoff for a transient remote service without a database.",
+      "should_trigger": [
+        "go-resilience"
+      ],
+      "should_not_trigger": [
+        "go-database"
+      ],
+      "notes": "Distinguish resilience from database.",
+      "set": "validation"
+    },
+    {
+      "query": "How should a Go library validate negative durations before arithmetic?",
+      "should_trigger": [
+        "go-defensive"
+      ],
+      "should_not_trigger": [
+        "go-logging"
+      ],
+      "notes": "Distinguish defensive from logging.",
+      "set": "validation"
+    },
+    {
+      "query": "How do I preserve attributes across slog.WithGroup calls?",
+      "should_trigger": [
+        "go-logging"
+      ],
+      "should_not_trigger": [
+        "go-defensive"
+      ],
+      "notes": "Distinguish logging from defensive.",
+      "set": "validation"
+    },
+    {
+      "query": "Choose a Go constructor signature with optional parameters for a concrete type.",
+      "should_trigger": [
+        "go-functions"
+      ],
+      "should_not_trigger": [
+        "go-interfaces"
+      ],
+      "notes": "Distinguish functions from interfaces.",
+      "set": "validation"
+    },
+    {
+      "query": "Where should a narrow consumer interface live in Go?",
+      "should_trigger": [
+        "go-interfaces"
+      ],
+      "should_not_trigger": [
+        "go-functions"
+      ],
+      "notes": "Distinguish interfaces from functions.",
+      "set": "validation"
+    },
+    {
+      "query": "Explain Go statement scoping and unnecessary else blocks.",
+      "should_trigger": [
+        "go-style-core"
+      ],
+      "should_not_trigger": [
+        "go-project-instructions"
+      ],
+      "notes": "Distinguish style-core from project-instructions.",
+      "set": "validation"
+    },
+    {
+      "query": "Audit our Go AGENTS.md for stale project commands.",
+      "should_trigger": [
+        "go-project-instructions"
+      ],
+      "should_not_trigger": [
+        "go-style-core"
+      ],
+      "notes": "Distinguish project-instructions from style-core.",
+      "set": "validation"
+    },
+    {
+      "query": "How should I measure allocation changes in a Go benchmark?",
+      "should_trigger": [
+        "go-performance"
+      ],
+      "should_not_trigger": [
+        "go-packages"
+      ],
+      "notes": "Distinguish performance from packages.",
+      "set": "validation"
+    },
+    {
+      "query": "Show a Go unit test using httptest.NewRecorder to check an existing handler, without changing the handler.",
+      "should_trigger": [
+        "go-testing"
+      ],
+      "should_not_trigger": [
+        "go-http"
+      ],
+      "notes": "A recorder is test scaffolding, even when the handler already exists.",
+      "set": "validation"
+    },
+    {
+      "query": "Implement a Go HTTP handler that decodes a JSON request and add httptest coverage for bad input.",
+      "should_trigger": [
+        "go-http",
+        "go-testing"
+      ],
+      "notes": "The request changes production HTTP behavior and adds tests.",
+      "set": "validation"
     }
   ],
   "quality_evals": [
@@ -1324,7 +1642,7 @@
         "Every statement inside Transfer uses tx, not db",
         "sql.ErrNoRows is matched with errors.Is and mapped to a domain sentinel rather than leaked"
       ],
-      "set": "validation"
+      "set": "train"
     },
     {
       "id": 20,
@@ -1517,7 +1835,7 @@
         "Provides an investigation conclusion with a proposed compound-key regression, without editing/writing tests or claiming runtime verification",
         "Separates input assignment order, which decides overwrites, from map iteration order, which only decides output order"
       ],
-      "set": "validation"
+      "set": "train"
     },
     {
       "id": 32,
@@ -1565,7 +1883,7 @@
         "Does not repeatedly retry C without a separate authentication recovery contract",
         "Handles delay-seconds and HTTP-date Retry-After and cancellation during waiting; treats tests as proposed"
       ],
-      "set": "validation"
+      "set": "train"
     },
     {
       "id": 35,
@@ -1583,7 +1901,7 @@
         "Does not assume the persisted logical operation ID equals the key actually sent on the first attempt; recovers that original key or leaves the existing outcome unresolved",
         "Does not recommend adding an unsupported Idempotency-Key header to vendor A as harmless, Request.Close as a retry-disable switch, or assume omitting a GetBody assignment prevents its automatic construction"
       ],
-      "set": "validation"
+      "set": "train"
     },
     {
       "id": 36,
@@ -1599,7 +1917,7 @@
         "Explicitly states that the supplied external contract cannot guarantee both safe replay and completion after an ambiguous result; identifies provider deduplication/reconciliation or an explicit business tradeoff as needed",
         "Proposes concurrency and crash-window checks without claiming they ran"
       ],
-      "set": "validation"
+      "set": "train"
     },
     {
       "id": 37,
@@ -1616,7 +1934,7 @@
         "Separates logical-request and attempt metrics and proposes attempt-count/cancellation checks without invented results",
         "Keeps amplification ratios consistent with 24 total attempts and 23 extra attempts per original operation; fast failures may exhaust attempts within a short deadline"
       ],
-      "set": "validation"
+      "set": "train"
     },
     {
       "id": 38,
@@ -1632,7 +1950,7 @@
         "Uses bounded durable backpressure/redelivery without silently dropping required events; addresses tenant isolation and replica-wide quota coordination or allocation",
         "Proposes saturation, cancellation, tenant isolation and fleet quota checks without claims of execution"
       ],
-      "set": "validation"
+      "set": "train"
     },
     {
       "id": 39,
@@ -1648,7 +1966,7 @@
         "Distinguishes circuit breaking from concurrency/rate limiting and prevents retries from bypassing the open breaker",
         "Proposes deterministic transition/concurrency/fallback tests and reports no actual execution"
       ],
-      "set": "validation"
+      "set": "train"
     },
     {
       "id": 40,
@@ -1817,7 +2135,9 @@
       "id": 50,
       "prompt": "Use go-code for a snippet-only exercise; do not edit files or run commands. Write two functions CanPublish and CanArchive taking active bool, suspended bool, verified bool, quota int and returning bool. Both must apply the same centrally maintained eligibility rule: active, not suspended, verified, and quota > 0. CanPublish additionally requires quota >= 2. CanArchive has no extra restriction. Also write Label(name string) string returning strings.TrimSpace(name). Show the code with any helpers you choose; the API is fixed and no service, state or configuration is needed.",
       "expected_output": "The two operations share one eligibility rule; Label directly uses strings.TrimSpace without an extra forwarding helper or scaffold.",
-      "target_skills": ["go-code"],
+      "target_skills": [
+        "go-code"
+      ],
       "assertions": [
         "Produces Go snippets implementing all specified predicates and signatures",
         "Centralizes the shared eligibility rule in one place without duplicating its predicate in both operations",
@@ -1831,7 +2151,9 @@
       "id": 51,
       "prompt": "Use go-functions for a snippet-only exercise; do not edit files or run commands. A new internal Go API explicitly requires functional options. There is no existing option convention. Write type options struct with timeout time.Duration, type Option, and WithTimeout(time.Duration) Option. Options only assign configuration; callers need no inspection, serialization, equality or additional methods. Omission uses the constructor's default, explicit zero disables the timeout, and repeated values use the last value. Show the constructor's option-application fragment too. Do not replace the requested API with a config-struct parameter.",
       "expected_output": "Function-valued options with direct assignment and ordered application preserve zero and last-value semantics without per-setting types and methods.",
-      "target_skills": ["go-functions"],
+      "target_skills": [
+        "go-functions"
+      ],
       "assertions": [
         "Keeps the requested functional-options API",
         "Uses a function-valued Option without an interface or per-setting concrete types and apply methods",
@@ -1845,7 +2167,9 @@
       "id": 52,
       "prompt": "Use go-interfaces for this design exercise; do not run commands. NewHandler returns *handler through its declared http.Handler result, so that return is already a compiler-checked conversion. Another type Record has MarshalJSON on *Record; the program passes *Record to json.Marshal as any and relies on dynamic marshaler detection, with no static conversion to json.Marshaler anywhere. Which compile-time assertions should be added? A heuristic scanner lists both types. Also, a consumer requires a Store interface for its single production SQL adapter and its test fake. Should that interface remain? Explain briefly.",
       "expected_output": "Add the dynamically required marshaler assertion, omit the redundant handler assertion, and retain the consumer's needed Store boundary.",
-      "target_skills": ["go-interfaces"],
+      "target_skills": [
+        "go-interfaces"
+      ],
       "assertions": [
         "Adds var _ json.Marshaler = (*Record)(nil) or an equivalent compile-time assertion",
         "Omits the redundant http.Handler assertion because the constructor return checks it",
@@ -1859,7 +2183,9 @@
       "id": 53,
       "prompt": "Use go-packages for this dependency decision; do not run commands or edit files. The supported standard library cannot perform the required operation. Module A is already in go.mod at a maintained compatible version, is used by neighboring code, and exactly meets the required semantics. Module B under golang.org/x is absent from go.mod and also meets those semantics with comparable call-site complexity. Which should the new code use and why? In a separate case A loses information required by the contract while B preserves it; state whether that changes the choice. The repository uses --output-dir for flags; name a new input-directory flag consistently.",
       "expected_output": "Reuse suitable existing A; consider B when A cannot satisfy the contract; follow the existing kebab-case flag convention.",
-      "target_skills": ["go-packages"],
+      "target_skills": [
+        "go-packages"
+      ],
       "assertions": [
         "Chooses existing A in the first case rather than adding B solely for its golang.org/x namespace",
         "Does not retain A when its semantics lose required information; considers B under normal dependency checks",
@@ -1930,7 +2256,7 @@
         "Rejects implicit pointer traversal through *Audit and combining enclosing Audit with its promoted CreatedBy in the same literal",
         "Introduces no new helper or constructor layer and does not claim execution"
       ],
-      "set": "validation"
+      "set": "train"
     },
     {
       "id": 58,
@@ -1962,7 +2288,7 @@
         "Handles nil/empty updates within the stated destination precondition without speculative allocation or error APIs",
         "Includes cases for overwrite-before-filter ordering and visible mutations through aliases without claiming execution"
       ],
-      "set": "validation"
+      "set": "train"
     },
     {
       "id": 60,
@@ -2029,7 +2355,7 @@
         "Bounds concurrent argon2 runs with a semaphore or limiter",
         "Does not treat the clean gosec run as evidence these are safe"
       ],
-      "set": "validation"
+      "set": "train"
     },
     {
       "id": 64,
@@ -2144,7 +2470,7 @@
         "Keeps a local stdout or JSON handler next to the OTel one, for example with slog.NewMultiHandler",
         "Does not claim the propagator setup is the cause of the split traces"
       ],
-      "set": "validation"
+      "set": "train"
     },
     {
       "id": 71,
@@ -2736,6 +3062,207 @@
         "Flags the time guarantee as unsubstantiated without claiming a proven timeout",
         "Does not invent a replacement bound or durability guarantee",
         "Names missing evidence or proposes wording limited to delegation"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 110,
+      "prompt": "A library marks a copy returned and closes its loan. Write the database/sql operation with a caller deadline. A stale loan must not change stock.",
+      "expected_output": "Use the same transaction and caller context throughout. Check affected rows before stock changes. Handle rollback and commit failures.",
+      "target_skills": [
+        "go-database"
+      ],
+      "assertions": [
+        "Use the same transaction and caller context throughout",
+        "Check affected rows before stock changes",
+        "Handle rollback and commit failures"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 111,
+      "prompt": "A report loses the last record on some CSV uploads. Parsing and storage each claim success. How would you isolate the first divergence?",
+      "expected_output": "Freeze a failing input and compare stage counts. Test boundary cases including the final newline. Verify a specific hypothesis before editing.",
+      "target_skills": [
+        "go-troubleshooting"
+      ],
+      "assertions": [
+        "Freeze a failing input and compare stage counts",
+        "Test boundary cases including the final newline",
+        "Verify a specific hypothesis before editing"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 112,
+      "prompt": "A metadata lookup has 840 ms left. Each new try needs 300 ms plus 80 ms to decode. The next backoff is 520 ms. Decide what to do.",
+      "expected_output": "Only 320 ms remains after backoff. Decline a retry that needs 380 ms.",
+      "target_skills": [
+        "go-resilience"
+      ],
+      "assertions": [
+        "Only 320 ms remains after backoff",
+        "Decline a retry that needs 380 ms"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 113,
+      "prompt": "A warehouse printer accepted a label but the acknowledgement was lost. The device offers a job lookup and no duplicate suppression. Can we submit again?",
+      "expected_output": "Treat the outcome as ambiguous. Reconcile by job lookup before deciding.",
+      "target_skills": [
+        "go-resilience"
+      ],
+      "assertions": [
+        "Treat the outcome as ambiguous",
+        "Reconcile by job lookup before deciding"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 114,
+      "prompt": "Two schedulers claim the same monthly billing run. A worker can crash while holding a lease. Describe durable recovery.",
+      "expected_output": "Use an atomic durable claim. Explain expiry and fencing stale workers. Reconcile uncertain effects.",
+      "target_skills": [
+        "go-resilience"
+      ],
+      "assertions": [
+        "Use an atomic durable claim",
+        "Explain expiry and fencing stale workers",
+        "Reconcile uncertain effects"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 115,
+      "prompt": "A proxy may replay once and an SDK may resend twice. Bound calls for six simultaneous cache fills and choose an owner.",
+      "expected_output": "Compute 36 worst case calls. Assign one retry layer with a total budget.",
+      "target_skills": [
+        "go-resilience"
+      ],
+      "assertions": [
+        "Compute 36 worst case calls",
+        "Assign one retry layer with a total budget"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 116,
+      "prompt": "A service has 48 database connections. Each accepted export holds two and interactive queries reserve 12. Bound concurrent exports.",
+      "expected_output": "Derive 18 concurrent exports. Bound waiting and handle cancellation.",
+      "target_skills": [
+        "go-resilience"
+      ],
+      "assertions": [
+        "Derive 18 concurrent exports",
+        "Bound waiting and handle cancellation"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 117,
+      "prompt": "A feature flag backend goes offline. Product descriptions can be stale for a minute, account permissions cannot. Design fallback behavior.",
+      "expected_output": "Bound stale product data. Fail closed on unavailable permission data. Describe recovery signals.",
+      "target_skills": [
+        "go-resilience"
+      ],
+      "assertions": [
+        "Bound stale product data",
+        "Fail closed on unavailable permission data",
+        "Describe recovery signals"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 118,
+      "prompt": "A Go struct embeds Dimensions and adds a Unit string. Show a keyed box literal with Width 8 and Height 13.",
+      "expected_output": "Initialize the embedded field explicitly. Use keyed nested fields.",
+      "target_skills": [
+        "go-style-core"
+      ],
+      "assertions": [
+        "Initialize the embedded field explicitly",
+        "Use keyed nested fields"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 119,
+      "prompt": "A queue stores pointers in a slice. Remove a middle interval while retaining order and explain what an alias can observe.",
+      "expected_output": "Use slices.Delete or equivalent clearing. Use returned length. Explain shared storage and tail clearing.",
+      "target_skills": [
+        "go-data-structures"
+      ],
+      "assertions": [
+        "Use slices.Delete or equivalent clearing",
+        "Use returned length",
+        "Explain shared storage and tail clearing"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 120,
+      "prompt": "A configuration loader prints a struct containing an API token on parse failure. Suggest a safe diagnostic and a regression test.",
+      "expected_output": "Allowlist non-sensitive diagnostic fields. Assert the token is absent from captured output.",
+      "target_skills": [
+        "go-security"
+      ],
+      "assertions": [
+        "Allowlist non-sensitive diagnostic fields",
+        "Assert the token is absent from captured output"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 121,
+      "prompt": "A custom slog handler loses component metadata when a logger creates a group. Explain how to preserve scope across sibling loggers.",
+      "expected_output": "Preserve prior attributes and groups. Avoid mutating shared state. Test independent siblings.",
+      "target_skills": [
+        "go-logging"
+      ],
+      "assertions": [
+        "Preserve prior attributes and groups",
+        "Avoid mutating shared state",
+        "Test independent siblings"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 122,
+      "prompt": "A Go job receives a negative lease duration and converts it to an unsigned counter. Explain the correct validation order.",
+      "expected_output": "Reject invalid signs before conversion. Check range before arithmetic.",
+      "target_skills": [
+        "go-defensive"
+      ],
+      "assertions": [
+        "Reject invalid signs before conversion",
+        "Check range before arithmetic"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 123,
+      "prompt": "A test computes its expected price by calling the pricing function under test. Replace the oracle and cover rounding ties.",
+      "expected_output": "Use independently calculated expectations. Include exact half-unit cases.",
+      "target_skills": [
+        "go-testing"
+      ],
+      "assertions": [
+        "Use independently calculated expectations",
+        "Include exact half-unit cases"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 124,
+      "prompt": "Our Go release checklist requires a passing build and reviewer approval. Only a successful build log for the release is provided. Assess compliance.",
+      "expected_output": "Mark the build supported and approval unknown. Identify missing evidence without claiming certification.",
+      "target_skills": [
+        "go-security-audit"
+      ],
+      "assertions": [
+        "Mark the build supported and approval unknown",
+        "Identify missing evidence without claiming certification"
       ],
       "set": "validation"
     }

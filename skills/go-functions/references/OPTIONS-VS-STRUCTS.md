@@ -155,7 +155,7 @@ settings that differ from defaults.
 remember default sentinel values:
 
 ```go
-conn, err := db.Open(addr, false, zap.NewNop(), 30*time.Second)
+conn, err := db.Open(addr, false, slog.New(slog.DiscardHandler), 30*time.Second)
 ```
 
 **After** — options name each non-default setting and allow the rest to stay
@@ -179,14 +179,14 @@ resources. Document how repeated options behave.
 The following excerpt defines an option that updates one setting:
 
 ```go
-type options struct {
+type Config struct {
     cache bool
 }
 
-type Option func(*options)
+type Option func(*Config)
 
 func WithCache(c bool) Option {
-    return func(opts *options) {
+    return func(opts *Config) {
         opts.cache = c
     }
 }
@@ -198,7 +198,7 @@ option values provide needed inspection or other behavior:
 
 ```go
 type Option interface {
-    apply(*options)
+    apply(*Config)
 }
 ```
 

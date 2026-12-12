@@ -24,6 +24,8 @@ type Config struct {
 }
 ```
 
+### Millisecond input
+
 **Good**: an integer with the unit in the name, converted at the boundary
 
 ```go
@@ -42,6 +44,8 @@ func (c Config) interval() (time.Duration, error) {
 }
 ```
 
+### Human-readable duration
+
 **Good**: a string, when people write the value by hand
 
 ```go
@@ -57,3 +61,14 @@ func (c Config) timeout() (time.Duration, error) {
 An existing wire format that carries nanoseconds keeps working under v2 with
 the `jsonv1.FormatDurationAsNano(true)` option
 ([JSON-V2.md](../../go-http/references/JSON-V2.md) owns the v2 defaults).
+
+## Calendar and precision
+
+Store instants in UTC. For a local deadline load the named location and
+define a policy for skipped or repeated wall times. Use AddDate for tomorrow
+at the same local time and Add for elapsed time. Across a DST transition
+test both the displayed local hour and the 23 or 25 hours elapsed.
+
+For exact quantities define units and rounding at the boundary. Use checked
+integer minor units for fixed-scale amounts. Test ties, negative values and
+overflow before scaling. Reserve tolerances for approximate measurements.

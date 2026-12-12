@@ -8,7 +8,7 @@ import (
 func TestGo127GenericExamples(t *testing.T) {
 	method, _, _ := strings.Cut(exampleBlock(t, "skills/go-generics/SKILL.md", "## Generic Methods"), "\nn, ok :=")
 	hashing := exampleBlock(t, "skills/go-generics/SKILL.md", "### Hashing generic keys")
-	inference, _, _ := strings.Cut(exampleBlock(t, "skills/go-generics/references/CONSTRAINTS.md", "## Type Inference"), "\n")
+	inference, _, _ := strings.Cut(exampleBlock(t, "skills/go-generics/SKILL.md", "## Type Inference"), "\n")
 	runExampleTest(t, `package example
 import ("hash/maphash"; "slices"; "testing")
 `+method+hashing+`
@@ -52,7 +52,7 @@ func TestLiteral(t *testing.T) {
 }
 
 func TestGo127RetainedStringExample(t *testing.T) {
-	code := exampleBlock(t, "skills/go-performance/references/STRING-OPTIMIZATION.md", "## Retained Substrings")
+	code := exampleBlock(t, "skills/go-performance/SKILL.md", "## Retained Substrings")
 	runExampleTest(t, `package example
 import ("strings"; "testing"; "unsafe")
 func TestOwnership(t *testing.T) {

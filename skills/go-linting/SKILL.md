@@ -1,6 +1,6 @@
 ---
 name: go-linting
-description: Use when configuring Go linting, golangci-lint, static analysis, or CI checks, or choosing linters for a new project. Reviewing code belongs to go-code-review.
+description: Use when configuring Go linting, golangci-lint, static analysis, or CI checks, or choosing linters for a new project. Reviewing code belongs to go-code-review. Use for requests to run the gate.
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*) Bash(bash ${CLAUDE_PLUGIN_ROOT}/hooks/go-check-receipt.sh *)
 ---
 
@@ -17,9 +17,6 @@ whether Go work is finished.
 
 - `scripts/setup-lint.sh` - Run from the target module as `bash <installed-skill-dir>/scripts/setup-lint.sh [local-prefix]` when generating a `.golangci.yml`, validating the first lint pass, or producing JSON metadata.
 - `assets/golangci.yml` - Use as the v2 golangci-lint baseline for established projects, and as the gate's lint config where the repository has none.
-- `../../hooks/go-check-receipt.sh` - Where the plugin hook runs, execute the matching Bash verification command it prints before crediting a receipt; absent on standalone installs.
-- `../../hooks/helper/receipt.go` - Internal receipt runner behind the Bash entry point; inspect only when debugging the hook or verifier.
-- `../../hooks/go-verification-routing.sh` - The plugin's Bash verification prerequisite after a Go edit; inspect only when diagnosing routing or opt-out behavior.
 - `references/CONFIGURATION.md` - Read for any linter configuration, CI, or first-lint setup task.
 - `references/RECEIPTS.md` - Read before crediting an edit-hook receipt or writing a `pass (hook)` or `pass (receipt)` label.
 
@@ -30,10 +27,10 @@ whether Go work is finished.
 > A question or documentation-only edit does not require a Go runtime gate.
 
 ```bash
-gofmt -l .            # inspect output: exit 0 alone does not mean clean; a vendor/ or testdata/ path is not a finding
+gofmt -l .            # inspect output even on exit 0, excluding vendor/ and testdata/
 go build ./...
 go vet ./...          # includes stdversion, printf, lostcancel, waitgroup
-go test -race ./...
+go test -race -json ./...
 go fix -diff <changed packages>   # preview only; exits 1 whenever it prints a hunk
 golangci-lint run ./...   # no repository config: add --config <installed-skill-dir>/assets/golangci.yml
 govulncheck ./...     # dependency CVEs
@@ -92,15 +89,10 @@ Gate rules:
   yet found: stop patching, take [go-troubleshooting](../go-troubleshooting/SKILL.md)'s
   loop from the first diagnostic, and if it does not close, report the check
   `fail` with both attempts.
-- Where the plugin edit hook runs, first run the `go-check-receipt.sh --gate`
-  command the last edit hook printed, as printed and alone in its Bash call,
-  before any direct check and again after every later Go edit: the plugin
-  blocks a direct check until then. Credit only what it reports
-  with exit 0 **and `hook_credit=true`**, at its reported scope; run every
-  other selected check directly. Hook tests use `-short` without `-race`.
-  Without a shell, a hook result is `observed (hook, reuse unverified)`, never
-  `pass`. [RECEIPTS.md](references/RECEIPTS.md) holds the rest of the receipt
-  rules; read it before writing a `pass (hook)` or `pass (receipt)` label.
+- Where the plugin hook runs, follow [receipt verification](references/RECEIPTS.md)
+  before direct checks after each Go edit. Require exit zero and
+  `hook_credit=true` for the exact scope. Without a verifier, run the checks
+  directly or report them unavailable. An observed hook result alone earns no credit.
 - A test check passes on evidence that the tests ran, not on exit 0.
   `ok … [no tests to run]` (a `-run` pattern that matches nothing, or a file
   behind a `//go:build` tag the run did not pass), `[no test files]`, and a
@@ -108,7 +100,7 @@ Gate rules:
   ([INTEGRATION.md](../go-testing/references/INTEGRATION.md#returning-before-mrun)),
   and a package whose tests all called `t.Skip` all exit 0 having run nothing; an `Example` without `// Output:` is compiled
   and never run. The evidence is `--- PASS: TestX` under `-v` or its
-  `"Action":"pass"` event under `-json`.
+  `"Action":"pass"` event with a nonempty `Test` field under `-json`.
 - Report each selected check as `pass`, `fail`, or `unavailable (reason)`;
   explicitly omitted checks are `skipped (reason)`. Overall `PASS` requires all
   required checks to pass; `FAIL` means a finding; `INCOMPLETE` means required
@@ -136,8 +128,8 @@ Select a subset with `go fix -rangeint ./...`, or exclude with
 `-NAME=false`. Review the diff: these carry fixes, not just diagnostics, and a
 few change allocation behavior.
 Fixes from two analyzers that overlap are not shown at all: `go fix -diff`
-exits 1 with only `fix: N of M fixes skipped (e.g. due to conflicts)`, and on
-go1.27.1 a plain `go fix` then reports them applied without writing a file.
+exits 1 with only `fix: N of M fixes skipped (e.g. due to conflicts)`, and a reported application may leave files unchanged
+([compatibility notes](../go-style-core/references/COMPATIBILITY.md#patch-observations)).
 Preview and apply one analyzer at a time (`go fix -diff -rangeint ./pkg`), and
 confirm a write with `git diff --stat`.
 After applying fixes, build the affected packages and review retained comments:

@@ -90,7 +90,7 @@ on existing code, and the `go fix` analyzer where one exists.
   check first. Replace a delete loop with `clear(m)` only when no key can hold
   a NaN, through an array, struct, or interface included: the loop cannot
   delete a NaN key and `clear` can, making that a Tier 3 fix. Neither shrinks
-  the table ([go-data-structures](../../go-data-structures/SKILL.md#a-map-never-shrinks)). `go fix -minmax`.
+  the table ([go-data-structures](../../go-data-structures/SKILL.md#map-capacity-after-a-burst)). `go fix -minmax`.
 - **`cmp.Or`**: not for expensive or side-effecting fallbacks.
 - **Test-only conveniences**: `t.Context()`, `t.Chdir()`, `slog.DiscardHandler`,
   `b.Loop()`, `synctest.Sleep`. Preserve what the test observes — cancellation and cleanup timing, clock behavior.

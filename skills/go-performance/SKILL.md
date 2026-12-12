@@ -8,12 +8,12 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 
 ## Resource Routing
 
+- `references/ALLOCATIONS.md` — Read for allocation changes and regression guards.
+- `references/CACHING.md` — Read before adding or changing a cache.
 - `scripts/bench-compare.sh` - Run when comparing benchmark results, saving baselines, or producing JSON benchmark metadata.
 - `scripts/bench-verdict.go` - The statistics helper `bench-compare.sh --verdict` builds and calls; `scripts/bench-verdict_test.go` holds its unit tests. Neither is run or read directly.
 - `references/BENCHMARKS.md` - Read when writing benchmarks, comparing workloads, recording experiments, using benchstat, or profiling with pprof.
-- `references/STRING-OPTIMIZATION.md` - Read when optimizing concatenation or memory retained by substrings.
 - `references/ZERO-ALLOCATION.md` - Read when the profile shows allocation and GC, or a hot path must reach 0 allocs/op: reading `-gcflags=-m`, escape causes, append-style APIs, pooling traps.
-- `references/RUNTIME.md` - Read when setting `GOMAXPROCS`, `GOGC`, `GOMEMLIMIT`, or a PGO profile, or removing `automaxprocs`.
 
 Apply performance-specific guidance to measured bottlenecks, including retained
 memory. Don't add allocations or complexity without evidence that it helps.
@@ -64,85 +64,30 @@ Build in a loop with `strings.Builder`, calling `Grow(n)` first when the final s
 
 ---
 
-## Caching
+## Retained Substrings
 
-> **Normative**: Cache what a profile shows is expensive and read far more
-> often than it changes. A cached fast call buys nothing and adds a staleness
-> bug.
-
-- **The key is every input the answer depends on**: the tenant, caller,
-  locale, or permissions it was computed for, including those that arrive in
-  `ctx`. A key of the user ID alone serves one tenant's record to another.
-  A loader that dedups within one request (a GraphQL DataLoader) is built per
-  request; shared by the process, it is a cache with no tenant in its key.
-- **One expiry rule, stated.** The TTL is the staleness the caller accepts. A
-  balance, a permission, or stock at checkout is not cached. A failed load is
-  returned and not kept. A write deletes the key after its transaction
-  commits and never stores the value it was handed: two writers that commit
-  in one order and set the cache in the other keep the older value until the
-  TTL. Only a load fills.
-- **Concurrent misses share one load**, or a cold hot key sends every waiting
-  request to the origin at once. Use `golang.org/x/sync/singleflight` where the
-  module already requires `golang.org/x/sync`, otherwise the in-flight entry
-  below. The lock guards the map and is never held across the load, so one
-  slow key does not stall the rest. The load takes the first caller's `ctx`
-  values but not its cancellation (`context.WithoutCancel`), so a caller that
-  leaves fails no other waiter, and `load` sets its own deadline; the entry is
-  finished in a `defer`, so a panicking `load` does not leave its key loading
-  for good.
-- **Bounded**: a cap on the entry count, or a sweep of expired entries; a key
-  space the code does not bound (user IDs, query strings) needs one, since
-  replacing an expired entry on its next read never frees a key that is not
-  read again. A map that only grows is a leak, and a swept one keeps its
-  peak table: [go-data-structures](../go-data-structures/SKILL.md#a-map-never-shrinks).
-  Interning repeated values is `unique.Make`; a map of `weak.Pointer`
-  is not a cache, since its entries die at the next
-  GC and its keys stay unless `runtime.AddCleanup` deletes them.
+A long-lived substring can keep a large input allocation alive. When profiling
+shows this retention, copy just the part that must survive the operation:
 
 ```go
-type rateKey struct{ tenant, pair string } // every input the rate depends on
-type entry struct {
-	done chan struct{} // closed once rate and err are set
-	rate float64
-	err  error
-	at   time.Time // zero while loading
-}
-type Rates struct {
-	load    func(ctx context.Context, key rateKey) (float64, error)
-	ttl     time.Duration
-	mu      sync.Mutex         // guards entries; never held across load
-	entries map[rateKey]*entry // bounded: tenants times currency pairs
-}
-func (r *Rates) Get(ctx context.Context, key rateKey) (float64, error) {
-	r.mu.Lock()
-	e, ok := r.entries[key]
-	if ok && (e.at.IsZero() || time.Since(e.at) < r.ttl) {
-		r.mu.Unlock()
-		select {
-		case <-e.done:
-			return e.rate, e.err
-		case <-ctx.Done():
-			return 0, ctx.Err()
-		}
-	}
-	e = &entry{done: make(chan struct{}), err: errors.New("rates: load panicked")}
-	r.entries[key] = e
-	r.mu.Unlock()
-	defer func() { // also after a panic in load: waiters wake, the key is retried
-		r.mu.Lock()
-		e.at = time.Now()
-		if e.err != nil && r.entries[key] == e {
-			delete(r.entries, key) // a failed load is not kept; a newer entry for key is not ours
-		}
-		r.mu.Unlock()
-		close(e.done)
-	}()
-	e.rate, e.err = r.load(context.WithoutCancel(ctx), key) // its values, not its cancel
-	return e.rate, e.err
-}
+id := strings.Clone(record[:cut])
 ```
 
----
+Keep a plain substring for short-lived use; cloning every parsed string adds
+allocations and can make memory use worse. Copy at the retention boundary,
+not at every intermediate step. `strings.Clone` returns equal text in its own
+allocation (except the empty string), so the small retained value no longer
+keeps the large input alive. See [strings.Clone](https://pkg.go.dev/strings#Clone).
+
+### Writing to an existing destination
+
+When writing to an `io.Writer`, use `fmt.Fprintf` directly instead of building a
+temporary string with `fmt.Sprintf`. When appending to a `[]byte` already in
+hand, `buf = fmt.Appendf(buf, ...)` skips the string as well.
+
+## Caching
+
+Measure cost and tolerance for stale data first. Check [keys, expiry, invalidation and loads](references/CACHING.md).
 
 ## Benchmarking and Profiling
 
@@ -170,17 +115,17 @@ on both sides and establish which behavior tests pass before editing.
    bash "<installed-skill-dir>/scripts/bench-compare.sh" --snapshot .perf-snap/1 --filter '^BenchmarkX$' ./path/to/pkg
    ```
 
-   Run this and the verdict from the project root, each alone in its own Bash
-   call: no `cd`, `&&`, shell variable, or `echo $?` — the host asks approval
-   for those, and the script prints its own `verdict:` line. `.perf-snap/` is
-   ignored by `go` patterns; delete it after the report.
+   Use the same project root for both runs. Keep the snapshot through the
+   verdict and remove it after reporting.
 
 3. **Profile the benchmark and name where the time is**, as
    [Read the Profile](#read-the-profile) says. The function a request names
    ("X looks slow", "speed up X") is a guess this step checks, not the
-   target: under 5% of the profile it stays as it is however wasteful it
-   reads — making it free saves less than 5% — and the report gives its share
-   and where the time went instead.
+   target. For CPU-bound work, under 5% of representative CPU samples is a
+   prioritization heuristic only. Check indirect effects and measure the result.
+   For tail latency use request traces and percentiles, for blocking use a
+   block or mutex profile, for memory compare live heap and allocation profiles.
+   A small CPU share does not exclude a bottleneck on those paths.
 4. **One change, from the cheapest class** in [Fix Order](#fix-order).
 5. **The verdict decides the measured gain.** Run serially, never beside another benchmark.
 
@@ -188,12 +133,8 @@ on both sides and establish which behavior tests pass before editing.
    bash "<installed-skill-dir>/scripts/bench-compare.sh" --verdict .perf-snap/1 --filter '^BenchmarkX$' ./path/to/pkg
    ```
 
-   With the same `--filter`, the verdict judges the path the request is
-   about: every other benchmark of the package costs about 25 s at the
-   defaults and raises the bar each row must clear. The cost is per matching
-   row, sub-benchmarks included: N rows take about N × 25 s, so past four
-   name one sub-benchmark in `--filter` or give the call a timeout above the
-   host's default (120 s in Claude Code).
+   Keep the filter and environment fixed. Allow time for all matched
+   sub-benchmarks and verify that the intended benchmark ran.
 
    **Check correctness before accepting `keep` (exit 0).** The verdict runs
    benchmarks with ordinary tests disabled. Run the affected behavior tests
@@ -234,11 +175,15 @@ slower — and keeps `--save`/`--baseline` with `benchstat`
 ([go-code-refactor](../go-code-refactor/SKILL.md)).
 [BENCHMARKS.md](references/BENCHMARKS.md) reads benchstat output and profiles.
 
+State Go version, workload, platform and measurement conditions with every
+numeric claim. Service timing needs representative request telemetry. Keep
+instrumentation changes within the requested scope.
+
 ### Read the Profile
 
 `go test -run '^$' -bench <name> -o .perf-snap/pkg.test -cpuprofile .perf-snap/cpu.prof ./path/to/pkg`
 (step 2's `.perf-snap/` keeps the test binary and the profile out of the
-packages, and a path with no shell variable needs no approval), then
+packages, with paths resolved from the project root), then
 `go tool pprof -top -cum .perf-snap/cpu.prof`; the row decides the class of
 fix:
 
@@ -272,55 +217,11 @@ Take the first class that reaches the speedup asked for, and stop:
 
 ### Allocation Traps
 
-Each looks like an allocation fix and adds one (`testing.AllocsPerRun`):
-
-- `sync.Pool` of `[]byte`: every `Put` boxes the slice header, 1 alloc/op
-  (staticcheck SA6002). Pool `*bytes.Buffer` or `*[]byte`.
-- `strings.Builder` for two or three pieces, then `[]byte(b.String())`:
-  2 allocs where `+` costs 1 and two `io.WriteString` calls cost 0.
-- `-gcflags=-m` gives the reason, not the count: `does not escape` still
-  allocates a `make([]byte, n)` over 32 bytes, and `moved to heap` in a callee
-  is free in a caller that inlines it. `allocs/op` decides.
-- The shape that allocates nothing is append-style,
-  `AppendX(dst []byte, ...) []byte`, with the caller reusing `buf[:0]`. It
-  removes allocations, not writes: on an `io.Writer` the caller passed in,
-  the sequence of `Write` calls is behavior (a writer that fails on its third
-  call gets the error at the third unit). Code that wrote the header, each
-  row, and the trailer separately keeps those writes and reuses one buffer
-  per write: `buf = appendRow(buf[:0], r)`, then `w.Write(buf)`.
-
-[ZERO-ALLOCATION.md](references/ZERO-ALLOCATION.md) has the escape causes,
-how to read `-m`, and the allocation loop.
+Check [allocation traps](references/ALLOCATIONS.md#allocation-traps) for the actual toolchain and input.
 
 ### Allocation Guard
 
-A kept allocation win stays won through a test of the count, not of time.
-`AllocsPerRun` counts every goroutine's allocations, panics under parallel
-tests, and the race detector drops pooled objects, so the test runs alone and
-outside `-race`:
-
-```go
-//go:build !race
-
-package ledger
-
-import (
-	"io"
-	"testing"
-)
-
-func TestWriteReportAllocs(t *testing.T) {
-	rows := sampleRows(t, 100)
-	got := testing.AllocsPerRun(20, func() {
-		if err := WriteReport(io.Discard, rows); err != nil {
-			t.Fatal(err)
-		}
-	})
-	if got > 1 {
-		t.Errorf("WriteReport(100 rows) = %v allocs/op, want <= 1: one buffer, not one per row", got)
-	}
-}
-```
+Use a [measured guard](references/ALLOCATIONS.md#allocation-guard) for stable allocation budgets.
 
 ### Benchmark discipline
 
@@ -335,10 +236,8 @@ func TestWriteReportAllocs(t *testing.T) {
 ### Before reaching for a faster library
 
 Check the standard library first — the iterator variants (`strings.SplitSeq`,
-`maps.Keys`) skip the intermediate slice without a new dependency. JSON is
-not such a lever: `encoding/json` already runs on the v2 implementation, and
-`encoding/json/v2.Marshal` runs at the same speed, so moving an import to
-`encoding/json/v2` measures nothing. The JSON wins are in the call site: pass
+`maps.Keys`) skip the intermediate slice without a new dependency. Benchmark JSON changes on representative payloads under the same toolchain.
+Verify wire compatibility first. At the call site consider passing
 a pointer (`json.Marshal(&v)`, `enc.Encode(&v)`) — a struct passed by value
 costs one more allocation — one reused
 `Encoder` or buffer, a struct in place of `map[string]any`. See [go-packages](../go-packages/SKILL.md) for the
@@ -348,11 +247,33 @@ dependency ladder.
 
 ## Runtime Settings
 
-Process-wide knobs (`GOMAXPROCS` under a cgroup limit, `GOGC`/`GOMEMLIMIT`,
-`default.pgo`) are in [RUNTIME.md](references/RUNTIME.md); library code never
-calls `debug.SetGCPercent` or the other process-wide setters.
+`GOMAXPROCS` follows the cgroup CPU limit, so `go.uber.org/automaxprocs` is a
+dependency to remove, as its own change
+([MODERNIZATION.md](../go-code-refactor/references/MODERNIZATION.md)). The
+removal changes the value under a small or fractional limit: the runtime
+rounds the limit up and stays at 2 or more on a machine with two CPUs or
+more, where `automaxprocs` rounded down to at least 1 — a 1.5-CPU container
+goes from 1 to 2. The runtime reads the CPU limit, not the request, and a
+`GOMAXPROCS` variable or call turns its automatic updates off
+(`go doc runtime.GOMAXPROCS`).
 
----
+The garbage collector's settings belong to the process, not to a package:
+library code never calls `debug.SetGCPercent`, `debug.SetMemoryLimit`,
+`runtime.GOMAXPROCS`, or `runtime.GC`. A `GOGC` value is a deployment
+recommendation, measured against the unchanged snapshot with
+`--verdict DIR --new-env GOGC=200`. `GOMEMLIMIT` goes where the process owns
+its container's memory, 5–10% under the limit, and never to avoid an
+out-of-memory kill in a process already close to that limit: it trades the
+kill for a severe slowdown, where a higher limit or a lower `GOGC` does not
+([gc-guide](https://go.dev/doc/gc-guide)). Inherited tuning is re-measured
+against the current collector, not carried over.
+
+Profile-guided optimization is a build input, not a code change: a merged
+CPU profile from production saved as `default.pgo` in the main package's
+directory is used by `go build` (`-pgo=auto`, the default),
+typically for 2–14%. A microbenchmark's profile is a poor source: it
+exercises one small part of the program
+([go.dev/doc/pgo](https://go.dev/doc/pgo)).
 
 ## Related Skills
 

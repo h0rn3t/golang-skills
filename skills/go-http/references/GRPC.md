@@ -91,3 +91,10 @@ client := pb.NewFooClient(conn)
 
 Assert on `status.Code(err)`, never on the error text, and add a stream case
 that stays open past the shutdown deadline when the code owns shutdown.
+
+## Protobuf evolution
+
+Reserve removed field numbers and names. Preserve wire types and distinguish
+absent fields from explicit zero where callers rely on presence. Test old
+readers against new writers and the reverse. Check JSON names, unknown enum
+values and generated client compatibility separately from binary decoding.

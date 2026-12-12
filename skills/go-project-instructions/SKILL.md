@@ -8,7 +8,9 @@ description: Use when asked to audit, create, update, reconcile, or optimize AGE
 Keep the instructions agents load tied to durable project rules and the
 commands developers and CI actually use.
 
-Target GPT-6.3 Astra in Codex and Claude Opus 5.5 in Claude Code. Use the
+For a narrow correction, verify the affected rule, its imports and scope,
+edit only the requested text and check the result. Reserve the full audit
+for broader revisions. Record the actual host model from run metadata. Use the
 host's actual instruction discovery when auditing either setup. When both
 hosts use the repository, verify the effective guidance for each host.
 
@@ -125,9 +127,8 @@ hosts use the repository, verify the effective guidance for each host.
    scope, keeping required actions visible. Never drop a
    conflicting rule without the user's choice. When asked to replace prose with tools,
    implement every eligible conversion within scope, including the lint
-   configuration, CI step or build target needed to run it. This also
-   applies to an unrestricted update following an audit that listed the
-   conversions. Respect explicit file limits and read-only requests. Follow
+   configuration, CI step or build target needed to run it. A guide update alone, even after an audit,
+   does not authorize gate changes. Respect explicit file limits and read-only requests. Follow
    [Converting a Rule](references/CHECK-MAP.md#converting-a-rule): the rule
    leaves the guide only after its check fails on a deliberate violation
    and passes on the tree. Existing findings block only that check.

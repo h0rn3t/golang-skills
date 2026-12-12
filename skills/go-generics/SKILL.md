@@ -7,7 +7,8 @@ description: Use when choosing or writing Go generics, constraints, type aliases
 
 ## Resource Routing
 
-- `references/CONSTRAINTS.md` - Read when composing constraints or supplying type arguments explicitly.
+Use [constraints](#constraints) for numeric operations and [type inference](#type-inference) for calls.
+
 
 ## When to Use Generics
 
@@ -76,7 +77,8 @@ Prefer standard-library constraints over hand-written ones:
 
 ```go
 type Numeric interface {
-    ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~float32 | ~float64
+    ~int | ~int8 | ~int16 | ~int32 | ~int64 |
+        ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64
 }
 ```
 
@@ -127,7 +129,7 @@ func (t *table[K, V]) hash(k K) uint64 {
 
 A `Hasher` must be logically stateless, and `Equal(x, y)` must imply an equal
 hash — the container relies on both. `ComparableHasher` is itself constrained to
-`comparable`, so it can only be named where the key type is concrete: inside a
+`comparable`, so it accepts concrete comparable keys or a type parameter constrained to comparable: inside a
 `K any` container the field stays the `Hasher[K]` interface.
 
 ---
@@ -137,7 +139,7 @@ hash — the container relies on both. `ComparableHasher` is itself constrained 
 Type aliases (`type Old = new.Name`) are rare — use for package migration or
 gradual API refactoring. Generic type aliases are legal
 (`type Set[T comparable] = map[T]struct{}`) and carry the same caution: an alias
-adds a name, not a type, so it buys nothing but a migration path.
+preserves type identity. It can also name a useful specialization. Define a type for distinct semantics or new methods.
 
 ---
 
@@ -172,6 +174,62 @@ you only need `==`, but it admits interface types: `==` or a map key on `T`
 panics at run time when a caller passes `any` holding a slice or map.
 
 ---
+
+## Iteration and Pointer Methods
+
+Use a zero value for an absent result and stop iterating on the first match.
+Constrain a second parameter to the pointer when initializing a fresh value.
+
+```go
+func first[T any](seq iter.Seq[T]) (T, bool) {
+    for v := range seq {
+        return v, true
+    }
+    var zero T
+    return zero, false
+}
+
+func initialize[T any, PT interface{ *T; M() }]() T {
+    var v T
+    PT(&v).M()
+    return v
+}
+```
+
+Constraints define what operations a type parameter supports. Choose the
+loosest constraint that permits the operations the body uses.
+
+---
+
+## Composing and Writing Constraints
+
+> **Advisory**: Define a custom constraint only when no standard one fits.
+
+Constraints can require methods alongside type elements:
+
+```go
+type Stringer interface {
+    comparable
+    String() string
+}
+```
+
+A type satisfying `Stringer` must be comparable **and** have a `String()` method.
+
+## Type Inference
+
+> **Advisory**: Let the compiler infer type arguments when unambiguous.
+
+The compiler infers type parameters from function arguments:
+
+```go
+result := slices.Contains[[]string](names, "alice") // explicit — unnecessary
+result := slices.Contains(names, "alice")           // inferred — preferred
+```
+
+Supply type arguments explicitly only when there are no function arguments to
+infer from, the inferred type is wrong (e.g., untyped constant promotes to the
+wrong type), or readability benefits from making the type visible.
 
 ## Related Skills
 

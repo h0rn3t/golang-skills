@@ -171,6 +171,16 @@ outside this repository.
   grants only `bash ${CLAUDE_SKILL_DIR}/scripts/*`. `TestScriptCommandsRunThroughBash` fails on a
   written-out script path without `bash`.
 
+## Go example inventory
+
+Register every Go fence in `evals/testdata/go-blocks.tsv` by repository path,
+one-based fence ordinal, first 16 hex characters of SHA-256 of the de-indented
+block with final newline, category and evidence. Use `executable` for complete
+examples and `wrapped-fragment` for examples requiring a test harness. Name
+the extraction and compilation test for either category. Give a reason for
+`illustrative` comparisons and a diagnostic for `intentionally-invalid` syntax.
+Run TestFileExamplesAreGofmtClean and the named tests after changing a block.
+
 ## Quality Eval Cases
 
 A case in `evals/evals.json` `quality_evals` targets one default a capable

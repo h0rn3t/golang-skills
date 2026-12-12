@@ -206,3 +206,11 @@ func BenchmarkWorkParallel(b *testing.B) {
 ```
 
 See [B.Loop](https://pkg.go.dev/testing#B.Loop).
+
+## Match evidence to the target
+
+For tail latency compare p95 and p99 at the same arrival rate and error
+budget. Correlate slow requests with traces. For lock waits compare blocking
+time per operation under the same contention. For memory distinguish peak
+live heap after collection from total allocated bytes per request. A lower
+CPU percentage alone establishes none of those outcomes.

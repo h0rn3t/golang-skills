@@ -95,6 +95,8 @@ a required CI check. Keep advisory checks advisory.
 
 ## Converting a Rule
 
+Change enforcement only when the request explicitly covers conversion or the gate.
+
 1. Add the check to the configuration CI already runs (`.golangci.yml`, the
    CI step, the Makefile or Taskfile target), in the scope the rule covers.
 2. Show it failing on a deliberate violation and passing without it, as in

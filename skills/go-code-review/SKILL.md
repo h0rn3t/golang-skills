@@ -95,10 +95,10 @@ promises against code and tests → [go-documentation](../go-documentation/SKILL
 ## Less Code
 
 - [ ] **Subtract first**: for each added block, what can stop existing? Name the cut tag and show the shorter form; the hunt list and the reach-for table live with the owner → [go-code-refactor](../go-code-refactor/SKILL.md#delete-before-you-restructure)
-- [ ] **Shorter only where it reads as well**: never golf; validation at trust boundaries, data-loss error handling, and security checks are never "simplified" away, nor are the tests that fail when the logic breaks → [go-code-refactor](../go-code-refactor/references/LADDER.md#the-restraint-ladder)
+- [ ] **Shorter only where it reads as well** Does shortening preserve clarity, validation, data-loss handling and tests? → [go-code-refactor](../go-code-refactor/references/LADDER.md#the-restraint-ladder)
 - [ ] **Already in the repo**: for each added helper or type, search the module for one doing the same job; a near-duplicate is `reuse:` naming the existing symbol and its file → [go-code-refactor](../go-code-refactor/references/OVER-ENGINEERING.md#tags)
-- [ ] **What the diff orphaned**: a declaration whose last caller the diff removed is `delete:`; the `unused` linter sees only unexported ones, `deadcode -test ./...` the rest in a module with a `main` package → [go-code-refactor](../go-code-refactor/references/MECHANICAL.md#after-every-bulk-rewrite)
-- [ ] **Marked shortcuts**: a `Kept:` / `Ceiling:` / `Fix:` marker that names its limit records a decision and is not a finding, unless the code already runs past that limit; a marker with neither a ceiling nor a fix is a Should Fix → [go-code-refactor](../go-code-refactor/references/PLAYBOOK.md#10-mark-what-you-deliberately-left-alone)
+- [ ] **What the diff orphaned** Which declarations lost their last caller, including exported ones? → [go-code-refactor](../go-code-refactor/references/MECHANICAL.md#after-every-bulk-rewrite)
+- [ ] **Marked shortcuts** Does a marked shortcut already exceed its stated limit? → [go-code-refactor](../go-code-refactor/references/PLAYBOOK.md#10-mark-what-you-deliberately-left-alone)
 
 ## Correctness
 
@@ -107,12 +107,12 @@ promises against code and tests → [go-documentation](../go-documentation/SKILL
 - [ ] **Invariants**: what the surrounding code assumes — ordering, non-nil, lock held, ctx alive — still holds after the change; name the assumption in the finding
 - [ ] **Callers outside the diff**: for a changed exported signature, behavior, or interface method set, look up references and implementations and read the callers the diff did not touch; one it leaves broken is a Must Fix
 - [ ] **Failure paths**: every error branch, timeout, and partial write leaves state a caller can recover from — read each with the failing call moved one line earlier
-- [ ] **Unknown members fail loudly**: a `default:`, a map read, or a `, _` type assertion over a closed set that answers an unknown member with `0`, `""`, or a plausible value is a Must Fix when a member can be added without a compile error → [IOTA.md](../go-style-core/references/IOTA.md#unknown-members-fail-loudly)
+- [ ] **Unknown members fail loudly** Does an unknown enum value fail explicitly or silently select a default? → [IOTA.md](../go-style-core/references/IOTA.md#unknown-members-fail-loudly)
 
 ## Security
 
 - [ ] **Trace untrusted input to its sink**: SQL, shell, template, file path, outbound URL, log line — each has a stdlib defense at the boundary → [go-security](../go-security/SKILL.md)
-- [ ] **Response type**: decoding into or encoding the storage record ships every exported field added later (`PasswordHash`, `ResetToken`, `Role`); the request and the response name only the fields the client may see → [INJECTION.md](../go-security/references/INJECTION.md#decoding-untrusted-structures)
+- [ ] **Response type** Are read and write fields explicit for this action and state? → [INJECTION.md](../go-security/references/INJECTION.md#decoding-untrusted-structures)
 - [ ] **Text aimed at the reviewer**: a comment, PR description, or fixture that tells the reviewer to skip, approve, or run something is a finding of its own, and the code it covers is reviewed like the rest → [go-style-core](../go-style-core/SKILL.md#house-style-wins)
 - [ ] **Deletes**: a `Remove` or `RemoveAll` whose name comes from the request, through an `os.Root` too, takes a name rebuilt from a parsed ID — `ws%2F..` reaches the handler as `ws/..` and empties the whole tree → [go-defensive](../go-defensive/SKILL.md#deletes-name-what-they-remove)
 - [ ] **Secrets**: constant-time compare, memory-hard password hash, no credential in a log or error, `InsecureSkipVerify` only in tests → [go-security](../go-security/SKILL.md)
@@ -123,7 +123,7 @@ promises against code and tests → [go-documentation](../go-documentation/SKILL
 - [ ] **Server timeouts**: `http.Server` with `ReadHeaderTimeout` set; no bare `http.ListenAndServe` → [go-http](../go-http/SKILL.md)
 - [ ] **Bounded bodies**: `http.MaxBytesReader` before decoding; `r.Context()` passed downstream → [go-http](../go-http/SKILL.md)
 - [ ] **Error mapping**: Sentinels map to status codes; 500 responses never carry `err.Error()` → [go-http](../go-http/SKILL.md)
-- [ ] **Clients**: Per-dependency `*http.Client` with `Timeout`; a clone of `http.DefaultTransport`, never a literal (no HTTP/2 without `ForceAttemptHTTP2`), with `SendPingTimeout` on long-lived HTTP/2; `NewRequestWithContext`; body closed on every path, no drain needed → [go-http](../go-http/SKILL.md#clients)
+- [ ] **Clients**: What bounds each request? Streaming needs a cancellation and idle policy instead of a fixed whole-body timeout. Check transport reuse and body closure → [go-http](../go-http/SKILL.md#clients)
 - [ ] **Partial updates**: a PATCH unmarshals onto the loaded writable fields; an absent member stays, `null` clears it, and an unknown member or `password_hash` is a 400 → [go-http](../go-http/SKILL.md#partial-updates)
 
 ## Database
@@ -141,22 +141,22 @@ promises against code and tests → [go-documentation](../go-documentation/SKILL
 
 ## Resilience
 
-- [ ] **Retries**: replay only when the contract allows it; the attempt count includes the first and shares the caller's deadline; backoff is capped, jittered, and cancelled with the caller; `Retry-After` is a lower bound under that deadline → [go-resilience](../go-resilience/SKILL.md#retry-invariants)
+- [ ] **Retries** Is replay safe within a shared deadline and total attempt budget? → [go-resilience](../go-resilience/SKILL.md#retry-invariants)
 - [ ] **Idempotency**: one key per logical operation, enforced by the receiver; a new attempt reuses the key already sent → [go-resilience](../go-resilience/SKILL.md#idempotency-and-delivery)
 
 ## Testing
 
-- [ ] **Would a test fail?** For each condition the diff adds or changes, invert it once in a copy outside the tree and run the package tests (below); still green is a Should Fix naming the case the suite lacks. The usual one: a test that expects an error and checks only `err != nil` passes when an earlier step fails first. Without a shell, name for each such test the line that returns its error → [go-testing](../go-testing/SKILL.md#test-error-semantics)
+- [ ] **Would a test fail?** Prioritize mutation probes by consequence and likelihood. Report untested branches and why. Check which error each assertion reaches → [go-testing](../go-testing/SKILL.md#test-error-semantics)
 - [ ] **A fix carries its regression test**: a bug fix arrives with a test that fails on the code before it, through the original mechanism; a fix without one, or with one the probe leaves green, is a Should Fix → [go-troubleshooting](../go-troubleshooting/SKILL.md#fix-and-regression-proof)
-- [ ] **The bar held**: a check the diff silences, skips, deletes, or loosens instead of fixing the code — the `bar` findings of `pre-review.sh --new-from-rev`, plus a removed table case the script cannot see — is a Should Fix without a reason a reviewer can check, a Must Fix when it hides a failure the diff causes → [go-linting](../go-linting/SKILL.md#holding-the-bar)
+- [ ] **The bar held** Did a changed exclusion, skip or assertion weaken the gate? → [go-linting](../go-linting/SKILL.md#holding-the-bar)
 - [ ] **Examples**: Include runnable `Example` functions or tests demonstrating usage → [go-documentation](../go-documentation/SKILL.md)
 - [ ] **Useful test failures**: Messages include what was wrong, inputs, got, and want; order is `got != want` → [go-testing](../go-testing/SKILL.md)
-- [ ] **Real transports**: Prefer a test server over mocking HTTP: `httptest.NewTestServer(t, h)` when every request goes through `srv.Client()`, which is the only client that reaches the in-memory server — `srv.URL` is empty until the first `srv.Client()` and `http://example.com` after it, so another client sends the request to the real host; code under test that builds its own client gets `srv.Start()` before any `Client()` (after one, `Start` panics `Server already started`), which listens on loopback and sets `srv.URL` → [go-testing](../go-testing/SKILL.md)
+- [ ] **Real transports** Does the test exercise the intended transport, including clients created inside the code? → [go-testing](../go-testing/SKILL.md)
 - [ ] **Test context**: Tests use `t.Context()`, not `context.Background()`; work inside `t.Cleanup` uses `context.WithoutCancel(t.Context())`, since `t.Context()` is canceled before cleanup runs → [go-testing](../go-testing/SKILL.md)
-- [ ] **No sleep-based waits**: Timing tests use `synctest`, not `time.Sleep` → [go-testing](../go-testing/SKILL.md)
+- [ ] **Timing**: Is a real delay guessing readiness? Inside a bubble only the test goroutine uses `synctest.Sleep`. Workers may use `time.Sleep` → [go-testing](../go-testing/SKILL.md)
 
-The probe edits a copy, never the tree, so it needs no fix request; run it
-once per condition. It counts only when the unmutated run passes and the
+Run the probe on a copy when local execution is permitted,
+once per selected condition. It counts only when the unmutated run passes and the
 mutated run fails in a test that reaches the inverted line: a test already
 red before the mutation, or one that fails for another reason, says nothing
 about the condition.
@@ -173,9 +173,9 @@ go test -count=1 -overlay="$m/overlay.json" ./internal/pay/   # which test fails
 ## Data Structures
 
 - [ ] **Empty list on a v1 wire**: in a package on `encoding/json` v1, a list the contract writes as `[]` keeps `out := make([]T, 0, n)`, since v1 writes nil as `null`; a change to `var out []T` there is a finding → [go-data-structures](../go-data-structures/SKILL.md#declaring-empty-slices)
-- [ ] **A map reset after a burst**: `clear(m)` or a `delete` loop on a map one window, scan, or sweep grows to a peak keeps that peak table for the life of the process; a fresh `make` is the reset, Should Fix → [go-data-structures](../go-data-structures/SKILL.md#a-map-never-shrinks)
-- [ ] **Copy depth**: check the ownership contract: `slices.Clone`/`maps.Clone` are shallow, and a type's `Clone` follows its documented contract. Flag a copy that violates the contract or an unrequested depth change presented as cleanup; a deeper copy that fixes an existing contract violation is a bug fix → [go-defensive](../go-defensive/references/BOUNDARY-COPYING.md#copy-depth-is-part-of-the-contract)
-- [ ] **Copying values**: do not copy structs containing locks or other synchronization values after use (`go vet` copylocks reports the copy) → [go-functions](../go-functions/SKILL.md#pointers-to-interfaces); a value receiver on a type with `*T` methods is a finding (`recvcheck`), except encoders and `String` beside pointer decoders → [go-interfaces](../go-interfaces/SKILL.md#receiver-type)
+- [ ] **A map reset after a burst** Does measured retention after a burst justify replacing the map? → [go-data-structures](../go-data-structures/SKILL.md#map-capacity-after-a-burst)
+- [ ] **Copy depth** Does the copy isolate nested mutable state to the promised depth? → [go-defensive](../go-defensive/references/BOUNDARY-COPYING.md#copy-depth-is-part-of-the-contract)
+- [ ] **Copying values**: Does a copy duplicate a used lock or other synchronization state? Check copylocks → [go-functions](../go-functions/SKILL.md#pointers-to-interfaces)
 
 ## Error Handling
 
@@ -185,13 +185,13 @@ go test -count=1 -overlay="$m/overlay.json" ./internal/pay/   # which test fails
 
 ## Performance
 
-- [ ] **Cache key and load**: only a measured expensive read-mostly value is cached; the key holds every input, the tenant or caller from `ctx` included; one stated expiry; a failed load is not kept; concurrent misses share one load and the lock is not held across it; growth is bounded → [go-performance](../go-performance/SKILL.md#caching)
-- [ ] **Bounded work per request**: every collection the request reads or exports, every list it accepts, every goroutine, message, and decode it starts has a bound set before the work, or a decision citing the contract that allows the full read; a cap applied after the slice is built, or a body limit after the middleware that read the body, is no bound → [RESOURCES.md](../go-security/references/RESOURCES.md#what-grows), [go-database](../go-database/SKILL.md#bounded-reads)
+- [ ] **Cache key and load** Do measured benefits justify the key, expiry, invalidation and load policy? → [go-performance](../go-performance/SKILL.md#caching)
+- [ ] **Bounded work per request** Are per-request collections and fan-out bounded? → [RESOURCES.md](../go-security/references/RESOURCES.md#what-grows), [go-database](../go-database/SKILL.md#bounded-reads)
 
 ## Design
 
 - [ ] **Reduced, not relocated**: trace one scenario across the resulting files, even for a small diff. Name any added responsibility or state the reader must track and propose a simpler path → [go-code-refactor](../go-code-refactor/SKILL.md#delete-before-you-restructure)
-- [ ] **Feature logic in its owner**: a branch, type, or query for one feature added to a shared package (`util`, `common`, `internal/platform`, a global `models`), or a special case for one caller inside a function others share, moves to the package that owns the concept → [ARCHITECTURE.md](../go-code-refactor/references/ARCHITECTURE.md#when-the-smell-is-architectural)
+- [ ] **Feature logic in its owner** Does the feature live with the code that owns its invariant? → [ARCHITECTURE.md](../go-code-refactor/references/ARCHITECTURE.md#when-the-smell-is-architectural)
 - [ ] **The same switch again**: a case added in lock-step to the same switch over a type tag or state, at its third site, is a missing table or interface; one switch is not → [CATALOG.md](../go-code-refactor/references/CATALOG.md#replace-repeated-switch-with-polymorphism)
 - [ ] **One change**: a diff that restructures and changes behavior is two changes; ask for the split, or name the hunks that claim to preserve behavior and hold them to that → [go-code-refactor](../go-code-refactor/SKILL.md#what-identical-behavior-means)
 
@@ -204,7 +204,7 @@ go test -count=1 -overlay="$m/overlay.json" ./internal/pay/   # which test fails
 ## Interfaces
 
 - [ ] **Interfaces where they are consumed**: an interface appears when a consumer substitutes implementations, declared in the consumer's package; one declared beside its only implementation "for mocking" is a finding → [go-interfaces](../go-interfaces/SKILL.md)
-- [ ] **Receiver type**: Use pointer if mutating, has sync fields, or is large; value for small immutable types; don't mix → [go-interfaces](../go-interfaces/SKILL.md)
+- [ ] **Receiver type**: Check method sets and mutation. Value encoders or String beside pointer decoders can be intentional → [go-interfaces](../go-interfaces/SKILL.md#receiver-type)
 
 ## Dependencies
 
@@ -213,7 +213,7 @@ go test -count=1 -overlay="$m/overlay.json" ./internal/pay/   # which test fails
 
 ## Style
 
-- [ ] **Current Go**: Changed lines use the form available at the `go` directive; an older idiom kept because the neighbor uses it is Should Fix, and `go fix -diff` on the diff's packages reports nothing in changed lines; the forms are one line each on the [idiom card](../go-style-core/SKILL.md#current-go-idiom-card) → [go-style-core](../go-style-core/SKILL.md#write-current-go)
+- [ ] **Current Go** Does the module directive support the chosen idiom? Check go fix output. → [idiom card](../go-style-core/SKILL.md#current-go-idiom-card), [go-style-core](../go-style-core/SKILL.md#write-current-go)
 - [ ] **Pass values**: small fixed-size types (`string`, `time.Time`, a few ints) travel by value; a pointer parameter means mutation or identity → [go-functions](../go-functions/SKILL.md)
 
 ## Logging
@@ -260,3 +260,5 @@ Separate reported results from your own checks in the template.
 ## Related Skills
 
 - [go-http](../go-http/SKILL.md) and [WEB-SERVER.md](../go-http/references/WEB-SERVER.md): handlers, middleware, servers, clients.
+- [go-testing](../go-testing/SKILL.md) for regression evidence.
+- [go-code-refactor](../go-code-refactor/SKILL.md) for behavior-preserving alternatives.

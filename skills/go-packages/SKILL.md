@@ -1,6 +1,6 @@
 ---
 name: go-packages
-description: Use when creating or splitting Go packages, organizing imports or dependencies, or structuring a new Go project. Individual identifier naming belongs to go-naming.
+description: Use when creating or splitting Go packages, organizing imports or dependencies, or structuring a new Go project. Individual identifier naming belongs to go-naming. Include module upgrades, checksums, go:embed and CLI flags.
 ---
 
 # Go Packages and Imports
@@ -125,8 +125,9 @@ Avoid `init()` where possible. When unavoidable, it must be:
 
 ## Exit in Main
 
-Call `os.Exit` or `log.Fatal*` **only in `main()`**. All other functions should
-return errors.
+In production, call `os.Exit` or `log.Fatal*` only in `main()`. Return errors elsewhere.
+In tests, [TestMain](../go-testing/references/INTEGRATION.md) may terminate on
+setup failure before cleanup is needed. Return normally after `m.Run()`.
 
 **Why**: Non-obvious control flow, untestable, `defer` statements skipped.
 

@@ -44,14 +44,9 @@ path.
 
 ### 1. Orient
 
-Scripts run from the target project by full path: `<installed-skill-dir>`
-below is the base directory the host printed when it loaded this skill, or,
-where no tool loads it, the directory this SKILL.md was read from (under
-Codex, `~/.codex/skills/go-code-refactor` or
-`~/.agents/skills/go-code-refactor`). Write the path itself into
-each command — every shell call starts with a fresh environment, so a
-variable exported in one call is empty in the next. Exit 127 from the first
-script means the path is wrong.
+Run scripts from the target project. Substitute the full directory containing
+this SKILL.md for `<installed-skill-dir>` in each call. On exit 127 check
+stderr for a missing script, interpreter or nested command.
 
 Where the plugin hook runs, reuse only the
 [current matching receipts](../go-linting/SKILL.md#verification-gate).
@@ -171,10 +166,8 @@ migration, never one atomic commit (`references/STRUCTURAL.md`).
 
 Run the [Reader Pass](../go-code/SKILL.md#workflow). With a shell, use the
 already loaded `go-linting` gate.
-Where the plugin hook runs, run the `--gate` Bash verification command
-printed by the last edit hook before repeating checks;
-only returned `hook_credit=true` permits `pass (hook)` for its exact scope.
-Otherwise run the check directly or report it unavailable.
+For plugin receipts follow [the verifier](../go-linting/references/RECEIPTS.md#the-verifier)
+before direct checks. Otherwise run the check or report it unavailable.
 
 In one shell call:
 
@@ -185,8 +178,11 @@ bash "<installed-skill-dir>/scripts/verify-refactor.sh" loc-diff <pattern>
 ```
 
 `after` ran the gate's gofmt, build, vet, test, and race rows, `diff` its
-`go fix` row (a hunk new since baseline fails); beside them run only lint
-and `govulncheck`.
+`go fix` row (a hunk new since baseline fails); finish lint and apply go-linting's
+conditional `govulncheck` and `go mod tidy -diff` per affected module for
+dependency changes (including staged changes), release, or explicit requests.
+Report both skipped otherwise. A tidy diff fails. Ignore vendor/ and testdata/
+for gofmt. Each test run needs its own per-test PASS (-json or -v) and exit zero.
 
 The diff compares recorded check results, not program behavior. An empty diff
 can include the same failures or skipped checks; a nonempty diff can include

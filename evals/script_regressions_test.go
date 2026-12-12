@@ -499,3 +499,36 @@ func TestVerifyRefactorDiff(t *testing.T) {
 		t.Errorf("diff reports the pre-existing hunk in a/old.go:\n%s", got.Diff)
 	}
 }
+
+func TestRefactorIndependentRace(t *testing.T) {
+	t.Parallel()
+	const skip = "skip (no test passed)"
+	for _, tc := range []struct {
+		tag, body, normal, race string
+		exit                    int
+	}{
+		{"!race", "", "pass", skip, 0},
+		{"race", "", skip, "pass", 0},
+		{"", "", skip, skip, 0},
+		{"race", "t.Fail()", skip, "fail", 1},
+	} {
+		t.Run(tc.tag+tc.body, func(t *testing.T) {
+			dir := t.TempDir()
+			files := map[string]string{"go.mod": "module sample\n\ngo 1.27\n", "a.go": "package sample\n"}
+			if tc.tag != "" {
+				files["a_test.go"] = "//go:build " + tc.tag + "\n\npackage sample\n\nimport \"testing\"\n\nfunc TestSample(t *testing.T) {" + tc.body + "}\n"
+			}
+			writeTree(t, dir, files)
+			runCommandInDir(t, dir, tc.exit, "bash", skillScript(t, "go-code-refactor", "verify-refactor.sh"), "baseline", "./...")
+			data, err := os.ReadFile(filepath.Join(dir, ".refactor-verify", "baseline.summary"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range []string{"test: " + tc.normal, "race: " + tc.race} {
+				if !strings.Contains("\n"+string(data)+"\n", "\n"+want+"\n") {
+					t.Errorf("missing %q in %s", want, data)
+				}
+			}
+		})
+	}
+}

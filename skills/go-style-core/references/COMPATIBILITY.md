@@ -149,3 +149,15 @@ baseline form beside it until the baseline moves.
    directive in `evals/go.mod` and `hooks/helper/go.mod`.
 5. Add a regression assertion in `evals/eval_test.go` so the new guidance
    cannot silently rot.
+
+## Patch observations
+
+These are historical observations from the skill examples. Recheck behavior
+on the target patch before attributing a failure to the toolchain.
+
+- go1.27.1 through go1.27.3: a noncanonical deletion target could affect
+  contents before returning an error. Validate a single path component.
+  See the [upstream Root implementation](https://go.dev/src/os/root.go).
+- go1.27.1: conflicting fixes could be reported without a write. Verify
+  the diff after applying one analyzer at a time
+  ([upstream command](https://pkg.go.dev/cmd/go#hdr-Update_packages_to_use_new_APIs)).

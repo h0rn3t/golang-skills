@@ -1,6 +1,6 @@
 ---
 name: go-troubleshooting
-description: Use when investigating a Go failure or ticket whose cause is unknown — wrong or missing results, tenant-specific behavior, a regression, stage/prod/CI differences, a panic, hang, deadlock, leak, unexplained CPU/RSS growth, or a flaky test. Also use when a build or test breaks or a user asks why an inline diff or function failed, even if the cause looks obvious. Use for pasted compiler diagnostics, assertion failures, stack traces, profiles, logs, or requests to find a Go issue's root cause, even without the word debug. Does not cover rewriting ticket text, implementing an already-diagnosed fix alone (use its topic skill), or optimizing a known bottleneck (see go-performance).
+description: Use when investigating a Go failure or ticket whose cause is unknown — wrong or missing results, tenant-specific behavior, a regression, stage/prod/CI differences, a panic, hang, deadlock, leak, unexplained CPU/RSS growth, or a flaky test. Also use when a build or test breaks or a user asks why an inline diff or function failed, even if the cause looks obvious. Use for pasted compiler diagnostics, assertion failures, stack traces, profiles, logs, or requests to find a Go issue's root cause, even without the word debug. Does not cover rewriting ticket text, implementing an already-diagnosed fix alone (use go-code), or optimizing a known bottleneck (see go-performance).
 ---
 
 # Go Troubleshooting
@@ -31,7 +31,7 @@ code version, and a check that could disprove them.
 - Preserve the distinction between observed behavior, the intended contract,
   and the reporter's interpretation. If the contract is ambiguous in a way that
   changes the fix, ask a focused question in the same message as the next
-capture and keep collecting; end the turn on it only when no capture is left.
+  capture and keep collecting; end the turn on it only when no capture is left.
 
 ## Investigation Loop
 
@@ -49,13 +49,18 @@ capture and keep collecting; end the turn on it only when no capture is left.
    is not evidence of deployed code. Compare a working case with the same input.
    For a regression, name the last working revision or deployment and diff
    what changed up to the first failing one: source, `go.mod`, effective
-   config, schema. When the diff is too wide to read, bisect it; exit 125
-   skips a revision that does not build, lacks the test, or skips it, which a
-   bare `go test` would call bad or good — a `t.Skip` exits 0. Good is the
-   test's own `PASS` line:
+   config, schema. Only bisect when the workspace policy and user authorize checkout changes.
+   Otherwise compare saved artifacts or inspect revision diffs. Preserve local
+   changes and reset bisect afterwards. Use this probe for an authorized bisect:
 
    ```bash
-   git bisect run sh -c 'go build ./pkg || exit 125; go test -list "^TestName$" ./pkg | grep -qx TestName || exit 125; case $(go test -count=1 -v -run "^TestName$" ./pkg) in *"--- SKIP: TestName "*) exit 125;; *"--- PASS: TestName "*) exit 0;; esac; exit 1'
+   out=$(go test -count=1 -v -run '^TestName$' ./pkg) && rc=0 || rc=$?
+   case "$rc:$out" in
+     0:*"--- PASS: TestName "*) exit 0 ;;
+     1:*"--- FAIL: TestName "*) exit 1 ;;
+     0:*|1:*) exit 125 ;; # missing, skipped or unbuildable
+     *) exit 128 ;; # abort on harness failure
+   esac
    ```
 
    Keep a test written for this investigation uncommitted, in its own new
@@ -170,101 +175,14 @@ for a one-line bug. Ticket publication requires the user's requested scope.
 
 ## Symptom → First Capture
 
-| Symptom | Capture first | Read for |
-|---|---|---|
-| Ticket / wrong result | Exact request, response, relevant rows and deployed source | First boundary where identity, count, value, or contract diverges |
-| Stage/prod/CI only | Running revision, effective settings, schema and matching control | A difference with a causal path to the failure |
-| Panic | Complete panic message and trace; `GOTRACEBACK=all` for a subsequent authorized run | Faulting operation and how its inputs arrived there |
-| Hang / no response | Existing admin `/debug/pprof/goroutine?debug=2` | Wait dependencies, lock owners, and missing progress |
-| Goroutine leak | `/debug/pprof/goroutineleak?debug=1`; comparable goroutine dumps/counts over time for what it omits | Goroutines the runtime proved can no longer unblock; stacks persisting beyond their intended lifetime |
-| Memory grows | Comparable heap profiles and GC/runtime/process memory metrics | Retained allocations vs churn vs memory outside the Go heap |
-| CPU pegged | Bounded CPU profile under the affected workload | Hot call paths and whether they make progress |
-| Latency spikes | Execution trace or available `FlightRecorder` snapshot | Scheduling, GC, synchronization, syscall delays |
-| Flaky test | Focused repeated test with recorded seed; `-race` if shared access is suspected | Reproducible ordering, state, or race evidence |
-
-Choose a capture to distinguish hypotheses. An expensive profile or the full
-suite is not the default first step for an incorrect JSON response.
+Match the symptom to a [first capture](references/SYMPTOM-CATALOG.md).
+Preserve the original failure before rerunning.
 
 ## Reading Runtime Evidence
 
-### Panics
-
-Start at the panic message and relevant application frame, then trace inputs
-backward. A faulting frame is the failure site; the cause can be upstream.
-Printed argument words can be incomplete or stale under optimization; confirm
-suspected nil values against the matching source or debugger.
-
-- `concurrent map writes` indicates unsupported concurrent access. A
-  `send on closed channel` panic also happens in sequential code: inspect
-  send/close ownership instead of assuming a data race was detected.
-- `created by` identifies a goroutine's origin, not the cause of its failure.
-  `runtime.goexit` is a normal goroutine exit frame, not proof its parent caused
-  a panic. Preserve the full panic/defer chain before adding recovery logic.
-- Traceback headers carry `runtime/pprof` goroutine labels —
-  `goroutine 19 [chan receive] {request_id: "abc-123"}` — which attributes a
-  stack to its request or job.
-  Missing labels prove nothing: `pprof.Do` restores the previous set in a
-  defer, so the panicking goroutine's own labels are usually gone by the time
-  its trace prints, while the other goroutines in a `GOTRACEBACK=all` dump
-  still carry theirs.
-
-### Hangs and Goroutine Leaks
-
-For an existing, authorized admin listener:
-
-```bash
-curl -fsS --max-time 10 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2' > goroutines.txt
-curl -fsS --max-time 10 'http://127.0.0.1:6060/debug/pprof/goroutineleak?debug=1' > leaks.txt
-```
-
-The `goroutineleak` profile replaces the count-comparison ritual for the cases
-it covers: it lists goroutines blocked on a primitive that can never unblock
-again, decided by GC reachability rather than by inference. What it reports is
-a leak. What it omits may still be one — a goroutine waiting on a channel a
-live object could theoretically still use is reachable, so an empty profile
-narrows the search instead of ending it. Debug levels, the forced GC cycle
-each read runs, and the in-process form are in
-[DIAGNOSTIC-TOOLS.md](references/DIAGNOSTIC-TOOLS.md#stack-dumps).
-
-A blocked goroutine can be an idle worker. Compare equivalent workload windows
-and expected lifetimes. Use full stacks to find the creator and wait partners;
-on the `goroutine` profile `debug=1` groups stacks with counts, while `debug=2`
-helps inspect individual waits. Two goroutines in `Lock` do not prove
-lock-order inversion: establish the ownership/wait cycle. A missing
-`ctx.Done()` matters when no other termination path satisfies the caller's
-lifetime. For a local hanging test,
-`go test -timeout 30s ./pkg` yields stacks when it times out.
-
-### Memory and Resources
-
-- Heap `inuse_space` shows sampled retained allocations; `alloc_space` shows
-  cumulative allocation activity. Compare the same workload and GC phase.
-  An allocation stack does not identify every reference retaining an object.
-- A growing map may need bounded retention; first check its intended lifetime
-  and workload.
-- RSS growth without heap growth calls for runtime stack/span metrics and
-  native/cgo memory evidence. Do not infer a Go heap leak from RSS alone.
-- For file/connection leaks, correlate growing descriptor/pool usage with
-  ownership and missing closes; route cleanup to `go-defensive` or `go-database`.
-
-### Flaky Tests
-
-Start with the affected package/test and preserve the failing seed and environment:
-
-```bash
-go test -count=20 -failfast -run '^TestName$' ./pkg   # focused repeat
-for i in 1 2 3 4 5; do go test -count=1 -shuffle=on -v ./pkg || break; done   # order dependence; a new seed per run
-```
-
-`-shuffle` reorders top-level tests, so it does nothing when `-run` matches one.
-Choose the repetition count from observed frequency and cost; add `-race` for
-concurrent access. A clean race run only covers executed paths. If the test
-fails only with the package, replay the printed seed with `-shuffle=<seed> -v`,
-then bisect the tests that ran before it with `-run`, reading the order `-v`
-prints each time, until the polluting pair remains. Inspect ports, time, temp
-files, and cleanup.
-`testing/synctest` can make supported concurrent time-based tests
-repeatable; it is not a universal replacement for real I/O or external systems.
+Use [diagnostic tools](references/DIAGNOSTIC-TOOLS.md) for panic stacks,
+hangs, memory growth and flaky tests. Correlate with the failing input
+and the [first divergence](references/DATA-FLOW-TRACING.md).
 
 ## Related Skills
 

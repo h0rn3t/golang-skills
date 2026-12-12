@@ -1,6 +1,6 @@
 ---
 name: go-http
-description: Use when writing or reviewing Go HTTP code — handlers, routing with net/http ServeMux, middleware, request decoding and response encoding, server timeouts and graceful shutdown, or HTTP clients. Also use when building a REST or JSON API endpoint or calling an external HTTP service, even if the user names a framework instead of net/http. Does not cover the test server helpers (see go-testing) or request-scoped logging (see go-logging).
+description: Use when implementing or reviewing production Go HTTP or gRPC behavior — handlers, ServeMux routing, middleware, REST or JSON endpoints, request decoding, responses, timeouts, shutdown, and clients calling external services. Test-only stubs, recorders and fake clocks belong exclusively to go-testing. Load both only when the task also covers production behavior. Request logging belongs to go-logging.
 ---
 
 # Go HTTP Servers and Clients
@@ -82,7 +82,6 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
     var req struct {
         Name string `json:"name"`
     }
-    // One decode: an unknown member, a second value, junk, or an oversized body fails.
     if err := json.UnmarshalRead(r.Body, &req, json.RejectUnknownMembers(true)); err != nil {
         http.Error(w, "invalid JSON body", http.StatusBadRequest)
         return
@@ -93,14 +92,16 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
     }
     user, err := s.store.Create(r.Context(), req.Name)
     switch {
+    case err != nil && errors.Is(r.Context().Err(), context.Canceled):
+        return
     case errors.Is(err, ErrConflict):
         http.Error(w, "name already taken", http.StatusConflict)
         return
-    case err != nil && errors.Is(r.Context().Err(), context.Canceled):
-        slog.DebugContext(r.Context(), "create user: client gone", "err", err)
-        return // nobody is left to read a status
+    case r.Context().Err() == nil && errors.Is(err, context.DeadlineExceeded):
+        http.Error(w, "upstream timeout", http.StatusGatewayTimeout)
+        return
     case err != nil:
-        slog.ErrorContext(r.Context(), "create user", "err", err)
+        slog.ErrorContext(r.Context(), "create user", "category", "dependency")
         http.Error(w, "internal error", http.StatusInternalServerError)
         return
     }
@@ -109,7 +110,6 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
         Name string `json:"name"`
     }{user.ID, user.Name})
     if err != nil { // before any header, so an encode error is still a 500
-        slog.ErrorContext(r.Context(), "encode user", "err", err)
         http.Error(w, "internal error", http.StatusInternalServerError)
         return
     }
@@ -129,7 +129,7 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
   `dec.Decode(new(any))` must return `io.EOF` — `DisallowUnknownFields`
   alone accepts trailing data, and the second decode allows trailing
   whitespace while the cap still holds.
-- v2 encodes a nil slice as `[]` and a nil map as `{}`, so a filtered list
+- v2 encodes a nil non-byte slice as `[]` (byte slices default to base64 strings) and a nil map as `{}`, so a filtered list
   with no matches is written as it is, with no `make([]T, 0, n)`; that line
   belongs to a package on v1, or under `FormatNilSliceAsNull(true)`
   ([JSON-V2.md](references/JSON-V2.md#defaults-that-can-change-the-contract)).
@@ -157,7 +157,8 @@ row where that failure can occur:
 | `ErrConflict`, version mismatch | 409 | Generic |
 | Incoming `r.Context().Err()` is `context.Canceled` | 499-style: log at Debug, write nothing | — |
 | Downstream `context.Canceled` while the incoming request is alive | 500 unless the endpoint specifies otherwise | Generic |
-| `context.DeadlineExceeded` from downstream | 504 | Generic |
+| `context.DeadlineExceeded` from downstream with a live request | 504 | Generic |
+| Incoming deadline expired and the operation timed out | 500 under this endpoint contract | Generic |
 | Anything else | 500 | Generic — **never** `err.Error()` |
 
 The request ID reaches the 500 record only through the request-scoped

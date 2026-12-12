@@ -17,58 +17,11 @@ interfaces, custom `Format()` methods, and common pitfalls.
 - [The `fmt.GoStringer` Interface](#the-fmtgostringer-interface)
 - [Custom Formatting with `fmt.Formatter`](#custom-formatting-with-fmtformatter)
 - [The Infinite Recursion Trap](#the-infinite-recursion-trap)
-- [Quick Reference](#quick-reference)
 
 ## Printf Verbs
 
-### General Verbs
-
-| Verb | Use |
-|------|-----|
-| `%v` | Default format (struct fields, slice elements) |
-| `%+v` | Struct fields with names: `{Name:alice Age:30}` |
-| `%#v` | Go-syntax representation: `main.User{Name:"alice", Age:30}` |
-| `%T` | Type of the value: `main.User` |
-| `%%` | Literal percent sign |
-
-### String and Byte Verbs
-
-| Verb | Use |
-|------|-----|
-| `%s` | Plain string or byte slice |
-| `%q` | Quoted string with Go syntax escaping: `"hello\n"` |
-| `%x` | Hex encoding, lowercase: `68656c6c6f` |
-| `%X` | Hex encoding, uppercase: `68656C6C6F` |
-
-### Integer Verbs
-
-| Verb | Use |
-|------|-----|
-| `%d` | Decimal integer |
-| `%b` | Binary |
-| `%o` | Octal |
-| `%O` | Octal with `0o` prefix |
-| `%x` | Hex, lowercase |
-| `%X` | Hex, uppercase |
-
-### Float Verbs
-
-| Verb | Use |
-|------|-----|
-| `%f` | Decimal point, no exponent: `123.456` |
-| `%e` | Scientific notation: `1.23456e+02` |
-| `%g` | Compact: `%e` for large exponents, `%f` otherwise |
-
-### Width and Precision
-
-```go
-fmt.Sprintf("%10d", 42)     // "        42"  (width 10, right-aligned)
-fmt.Sprintf("%-10d", 42)    // "42        "  (width 10, left-aligned)
-fmt.Sprintf("%.2f", 3.14159) // "3.14"       (2 decimal places)
-fmt.Sprintf("%010d", 42)    // "0000000042"  (zero-padded)
-```
-
----
+Check `go doc fmt` for verbs, flags, width and precision. Match the
+argument type and run vet on format strings and wrappers.
 
 ## Use `%q` for Strings
 
@@ -278,17 +231,3 @@ to the underlying primitive type first. `go vet` reports the call:
 `fmt.Sprintf format %s with arg m causes recursive (pkg.MyString).String method call`.
 
 ---
-
-## Quick Reference
-
-| Topic | Rule |
-|-------|------|
-| `%q` | Use for human-readable string output |
-| `%+v` | Struct fields with names |
-| `%#v` | Go-syntax representation; customize via `GoStringer` |
-| Format string storage | Declare as `const` outside Printf calls; a non-constant message goes through `errors.New(msg)` or `"%s"` (`go vet`) |
-| Printf function names | End with `f` so callers pass a format; vet finds a forwarding wrapper by any name, a non-forwarding one through the `if false { _ = fmt.Sprintf(format, args...) }` marker |
-| `Stringer` | Implement `String() string` for `%v`/`%s` output |
-| `GoStringer` | Implement `GoString() string` for `%#v` output |
-| `Formatter` | Implement `Format(fmt.State, rune)` for full verb control |
-| Recursion trap | Never pass the receiver to `%v`/`%s`/`%q`/`%x`/`%X` inside `String()`; convert to underlying type |

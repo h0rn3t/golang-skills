@@ -17,9 +17,9 @@ DESCRIPTION
     A race check the toolchain refuses to run here (no cgo outside macOS, or a
     GOOS/GOARCH without the race detector) is recorded as "race: skip (cgo
     unavailable)" or "race: skip (unsupported platform)": a skip to report,
-    not a failure. A run in which no test passed (every test called t.Skip,
-    or there are none) records "test: skip (no test passed)" and the same for
-    race, and diff exits 1 when the after run has no passing test.
+    not a failure. Each successful command with no passing test records its
+    own skip (no test passed). Test and race use independent JSON events.
+    Diff exits 1 when the ordinary after run has no passing test.
 
     Modes:
       baseline      Record the state before any edit
@@ -741,20 +741,27 @@ TESTS_PASSED="$(grep -c '^test .*: pass$' <<< "$TEST_VERDICTS" || true)"
 # the check could not run, which is a skip, not a red baseline.
 echo "=== race ===" >>"$LOG"
 RACE_STATUS="pass"
-if ! RACE_OUT="$(go test -count=1 -race -timeout "$GO_TEST_TIMEOUT" "$TARGET" 2>&1)"; then
-    if grep -q '^go: -race requires cgo' <<< "$RACE_OUT"; then
+RACE_RAW="$OUT_DIR/$MODE.race.json"
+if ! go test -count=1 -race -timeout "$GO_TEST_TIMEOUT" -json "$TARGET" >"$RACE_RAW" 2>&1; then
+    if grep -q '^go: -race requires cgo' "$RACE_RAW"; then
         RACE_STATUS="skip (cgo unavailable)"
-    elif grep -q '^-race is not supported on ' <<< "$RACE_OUT"; then
+    elif grep -q '^-race is not supported on ' "$RACE_RAW"; then
         RACE_STATUS="skip (unsupported platform)"
     else
         RACE_STATUS="fail"
         FAILED=1
     fi
 fi
-printf '%s\n' "$RACE_OUT" >>"$LOG"
-if [[ "$TESTS_PASSED" -eq 0 ]]; then
-    [[ "$TEST_STATUS" == pass ]] && TEST_STATUS="skip (no test passed)"
-    [[ "$RACE_STATUS" == pass ]] && RACE_STATUS="skip (no test passed)"
+awk "$AWK_TEST_LOG" "$RACE_RAW" >>"$LOG" || true
+RACE_VERDICTS="$(awk "$AWK_TEST_VERDICTS" "$RACE_RAW" | LC_ALL=C sort)"
+if [[ -n "$RACE_VERDICTS" ]]; then
+    sed 's/^/race-/' <<< "$RACE_VERDICTS" >>"$SUMMARY"
+fi
+if [[ "$TEST_STATUS" == pass && "$TESTS_PASSED" -eq 0 ]]; then
+    TEST_STATUS="skip (no test passed)"
+fi
+if [[ "$RACE_STATUS" == pass ]] && ! grep -q '^test .*: pass$' <<< "$RACE_VERDICTS"; then
+    RACE_STATUS="skip (no test passed)"
 fi
 record test "$TEST_STATUS"
 record race "$RACE_STATUS"

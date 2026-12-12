@@ -48,8 +48,7 @@ func TestMain(m *testing.M) {
 Key points:
 - `TestMain` returns rather than calling `os.Exit`: the test wrapper passes
   the result of `m.Run` to `os.Exit` itself (`go doc testing`), after the
-  deferred `Close` has run. A `runMain` helper returning an exit code is the
-  workaround for toolchains that predate this, not a pattern to copy
+  deferred `Close` has run.
 - Write failure messages to stderr via `log.Fatal`
 - Ensure individual test cases remain hermetic---reset any global state they modify
 

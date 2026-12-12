@@ -1,7 +1,6 @@
 package evals_test
 
 import (
-	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -22,8 +21,7 @@ import (
 // Both signals count only what at most leakMaxFiles skill files carry. A
 // phrase or name spread wider is house vocabulary (`if err != nil return`,
 // ErrNotFound), not one case's scenario. A paraphrase that keeps the case's
-// numbers or decisions but not its wording passes both signals; the known ones
-// carry their confirmed passage as evidence in knownLeaks.
+// numbers or decisions but not its wording passes both signals; review case meaning separately.
 const (
 	leakShingle  = 5 // words per shingle
 	leakMaxFiles = 2 // skill files a shingle or identifier may appear in and still count
@@ -31,39 +29,9 @@ const (
 	leakIdents   = 2 // shared characteristic identifiers that flag a case
 )
 
-// knownLeaks are the validation cases whose answer the skill text is known to
-// carry, each with the passage that carries it. An entry stays only while the
-// case still leaks, by either signal or by its evidence; fixing the skill text
-// (or moving the case to train) means deleting the entry, so the list only
-// shrinks. The review of 2026-10-28 (X7) listed 19, 34–39, 57 and 59; this
-// guard found 31, 63 and 70.
-var knownLeaks = map[int]struct{ reason, evidence string }{
-	19: {"go-database SQL-PATTERNS.md implements the prompt's exact Transfer signature (X7)",
-		"Transfer(ctx context.Context, from, to int64, cents int64) error"},
-	31: {"go-troubleshooting DATA-FLOW-TRACING.md walks the prompt's byID[row.LocalID] overwrite and (tenant, local_id) contract (guard)",
-		"byID[row.LocalID] = item"},
-	34: {"go-resilience RETRIES-AND-IDEMPOTENCY.md works the prompt's 3 s, 500 ms, Retry-After 2 and 60, 250 ms, 1 s cap example (X7, D-8)",
-		"a safe GET with 3 seconds left, a 500 ms attempt limit and `Retry-After: 2`"},
-	35: {"go-resilience RETRIES-AND-IDEMPOTENCY.md states the answer: a persisted logical ID is not the key the first attempt sent (X7, D-8)",
-		"A persisted logical ID is not evidence that the request used it as its key"},
-	36: {"go-resilience RETRIES-AND-IDEMPOTENCY.md names the prompt's SELECT, side effect, INSERT under a process mutex (X7, D-8)",
-		"A `SELECT` then side effect then `INSERT`, even with a process mutex, races across replicas"},
-	37: {"go-resilience RETRIES-AND-IDEMPOTENCY.md computes the prompt's 3 x 4 x 2 = 24 attempts (X7, D-8)",
-		"3, 4, and 2 total attempts can produce 24 downstream attempts"},
-	38: {"go-resilience LOAD-AND-DEGRADATION.md: the prompt's ten replicas at 500/s permit 5000/s against a 500/s quota (X7, D-8)",
-		"Ten replicas with 500/s local limiters can permit 5000/s"},
-	39: {"go-resilience LOAD-AND-DEGRADATION.md answers the prompt's half-open release of every queued caller (X7, D-8)",
-		"Do not release all queued callers when the open interval ends"},
-	57: {"go-style-core INITIALIZATION.md declares the prompt's Audit and Document types and writes the answer's literal (X7)",
-		"doc := Document{CreatedBy: owner, Name: name}"},
-	59: {"go-data-structures SKILL.md writes the answer with the prompt's dst, updates and minimum (X7, C-1)",
-		"maps.DeleteFunc(dst, func(_ string, score int) bool { return score < minimum })"},
-	63: {"go-security SECRETS-AND-CRYPTO.md carries the prompt's ErrNoUser login and 19 MiB argon2.IDKey cap, added with the case (guard)",
-		"case errors.Is(err, ErrNoUser):"},
-	70: {"go-logging SKILL.md states the answer for the prompt's otelslog and TraceIDRatioBased setup (guard)",
-		"`otelslog.NewHandler` writes to the global OTel `LoggerProvider`, a no-op until `global.SetLoggerProvider` installs one"},
-}
-
+// Former validation cases 19, 31, 34–39, 57, 59, 63 and 70 moved to train.
+// Independent replacements in that order are 110–121. Keep validation free
+// of exceptions, including after future wording changes.
 var (
 	leakWord  = regexp.MustCompile(`[a-z0-9_.%<>=*/:+-]+`)
 	leakIdent = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*`)
@@ -86,7 +54,6 @@ func TestLeakValidationEvals(t *testing.T) {
 	}
 	shingleFiles := map[string]int{}
 	identFiles := map[string]int{}
-	var normalized strings.Builder
 	for _, f := range files {
 		text := readFile(t, f)
 		for s := range shingles(text) {
@@ -96,9 +63,7 @@ func TestLeakValidationEvals(t *testing.T) {
 			identFiles[id]++
 		}
 		// One line per file, so an evidence phrase never spans two files.
-		normalized.WriteString(strings.Join(strings.Fields(text), " ") + "\n")
 	}
-	corpus := normalized.String()
 
 	stdPkgs, stdNames := map[string]bool{}, map[string]bool{}
 	for key := range apiIndex(t) {
@@ -121,12 +86,10 @@ func TestLeakValidationEvals(t *testing.T) {
 	}
 	readJSON(t, filepath.Join(root, "evals", "evals.json"), &evals)
 
-	validation := map[int]bool{}
 	for _, ev := range evals.Quality {
 		if ev.Set != "validation" {
 			continue
 		}
-		validation[ev.ID] = true
 		var shared, ids []string
 		for s := range shingles(ev.Prompt) {
 			if n := shingleFiles[s]; n > 0 && n <= leakMaxFiles {
@@ -140,26 +103,13 @@ func TestLeakValidationEvals(t *testing.T) {
 		}
 		slices.Sort(shared)
 		slices.Sort(ids)
-		known, isKnown := knownLeaks[ev.ID]
-		evidence := isKnown && strings.Contains(corpus, known.evidence)
-		leaks := len(shared) >= leakShingles || len(ids) >= leakIdents || evidence
-		switch {
-		case isKnown && leaks:
-			t.Logf("validation eval %d leaks (known: %s): shingles %q, identifiers %q, evidence present %t",
-				ev.ID, known.reason, shared, ids, evidence)
-		case isKnown:
-			t.Errorf("validation eval %d no longer leaks into skill text (%s): remove it from knownLeaks", ev.ID, known.reason)
-		case leaks:
+		if leakDetected(len(shared), len(ids)) {
 			t.Errorf("validation eval %d leaks into skill text: %d shared prompt %d-grams %q, %d characteristic identifiers %q; "+
 				"reword the skill example, or move the case to train and write a fresh validation case",
 				ev.ID, len(shared), leakShingle, shared, len(ids), ids)
 		}
 	}
-	for _, id := range slices.Sorted(maps.Keys(knownLeaks)) {
-		if !validation[id] {
-			t.Errorf("knownLeaks lists eval %d, which is not a validation quality eval: remove it", id)
-		}
-	}
+
 }
 
 // shingles returns the word 5-grams of text, lowercased and split as leak.py
@@ -199,4 +149,15 @@ func characteristic(id string, stdPkgs, stdNames map[string]bool) bool {
 		return false
 	}
 	return slices.ContainsFunc(parts[1:], func(p string) bool { return !stdNames[p] })
+}
+
+func leakDetected(phrases, names int) bool {
+	return phrases >= leakShingles || names >= leakIdents
+}
+
+func TestLeakControl(t *testing.T) {
+	if !leakDetected(len(shingles("our catalog merged four branch codes before dispatch")), 0) ||
+		!leakDetected(0, 2) || leakDetected(2, 1) {
+		t.Fatal("validation overlap thresholds changed")
+	}
 }

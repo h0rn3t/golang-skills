@@ -1,0 +1,278 @@
+skills/go-code/references/NEW-CODE-EXAMPLES.md	1	48dd82d0fdb9e51e	wrapped-fragment	TestManifestExample
+skills/go-code/references/NEW-CODE-EXAMPLES.md	2	2bcf6b6104ed6f0d	illustrative	comparison or counterexample
+skills/go-code/references/NEW-CODE-EXAMPLES.md	3	626a8cfe22c2e492	illustrative	partial idiom in A Business Rule Chain
+skills/go-code-refactor/references/BEHAVIOR-TRAPS.md	1	a01171beb0aa42ec	illustrative	partial idiom in nil vs empty slices and maps
+skills/go-code-refactor/references/BEHAVIOR-TRAPS.md	2	71969fa4a9936c14	illustrative	partial idiom in defer
+skills/go-code-refactor/references/BEHAVIOR-TRAPS.md	3	43121a95ed0c3800	illustrative	partial idiom in defer
+skills/go-code-refactor/references/BEHAVIOR-TRAPS.md	4	d95b8b4afc462332	illustrative	partial idiom in Interfaces and typed nil
+skills/go-code-refactor/references/BEHAVIOR-TRAPS.md	5	9cdb707c9cded5b6	illustrative	excerpt with surrounding declarations omitted
+skills/go-code-refactor/references/BEHAVIOR-TRAPS.md	6	7b5078e037c24512	illustrative	partial idiom in Evaluation order
+skills/go-code-refactor/references/MECHANICAL.md	1	cab1b41587341aa5	illustrative	comparison or counterexample
+skills/go-code-refactor/references/MODERNIZATION.md	1	9e920a39153ac351	wrapped-fragment	TestSortedKeysModernizationPreservesWireFormat
+skills/go-code-refactor/references/PLAYBOOK.md	1	e01e214896178c0a	illustrative	partial idiom in 0. Delete first
+skills/go-code-refactor/references/PLAYBOOK.md	2	00c4faff55f05d10	illustrative	excerpt with surrounding declarations omitted
+skills/go-code-refactor/references/PLAYBOOK.md	3	3369c8a6ae8de4a4	illustrative	partial idiom in 10. Mark what you deliberately left alone
+skills/go-code-refactor/references/POLICY-TABLES.md	1	1c3acdc8da2dc081	illustrative	comparison or counterexample
+skills/go-code-refactor/references/POLICY-TABLES.md	2	59e52b8db9cb7833	illustrative	partial idiom in Refactoring Shared Policy Tables
+skills/go-code-refactor/references/SAFETY-NET.md	1	558ef195e0c641da	illustrative	comparison or counterexample
+skills/go-code-refactor/references/STRUCTURAL.md	1	3a9f3d5a7c60b819	illustrative	package layout with external project types
+skills/go-code-refactor/references/STRUCTURAL.md	2	f99befbe53d27c0c	illustrative	package layout with external project types
+skills/go-concurrency/SKILL.md	1	b09cde2129dfb893	wrapped-fragment	TestCallbackJoin
+skills/go-concurrency/SKILL.md	2	24d1db0934262faa	wrapped-fragment	TestConcurrencyExampleWaitGroupGo
+skills/go-concurrency/references/ADVANCED-PATTERNS.md	1	f8761fa9be362cb8	illustrative	partial idiom in Bounded Work with errgroup
+skills/go-concurrency/references/ADVANCED-PATTERNS.md	2	e72b437be2dbab8d	illustrative	partial idiom in Channels of Channels
+skills/go-concurrency/references/ADVANCED-PATTERNS.md	3	51619ffbcbed1282	illustrative	partial idiom in Channels of Channels
+skills/go-concurrency/references/ADVANCED-PATTERNS.md	4	8b0f3a04667c1fc3	illustrative	partial idiom in CPU-Bound Parallelization
+skills/go-concurrency/references/BUFFER-POOLING.md	1	65339c49e05e4627	illustrative	partial idiom in Buffer Pooling with Channels
+skills/go-concurrency/references/BUFFER-POOLING.md	2	c1b9e8731318efc2	illustrative	partial idiom in Production Alternative
+skills/go-concurrency/references/GOROUTINE-PATTERNS.md	1	9d01f40d82ab9744	illustrative	partial idiom in Stop/Done Channel Pattern
+skills/go-concurrency/references/GOROUTINE-PATTERNS.md	2	5392f1a0592bb06e	illustrative	comparison or counterexample
+skills/go-concurrency/references/GOROUTINE-PATTERNS.md	3	9d94f2fddc1d0b15	illustrative	partial idiom in No Goroutines in init()
+skills/go-concurrency/references/GOROUTINE-PATTERNS.md	4	e3aec7bf009de300	wrapped-fragment	TestConcurrencyExampleSynchronousFunctions
+skills/go-concurrency/references/SYNC-PRIMITIVES.md	1	0155ba05c0bd7c49	illustrative	partial idiom in Run Once
+skills/go-concurrency/references/SYNC-PRIMITIVES.md	2	dfef6dbf5029ee22	wrapped-fragment	TestConcurrencyExampleChannelDirection
+skills/go-context/SKILL.md	1	8945206cfdf7a84f	illustrative	partial idiom in Deriving Contexts
+skills/go-context/references/PATTERNS.md	1	69ac312e5edf8572	illustrative	partial idiom in Context Immutability
+skills/go-context/references/PATTERNS.md	2	65741ccb067d03d3	illustrative	partial idiom in When to Use context.Background()
+skills/go-context/references/PATTERNS.md	3	fa1c76cbe9b8ebcc	illustrative	partial idiom in When to Use context.Background()
+skills/go-context/references/PATTERNS.md	4	112a8df82dadf264	wrapped-fragment	TestDerivedDeadline
+skills/go-context/references/PATTERNS.md	5	4391aa1d45ec571e	illustrative	partial idiom in Nested Derivation
+skills/go-context/references/PATTERNS.md	6	2f5d6463da2d1123	illustrative	partial idiom in In Long-Running Loops
+skills/go-context/references/PATTERNS.md	7	09dceaa4b5c63832	illustrative	partial idiom in Before Expensive Operations
+skills/go-context/references/PATTERNS.md	8	44c9a895c8cd5108	illustrative	partial idiom in Distinguishing Cancellation Causes
+skills/go-context/references/PATTERNS.md	9	8b2fbc10950220b4	wrapped-fragment	TestContextHandlerFailureBoundaries
+skills/go-context/references/PATTERNS.md	10	677ebf6ac0dc7ef6	illustrative	partial idiom in Use Unexported Key Types
+skills/go-data-structures/SKILL.md	1	77784dc4b268ba22	illustrative	partial idiom in Reach for `slices` and `maps` First
+skills/go-data-structures/SKILL.md	2	4cff32e00b49ef3e	wrapped-fragment	TestGo127MapUpdateExample
+skills/go-data-structures/SKILL.md	3	4cb559966b958419	illustrative	partial idiom in Declaring Empty Slices
+skills/go-data-structures/references/SLICES.md	1	909b095a4b707089	illustrative	partial idiom in 1. Shared Underlying Array
+skills/go-data-structures/references/SLICES.md	2	579c14e4df5a11a6	illustrative	partial idiom in 2. Append May or May Not Reallocate
+skills/go-data-structures/references/SLICES.md	3	74b937ce17ba7836	illustrative	comparison or counterexample
+skills/go-database/SKILL.md	1	835b4c3d71f8822e	wrapped-fragment	TestDatabaseExampleRowsLoop
+skills/go-database/SKILL.md	2	43aee5ead6123222	illustrative	partial idiom in Transactions
+skills/go-database/references/SQL-PATTERNS.md	1	734178fe034a684a	illustrative	partial idiom in Opening the pool once
+skills/go-database/references/SQL-PATTERNS.md	2	781046c9923f05cc	illustrative	partial idiom in The repository boundary
+skills/go-database/references/SQL-PATTERNS.md	3	9c8f8cb62becb2d5	wrapped-fragment	TestTransactionExampleFinalizes
+skills/go-database/references/SQL-PATTERNS.md	4	a9957bac4bbdf43f	illustrative	excerpt with surrounding declarations omitted
+skills/go-database/references/SQL-PATTERNS.md	5	b132cbec5d23f356	illustrative	partial idiom in Keyset pagination
+skills/go-database/references/SQL-PATTERNS.md	6	6f084db961392309	illustrative	partial idiom in Nullable columns
+skills/go-database/references/SQLSERVER.md	1	29fed2330e14a2d0	illustrative	partial idiom in Check, then write
+skills/go-defensive/SKILL.md	1	7513c3a5f6aadbc5	illustrative	excerpt with surrounding declarations omitted
+skills/go-defensive/SKILL.md	2	2b7f46b11c80c035	illustrative	partial idiom in Defer to Clean Up
+skills/go-defensive/SKILL.md	3	68ee862db82944d2	wrapped-fragment	TestDefensiveExampleStructTags
+skills/go-defensive/SKILL.md	4	1519d5ae126d0f88	illustrative	partial idiom in Crypto Rand
+skills/go-defensive/SKILL.md	5	faa52234ffe45f77	wrapped-fragment	TestDefensiveExampleOpenRoot
+skills/go-defensive/SKILL.md	6	884bbfac70fe557c	wrapped-fragment	TestDefensiveExampleDeleteByParsedID
+skills/go-defensive/references/ARCHIVES.md	1	c52d1651242a71d7	wrapped-fragment	TestDefensiveExampleExtractTar
+skills/go-defensive/references/BOUNDARY-COPYING.md	1	e40ef5eb14c5ec78	illustrative	comparison or counterexample
+skills/go-defensive/references/BOUNDARY-COPYING.md	2	9790cb9b00b8a5c0	illustrative	excerpt with surrounding declarations omitted
+skills/go-defensive/references/BOUNDARY-COPYING.md	3	d771cdae009f85d2	illustrative	comparison or counterexample
+skills/go-defensive/references/GLOBAL-STATE.md	1	f027d096ab1cbd8a	illustrative	partial idiom in Injecting Time
+skills/go-defensive/references/GLOBAL-STATE.md	2	d646fff7f2bf655a	illustrative	partial idiom in Injecting Time
+skills/go-defensive/references/GLOBAL-STATE.md	3	70a627cacd27b1af	illustrative	partial idiom in Injecting Time
+skills/go-defensive/references/MUST-FUNCTIONS.md	1	e1cfd407e3718059	illustrative	partial idiom in Standard Library Examples
+skills/go-defensive/references/MUST-FUNCTIONS.md	2	50fce750a0e5abb7	illustrative	partial idiom in Writing a Must Function
+skills/go-defensive/references/MUST-FUNCTIONS.md	3	84eadf8903682cf8	illustrative	excerpt with surrounding declarations omitted
+skills/go-defensive/references/PANIC-RECOVER.md	1	f40843a34a0c890d	illustrative	partial idiom in When to Panic
+skills/go-defensive/references/PANIC-RECOVER.md	2	d52bc13d19875e68	illustrative	comparison or counterexample
+skills/go-defensive/references/PANIC-RECOVER.md	3	21cff162c0dd93d1	wrapped-fragment	TestDefensiveParseAndTime
+skills/go-defensive/references/PANIC-RECOVER.md	4	00b056d875485085	illustrative	partial idiom in Recover in Goroutines and Middleware
+skills/go-defensive/references/PANIC-RECOVER.md	5	f68ea3a47994df50	illustrative	partial idiom in Recover in Goroutines and Middleware
+skills/go-defensive/references/TIME-ON-THE-WIRE.md	1	5bd2ee635762098b	illustrative	partial idiom in JSON Fields
+skills/go-defensive/references/TIME-ON-THE-WIRE.md	2	50b0ea106bc7ff72	wrapped-fragment	TestDefensiveParseAndTime
+skills/go-defensive/references/TIME-ON-THE-WIRE.md	3	e61370758c33c18b	illustrative	partial idiom in Human-readable duration
+skills/go-documentation/SKILL.md	1	f0789a8e30fe8f91	illustrative	doc comment or signature layout
+skills/go-documentation/SKILL.md	2	fb3fc5bccc2d45a1	illustrative	doc comment or signature layout
+skills/go-documentation/SKILL.md	3	d34ded947346984b	illustrative	doc comment or signature layout
+skills/go-documentation/references/CONVENTIONS.md	1	fde8cd9cda9bf446	illustrative	doc comment or signature layout
+skills/go-documentation/references/CONVENTIONS.md	2	a9a371cc4bfbb616	illustrative	doc comment or signature layout
+skills/go-documentation/references/CONVENTIONS.md	3	4792529bdc10191b	illustrative	doc comment or signature layout
+skills/go-documentation/references/CONVENTIONS.md	4	b82350cf84c3d012	illustrative	doc comment or signature layout
+skills/go-documentation/references/CONVENTIONS.md	5	70c2b5fe50ca55bf	illustrative	doc comment or signature layout
+skills/go-documentation/references/CONVENTIONS.md	6	e37be675240e176a	illustrative	doc comment or signature layout
+skills/go-documentation/references/CONVENTIONS.md	7	5d48abf923020ba6	illustrative	doc comment or signature layout
+skills/go-documentation/references/CONVENTIONS.md	8	9cdc86007028596f	illustrative	doc comment or signature layout
+skills/go-documentation/references/CONVENTIONS.md	9	e9df6acfbbdb699f	illustrative	doc comment or signature layout
+skills/go-documentation/references/CONVENTIONS.md	10	13952efba6c0b2ee	illustrative	doc comment or signature layout
+skills/go-documentation/references/CONVENTIONS.md	11	4c99df794bc62705	illustrative	doc comment or signature layout
+skills/go-documentation/references/CONVENTIONS.md	12	3025f2a68d709b85	illustrative	doc comment or signature layout
+skills/go-documentation/references/CONVENTIONS.md	13	5a32e07736a39d53	illustrative	doc comment or signature layout
+skills/go-documentation/references/EXAMPLES.md	1	7027160a6e2aa725	illustrative	doc comment or signature layout
+skills/go-documentation/references/EXAMPLES.md	2	8ee398c261d7d493	illustrative	doc comment or signature layout
+skills/go-documentation/references/EXAMPLES.md	3	4d9e30934b4a44fe	illustrative	doc comment or signature layout
+skills/go-documentation/references/EXAMPLES.md	4	b4e88df2c36824e1	illustrative	doc comment or signature layout
+skills/go-documentation/references/EXAMPLES.md	5	c9db52a67de1b43a	illustrative	doc comment or signature layout
+skills/go-documentation/references/FORMATTING.md	1	2e1735692010764e	illustrative	doc comment or signature layout
+skills/go-documentation/references/FORMATTING.md	2	559151d2affcd998	illustrative	doc comment or signature layout
+skills/go-documentation/references/FORMATTING.md	3	8c50778165cb5142	illustrative	doc comment or signature layout
+skills/go-documentation/references/FORMATTING.md	4	3d9fefa5e95a0316	illustrative	doc comment or signature layout
+skills/go-documentation/references/FORMATTING.md	5	9ee07d1dac2e2013	illustrative	doc comment or signature layout
+skills/go-error-handling/SKILL.md	1	bf2f9af6b3fa02d6	illustrative	partial idiom in Error Flow
+skills/go-error-handling/SKILL.md	2	ac61b0310b832ae2	wrapped-fragment	TestAsTypeExampleMatchesBothCauses
+skills/go-functions/SKILL.md	1	e828bef2da154293	wrapped-fragment	TestSignatureCompatibility
+skills/go-functions/SKILL.md	2	db974bb6ab6c9d66	illustrative	excerpt with surrounding declarations omitted
+skills/go-functions/SKILL.md	3	b8600809b8f29283	illustrative	excerpt with surrounding declarations omitted
+skills/go-functions/SKILL.md	4	773d02295acd4d86	illustrative	partial idiom in Printf-style Function Names
+skills/go-functions/SKILL.md	5	3d35ba7451b9fdd0	illustrative	partial idiom in Printf-style Function Names
+skills/go-functions/references/OPTIONS-VS-STRUCTS.md	1	2a91e40e77ff4bd7	illustrative	partial idiom in Config Struct Pattern
+skills/go-functions/references/OPTIONS-VS-STRUCTS.md	2	0149a8930adb5913	illustrative	partial idiom in Config Struct Pattern
+skills/go-functions/references/OPTIONS-VS-STRUCTS.md	3	be6c4de259c0e9f7	intentionally-invalid	expected statement
+skills/go-functions/references/OPTIONS-VS-STRUCTS.md	4	a7121cfffe484e59	illustrative	partial idiom in When Zero Values Don't Work
+skills/go-functions/references/OPTIONS-VS-STRUCTS.md	5	cd97edcd83c23fe7	illustrative	partial idiom in When to Prefer Config Structs
+skills/go-functions/references/OPTIONS-VS-STRUCTS.md	6	58d4cd825d4f0402	illustrative	partial idiom in When to Prefer Functional Options
+skills/go-functions/references/OPTIONS-VS-STRUCTS.md	7	5d11049844ff76a1	illustrative	partial idiom in Caller Ergonomics
+skills/go-functions/references/OPTIONS-VS-STRUCTS.md	8	b623256f0cbce74b	illustrative	partial idiom in Caller Ergonomics
+skills/go-functions/references/OPTIONS-VS-STRUCTS.md	9	80e72ad6fb0db19d	wrapped-fragment	TestOptionTypes
+skills/go-functions/references/OPTIONS-VS-STRUCTS.md	10	92d31f060567a48a	illustrative	partial idiom in Functional Options Implementation
+skills/go-functions/references/OPTIONS-VS-STRUCTS.md	11	e7369d7c01b86bf1	wrapped-fragment	TestOptionTypes
+skills/go-functions/references/PRINTF-STRINGER.md	1	32f922f65d0fed34	illustrative	comparison or counterexample
+skills/go-functions/references/PRINTF-STRINGER.md	2	33896be496eeaa2e	illustrative	comparison or counterexample
+skills/go-functions/references/PRINTF-STRINGER.md	3	d0b02460ff9abecf	illustrative	partial idiom in Format Strings Outside Printf
+skills/go-functions/references/PRINTF-STRINGER.md	4	c232786bf30a8253	illustrative	excerpt with surrounding declarations omitted
+skills/go-functions/references/PRINTF-STRINGER.md	5	b8600809b8f29283	illustrative	excerpt with surrounding declarations omitted
+skills/go-functions/references/PRINTF-STRINGER.md	6	a7c0ad3abe7cc4a8	illustrative	partial idiom in The `fmt.Stringer` Interface
+skills/go-functions/references/PRINTF-STRINGER.md	7	c7c52c3be101b4f8	illustrative	partial idiom in The `fmt.GoStringer` Interface
+skills/go-functions/references/PRINTF-STRINGER.md	8	d1a8f91861315b29	illustrative	partial idiom in Custom Formatting with `fmt.Formatter`
+skills/go-functions/references/PRINTF-STRINGER.md	9	7e77bfb6f8ad706f	illustrative	excerpt with surrounding declarations omitted
+skills/go-functions/references/PRINTF-STRINGER.md	10	ff47d6239a75a8d1	illustrative	partial idiom in The Infinite Recursion Trap
+skills/go-functions/references/PRINTF-STRINGER.md	11	3c33f38c5dea5488	illustrative	partial idiom in The Infinite Recursion Trap
+skills/go-functions/references/SIGNATURES.md	1	fd6d1a62c41fa407	illustrative	comparison or counterexample
+skills/go-functions/references/SIGNATURES.md	2	5a8597c314fc865d	illustrative	comparison or counterexample
+skills/go-functions/references/SIGNATURES.md	3	59a7ab8056e6f4c2	illustrative	partial idiom in Avoid Naked Parameters
+skills/go-generics/SKILL.md	1	2f14f0e7d2f6afb9	wrapped-fragment	TestGo127GenericExamples
+skills/go-generics/SKILL.md	2	76acde304af949af	wrapped-fragment	TestNumericIteratorExamples
+skills/go-generics/SKILL.md	3	fb75e5b896b068b9	wrapped-fragment	TestGenericsExampleSelfReferentialConstraint
+skills/go-generics/SKILL.md	4	20570add6bc30c0e	wrapped-fragment	TestGo127GenericExamples
+skills/go-generics/SKILL.md	5	107f548d068489e6	illustrative	comparison or counterexample
+skills/go-generics/SKILL.md	6	10fbe3d96faf1200	illustrative	comparison or counterexample
+skills/go-generics/SKILL.md	7	8fd272b1225778f3	wrapped-fragment	TestNumericIteratorExamples
+skills/go-generics/SKILL.md	8	2f0e6bea7885d58d	illustrative	partial idiom in Composing and Writing Constraints
+skills/go-generics/SKILL.md	9	62bc7b689cee97d5	wrapped-fragment	TestGo127GenericExamples
+skills/go-http/SKILL.md	1	7cba9853b4be681f	wrapped-fragment	TestHTTPExampleHeadNotAllowed
+skills/go-http/SKILL.md	2	714633f707f5d314	wrapped-fragment	TestHTTPExampleHeadNotAllowed
+skills/go-http/SKILL.md	3	fc187115d59fff57	wrapped-fragment	TestHTTPHandlerExampleRejectsTrailingJSON
+skills/go-http/SKILL.md	4	7e4c24d75b32b751	illustrative	partial idiom in Clients
+skills/go-http/SKILL.md	5	101be3c65254e6b4	wrapped-fragment	TestHTTPClientExampleEnforcesWholeResponseLimit
+skills/go-http/SKILL.md	6	e3d421bc1f95742d	wrapped-fragment	TestHTTPExamplePartialUpdate
+skills/go-http/references/GRPC.md	1	30cf536bc06901af	illustrative	partial idiom in Shutdown
+skills/go-http/references/GRPC.md	2	a0259612c25401cd	illustrative	partial idiom in Testing
+skills/go-http/references/JSON-V2.md	1	3e535fb1aff224fa	wrapped-fragment	TestJSONV2ExampleRejectsInvalidDocuments
+skills/go-http/references/JSON-V2.md	2	f70a26a727537a11	illustrative	partial idiom in Defaults that can change the contract
+skills/go-http/references/WEB-SERVER.md	1	5ff8b73482c624ed	executable	TestHTTPExampleWebServer
+skills/go-interfaces/SKILL.md	1	34ef94651247cf0c	illustrative	excerpt with surrounding declarations omitted
+skills/go-interfaces/SKILL.md	2	dc6a7bc704a60dcd	illustrative	excerpt with surrounding declarations omitted
+skills/go-interfaces/SKILL.md	3	022fc61dcf8f0e44	illustrative	comparison or counterexample
+skills/go-interfaces/SKILL.md	4	83960907299a7577	illustrative	partial idiom in Generality: Hide Implementation, Expose Interface
+skills/go-interfaces/SKILL.md	5	394922da4b942fae	wrapped-fragment	TestInterfacesExampleSatisfactionCheck
+skills/go-interfaces/SKILL.md	6	3b41b1f5b8c656c6	illustrative	excerpt with surrounding declarations omitted
+skills/go-interfaces/references/EMBEDDING.md	1	cd931ca0ed2ccd2f	illustrative	partial idiom in Don't Embed in Public Structs
+skills/go-interfaces/references/EMBEDDING.md	2	80727b6892c0d6c6	illustrative	partial idiom in Don't Embed in Public Structs
+skills/go-linting/SKILL.md	1	e66767e70e14bf12	illustrative	partial idiom in Nolint Directives
+skills/go-logging/SKILL.md	1	0e6fe53cdb4a9149	wrapped-fragment	TestLoggingExampleStructured
+skills/go-logging/SKILL.md	2	7a44a8b03453dba1	illustrative	partial idiom in Typed Attributes
+skills/go-logging/SKILL.md	3	dba51b77333aadae	illustrative	partial idiom in Fanning out to several sinks
+skills/go-logging/SKILL.md	4	99238b8d87183087	illustrative	partial idiom in Log or Return, Not Both
+skills/go-logging/SKILL.md	5	f78a1c36ec796c5a	wrapped-fragment	TestLoggingExampleRedaction
+skills/go-logging/references/LEVELS-AND-CONTEXT.md	1	138f4685a975132d	illustrative	partial idiom in Custom Verbosity Levels
+skills/go-logging/references/LEVELS-AND-CONTEXT.md	2	b36d8afdb40a4cec	illustrative	comparison or counterexample
+skills/go-logging/references/LOGGING-PATTERNS.md	1	7ad22c72fd3184ed	illustrative	partial idiom in Dynamic Level Control
+skills/go-logging/references/LOGGING-PATTERNS.md	2	c576a1247a77bc7c	wrapped-fragment	TestLoggingContextHandlerExample
+skills/go-logging/references/LOGGING-PATTERNS.md	3	076a77029f1fa054	wrapped-fragment	TestLoggingFanOutExample
+skills/go-logging/references/LOGGING-PATTERNS.md	4	9a2a858f343e88a4	executable	TestLoggingExampleSlogtest
+skills/go-logging/references/LOGGING-PATTERNS.md	5	fd53113ab0611e7f	wrapped-fragment	TestLoggingResponseWriterExample
+skills/go-logging/references/LOGGING-PATTERNS.md	6	d147a6dbf7f1f719	wrapped-fragment	TestRequestIDBounds
+skills/go-logging/references/LOGGING-PATTERNS.md	7	f9747a501715df27	illustrative	comparison or counterexample
+skills/go-logging/references/LOGGING-PATTERNS.md	8	78b7e076465393fe	illustrative	partial idiom in Bridge Legacy Code
+skills/go-naming/references/IDENTIFIERS.md	1	ee30a6c77b48da21	illustrative	identifier alternatives
+skills/go-naming/references/IDENTIFIERS.md	2	f718986be7847066	illustrative	identifier alternatives
+skills/go-naming/references/IDENTIFIERS.md	3	e524a47cd07729c6	illustrative	identifier alternatives
+skills/go-naming/references/IDENTIFIERS.md	4	af9ff22045b193ab	illustrative	identifier alternatives
+skills/go-naming/references/IDENTIFIERS.md	5	6b6455a9c28acb0c	illustrative	identifier alternatives
+skills/go-naming/references/IDENTIFIERS.md	6	d98c1906526f00ea	illustrative	identifier alternatives
+skills/go-naming/references/IDENTIFIERS.md	7	ff0888989c6df352	illustrative	identifier alternatives
+skills/go-naming/references/IDENTIFIERS.md	8	05f9f79d757b88a9	illustrative	identifier alternatives
+skills/go-naming/references/REPETITION.md	1	9b0e514be1c34f4d	illustrative	identifier alternatives
+skills/go-naming/references/REPETITION.md	2	0727fbafbfcc4517	illustrative	identifier alternatives
+skills/go-naming/references/REPETITION.md	3	e88cf138eff6f146	illustrative	identifier alternatives
+skills/go-naming/references/REPETITION.md	4	e039118922acb98f	illustrative	identifier alternatives
+skills/go-naming/references/REPETITION.md	5	1cd1cf6a6b49cb07	illustrative	identifier alternatives
+skills/go-naming/references/REPETITION.md	6	d2f857f9938dbefe	illustrative	identifier alternatives
+skills/go-naming/references/VARIABLES.md	1	5fd06d3a8a8c3126	illustrative	identifier alternatives
+skills/go-naming/references/VARIABLES.md	2	b2dc0aaf68ea0499	illustrative	identifier alternatives
+skills/go-naming/references/VARIABLES.md	3	58ff322ab3f5b38c	illustrative	identifier alternatives
+skills/go-naming/references/VARIABLES.md	4	1a127e7fcb1a67da	illustrative	identifier alternatives
+skills/go-naming/references/VARIABLES.md	5	57d8e74b570d5784	illustrative	identifier alternatives
+skills/go-packages/SKILL.md	1	75bc90649d06e229	wrapped-fragment	TestPackagesExampleRunPattern
+skills/go-packages/SKILL.md	2	7d834e6c0fdfbd78	illustrative	partial idiom in Build Constraints and Embedded Files
+skills/go-packages/references/IMPORTS.md	1	4f013733a0386d71	illustrative	partial idiom in Import Grouping
+skills/go-packages/references/IMPORTS.md	2	ed06cea1579fb4a1	illustrative	package layout with external project types
+skills/go-packages/references/IMPORTS.md	3	1921957b480532a9	illustrative	package layout with external project types
+skills/go-packages/references/IMPORTS.md	4	4faf0ac029c335fb	illustrative	package layout with external project types
+skills/go-packages/references/PACKAGE-SIZE.md	1	92ee0483954e41a2	wrapped-fragment	TestPackagesExampleSubcommands
+skills/go-performance/SKILL.md	1	0c4439a488816b0d	illustrative	partial idiom in Prefer strconv over fmt
+skills/go-performance/SKILL.md	2	8a7d13a777249a69	wrapped-fragment	TestPerformanceExampleByteReuse
+skills/go-performance/SKILL.md	3	0efc638b8c4dfd04	wrapped-fragment	TestGo127RetainedStringExample
+skills/go-performance/references/ALLOCATIONS.md	1	271e8e16faf085a1	executable	TestPerformanceExampleAllocsGuard
+skills/go-performance/references/BENCHMARKS.md	1	43b0d8ce6179bc35	wrapped-fragment	TestPerformanceExampleBenchmarkPair
+skills/go-performance/references/BENCHMARKS.md	2	02e59f22f497d2b7	illustrative	partial idiom in Sub-benchmarks
+skills/go-performance/references/BENCHMARKS.md	3	0b70ec090ffd001b	illustrative	partial idiom in Compiler Elision with `b.Loop`
+skills/go-performance/references/CACHING.md	1	c55efb34ed56e787	wrapped-fragment	TestPerformanceExampleCache
+skills/go-performance/references/ZERO-ALLOCATION.md	1	b2d74847ea9e2155	wrapped-fragment	TestZeroAllocationAppendExample
+skills/go-resilience/SKILL.md	1	ab822909f25da552	wrapped-fragment	TestResilienceExampleRetry
+skills/go-security/SKILL.md	1	9f7f50441bd0b43f	wrapped-fragment	TestSecurityExampleTaintSuppressions
+skills/go-security/SKILL.md	2	df9490e7f3dcd819	illustrative	comparison or counterexample
+skills/go-security/SKILL.md	3	29f60cb5465afcce	illustrative	partial idiom in HTTP Surface
+skills/go-security/references/ACCESS-CONTROL.md	1	31601669b1f1834e	wrapped-fragment	TestSecurityExampleRequireAuth
+skills/go-security/references/ACCESS-CONTROL.md	2	1639ea39a77383fa	illustrative	partial idiom in OAuth and OIDC clients
+skills/go-security/references/ACCESS-CONTROL.md	3	2441bfa2c6149ac0	wrapped-fragment	TestSecurityExampleCORS
+skills/go-security/references/INJECTION.md	1	7257185c19b1743a	illustrative	comparison or counterexample
+skills/go-security/references/INJECTION.md	2	d9d52a3d891d887a	illustrative	comparison or counterexample
+skills/go-security/references/INJECTION.md	3	b7dc30e2b0db3c60	illustrative	comparison or counterexample
+skills/go-security/references/INJECTION.md	4	ccdd8eb6a3170eb3	illustrative	comparison or counterexample
+skills/go-security/references/INJECTION.md	5	82275b183dd773d8	illustrative	partial idiom in HTML and templates
+skills/go-security/references/INJECTION.md	6	a8bcfea12b5d7db9	wrapped-fragment	TestSecurityExampleSSRFTarget
+skills/go-security/references/INJECTION.md	7	40c65469b21a2d09	wrapped-fragment	TestSecurityExampleTaintSuppressions
+skills/go-security/references/INJECTION.md	8	30a15d586c2a59ab	wrapped-fragment	TestLocalRedirectExample
+skills/go-security/references/SECRETS-AND-CRYPTO.md	1	e4e841b14f140652	illustrative	partial idiom in Passwords
+skills/go-security/references/SECRETS-AND-CRYPTO.md	2	3747e214d569e153	wrapped-fragment	TestSecurityExampleLogin
+skills/go-security/references/SECRETS-AND-CRYPTO.md	3	b07210f4cd5529d4	wrapped-fragment	TestEncryptionExampleRejectsInvalidKeys
+skills/go-security/references/SECRETS-AND-CRYPTO.md	4	743056f648d054cb	wrapped-fragment	TestSecurityExampleTLSConfig
+skills/go-security/references/SIGNATURES.md	1	31de49e84f41255b	wrapped-fragment	TestSecurityExampleWebhook
+skills/go-security/references/SIGNATURES.md	2	16594a80046674ce	wrapped-fragment	TestSecurityExampleSubmittedSignature
+skills/go-style-core/SKILL.md	1	5eeecf9cdd425d01	illustrative	partial idiom in Write Current Go
+skills/go-style-core/references/BLANK-IDENTIFIER.md	1	bf01da49c828c561	illustrative	partial idiom in Never Discard Errors Carelessly
+skills/go-style-core/references/CONTROL-FLOW.md	1	42d3f05ee105ba2d	illustrative	partial idiom in Iterator Functions
+skills/go-style-core/references/INITIALIZATION.md	1	da7fb529976aeb57	wrapped-fragment	TestGo127PromotedLiteralExample
+skills/go-style-core/references/INITIALIZATION.md	2	df2168adb73d47d9	illustrative	comparison or counterexample
+skills/go-style-core/references/IOTA.md	1	11286838d087727d	illustrative	partial idiom in Start Enums at One
+skills/go-style-core/references/IOTA.md	2	8b10f4187a014c57	illustrative	partial idiom in Bitmask Patterns
+skills/go-style-core/references/IOTA.md	3	b28e690375887b34	illustrative	partial idiom in String Representation
+skills/go-style-core/references/IOTA.md	4	ff148fcf37ef8221	illustrative	partial idiom in Unknown Members Fail Loudly
+skills/go-style-core/references/PRINCIPLES.md	1	f4ac3ad36dedc79b	illustrative	excerpt with surrounding declarations omitted
+skills/go-style-core/references/SCOPE.md	1	47c62bebf20ae9b2	illustrative	partial idiom in Redeclaration versus reassignment
+skills/go-style-core/references/SHADOWING.md	1	ef9c88355fcab11e	illustrative	partial idiom in The Trap
+skills/go-style-core/references/SWITCH-PATTERNS.md	1	1710e1612d47872d	illustrative	partial idiom in Break with Labels
+skills/go-testing/SKILL.md	1	d61d0bf6f0fd295a	illustrative	partial idiom in Use the Toolchain's Test APIs
+skills/go-testing/SKILL.md	2	5e06da0d7d47fb0f	illustrative	partial idiom in Use the Toolchain's Test APIs
+skills/go-testing/SKILL.md	3	9415599182d9a405	illustrative	partial idiom in Useful Test Failures
+skills/go-testing/SKILL.md	4	8b47f5d441e91ce9	illustrative	partial idiom in Golden files
+skills/go-testing/SKILL.md	5	c29ebf14f3dd8157	wrapped-fragment	TestComparisonAndClockExamples
+skills/go-testing/SKILL.md	6	76f30c11ee57a307	wrapped-fragment	TestComparisonAndClockExamples
+skills/go-testing/SKILL.md	7	564f5d8c5045651a	wrapped-fragment	TestTestingExampleHelper
+skills/go-testing/SKILL.md	8	4a70127049fc0af8	illustrative	partial idiom in Test Error Semantics
+skills/go-testing/references/INTEGRATION.md	1	af48752780831466	illustrative	partial idiom in TestMain
+skills/go-testing/references/INTEGRATION.md	2	e0732f39b48fb0df	illustrative	partial idiom in Use Real Transports
+skills/go-testing/references/INTEGRATION.md	3	f566696006d10e09	executable	TestTestingExampleRealDatabaseHelper
+skills/go-testing/references/INTEGRATION.md	4	00b404c73bda3949	illustrative	comparison or counterexample
+skills/go-testing/references/INTEGRATION.md	5	3d08ec759b1f1921	illustrative	partial idiom in Returning before m.Run
+skills/go-testing/references/TEST-ORGANIZATION.md	1	90593a4483406f73	illustrative	partial idiom in Test Double Types
+skills/go-testing/references/TEST-ORGANIZATION.md	2	44e35b77e85f2716	illustrative	partial idiom in Test Double Naming Conventions
+skills/go-testing/references/TEST-ORGANIZATION.md	3	da2699e21a5f84b3	illustrative	comparison or counterexample
+skills/go-testing/references/TEST-ORGANIZATION.md	4	7646b4d61e4108a4	illustrative	excerpt with surrounding declarations omitted
+skills/go-testing/references/VALIDATION-APIS.md	1	221f57f1ef4420ea	illustrative	package layout with external project types
+skills/go-testing/references/VALIDATION-APIS.md	2	f5a747309aab4470	illustrative	partial idiom in The `*test` Package Export Pattern
+skills/go-testing/references/VALIDATION-APIS.md	3	af9659b416308750	illustrative	comparison or counterexample
+skills/go-troubleshooting/references/DIAGNOSTIC-TOOLS.md	1	552bfa041a3d332b	illustrative	partial idiom in Stack dumps
+skills/go-troubleshooting/references/DIAGNOSTIC-TOOLS.md	2	535ab049dbecfdfe	illustrative	partial idiom in Capture
+skills/go-troubleshooting/references/DIAGNOSTIC-TOOLS.md	3	fdb382841b8eeed2	illustrative	excerpt with surrounding declarations omitted
+skills/go-troubleshooting/references/DIAGNOSTIC-TOOLS.md	4	8e738c6e6961608e	illustrative	partial idiom in Compiler and runtime introspection

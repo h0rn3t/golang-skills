@@ -41,7 +41,7 @@ func TestResponseLimit(t *testing.T) {
 func TestHTTPHandlerExampleRejectsTrailingJSON(t *testing.T) {
 	code := exampleBlock(t, "skills/go-http/SKILL.md", "## Handler Shape")
 	runExampleTest(t, `package example
-import (json "encoding/json/v2"; "errors"; "log/slog"; "net/http"; "net/http/httptest"; "strings"; "testing"; "context")
+import (json "encoding/json/v2"; "fmt"; "errors"; "log/slog"; "net/http"; "net/http/httptest"; "strings"; "testing"; "context")
 var ErrConflict = errors.New("conflict")
 type store struct { calls int; err error }
 type User struct { ID, Name, PasswordHash string }
@@ -59,6 +59,8 @@ func TestResponseFields(t *testing.T) {
 func TestStoreErrors(t *testing.T) {
  for _, tt := range []struct { err error; status int }{
   {ErrConflict, 409},
+  {fmt.Errorf("child: %w",context.DeadlineExceeded),504},
+  {context.Canceled,500},
   {errors.New("disk full"), 500},
  } {
   s := &Server{store: &store{err: tt.err}}
@@ -72,7 +74,7 @@ func TestStoreErrors(t *testing.T) {
 func TestClientGone(t *testing.T) {
  ctx, cancel := context.WithCancel(t.Context())
  cancel()
- s := &Server{store: &store{err: context.Canceled}}
+ s := &Server{store: &store{err: context.DeadlineExceeded}}
  w := httptest.NewRecorder()
  s.handleCreateUser(w, httptest.NewRequestWithContext(ctx, "POST", "/users", strings.NewReader("{\"name\":\"ok\"}")))
  if w.Body.Len() != 0 || w.Header().Get("Content-Type") != "" {

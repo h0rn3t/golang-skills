@@ -24,10 +24,13 @@ or use interfaces other than `context.Context` in function signatures.
 Parameters first, then the receiver, then a global; a context value carries
 only request-scoped data that crosses APIs — a request or trace ID, the
 authenticated principal — never an optional parameter, per-process
-configuration, or a deadline, which is derived with `WithTimeout`,
-`WithDeadline`, or `WithCancel`.
+configuration, or a deadline, set with `WithTimeout` or
+`WithDeadline`. `WithCancel` inherits a deadline but adds none.
 
 ---
+
+Use context.TODO() for a temporary unknown parent and track its replacement.
+Never pass a nil context. Use Background only at a deliberate root.
 
 ## Common Patterns
 

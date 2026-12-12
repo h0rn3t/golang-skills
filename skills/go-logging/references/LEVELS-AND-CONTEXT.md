@@ -78,8 +78,7 @@ A secret's redacting type is in [What NOT to Log](../SKILL.md#what-not-to-log); 
 
 ### Personally Identifiable Information (PII)
 
-Avoid logging unless required for debugging and your retention policy
-allows it:
+Never log PII, even at Debug. Use approved opaque identifiers. Exclude:
 - Email addresses, phone numbers
 - Full names, physical addresses
 - IP addresses (in some jurisdictions)

@@ -23,8 +23,8 @@ than in most languages. The reader knows the conventions — MixedCaps,
 lowercase packages, `-er` interfaces, short consistent receivers, no `Get`
 prefix, initialisms in one case — so this skill carries the decisions and
 `references/` the rules. A package name is short, lowercase, and a single
-word; layer directories take the plural layer names `handlers`, `services`,
-`repositories`, `models`.
+word. Prefer singular package names. Preserve established layer directory
+conventions where repository policy requires them.
 
 ---
 

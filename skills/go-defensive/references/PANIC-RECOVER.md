@@ -96,7 +96,7 @@ func Parse(in string) (_ *Node, err error) {
             err = fmt.Errorf("syntax error: %v", sErr.msg)
         }
     }()
-    // ... calls parseInt internally
+    return &Node{Value: parseInt(in)}, nil
 }
 ```
 

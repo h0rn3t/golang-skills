@@ -26,14 +26,12 @@ yourself.
 | Concatenate | `slices.Concat` |
 | Insert/delete in the middle | `slices.Insert`, `slices.Delete` |
 | Iterate in reverse | `slices.Backward` |
-| Split off the last segment | `strings.CutLast` / `bytes.CutLast` |
 
-```go
-ns, name, ok := strings.CutLast(key, ".") // "app.http.requests" → "app.http", "requests", true
-if !ok {
-    ns, name = "", key // no ".": CutLast returned key, "", false
-}
-```
+Arrays include their length in the type. Assignment copies the elements,
+including any references they hold. Slicing an array shares storage.
+`new(T)` returns a pointer to a zero value. Use `make` to initialize a slice,
+map or channel. A map obtained via `new(map[string]int)` still needs
+initialization before writes.
 
 `slices.Clone` and `maps.Clone` preserve nilness: nil input yields nil, while
 an initialized empty container stays non-nil. `slices.Collect`,
@@ -104,12 +102,12 @@ storage and makes membership intent explicit.
 Use boolean map values only when the value carries a separate meaning beyond
 presence.
 
-### A Map Never Shrinks
+### Map Capacity After a Burst
 
-`delete` and `clear` free the values but keep the table at its peak size
-(measured with go1.27: 500K keys at 30 MiB stay at 26 MiB after either). A map
-whose size swings — per-window counters, a swept cache, a limiter reset — is
-reset by assigning a fresh `make`, and the old one is collected.
+Deleting entries or clearing a map can leave capacity allocated. Treat
+retention as a finding only when a representative post-burst heap profile
+shows meaningful retained memory. Replace the map at a safe reset point
+if aliases no longer need the original and measurement justifies the cost.
 
 ---
 

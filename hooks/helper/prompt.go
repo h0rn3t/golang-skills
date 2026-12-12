@@ -185,7 +185,8 @@ var (
 	navigate = words(`explain|find|locate|where|who calls|how does|show|trace|understand|` +
 		`поясн\w*|объясн\w*|знайд\w*|найд\w*|покаж\w*|де|где|хто виклика\w*|кто вызыва\w*|` +
 		`як працю\w*|как работа\w*`)
-	questionStart = regexp.MustCompile(`(?i)^\s*(?:explain|find|locate|where|who|how|show|trace|understand|` +
+	readOnlyRequest = regexp.MustCompile(`(?i)(^\s*read[- ]only\s*[:,.]|\b(?:do not edit|without editing|no edits)\b)`)
+	questionStart   = regexp.MustCompile(`(?i)^\s*(?:explain|find|locate|where|who|how|show|trace|understand|` +
 		strings.ReplaceAll(`поясн\w*|объясн\w*|знайд\w*|найд\w*|покаж\w*|`, `\w`, w) + `(?:де|где|хто|кто|як|как)` + we + `)`)
 	review = words(`review\w*|audit\w*|рев['ʼ’]?[ьи]?ю\w*`)
 	// A review asked for, not one mentioned: the word opens the prompt or
@@ -422,6 +423,10 @@ func promptParse() {
 	if !ok && d["prompt"] != nil {
 		return
 	}
+	trimmed := strings.TrimSpace(prompt)
+	if strings.HasPrefix(trimmed, "<task-notification>") && strings.HasSuffix(trimmed, "</task-notification>") {
+		return
+	}
 	prompt = stripHostTags(prompt, true)
 	if strings.TrimSpace(prompt) == "" {
 		return
@@ -494,7 +499,7 @@ func promptParse() {
 		emit("go-troubleshooting", "a Go failure to diagnose", "note")
 	case panicLine.MatchString(prompt) && goroutineN.MatchString(prompt) && !work:
 		emit("go-troubleshooting", "a pasted Go panic or goroutine trace", "note")
-	case question:
+	case question || (!isReview && readOnlyRequest.MatchString(prompt)):
 	case subtract.MatchString(prompt):
 		emit("go-code-refactor", "a behavior-preserving refactor", "note")
 	case isReview:

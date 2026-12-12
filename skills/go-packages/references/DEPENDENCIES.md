@@ -61,3 +61,19 @@ compile or test the consumer with the target flags before relying on the API.
 - **Scan before releasing**: `govulncheck ./...`, pinned through the `tool`
   directive above. The gate lives in [go-linting](../../go-linting/SKILL.md);
   finding triage routes to [go-security](../../go-security/SKILL.md).
+
+## Workspace and platform checks
+
+List the modules in go.work and map changed files to module roots. Run
+the repository checks from each affected module with its actual tags.
+For a separately shipped module also test with `GOWORK=off` to catch
+workspace-only replacements. Record GOOS, GOARCH and CGO_ENABLED.
+A cross-compiled test binary proves compilation only. Run on the target
+platform before claiming path, case sensitivity or signal behavior.
+
+## CLI contracts
+
+Test stdout and stderr separately. Keep data on stdout, diagnostics on
+stderr and document exit codes for usage, failure and success. Pass a
+signal-aware context to the command, unwind resources before returning
+the status to main, and test interruption in a subprocess on supported systems.

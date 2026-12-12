@@ -266,29 +266,69 @@ func hookParagraphs(text string) []string {
 func TestGoOwnerRoutes(t *testing.T) {
 	t.Parallel()
 	router := readFile(t, filepath.Join(repoRoot(t), "skills/go-code/SKILL.md"))
-	for _, tc := range []struct{ trigger, owner, companion string }{
-		{"go.work", "go-packages", ""},
-		{"goroutines", "go-concurrency", "go-context"},
-		{"benchmarks", "go-performance", "go-troubleshooting"},
-		{"untrusted input", "go-security", "go-defensive"},
-		{"retries", "go-resilience", "go-error-handling"},
-		{"preserving behavior", "go-code-refactor", ""},
-	} {
-		found := false
-		for line := range strings.SplitSeq(router, "\n") {
-			cells := strings.Split(line, "|")
-			if len(cells) != 5 || !strings.Contains(cells[1], tc.trigger) {
+	// Exact ordered owner sets also reject unexpected companions. Keep each
+	// trigger independent of the text being checked, including ownerless rows.
+	want := map[string]string{
+		"errors, wrapping":         "error-handling",
+		"goroutines, channels":     "concurrency context",
+		"context.Context":          "context concurrency",
+		"`synctest`, `httptest`":   "testing",
+		"API naming changes":       "naming",
+		"exported API":             "documentation naming functions",
+		"interfaces, embedding":    "interfaces",
+		"function API design":      "functions",
+		"slices, maps":             "data-structures",
+		"statement scoping":        "style-core",
+		"type parameters":          "generics",
+		"log levels":               "logging security",
+		"panic/recover":            "defensive",
+		"benchmarks":               "performance troubleshooting",
+		"go.work":                  "packages",
+		"preserving behavior":      "code-refactor",
+		"linter config":            "linting",
+		"Production HTTP handlers": "http security",
+		"SQL queries":              "database security",
+		"untrusted input":          "security defensive",
+		"retries":                  "resilience error-handling",
+		"cause unknown":            "troubleshooting",
+		"wire formats":             "http defensive",
+		"list of findings":         "",
+	}
+	_, table, ok := strings.Cut(router, "| Task touches | Skill | Also load |")
+	if !ok {
+		t.Fatal("owner table missing")
+	}
+	links := regexp.MustCompile(`\[go-([a-z-]+)(?: references)?\]\(`)
+	for line := range strings.SplitSeq(strings.SplitN(table, "\n\n", 2)[0], "\n") {
+		if line == "" || strings.HasPrefix(line, "|---") {
+			continue
+		}
+		cells := strings.Split(line, "|")
+		if len(cells) != 5 {
+			t.Fatalf("bad route %q", line)
+		}
+		matched := false
+		for trigger, owners := range want {
+			if !strings.Contains(cells[1], trigger) {
 				continue
 			}
-			if strings.Contains(cells[2], "["+tc.owner+"]") &&
-				(tc.companion == "" || strings.Contains(cells[3], "["+tc.companion+"]")) {
-				found = true
-				break
+			matched = true
+			delete(want, trigger)
+			var got []string
+			for _, link := range links.FindAllStringSubmatch(cells[2]+cells[3], -1) {
+				got = append(got, link[1])
 			}
+			if strings.Join(got, " ") != owners || (owners != "" && len(links.FindAllString(cells[2], -1)) != 1) {
+				t.Errorf("%s owners %v, want %q", trigger, got, owners)
+			}
+			break
 		}
-		if !found {
-			t.Errorf("missing route for %q (owner %q, companion %q)", tc.trigger, tc.owner, tc.companion)
+		if !matched {
+			t.Errorf("unexpected route %s", line)
 		}
+	}
+	for trigger := range want {
+		t.Errorf("missing route %s", trigger)
 	}
 }
 

@@ -93,20 +93,11 @@ func LoadConfig(ctx context.Context, store Store) (*Config, error) {
 ## Deriving Contexts
 
 ```go
-// Add timeout — cancel fires after duration elapses
-ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-defer cancel()
-
-// Add cancellation — caller controls when to cancel
-ctx, cancel := context.WithCancel(ctx)
-defer cancel()
-
-// Add deadline — cancel fires at a specific wall-clock time
-ctx, cancel := context.WithDeadline(ctx, time.Now().Add(time.Hour))
-defer cancel()
-
-// Add value (use sparingly — only for request-scoped data)
-ctx = WithRequestID(ctx, reqID) // accessor over its own key type; see Context Value Best Practices
+func derive(parent context.Context) (time.Time, bool) {
+    child, cancel := context.WithCancel(parent)
+    defer cancel()
+    return child.Deadline() // inherited, if any
+}
 ```
 
 `defer cancel()` immediately after creating a derived context. This ensures
@@ -204,13 +195,13 @@ func handler(w http.ResponseWriter, r *http.Request) {
             // The incoming request itself was cancelled; no response is needed.
             return
         }
-        slog.ErrorContext(ctx, "slow operation", "err", err)
+        slog.ErrorContext(ctx, "slow operation", "category", "dependency")
         http.Error(w, "internal error", http.StatusInternalServerError)
         return
     }
     body, err := json.Marshal(result) // encoding/json/v2; an encode error must still get a 500
     if err != nil {
-        slog.ErrorContext(ctx, "encode result", "err", err)
+        slog.ErrorContext(ctx, "encode result", "category", "encoding")
         http.Error(w, "internal error", http.StatusInternalServerError)
         return
     }

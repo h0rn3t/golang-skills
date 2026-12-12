@@ -1,6 +1,6 @@
 # Instruction Ablation
 
-> Sources: project policy, this plugin's `evals/cmd/abrun`, and published
+> Sources: project policy, and published
 > [context-file](https://arxiv.org/abs/2602.11988)
 > [ablations](https://arxiv.org/abs/2607.27250) and
 > [rule experiments](https://arxiv.org/abs/2604.11088),
@@ -42,7 +42,7 @@ entry point to any replacement check the agent must run.
 
 A short prohibition with a reason can clarify a genuine guardrail.
 Preserve the force, scope, and exceptions of each rule. The results from
-Claude Code with Opus 4.6 on SWE-bench Verified offer a phrasing heuristic.
+a past host run on SWE-bench Verified offer a phrasing heuristic.
 Measure the rule with its peers before generalizing to these target models.
 
 ## 2. Convert and build candidates
@@ -111,8 +111,8 @@ Measure the rule with its peers before generalizing to these target models.
 
    | Host and target | Model selection | Isolation |
    |---|---|---|
-   | Codex, GPT-6.3 Astra | `codex exec -m gpt-6.3-astra` | Use a clean home, `CODEX_HOME`, and XDG directories. Allow only intentional instructions and skills. This repository's `evals/cmd/abrun/codex.go` uses this pattern. |
-   | Claude Code, Claude Opus 5.5 | `claude -p --model claude-opus-5-5` | Use a clean home and `CLAUDE_CONFIG_DIR`. Disable auto memory. For explicit injection, `--bare` suppresses native discovery and should be used consistently across conditions. For native discovery, enable only the selected guides, scoped rules, and skills. |
+   | Codex | `codex exec -m "$MODEL"` | Use a clean home, `CODEX_HOME`, and XDG directories. Allow only intentional instructions and skills. |
+   | Claude Code | `claude -p --model "$MODEL"` | Use a clean home and `CLAUDE_CONFIG_DIR`. Disable auto memory. For explicit injection, `--bare` suppresses native discovery and should be used consistently across conditions. For native discovery, enable only the selected guides, scoped rules, and skills. |
 
    Verify the effective model from runner metadata. Record missing or
    unverifiable model evidence. Exclude unverified and fallback runs

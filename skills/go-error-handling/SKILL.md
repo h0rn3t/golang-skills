@@ -91,8 +91,9 @@ if linkErr, ok := errors.AsType[*os.LinkError](err); ok {
 }
 ```
 
-Never name the extracted cause `err`: in an `else if` chain the next check
-receives the typed nil, and `AsType` panics unwrapping it.
+Keep the original error in scope. A shadowing `err` in an if initializer
+also shadows it in later else-if clauses. A typed nil can obscure the
+original cause and may panic if an invoked method dereferences it.
 
 ---
 
@@ -118,6 +119,12 @@ audiences — the operator reading a log line and the caller matching with
 > rest and runs once, at the end of the task, not again here.
 
 ---
+
+## Error Text
+
+Follow ST1005 for composed error messages. Start with lower case except for
+proper nouns or identifiers and omit terminal punctuation. Format complete
+sentences at the presentation boundary.
 
 ## Related Skills
 

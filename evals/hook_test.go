@@ -589,16 +589,29 @@ func TestRoutingGate(t *testing.T) {
 		}
 	})
 
-	// The body of a test file is plumbing, not a decision: a defer on a
-	// recorder, an http.NewRequest, an errors.Is on the wanted sentinel must
-	// name no owner beyond go-testing.
+	// Test plumbing (recorder, request construction, cleanup and sentinel
+	// checks) must name no owner beyond go-testing.
 	t.Run("test file body names go-testing only", func(t *testing.T) {
 		t.Parallel()
 		state := t.TempDir()
 		for _, skill := range []string{"go-code", "go-style-core"} {
 			hookEvent(t, script, state, routingPayload("PostToolUse", "s11", "Skill", map[string]any{"skill": skill}))
 		}
-		body := "package api\n\nfunc TestGet(t *testing.T) {\n\tsrv := NewServer(\":0\", nil)\n\tdefer srv.Close()\n\treq := http.NewRequest(http.MethodGet, \"/x\", nil)\n\tif !errors.Is(err, ErrNotFound) {\n\t\tt.Fatal(err)\n\t}\n}\n"
+		body := `package api
+
+func TestGet(t *testing.T) {
+	srv := NewServer(":0", nil)
+	defer srv.Close()
+	rec := httptest.NewRecorder()
+	req, err := http.NewRequest(http.MethodGet, "/x", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.handleGet(rec, req); !errors.Is(err, ErrNotFound) {
+		t.Fatal(err)
+	}
+}
+`
 		code, msg := hookEvent(t, script, state, routingPayload("PreToolUse", "s11", "Write",
 			map[string]any{"file_path": "/repo/api/contract_test.go", "content": body}))
 		if code != 2 || !strings.Contains(msg, "go-testing") {
@@ -1504,12 +1517,21 @@ func TestPromptRouting(t *testing.T) {
 		}
 	})
 
+	t.Run("read-only describes the requested API", func(t *testing.T) {
+		code, out := promptEvent(t, t.TempDir(), "read-api", t.TempDir(), "Implement a read-only Go HTTP handler")
+		if code != 0 || !strings.Contains(out, "golang-skills:go-code") {
+			t.Fatalf("lost implementation route: %d %q", code, out)
+		}
+	})
+
 	t.Run("read-only Go question stays silent", func(t *testing.T) {
 		t.Parallel()
 		state, cwd := t.TempDir(), goRepo(t)
 		for _, prompt := range []string{
 			"Explain what this Go function does and why it uses a mutex",
 			"Where is CreateUser implemented in Go?",
+			"<task-notification>Implement the Go package in ./feed</task-notification>",
+			"Read-only: explain how to implement a Go package without editing files",
 		} {
 			if code, out := promptEvent(t, state, "p5", cwd, prompt); code != 0 || out != "" {
 				t.Fatalf("question %q: exit %d, stdout %q; want silent 0", prompt, code, out)

@@ -53,13 +53,13 @@ var slowOperation func(context.Context) (string, error)
 func TestHandler(t *testing.T) {
  for _, tt := range []struct { name string; err error; cancelRequest bool; status int }{
   {"success", nil, false, 200},
-  {"internal details", errors.New("password=example-secret host=internal"), false, 500},
+  {"internal details", errors.New("password=example-secret host=internal user=lee@example.org"), false, 500},
   {"dependency canceled", fmt.Errorf("child: %w", context.Canceled), false, 500},
   {"request canceled", context.Canceled, true, 0},
  } {
   t.Run(tt.name, func(t *testing.T) {
    var logs strings.Builder
-   slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+   slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level:slog.LevelDebug})))
    slowOperation = func(context.Context) (string, error) { return "ok", tt.err }
    ctx, cancel := context.WithCancel(t.Context())
    defer cancel()
@@ -76,8 +76,11 @@ func TestHandler(t *testing.T) {
    }
    if tt.cancelRequest && w.Body.Len() != 0 { t.Errorf("скасований запит отримав body=%q", w.Body.String()) }
    wantLogged := tt.err != nil && !tt.cancelRequest
-   if wantLogged && !strings.Contains(logs.String(), tt.err.Error()) {
-    t.Errorf("handler(%s) не залогував деталь server-side: %q", tt.name, logs.String())
+   for _,value:=range []string{"example-secret","host=internal","lee@example.org"} {
+    if strings.Contains(logs.String(), value) || strings.Contains(w.Body.String(),value) { t.Errorf("leaked %q",value) }
+   }
+   if wantLogged && (!strings.Contains(logs.String(), "slow operation") || !strings.Contains(logs.String(),"category=dependency")) {
+    t.Errorf("handler(%s) missing safe diagnostic: %q", tt.name, logs.String())
    }
    if !wantLogged && logs.Len() != 0 {
     t.Errorf("handler(%s) залогував зайве: %q", tt.name, logs.String())

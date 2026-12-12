@@ -30,11 +30,11 @@ the selected package scope, in the order `go-linting`'s Verification Gate
 lists them. A failed build blocks dependent checks; still run independent
 checks such as formatting and report which steps were blocked.
 
-1. `gofmt -l .` — any listed file is a failure.
+1. `gofmt -l .` — ignore vendor/ and testdata/. Any other listed file fails.
 2. `go build ./...` — a failure blocks vet, test, fix, and lint; report them
    as blocked, not as passed.
 3. `go vet ./...`
-4. `go test -race ./...` — inspect the repository's test target and preserve
+4. `go test -race -json ./...` — inspect the repository's test target and preserve
    its setup. `make test` is a substitute for a race check only if its actual
    recipe enables `-race`; otherwise use a race-enabled equivalent when required.
 5. `go fix -diff <packages>` — use explicit existing packages in the requested
@@ -49,8 +49,11 @@ checks such as formatting and report which steps were blocked.
    rowserrcheck, sqlclosecheck, gosec, and sloglint: report
    `lint: INCOMPLETE (default linters only)`. If the binary is missing, report
    the step as unavailable.
-7. `govulncheck ./...` — before release, when dependency files changed in the
-   requested diff (including staged changes), or when asked.
+7. Follow go-linting for `govulncheck ./...` and `go mod tidy -diff` before
+   release, for dependency changes (including staged changes), or when asked.
+   Run per affected module. A tidy diff fails. Otherwise report both skipped
+   with the reason. Each test run needs its own per-test PASS (-json or -v)
+   and exit zero. A package pass alone earns no test or race credit.
 
 Integration tests may need infrastructure. Record the failing command and
 diagnostic; classify a failure as environmental only when setup or baseline

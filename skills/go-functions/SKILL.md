@@ -38,7 +38,7 @@ func (r *SomeType) SomeLongFunctionName(
     foo1, foo2, foo3 string,
     foo4, foo5, foo6 int,
 ) {
-    foo7 := bar(foo1)
+    bar(foo1)
 }
 ```
 
@@ -147,8 +147,9 @@ compile. These changes look additive and are not:
 
 | Change | What stops compiling |
 |---|---|
-| A parameter appended, variadic included: `Open(addr)` → `Open(addr, opts ...Option)` | Calls compile; `Open` used as a value does not — `var dial func(string) (*Conn, error) = Open`, a func-typed field, an interface method it satisfied |
-| A method added to an exported interface | Every implementation outside the package |
+| A required parameter appended | Existing calls missing the argument fail |
+| A trailing variadic parameter added to a fixed signature | Direct calls with the original arguments compile. The old function type no longer matches — `var dial func(string) (*Conn, error) = Open`, a func-typed field, an interface method it satisfied |
+| A method added to an exported interface | Implementations whose method set lacks the exact method |
 | A slice, map, or func field added to a comparable struct | `==` on the type and every map keyed by it |
 | A field added to a struct callers build unkeyed | `T{a, b}` literals |
 | A method or field added to a type others embed | A type embedding it beside another type with that name: the selector, and a keyed literal setting the promoted field (`Rec{Label: x}`), becomes ambiguous |

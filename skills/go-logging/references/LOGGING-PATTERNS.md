@@ -121,25 +121,39 @@ A complete middleware that logs each request with timing, status, and
 request-scoped fields:
 
 ```go
+func validRequestID(id string) bool {
+    if len(id) == 0 || len(id) > 64 {
+        return false
+    }
+    for _, c := range id {
+        if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_' {
+            continue
+        }
+        return false
+    }
+    return true
+}
+
 func loggingMiddleware(next http.Handler) http.Handler {
     return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
         start := time.Now()
         reqID := r.Header.Get("X-Request-ID")
-        if reqID == "" {
+        if !validRequestID(reqID) {
             reqID = uuid.New().String() // standard-library uuid
         }
 
         logger := slog.With(
             "request_id", reqID,
             "method", r.Method,
-            "path", r.URL.Path,
         )
 
         rw := &responseWriter{ResponseWriter: w, status: http.StatusOK}
         ctx := context.WithValue(r.Context(), loggerKey{}, logger)
-        next.ServeHTTP(rw, r.WithContext(ctx))
+        r = r.WithContext(ctx)
+        next.ServeHTTP(rw, r)
 
         logger.InfoContext(r.Context(), "request completed",
+            "route", r.Pattern,
             "status", rw.status,
             "elapsed_ms", time.Since(start).Milliseconds(),
         )

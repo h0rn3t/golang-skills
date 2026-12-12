@@ -18,7 +18,9 @@ CPU-bound parallelization.
 When `go.mod` already requires `golang.org/x/sync`, use its `errgroup` for
 related operations when one failure should cancel the remaining work; without
 it, `wg.Go` with a buffered-channel semaphore and `context.WithCancelCause`
-does the same, and adding the module goes through
+can cancel peers, but parent cancellation may win. Preserve the first worker
+error separately with sync.Once, wait for workers and return that error
+([error ownership](../../go-error-handling/SKILL.md)). Adding the module goes through
 [go-packages](../../go-packages/SKILL.md). For finite input, `SetLimit` bounds active tasks
 without a separate worker pool. Keep a worker pool when queue ownership or
 long-lived workers are part of the contract.

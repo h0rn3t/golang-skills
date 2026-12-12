@@ -197,7 +197,7 @@ transaction that ends in `ROLLBACK`.
   events, the steps of a route. A read the contract allows in full — a fixed
   reference table — says so beside the query, naming the clause that allows
   it; silence is not that decision.
-- Keyset, not deep `OFFSET`: `WHERE (created_at, id) < (?, ?) ORDER BY
+- A shallow, bounded admin list can use OFFSET. For deep pages use keyset pagination: `WHERE (created_at, id) < (?, ?) ORDER BY
   created_at DESC, id DESC LIMIT ?`, the cursor being the last row's sort key.
   `OFFSET` reads every row it skips, so a page number from the client is a
   cost the client picks. A limit or page from input is clamped to a server

@@ -103,7 +103,7 @@ Don't restate this.
 func (*Cache) Lookup(key string) (data []byte, ok bool)
 
 // API provides synchronization
-// NewFortuneTellerClient returns an *rpc.Client for the FortuneTeller service.
+// NewFortuneTellerClient returns a *FortuneTellerClient for the FortuneTeller service.
 // It is safe for simultaneous use by multiple goroutines.
 func NewFortuneTellerClient(cc *rpc.ClientConn) *FortuneTellerClient
 
@@ -137,12 +137,17 @@ func NewTicker(d Duration) *Ticker
 // When err is nil, resp always contains a non-nil resp.Body.
 // Caller should close resp.Body when done reading from it.
 //
-//    resp, err := http.Get("http://example.com/")
-//    if err != nil {
-//        // handle error
-//    }
-//    defer resp.Body.Close()
-//    body, err := io.ReadAll(resp.Body)
+//	// client has a finite timeout. The endpoint returns at most 1 MiB.
+//	resp, err := client.Get(endpoint)
+//	if err != nil {
+//		return nil, err
+//	}
+//	defer resp.Body.Close()
+//	body, err := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
+//	if len(body) > 1<<20 {
+//		return nil, errors.New("response too large")
+//	}
+//	return body, err
 func (c *Client) Get(url string) (resp *Response, err error)
 ```
 

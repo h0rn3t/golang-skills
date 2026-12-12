@@ -27,7 +27,7 @@ package math
 
 ### Main Packages
 
-Use the binary name (matching the BUILD file):
+Use the installed command name:
 
 ```go
 // Good:

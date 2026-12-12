@@ -169,6 +169,18 @@ var _ json.Marshaler = Celsius{} // a value: (*Celsius)(nil) passes even when va
 
 ---
 
+## Reflection
+
+Prefer a typed contract for known inputs. Reserve reflection for runtime
+schemas. Check validity and kind before accessing a value and test nil,
+unexported and unsupported fields without relying on panic recovery.
+
+## Type Switches
+
+Use a type switch when the boundary deliberately accepts a closed set of
+representations. Handle nil and unsupported inputs explicitly. For an
+open family with common behavior, prefer an interface over a growing switch.
+
 ## Related Skills
 
 - [go-naming](../go-naming/SKILL.md): the `-er` suffix, receiver names.

@@ -22,6 +22,28 @@ holds a reference to the channel.
 
 ### Core Rules
 
+For `context.AfterFunc`, stopping registration does not wait for a running
+callback. When a single owner releases shared state, join before release:
+
+```go
+func interrupt(ctx context.Context, work, unblock func()) {
+    done := make(chan struct{})
+    stop := context.AfterFunc(ctx, func() {
+        defer close(done)
+        unblock()
+    })
+    defer func() {
+        if !stop() {
+            <-done
+        }
+    }()
+    work()
+}
+```
+
+The callback must finish independently of the join. For cleanup that must
+outlive this function, give the stop function to the longer-lived owner.
+
 1. **Every goroutine needs a stop mechanism** — a predictable end time, a
    cancellation signal, or both
 2. **Code must be able to wait** for the goroutine to finish
@@ -38,6 +60,8 @@ holds a reference to the channel.
    bounded queue drained by a fixed set of workers, with the overflow policy
    and the outbox for events that must not be lost from
    [go-resilience](../go-resilience/SKILL.md#overload-and-recovery)
+
+**Joining a fixed pair**
 
 ```go
 // Good: a fixed pair of tasks, both joined before returning
@@ -70,7 +94,13 @@ already uses it; do not add the module for code a bubble can host.
 
 > "Do not communicate by sharing memory; instead, share memory by communicating."
 
-Pick the primitive by the shape of the problem, not by preference:
+For a reported race, reproduce the conflicting accesses with
+`go test -race -count=1 -run TestName ./pkg`. Inspect both stacks, identify
+the shared state and establish ownership or synchronization. Repeat with
+the same workload and the package suite. A clean run covers exercised paths only.
+
+Use this decision tree as a heuristic. Existing ownership and fairness
+requirements take precedence over line count.
 
 ```
 Do you need a goroutine at all?
@@ -106,7 +136,7 @@ blocks behind it and neither proceeds. Split the body into an unlocked
 
 ### Channel Size: One or None
 
-Channels should have size **zero** (unbuffered) or **one**. Any other size
+As a starting heuristic, channels have size **zero** (unbuffered) or **one**. Any other size
 requires justification for:
 
 - How the size was determined

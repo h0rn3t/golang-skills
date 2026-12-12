@@ -493,6 +493,14 @@ func TestResilienceExampleRetry(t *testing.T) {
 	runExampleTest(t, `package example
 import ("context"; "errors"; "math/rand/v2"; "testing"; "testing/synctest"; "time")
 `+code+`
+func TestInvalidDurations(t *testing.T) {
+ for _,p:=range [][2]time.Duration{{-1,0},{0,-1},{time.Hour+1,0}}{
+ if err:=retry(t.Context(),2,p[0],p[1],nil);err==nil{t.Fatal(p)}
+ }
+ calls:=0
+ err:=retry(t.Context(),2,0,0,func(context.Context)(time.Duration,bool,error){calls++;return -1,true,errors.New("busy")})
+ if err==nil||calls!=1{t.Fatal(err,calls)}
+}
 func TestRetry(t *testing.T) {
 	ctx := t.Context()
 	transient := errors.New("transient")
@@ -616,7 +624,7 @@ func TestSum(t *testing.T) {
 }
 
 func TestConcurrencyExampleWaitGroupGo(t *testing.T) {
-	code := exampleBlock(t, "skills/go-concurrency/SKILL.md", "## Goroutine Lifetimes")
+	code := exampleBlock(t, "skills/go-concurrency/SKILL.md", "**Joining a fixed pair**")
 	runExampleTest(t, `package example
 import ("context"; "sync"; "sync/atomic"; "testing")
 var ran atomic.Int32
@@ -924,7 +932,7 @@ func listOrders(ctx context.Context, db *sql.DB, customerID int) ([]Order, error
 // tenant, and does not keep a failed load; the first caller leaving does not
 // fail the other waiters, and a panicking load does not leave its key loading.
 func TestPerformanceExampleCache(t *testing.T) {
-	code := exampleBlock(t, "skills/go-performance/SKILL.md", "## Caching")
+	code := exampleBlock(t, "skills/go-performance/references/CACHING.md", "## Caching")
 	runExampleTest(t, `package example
 import ("context"; "errors"; "sync"; "sync/atomic"; "testing"; "time")
 `+code+`
@@ -1089,7 +1097,7 @@ func sampleRows(t *testing.T, n int) []Row {
 	return rows
 }
 `,
-		"report_allocs_test.go": exampleBlock(t, "skills/go-performance/SKILL.md", "### Allocation Guard"),
+		"report_allocs_test.go": exampleBlock(t, "skills/go-performance/references/ALLOCATIONS.md", "### Allocation Guard"),
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)

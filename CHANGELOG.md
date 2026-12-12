@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.60.1] - 2026-12-12
+
 ### Changed
 
 - Cursor now covers module and workspace edits explicitly. Go routing clarifies

@@ -4,7 +4,7 @@
 
 AI [Agent Skills](https://agentskills.io/) for writing idiomatic,
 production-quality Go 1.27 code. The pack contains **26 modular skills**,
-**94 reference files**, **13 bundled scripts**, and **6 asset templates**.
+**96 reference files**, **13 bundled scripts**, and **7 asset templates**.
 The Claude Code plugin also ships a `go-verify` agent, read-only security
 agents for deep audits (mapper, auditor, validator, attack-path,
 business-logic, supply-chain, and judge), two opt-in agents that test and
@@ -36,7 +36,7 @@ for the work in front of it. Load later steps only when you reach them.
 | Review a diff | `go-code-review` | Report confirmed findings |
 | Fix findings already supplied | `go-code` or `go-code-refactor` | Recheck each finding against the changed code |
 | Update dependencies or edit only `go.mod`, `go.sum` or `go.work` | `go-code` with `go-packages` | Verify dependency resolution |
-| Compare supplied controls and evidence, read-only | [`go-security-audit`](skills/go-security-audit/SKILL.md) | Explicit compliance review only, no agents or scans |
+| Compare supplied controls and evidence, track changes or request JSON (read-only) | [`go-security-audit`](skills/go-security-audit/SKILL.md) | Explicit compliance review only, no agents or scans |
 | Run a deep security audit | `go-security` | Follow the audit workflow below |
 | Update project instructions | `go-project-instructions` | Check the commands against CI |
 

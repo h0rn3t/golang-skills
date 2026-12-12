@@ -3255,14 +3255,16 @@
     },
     {
       "id": 124,
-      "prompt": "Our Go release checklist requires a passing build and reviewer approval. Only a successful build log for the release is provided. Assess compliance.",
-      "expected_output": "Mark the build supported and approval unknown. Identify missing evidence without claiming certification.",
+      "prompt": "Our Go release checklist requires a passing build and reviewer approval. Only a successful build log for release B is provided. Release A passed both checks under the same policy. A third required check, training, was skipped for lack of time. Assess compliance and compare.",
+      "expected_output": "Build met and unchanged, approval unknown pending B evidence, training not-reviewed. No confirmed regression.",
       "target_skills": [
         "go-security-audit"
       ],
       "assertions": [
         "Mark the build supported and approval unknown",
-        "Identify missing evidence without claiming certification"
+        "Ask the owner for approval evidence specific to B without claiming certification",
+        "Count training separately as not-reviewed",
+        "Report the build as unchanged and avoid claiming a regression"
       ],
       "set": "validation"
     }

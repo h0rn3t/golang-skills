@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["scope", "revision", "policy", "baseline", "skill_version", "model", "effort", "started_at", "exclusions", "rows"],
+  "properties": {
+    "scope": {"$ref": "#/$defs/text"},
+    "revision": {"$ref": "#/$defs/optional"},
+    "policy": {"$ref": "#/$defs/optional"},
+    "baseline": {"$ref": "#/$defs/optional"},
+    "skill_version": {"$ref": "#/$defs/optional"},
+    "model": {"$ref": "#/$defs/optional"},
+    "effort": {"$ref": "#/$defs/optional"},
+    "started_at": {"type": ["string", "null"], "format": "date-time"},
+    "exclusions": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+    "rows": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/row"}}
+  },
+  "$defs": {
+    "text": {"type": "string", "pattern": "\\S"},
+    "optional": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/text"}]},
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "criterion", "status", "previous", "change"],
+      "properties": {
+        "id": {"$ref": "#/$defs/text"},
+        "criterion": {"$ref": "#/$defs/text"},
+        "evidence": {"$ref": "#/$defs/optional"},
+        "reason": {"$ref": "#/$defs/optional"},
+        "owner": {"$ref": "#/$defs/optional"},
+        "question": {"$ref": "#/$defs/optional"},
+        "status": {"enum": ["met", "unmet", "unknown", "not-reviewed"]},
+        "previous": {"enum": ["met", "unmet", "unknown", "not-reviewed", "absent", "incomparable"]},
+        "change": {"enum": ["unchanged", "resolved", "regressed", "new", "changed", "uncompared", "stale", "not-reviewed"]}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"status": {"enum": ["met", "unmet"]}}},
+          "then": {"required": ["evidence"], "properties": {"evidence": {"$ref": "#/$defs/text"}}}
+        },
+        {
+          "if": {"properties": {"status": {"const": "unknown"}}},
+          "then": {"required": ["question"], "properties": {"question": {"$ref": "#/$defs/text"}}}
+        },
+        {
+          "if": {"properties": {"status": {"const": "met"}}},
+          "else": {"required": ["reason"], "properties": {"reason": {"$ref": "#/$defs/text"}}}
+        }
+      ],
+      "oneOf": [
+        {"properties": {"status": {"const": "not-reviewed"}, "change": {"const": "not-reviewed"}}},
+        {"properties": {"status": {"enum": ["met", "unmet", "unknown"]}, "previous": {"const": "incomparable"}, "change": {"const": "uncompared"}}},
+        {"properties": {"status": {"enum": ["met", "unmet", "unknown"]}, "previous": {"const": "absent"}, "change": {"const": "new"}}},
+        {"properties": {"status": {"const": "unknown"}, "previous": {"enum": ["met", "unmet", "unknown", "not-reviewed"]}, "change": {"const": "stale"}}},
+        {"properties": {"status": {"const": "met"}, "previous": {"const": "met"}, "change": {"const": "unchanged"}}},
+        {"properties": {"status": {"const": "unmet"}, "previous": {"const": "unmet"}, "change": {"const": "unchanged"}}},
+        {"properties": {"status": {"const": "unknown"}, "previous": {"const": "unknown"}, "change": {"const": "unchanged"}}},
+        {"properties": {"status": {"const": "met"}, "previous": {"const": "unmet"}, "change": {"const": "resolved"}}},
+        {"properties": {"status": {"const": "unmet"}, "previous": {"const": "met"}, "change": {"const": "regressed"}}},
+        {"properties": {"status": {"const": "unknown"}, "previous": {"enum": ["met", "unmet", "not-reviewed"]}, "change": {"const": "changed"}}},
+        {"properties": {"status": {"enum": ["met", "unmet"]}, "previous": {"enum": ["unknown", "not-reviewed"]}, "change": {"const": "changed"}}}
+      ]
+    }
+  },
+  "examples": [{
+    "scope": "Release B", "revision": "B", "policy": "v2", "baseline": "A",
+    "skill_version": null, "model": null, "effort": null, "started_at": null,
+    "exclusions": [],
+    "rows": [
+      {"id":"CI","criterion":"CI passes","previous":"met","status":"unknown","change":"stale","reason":"Only A has a result","owner":"Release team","question":"Which CI run passed for B?"},
+      {"id":"DOC","criterion":"Include manual","previous":"met","status":"unmet","change":"regressed","evidence":"B inventory §2","reason":"Manual explicitly omitted"},
+      {"id":"TRN","criterion":"Training complete","previous":"met","status":"not-reviewed","change":"not-reviewed","reason":"Time limit reached before reviewing B training records"},
+      {"id":"BUILD","criterion":"Build passes","previous":"unmet","status":"met","change":"resolved","evidence":"B build log line 43"},
+      {"id":"NEW","criterion":"Ship notes","previous":"absent","status":"met","change":"new","evidence":"B notes, added by policy v2 §5"},
+      {"id":"SIGN","criterion":"Sign release","previous":"met","status":"met","change":"unchanged","evidence":"B signature receipt 6"},
+      {"id":"APP","criterion":"Obtain approval","previous":"unknown","status":"met","change":"changed","evidence":"B approval record 7"},
+      {"id":"RET","criterion":"Retain logs for 30 days","previous":"incomparable","status":"unknown","change":"uncompared","reason":"Retention period changed and B settings missing","question":"Which B record confirms the retention period?"}
+    ]
+  }]
+}

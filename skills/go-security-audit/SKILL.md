@@ -9,7 +9,14 @@ description: Use when explicitly asked for a defensive Go compliance review agai
 
 Use the requirements and evidence supplied for this review. Work read-only
 in the current conversation. Do not delegate, run scanners, contact services
-or change the project.
+or change the project. Keep all evidence and output in this conversation.
+
+- For every report use [REPORTING.md](references/REPORTING.md) for coverage,
+  provenance and questions for owners.
+- For a supplied prior report or JSON use [BASELINE.md](references/BASELINE.md)
+  to compare obligations after assessing current evidence.
+- For JSON requests follow [report.schema.json](assets/report.schema.json)
+  and its release example. Return only the JSON object.
 
 ## Review
 
@@ -22,9 +29,14 @@ or change the project.
 3. Report one row per obligation with its ID, criterion, evidence, decision
    and missing proof. Use **met** for direct support, **unmet** for direct
    contradiction and **unknown** for missing, stale or inconsistent evidence.
-   Redact sensitive values and personal data in every excerpt.
-4. Summarize counts and scope exclusions. Do not certify the whole system
-   from a sample. Keep recommendations separate from the assessment.
+   Use **not-reviewed** only when the check was skipped. Record why.
+   Redact sensitive values and personal data throughout, including JSON.
+4. Count all four states separately. For each unknown, ask the owner for
+   the precise missing fact and name the evidence that would settle it.
+   List scope exclusions separately. Compare only equivalent obligations.
+   With only stale proof, mark a former pass unknown.
+5. Do not certify the whole system from a sample. Keep recommendations
+   separate from the assessment.
 
 For example, when the policy requires a passing CI job for a release, a
 workflow file proves configuration only. Mark execution unknown until a

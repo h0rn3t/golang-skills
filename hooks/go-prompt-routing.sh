@@ -111,7 +111,7 @@ parsed="$(printf '%s' "$input" | "$helper" prompt-parse)" || exit 0
 # A read loop, not mapfile: macOS ships bash 3.2, which has no mapfile.
 files=()
 {
-    read -r session; read -r skill; read -r kind; read -r mode; read -r newcode; read -r speed; read -r tested
+    read -r session; read -r skill; read -r kind; read -r mode; read -r newcode; read -r speed; read -r tested; read -r modules
     while IFS= read -r f; do [[ -n "$f" ]] && files+=("$f"); done
 } <<< "$parsed"
 [[ -n "$skill" ]] || exit 0
@@ -159,6 +159,9 @@ owners=""
 if [[ -n "${files[*]-}" ]]; then
     owners="$(bash "$(dirname "${BASH_SOURCE[0]}")/go-code-routing.sh" --hints "${files[@]}" 2>/dev/null)" || owners=""
 fi
+if [[ "$modules" == modules && "$skill" == go-code && " $owners " != *" go-packages "* ]]; then
+    owners+="${owners:+ }go-packages"
+fi
 # An interface the target declares names go-interfaces for a refactor only: a
 # refactor rewrites declarations, other work fills or changes bodies, and the
 # gate names the skill at the edit that declares an interface. In the abrun
@@ -196,7 +199,7 @@ if [[ "$skill" == "go-code-review" && "$mode" != "slash" ]]; then
     [[ "$mode" == "mention" ]] || printf 'If the task is not Go work, ignore this note.\n'
     exit 0
 fi
-# A diagnosis edits nothing: one skill, named before the answer.
+# Start with diagnosis. The skill handles any requested fix after confirmation of the cause.
 if [[ "$skill" == "go-troubleshooting" ]]; then
     printf 'golang-skills: this prompt looks like %s.\n' "$kind"
     printf 'Before answering, load the `%s` skill (Skill tool, name `%s`%s); identify the first divergence and how to confirm the cause.\n' "$(q "$skill")" "$(q "$skill")" "$(read_alt "$skill")"

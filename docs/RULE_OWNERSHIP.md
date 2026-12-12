@@ -5,6 +5,7 @@ owner with a short pointer instead of repeating a full explanation.
 
 | Rule area | Canonical owner | Route from | Source basis |
 |---|---|---|---|
+| Entry skill by intent and transitions from diagnosis or review to authorized edits | [Skill selection](../README.md#skill-selection) | Prompt hook, project instructions, Cursor rule, `go-troubleshooting`, `go-code-review` | Project workflow |
 | Interface placement and shape | `go-interfaces` | `go-code-review`, `go-style-core`, `go-defensive` | Go CodeReviewComments `Interfaces`; Effective Go interface names |
 | Compile-time interface assertions | `go-interfaces` | `go-defensive`, `go-style-core` | Uber `Verify Interface Compliance`; Effective Go blank identifier |
 | Embedding in public structs; a generic method cannot satisfy an interface (the generic-method form itself is the generics row's) | `go-interfaces` | `go-defensive`, `go-generics` | Uber `Avoid Embedding Types in Public Structs`; Effective Go embedding; Go 1.27 generic methods |

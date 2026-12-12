@@ -65,8 +65,11 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
    clean `git status --porcelain`, or label results as the local tree's.
    With no diff, add `--limit 50`: unbounded, a whole
    module's findings fill the context. See [Check details](#check-details).
-   Report tool results before the checklist. Fix only on request, following
-   [go-code](../go-code/SKILL.md#workflow) steps 2–3 before editing.
+   Report tool results before the checklist. Keep review-only work read-only.
+   If fixes were requested, finish the review first. For confirmed findings
+   follow [go-code](../go-code/SKILL.md#workflow) steps 2–3 before editing
+   or [go-code-refactor](../go-code-refactor/SKILL.md) for behavior-preserving
+   cleanup. Run the router's gate and recheck each finding on the final diff.
 4. **Subtract first**: before any style row, ask of each added block what could
    stop existing — the Less Code section below. Unneeded growth is a Should Fix.
 5. Read the scope file-by-file; for each file, check the categories below in order

@@ -197,8 +197,20 @@ var (
 	inlineQuestion = regexp.MustCompile(`(?i)^\s*(?:посмотри (?:этот )?diff|можно мержить|тут вс[её] нормально|проверь исправление|перевір виправлення|can (?:we|i) merge)[?!:. ]*\r?\n`)
 	goPatch        = regexp.MustCompile(`(?m)^(?:\+\+\+ |--- )[^\r\n]+\.go\r?$`)
 	// The working tree as what a review is of.
-	changeNoun   = words(`changes?|diffs?|PR|MR|(?:pull|merge) request|commits?|изменени\w*|змін\w*|правк\w*|коммит\w*|коміт\w*`)
-	buildWord    = words(`build`)
+	changeNoun = words(`changes?|diffs?|PR|MR|(?:pull|merge) request|commits?|изменени\w*|змін\w*|правк\w*|коммит\w*|коміт\w*`)
+	buildWord  = words(`build`)
+	// An explicit target outside Go outweighs a nearby go.mod for an implicit request.
+	otherTarget  = words(`frontend|npm|pnpm|yarn|python|javascript|typescript|rust|\w+\.(?:py|js|ts|tsx|jsx|json|md|rs|java|css|html)`)
+	simplifyCode = words(`simplify (?:the )?code|упрости код|спрости код`)
+	moduleFile   = words(`go\.(?:mod|sum|work)`)
+	dependencies = words(`dependencies|зависимост\w*|залежност\w*`)
+	update       = words(`update|upgrade|bump|обнови\w*|онови\w*`)
+	checkChanges = words(`(?:check|look at) (?:the )?changes|(?:проверь|посмотри) изменения|перевір зміни|поглянь на зміни`)
+	findLeak     = words(`find and fix (?:the |a )?(?:goroutine |memory )?leak|найди и исправь утечку|знайди (?:і|й|та) (?:усунь|виправ) витік`)
+	findCause    = words(`(?:find|identify|diagnose) (?:the )?(?:root )?cause|(?:найди|знайди|знайти|найти) причину`)
+	checkSpeed   = words(`(?:check|investigate) (?:the )?(?:go )?performance|(?:проверь|исследуй) производительность|(?:перевір|досліди) продуктивність`)
+	symptom      = words(`slow\w*|memory (?:usage|growth|use)|тормоз\w*|медленн\w*|повільн\w*|гальму\w*|(?:потребление|расход) памяти|споживання пам['’ʼ]яті`)
+	fixFindings  = words(`fix (?:the |all )?review (?:findings|comments)|(?:исправь замечания|виправ зауваження) (?:з |из )?рев['’ʼ]?[ьи]?ю`)
 	diagnose     = words(`why|diagnose|investigate|debug|чому|почему|розбери|разбери`)
 	failure      = words(`fails?|failed|failing|breaks?|broke|broken|stopped working|doesn't compile|впав|упал|падає|падает|зламал\w*|сломал\w*|не збирається|не собирается`)
 	goDiagnostic = regexp.MustCompile(`(?m)^[ \t]*--- FAIL: (?:Test|Example|Fuzz|Benchmark)\S* \([0-9.]+s\)` +
@@ -208,7 +220,7 @@ var (
 	goroutineN = regexp.MustCompile(wb + `goroutine \d+ \[`)
 
 	// The language named by more than the bare word "Go".
-	goNamed = regexp.MustCompile(wb + `(?:golang|[\pL\pN_][\pL\pN_./-]*\.go|go\.mod|goroutines?|gofmt|go (?:build|test|vet|run|mod|fix))` + we + "|```go" + we)
+	goNamed = regexp.MustCompile(wb + `(?:golang|[\pL\pN_][\pL\pN_./-]*\.go|go\.(?:mod|sum|work)|goroutines?|gofmt|go (?:build|test|vet|run|mod|fix))` + we + "|```go" + we)
 	// "Go ahead" and "Go back" are the verb anywhere; "Go to", "Go through",
 	// "Go over", and "Go on" only where a sentence starts.
 	goVerbAnywhere = regexp.MustCompile(`^\s+(?:ahead|back)` + we)
@@ -396,7 +408,7 @@ func changedGo(dir string) bool {
 
 // promptParse prints the verdict go-prompt-routing.sh acts on: session,
 // skill, kind, mode (slash, mention, or note), "new" for new code, "speed"
-// for a speed request, "tests" for a target package with a test file, then
+// for a speed request, "tests" for a tested package, "modules" for dependency work, then
 // up to 40 target files; nothing for a prompt that gets no note.
 func promptParse() {
 	d, ok := readEvent()
@@ -415,6 +427,7 @@ func promptParse() {
 		return
 	}
 	cwd := d.str("cwd")
+	modules := moduleFile.MatchString(prompt) || (dependencies.MatchString(prompt) && update.MatchString(prompt))
 	emit := func(skill, kind, mode string) {
 		fmt.Println(oneLine(d.sessionID()))
 		fmt.Println(skill)
@@ -424,6 +437,7 @@ func promptParse() {
 		fmt.Println(pick(speedRequest.MatchString(prompt), "speed", ""))
 		files := targetFiles(prompt, cwd, false)
 		fmt.Println(pick(hasTests(files), "tests", ""))
+		fmt.Println(pick(modules, "modules", ""))
 		for _, p := range files[:min(len(files), 40)] {
 			fmt.Println(p)
 		}
@@ -447,13 +461,22 @@ func promptParse() {
 		emit("go-code-review", "a Go code review", "note")
 		return
 	}
-	// A prompt that does not name Go counts as Go work only when it asks for
-	// a review of Go, contains Go diagnostic output, or when the working directory holds Go and the prompt
-	// names a code element, by a noun or by a path to Go source; "add a line
-	// to the README" must not fire.
+	// An otherwise unqualified investigation, cleanup or dependency request
+	// needs an enclosing Go module. A module somewhere below cwd is insufficient.
 	diagnostic := goDiagnostic.MatchString(prompt)
-	goWork := diagnostic || namesGo(prompt) || reviewsGo(prompt, cwd) ||
-		(hasGoFiles(cwd) && (codeNoun.MatchString(prompt) || len(targetFiles(prompt, cwd, true)) > 0))
+	investigate := findCause.MatchString(prompt) || findLeak.MatchString(prompt) || checkSpeed.MatchString(prompt) ||
+		(diagnose.MatchString(prompt) && symptom.MatchString(prompt))
+	checkDiff := checkChanges.MatchString(prompt)
+	fixReview := fixFindings.MatchString(prompt)
+	isReview := checkDiff || (review.MatchString(prompt) && !fixReview)
+	implicit := investigate || modules || checkDiff || fixReview || simplifyCode.MatchString(prompt)
+	goWork := diagnostic || namesGo(prompt) || reviewsGo(prompt, cwd)
+	if !goWork {
+		infer := !implicit || !otherTarget.MatchString(prompt)
+		moduleRequest := implicit && infer && filepath.IsAbs(cwd) && inGoModule(cwd)
+		codeRequest := infer && codeNoun.MatchString(prompt)
+		goWork = moduleRequest || (hasGoFiles(cwd) && (codeRequest || len(targetFiles(prompt, cwd, true)) > 0))
+	}
 	if !goWork {
 		return
 	}
@@ -461,17 +484,18 @@ func promptParse() {
 	// "build" can name the failed check. Keep explicit edit and review
 	// requests on their routers even when the user includes the failure.
 	wantsEdit := edit.MatchString(prompt)
-	work := wantsEdit || buildWord.MatchString(prompt)
+	diagnoseFailure := diagnostic || (diagnose.MatchString(prompt) && failure.MatchString(prompt))
+	work := wantsEdit || buildWord.MatchString(prompt) || (modules && update.MatchString(prompt))
 	switch {
-	case !wantsEdit && !review.MatchString(prompt) && !refactorWords.MatchString(prompt) &&
-		(diagnostic || (diagnose.MatchString(prompt) && failure.MatchString(prompt))):
+	case !isReview && !refactorWords.MatchString(prompt) &&
+		(investigate || (!wantsEdit && diagnoseFailure)):
 		emit("go-troubleshooting", "a Go failure to diagnose", "note")
 	case panicLine.MatchString(prompt) && goroutineN.MatchString(prompt) && !work:
 		emit("go-troubleshooting", "a pasted Go panic or goroutine trace", "note")
 	case question:
 	case subtract.MatchString(prompt):
 		emit("go-code-refactor", "a behavior-preserving refactor", "note")
-	case review.MatchString(prompt):
+	case isReview:
 		emit("go-code-review", "a Go code review", "note")
 	case refactorWords.MatchString(prompt):
 		emit("go-code-refactor", "a behavior-preserving refactor", "note")

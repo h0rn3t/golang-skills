@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -285,6 +286,29 @@ func TestGoOwnerRoutes(t *testing.T) {
 		}
 		if !found {
 			t.Errorf("missing route for %q (owner %q, companion %q)", tc.trigger, tc.owner, tc.companion)
+		}
+	}
+}
+
+func TestGoEntryInstructions(t *testing.T) {
+	t.Parallel()
+	root := repoRoot(t)
+	templates := readFile(t, filepath.Join(root, "docs/PROJECT_INSTRUCTIONS.md"))
+	blocks := regexp.MustCompile("(?s)```markdown\n## Go work.*?\n```").FindAllString(templates, -1)
+	if len(blocks) < 3 {
+		t.Fatal("missing Go work templates")
+	}
+	blocks = append(blocks, readFile(t, filepath.Join(root, "rules/go-skills.mdc")))
+	tokens := regexp.MustCompile(`[a-z]+(?:[.-][a-z]+)*`)
+	for _, block := range blocks {
+		words := tokens.FindAllString(block, -1)
+		for _, term := range []string{
+			"go-code", "go-code-review", "go-code-refactor", "go-troubleshooting",
+			"go-performance", "go-packages", "go-style-core", "go.mod", "go.sum", "go.work", "read-only",
+		} {
+			if !slices.Contains(words, term) {
+				t.Errorf("instruction %.70q missing %s", block, term)
+			}
 		}
 	}
 }

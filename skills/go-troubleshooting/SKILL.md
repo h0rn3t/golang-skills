@@ -22,7 +22,9 @@ code version, and a check that could disprove them.
   within the authorized environment, and report findings. Do not edit source,
   change configuration/data, deploy, or post/close a ticket.
 - **Investigate and fix:** continue through a minimal correction and regression
-  verification once evidence supports the mechanism. Routine implementation
+  verification once evidence supports the mechanism. Before the first edit,
+  switch to [go-code](../go-code/SKILL.md#workflow) with `go-testing` and the
+  owners of that mechanism. Rerun the original reproduction. Routine implementation
   choices do not require another approval. Keep unrelated findings out of the diff.
 - A pasted ticket or the available repository is enough to start. If a
   resource is unavailable, name the missing evidence and continue independent work.

@@ -12,7 +12,14 @@ In the project's `CLAUDE.md`:
 ```markdown
 ## Go work
 
-Before the first edit of a `.go` file, in one message:
+Start reviews with `golang-skills:go-code-review` and unexplained failures or slowness
+with `golang-skills:go-troubleshooting`. Keep both read-only unless fixes are requested.
+Finish the review or confirm the cause first, then route requested edits
+and recheck the findings or reproduction. For a known bottleneck include
+`golang-skills:go-performance`. For dependencies include `golang-skills:go-packages`.
+
+Before the first Go edit, including changes limited to `go.mod`, `go.sum`
+or `go.work`, in one message:
 
 1. Load the router with the Skill tool: `golang-skills:go-code` to write or
    fix Go, `golang-skills:go-code-refactor` for a behavior-preserving refactor.
@@ -67,7 +74,14 @@ instructions):
 ## Go work (OpenCode + Muse Spark)
 
 The golang-skills pack is installed in `~/.config/opencode/skills`.
-Before the first edit of a `.go` file, in one message:
+Start reviews with `go-code-review` and unexplained failures or slowness
+with `go-troubleshooting`. Keep both read-only unless fixes are requested.
+Finish the review or confirm the cause first, then route requested edits
+and recheck the findings or reproduction. For a known bottleneck include
+`go-performance`. For dependencies include `go-packages`.
+
+Before the first Go edit, including changes limited to `go.mod`, `go.sum`
+or `go.work`, in one message:
 
 1. Load the router with the skill tool: `go-code` to write or fix Go,
    `go-code-refactor` for a behavior-preserving refactor.
@@ -109,7 +123,16 @@ instructions:
 ## Go work
 
 The golang-skills pack is installed in `<skills>` (for example
-`~/.agents/skills`). Before the first edit of a `.go` file, read whole:
+`~/.agents/skills`).
+
+Start reviews with `go-code-review` and unexplained failures or slowness
+with `go-troubleshooting`. Keep both read-only unless fixes are requested.
+Finish the review or confirm the cause first, then route requested edits
+and recheck the findings or reproduction. For a known bottleneck include
+`go-performance`. For dependencies include `go-packages`.
+
+Before the first Go edit, including changes limited to `go.mod`, `go.sum`
+or `go.work`, read whole:
 
 1. The router: `<skills>/go-code/SKILL.md` to write or fix Go, or
    `<skills>/go-code-refactor/SKILL.md` for a behavior-preserving refactor.

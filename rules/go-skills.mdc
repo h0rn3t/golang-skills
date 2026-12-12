@@ -12,7 +12,12 @@ select the entry skill by intent before editing or reviewing:
    it includes the current Go idiom card.
 3. Follow the router's conditions and load the matching owners together.
    For dependency resolution use `go-packages`. For unexplained slowness
-   start with `go-troubleshooting` before choosing an optimization.
+   or failures start with `go-troubleshooting`. For a known bottleneck
+   use `go-code` with `go-performance`.
+
+Keep review and diagnosis read-only unless fixes are requested. Finish
+the review or confirm the cause first, then route the edits by intent
+and recheck the original findings or reproduction.
 
 Use the installed skill entries to find their directories. Read each selected
 `SKILL.md` whole, using the plugin-qualified name when the host provides one.

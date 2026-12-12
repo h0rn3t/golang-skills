@@ -4,6 +4,13 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- Go routing starts with diagnosis for root-cause requests and unexplained
+  slowdowns. Review and diagnosis now explain when to switch to a requested
+  fix and how to recheck it. The prompt hook and client instructions include
+  `go-packages` for module and workspace updates.
+
 ## [1.60.1] - 2026-12-12
 
 ### Changed

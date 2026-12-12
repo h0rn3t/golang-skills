@@ -1583,13 +1583,12 @@ func TestPromptRouting(t *testing.T) {
 				t.Errorf("speed request %q: exit %d, stdout %q; want go-code and go-performance", prompt, code, out)
 			}
 		}
-		for _, prompt := range []string{
-			"Why is ./digest slow?",
-			"Compare Go and Rust for building a high-performance network proxy",
-		} {
-			if code, out := promptEvent(t, t.TempDir(), "p-nospeed", cwd, prompt); code != 0 || out != "" {
-				t.Errorf("prompt %q: exit %d, stdout %q; want silent 0", prompt, code, out)
-			}
+		if _, out := promptEvent(t, t.TempDir(), "slow", cwd, "Why is ./digest slow?"); !strings.Contains(out, "go-troubleshooting") || strings.Contains(out, "go-performance") {
+			t.Errorf("unexplained slowness needs diagnosis first: %q", out)
+		}
+		const compare = "Compare Go and Rust for building a high-performance network proxy"
+		if code, out := promptEvent(t, t.TempDir(), "p-nospeed", cwd, compare); code != 0 || out != "" {
+			t.Errorf("prompt %q: exit %d, stdout %q; want silent 0", compare, code, out)
 		}
 		_, out := promptEvent(t, t.TempDir(), "p-optimistic", cwd, "Add optimistic locking to the Go store in ./digest")
 		if !strings.Contains(out, "`golang-skills:go-code`") || strings.Contains(out, "go-performance") {
@@ -2556,5 +2555,81 @@ func TestOwnershipNote(t *testing.T) {
 				t.Errorf("hookEventName = %q, want PostToolUse", answer.HookSpecificOutput.HookEventName)
 			}
 		})
+	}
+}
+
+func TestCompoundGoRouting(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ prompt, first, owner string }{
+		{"Find the root cause and fix the leak in worker.go", "go-troubleshooting", ""},
+		{"Знайди причину і виправ збій у worker.go", "go-troubleshooting", ""},
+		{"Найди причину и исправь ошибку в worker.go", "go-troubleshooting", ""},
+		{"Почему worker.go медленно работает? Исправь это", "go-troubleshooting", ""},
+		{"Почему worker.go медленно работает? Код пока не меняй", "go-troubleshooting", ""},
+		{"Разберись, почему worker.go стал работать медленнее", "go-troubleshooting", ""},
+		{"Investigate the performance of worker.go, do not change code yet", "go-troubleshooting", ""},
+		{"Check the performance of worker.go, do not edit code", "go-troubleshooting", ""},
+		{"Исследуй производительность worker.go, код не меняй", "go-troubleshooting", ""},
+		{"Досліди продуктивність worker.go, код не змінюй", "go-troubleshooting", ""},
+		{"Почему worker.go тормозит? Код пока не меняй", "go-troubleshooting", ""},
+		{"З'ясуй, чому зросло споживання пам'яті у worker.go", "go-troubleshooting", ""},
+		{"Check Go performance, do not edit code", "go-troubleshooting", ""},
+		{"Review worker.go and fix confirmed findings", "go-code-review", ""},
+		{"Зроби рев'ю worker.go і виправ усі зауваження", "go-code-review", ""},
+		{"Сделай ревью worker.go и исправь замечания", "go-code-review", ""},
+		{"Fix the review findings in worker.go", "go-code", ""},
+		{"Упрости worker.go, не меняя поведение", "go-code-refactor", ""},
+		{"Update dependencies in go.mod and fix incompatibilities", "go-code", "go-packages"},
+		{"Онови go.work", "go-code", "go-packages"},
+		{"Обнови go.sum", "go-code", "go-packages"},
+		{"Optimize the known hot path in worker.go", "go-code", "go-performance"},
+	} {
+		code, out := promptEvent(t, t.TempDir(), "compound", t.TempDir(), tc.prompt)
+		_, tail, _ := strings.Cut(out, "`golang-skills:")
+		first, _, _ := strings.Cut(tail, "`")
+		if code != 0 || first != tc.first || (tc.owner != "" && !strings.Contains(out, "`golang-skills:"+tc.owner+"`")) {
+			t.Errorf("%q: exit %d, first %q, want %q with %q", tc.prompt, code, first, tc.first, tc.owner)
+		}
+		if tc.first == "go-troubleshooting" || tc.first == "go-code-review" {
+			for _, extra := range []string{"go-code", "go-style-core", "go-performance", "go-linting"} {
+				if strings.Contains(out, "`golang-skills:"+extra+"`") {
+					t.Errorf("%q: premature %s", tc.prompt, extra)
+				}
+			}
+		}
+	}
+}
+
+func TestImplicitGoRoutingScope(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.org/app\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ prompt, want string }{
+		{"Найди и исправь утечку горутин", "go-troubleshooting"},
+		{"Find and fix the goroutine leak", "go-troubleshooting"},
+		{"Знайди й усунь витік пам’яті", "go-troubleshooting"},
+		{"Check the changes and fix any issues", "go-code-review"},
+		{"Look at the changes and fix the problems", "go-code-review"},
+		{"Check changes", "go-code-review"},
+		{"Посмотри изменения и исправь найденные проблемы", "go-code-review"},
+		{"Поглянь на зміни та виправ проблеми", "go-code-review"},
+		{"Проверь изменения и исправь найденные проблемы", "go-code-review"},
+		{"Найди причину и исправь", "go-troubleshooting"},
+		{"Разберись, почему выросло потребление памяти", "go-troubleshooting"},
+		{"Проверь производительность, код пока не меняй", "go-troubleshooting"},
+		{"Обнови зависимости и исправь несовместимости", "go-packages"},
+		{"Упрости код, не меняя поведение", "go-code-refactor"},
+		{"Update npm dependencies in package.json", ""},
+		{"Find the root cause in app.py", ""},
+		{"Why is the frontend slow?", ""},
+		{"Where is go.work?", ""},
+		{"Translate into English: обнови go.sum", ""},
+	} {
+		code, out := promptEvent(t, t.TempDir(), "scope", dir, tc.prompt)
+		if code != 0 || (tc.want == "" && out != "") || (tc.want != "" && !strings.Contains(out, "golang-skills:"+tc.want+"`")) {
+			t.Errorf("%q: exit %d, note %.90q, want %q", tc.prompt, code, out, tc.want)
+		}
 	}
 }

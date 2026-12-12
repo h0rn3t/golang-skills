@@ -22,6 +22,29 @@ resilience, troubleshooting, style, naming, errors, testing, concurrency,
 generics, logging, documentation, performance, and package organization.
 The current skill names are the directories under `skills/go-*/`.
 
+### Skill selection
+
+Start with the user's immediate goal. Each router selects the topic skills
+for the work in front of it. Load later steps only when you reach them.
+
+| Request | Start with | Next step |
+|---|---|---|
+| Implement a feature or fix a known bug | `go-code` | Follow its [owner table](skills/go-code/SKILL.md#route-before-the-first-edit) |
+| Simplify without changing behavior | `go-code-refactor` | Compare against the baseline |
+| Explain a failure, leak or unexplained slowdown | `go-troubleshooting` | Confirm the cause before any requested fix |
+| Optimize a known bottleneck | `go-code` with `go-performance` | Check correctness and measure the change |
+| Review a diff | `go-code-review` | Report confirmed findings |
+| Fix findings already supplied | `go-code` or `go-code-refactor` | Recheck each finding against the changed code |
+| Update dependencies or edit only `go.mod`, `go.sum` or `go.work` | `go-code` with `go-packages` | Verify dependency resolution |
+| Run a deep security audit | `go-security` | Follow the audit workflow below |
+| Update project instructions | `go-project-instructions` | Check the commands against CI |
+
+For “find and fix the leak”, confirm the cause first. If a worker ignores
+cancellation, switch to `go-code` with `go-concurrency`, `go-context` and
+`go-testing`. Reproduce the leak, fix it and rerun the reproduction.
+For “review and fix”, finish the review, route confirmed findings by the
+behavior they change, then recheck them. A read-only request ends at the report.
+
 Use [`go-project-instructions`](skills/go-project-instructions/SKILL.md) to
 audit or update `AGENTS.md` and `CLAUDE.md` against the Go module layout,
 build recipes, and CI. For example, ask “Update AGENTS.md and CLAUDE.md for

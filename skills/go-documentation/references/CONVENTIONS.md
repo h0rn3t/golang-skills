@@ -6,6 +6,7 @@
 
 ## Contents
 
+- [Rewriting a Contract](#rewriting-a-contract)
 - [Parameters and Configuration](#parameters-and-configuration)
 - [Contexts](#contexts)
 - [Concurrency](#concurrency)
@@ -14,6 +15,17 @@
 - [Named Result Parameters](#named-result-parameters)
 - [Deprecation Notices](#deprecation-notices)
 - [Comment Sentences - Detailed](#comment-sentences--detailed)
+
+## Rewriting a Contract
+
+Suppose Process visits items in order, stops on the first error and leaves
+earlier changes in place. A rewrite like “Process handles items reliably”
+loses the information a caller needs before retrying. Keep all three facts.
+
+```go
+// Process visits items in order and stops at the first error.
+// Earlier changes remain in effect.
+```
 
 ## Parameters and Configuration
 

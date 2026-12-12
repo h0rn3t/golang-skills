@@ -14,12 +14,11 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 
 ## Review Procedure
 
-1. **Settle the scope.** Use the supplied diff, PR/MR, named files or inline
-   patch. Read the request, PR/MR
-   description and available linked tickets and specs first. Identify each
-   acceptance criterion and what must stay unchanged. Read changed tests
-   before implementation. Compare both with those requirements, including
-   changed expectations and missing cases. Name unavailable context.
+1. **Settle the scope.** Use the supplied diff, PR/MR, files or inline patch.
+   Read the request, PR/MR description, linked tickets and specs first.
+   Name missing context. Check changed tests before implementation. Compare
+   both against acceptance criteria and invariants, including changed
+   expectations and missing cases.
    No diff → non-test code, riskiest packages first. Risk order picks files —
    Security → HTTP → Database → Concurrency → the rest; the section order below
    applies within a file. A module with more than one binary: review the one the
@@ -81,12 +80,17 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 7. Report through `assets/review-template.md`, grouped by severity; findings
    carry the information, prose stays short ([go-style-core](../go-style-core/SKILL.md#how-much-to-say))
 
-> **Validation**: Cite file and line when available. Each finding carries its
-> `verified` / `plausible` marker — a guess dressed as `verified` costs trust.
-> Name the checks you actually ran; a linter that was not installed or tests
-> that did not run are `unavailable`, never presented as clean. Gate result per
-> [go-linting](../go-linting/SKILL.md#verification-gate) (`PASS` / `FAIL` /
-> `INCOMPLETE`) with the checks actually run.
+### Check Proposed Fixes
+
+Trace each suggested fix against the caller's contract and edge cases.
+For example, `slices.Clone` preserves nil and can break a non-nil result
+promise. If a fix is uncertain, give the defect and invariant. Check API
+promises against code and tests → [go-documentation](../go-documentation/SKILL.md).
+
+> **Validation**: Cite file and line when available. Mark each finding
+> `verified` or `plausible`. List checks run, mark missing tools and unrun
+> tests `unavailable`, and report [go-linting](../go-linting/SKILL.md#verification-gate)
+> (`PASS` / `FAIL` / `INCOMPLETE`).
 
 ## Less Code
 

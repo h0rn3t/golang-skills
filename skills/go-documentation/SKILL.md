@@ -11,7 +11,7 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 - `scripts/check-docs.sh` - Run when checking exported functions, types, methods, constants, and packages for missing doc comments.
 - `scripts/check-docs-ast.go` - Implementation helper built and run by `check-docs.sh`; not run or read directly.
 - `assets/doc-template.go` - Use when starting a documented package or exported API.
-- `references/CONVENTIONS.md` - Read when documenting parameters, context behavior, concurrency safety, cleanup, errors, named results, or a deprecation.
+- `references/CONVENTIONS.md` - Read when rewriting a contract or documenting parameters, context behavior, concurrency safety, cleanup, errors, named results, or a deprecation.
 - `references/EXAMPLES.md` - Read when adding runnable examples or package examples.
 - `references/FORMATTING.md` - Read when formatting Godoc lists, paragraphs, links, and code blocks.
 
@@ -75,6 +75,23 @@ package math
 - For long package comments, use a `doc.go` file
 
 ---
+
+## Preserve the API Contract
+
+What must a caller decide that the signature leaves open? State the
+observable behavior behind that decision. Leave an accurate, useful
+comment alone during review.
+
+Before shortening a comment, list its promises, conditions and exceptions.
+Check each against the rewrite, including ownership, cleanup, cancellation,
+ordering, concurrency, nil results, error identity and deprecation guidance.
+If a length limit would lose a condition, keep the condition and explain
+the conflict outside the comment.
+
+Check new claims against the specification, code and tests. An implementation
+detail alone does not establish a public guarantee. Flag conflicts and name
+the missing evidence before changing a promise. See the
+[rewrite example](references/CONVENTIONS.md#rewriting-a-contract).
 
 ## What to Document
 

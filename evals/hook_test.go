@@ -2565,6 +2565,7 @@ func TestCompoundGoRouting(t *testing.T) {
 		{"Знайди причину і виправ збій у worker.go", "go-troubleshooting", ""},
 		{"Найди причину и исправь ошибку в worker.go", "go-troubleshooting", ""},
 		{"Почему worker.go медленно работает? Исправь это", "go-troubleshooting", ""},
+		{"Почему worker.go падает? Исправь это", "go-troubleshooting", ""},
 		{"Почему worker.go медленно работает? Код пока не меняй", "go-troubleshooting", ""},
 		{"Разберись, почему worker.go стал работать медленнее", "go-troubleshooting", ""},
 		{"Investigate the performance of worker.go, do not change code yet", "go-troubleshooting", ""},

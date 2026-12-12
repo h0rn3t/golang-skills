@@ -484,11 +484,13 @@ func promptParse() {
 	// "build" can name the failed check. Keep explicit edit and review
 	// requests on their routers even when the user includes the failure.
 	wantsEdit := edit.MatchString(prompt)
-	diagnoseFailure := diagnostic || (diagnose.MatchString(prompt) && failure.MatchString(prompt))
+	// "Why does it fail? Fix it" asks for the cause first; a pasted
+	// diagnostic with only "fix" already names it.
+	askedWhy := diagnose.MatchString(prompt) && failure.MatchString(prompt)
 	work := wantsEdit || buildWord.MatchString(prompt) || (modules && update.MatchString(prompt))
 	switch {
 	case !isReview && !refactorWords.MatchString(prompt) &&
-		(investigate || (!wantsEdit && diagnoseFailure)):
+		(investigate || askedWhy || (!wantsEdit && diagnostic)):
 		emit("go-troubleshooting", "a Go failure to diagnose", "note")
 	case panicLine.MatchString(prompt) && goroutineN.MatchString(prompt) && !work:
 		emit("go-troubleshooting", "a pasted Go panic or goroutine trace", "note")

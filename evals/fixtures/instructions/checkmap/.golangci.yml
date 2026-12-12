@@ -7,11 +7,13 @@ linters:
   enable:
     - bodyclose
     - containedctx
+    - contextcheck
     - depguard
     - errcheck
     - errorlint
     - exhaustive
     - forbidigo
+    - gochecknoglobals
     - gocyclo
     - godot
     - gosec
@@ -19,6 +21,7 @@ linters:
     - nilerr
     - noctx
     - nolintlint
+    - paralleltest
     - revive
     - rowserrcheck
     - sloglint
@@ -45,9 +48,13 @@ linters:
       require-specific: true
     revive:
       rules:
+        - name: context-as-argument
         - name: exported
         - name: var-naming
+    errorlint:
+      errorf: true
     sloglint:
+      key-naming-case: snake
       static-msg: true
     usetesting:
       context-background: true

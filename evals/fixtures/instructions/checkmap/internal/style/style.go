@@ -109,3 +109,15 @@ func ExportedNoDoc() {} // revive exported
 
 // userId breaks initialisms (revive var-naming) and its comment has no period (godot)
 var userId = 1
+
+// StyleClient repeats the package name.
+type StyleClient struct{}
+
+// Lookup puts the context last and discards it on the next call.
+func Lookup(db *sql.DB, ctx context.Context) error {
+	if err := db.PingContext(context.Background()); err != nil {
+		return fmt.Errorf("ping: %v", err)
+	}
+	slog.Info("connected", "requestID", "example")
+	return nil
+}

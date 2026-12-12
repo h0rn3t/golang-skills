@@ -299,7 +299,7 @@ temporary directory does. The log rotates at 4 MB;
 
 `evals/` contains the structural Go test suite, fixtures, golden tests, and
 the optional `evalrun`/`abrun` harnesses. It contains **120 trigger evals** and
-**101 quality evals**; `evalrun -kind quality -ids 65,66 -n 3 -no-skill` runs
+**109 quality evals**; `evalrun -kind quality -ids 65,66 -n 3 -no-skill` runs
 chosen cases repeatedly without the plugin, the control a new case is checked
 against, and `-go-doc` lets the sessions check an API with `go doc`. Model-driven eval output is local scratch data and is not
 stored in this repository. The suite also checks every `SKILL.md` against

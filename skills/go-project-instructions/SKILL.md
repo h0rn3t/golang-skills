@@ -16,7 +16,7 @@ hosts use the repository, verify the effective guidance for each host.
 
 - [Codex project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md) for directory scope, overrides, and instruction discovery.
 - [Claude Code project instructions](https://code.claude.com/docs/en/memory) for discovery, `@path` imports, and scoped rules.
-- [references/CHECK-MAP.md](references/CHECK-MAP.md) when step 4 meets a rule a tool could check: guide wording mapped to golangci-lint linters, `gosec` rules, `govulncheck`, and gate commands, each marked full or partial, and how to convert a rule.
+- [references/CHECK-MAP.md](references/CHECK-MAP.md) for every audit and update in step 4: guide wording mapped to golangci-lint linters, `gosec` rules, `govulncheck`, and gate commands, each marked full or partial, and how to convert a rule.
 - [references/INSTRUCTION-ABLATION.md](references/INSTRUCTION-ABLATION.md) for comparing task outcomes, routing, and cost across guide variants, with or without moving rules into checks.
 
 ## Workflow
@@ -55,17 +55,30 @@ hosts use the repository, verify the effective guidance for each host.
    test commands, tags, service prerequisites, integration opt-ins, and
    linter or generator configuration where relevant. Verify architecture
    and package paths against the source tree and durable design docs.
+   **Check sparse guides even when there are no rules to convert.** On
+   creation, audit or update, if the effective instructions omit lint or
+   pre-commit guidance, inspect the actual setup using
+   [Sparse Guides](references/CHECK-MAP.md#sparse-guides). Include concrete
+   recommendations for missing checks in the response. Only document
+   verified commands as available. A short guide pointing to a working
+   gate may already be sufficient.
    For efficiency work, use available review feedback or supplied task
    traces to identify repeated mistakes. For each proposed change name
    the mistaken action, the desired action and how to observe it. Verify
    the fix against current project evidence. Keep transient failures,
    session details and raw logs out of guides. Treat savings as hypotheses
    until measured.
-4. **Classify every rule.** Mark owner policy and mandatory constraints
+4. **Classify every obligation.** Split each bullet, table row and
+   numbered rule into independently testable clauses. Carry its ID, force,
+   scope and exceptions into each decision. Trace repeated clauses across
+   sections, including gate lists and the definition of done. Consult
+   [CHECK-MAP.md](references/CHECK-MAP.md#reading-a-row) before classifying
+   even a MUST or a familiar Go idiom. Search the project's other checks
+   and tests for gaps in the map. Mark owner policy and mandatory constraints
    independently of class. Preserve their force, scope and exceptions
    even when older code violates them. Treat a disputed obligation as
    conflicting. For all other rules, classify factual descriptions
-   separately from obligations. Assign each rule exactly one class and
+   separately from obligations. Assign each clause exactly one class and
    record the evidence. Use the first applicable class below, subject
    to the policy protections in step 5.
    - **false**: a factual claim contradicted by the repository, such as a tool for another host
@@ -78,16 +91,15 @@ hosts use the repository, verify the effective guidance for each host.
    - **enforced**: a linter, formatter, hook, test, or CI job checks it
      over the rule's whole scope (cite the config line). A check excluded
      for part of that scope (an ID in `gosec.excludes`, a path exclusion)
-     does not count there. Keep one line naming the check, or drop it
-     when the check's message already says what to do.
+     does not count there. Group covered clauses under the command that runs them.
    - **convertible**: a tool the project could run checks the rule over
      its whole scope, but no configuration runs it: a golangci-lint
      linter, a `gosec` rule, `govulncheck`, a `go vet` analyzer,
      `go mod tidy -diff`, or a test. Name the tool, the rule ID, and the
      missing configuration line; [CHECK-MAP.md](references/CHECK-MAP.md)
-     maps common wording to checks. A check that sees only one form of the
-     violation (`full` versus `partial` there) leaves the rule in the
-     class it would have without it.
+     maps common wording to checks. For partial coverage, separate any
+     independently enforceable requirement and classify the remainder on
+     its own. A heuristic alone cannot replace an obligation.
    - **duplicate**: stated again in the same guide or another guide that
      the same host loads for the same scope. Check discovery per host
      before calling a copy redundant: Codex stops at the git root, so a
@@ -111,17 +123,20 @@ hosts use the repository, verify the effective guidance for each host.
    cannot establish owner policy. Remove a protected rule only with an
    authorized equivalent check or a retained copy in every affected
    scope, keeping required actions visible. Never drop a
-   conflicting rule without the user's choice. Convert a convertible rule
-   only when the request asks to replace guide text with checks, or
-   answers an audit that listed it with an update it does not narrow;
-   that request authorizes the lint configuration, CI step, and build
-   target in scope. Follow
+   conflicting rule without the user's choice. When asked to replace prose with tools,
+   implement every eligible conversion within scope, including the lint
+   configuration, CI step or build target needed to run it. This also
+   applies to an unrestricted update following an audit that listed the
+   conversions. Respect explicit file limits and read-only requests. Follow
    [Converting a Rule](references/CHECK-MAP.md#converting-a-rule): the rule
    leaves the guide only after its check fails on a deliberate violation
-   and passes on the tree. Findings already in the tree stop the
-   conversion: the prose and configuration stay as they are, and the
-   report gives the count. Without such a request the rule stays, and the
-   report names its check. If policy and CI disagree or the
+   and passes on the tree. Existing findings block only that check.
+   Keep its prose and configuration unchanged, report the count and
+   continue with independent checks.
+   Guide-only updates still consolidate existing
+   enforcement and remove unprotected generic advice and duplicates.
+   For missing checks, retain the requirement and report the exact change
+   needed to enable each check. If policy and CI disagree or the
    evidence is incomplete, report the gap and keep the disputed policy
    intact. Keep mandatory checks, optional checks, and CI-only steps distinct.
    Record a duplicate rule (step 4) as drift, and record a guide
@@ -168,12 +183,11 @@ hosts use the repository, verify the effective guidance for each host.
      versions as CI pins them. When that check is slow, also name the
      command for one package (`go test ./internal/billing/...`) to run
      while iterating.
-   - **Enforced rules name their check.** A rule a linter, hook, or CI job
-     enforces gets one line naming that check, not a restatement; rules
-     converted to checks leave one line naming the command CI runs them
-     through, not a line per rule. A rule
-     that must never break and has no check stays as written; report that
-     a check is missing instead of strengthening the wording. A guide is
+   - **Group by verification command.** Give one invocation per distinct
+     scope, trigger and obligation level. Fold repeated checks into it,
+     including previously enforced clauses. Preserve stable IDs as compact
+     references or retirement notes where required. Keep only the uncovered
+     policy in a mixed rule. Report missing checks. A guide is
      advice, not a control: a boundary on secrets, production hosts, or
      destructive commands needs host permissions or a hook, and the
      report says which is missing.
@@ -197,6 +211,11 @@ hosts use the repository, verify the effective guidance for each host.
    links and check when path rules activate. A rule loaded after the
    decision cannot guide it. Report static predictions separately from
    observed document reads, actions and costs.
+   Before finishing an audit or update, reconcile the original clauses
+   against the result. For every remaining checkable clause report its ID
+   or location, candidate tool, what it misses or why conversion stopped,
+   and the next concrete step. Group identical outcomes. Keep this inventory
+   in the response, outside the guides.
    For an audit, give findings and suggested wording with evidence
    locations, and list every rule classified generic, enforced, false,
    conflicting, or duplicate in a table with its class, location, and
@@ -223,5 +242,5 @@ other modules when their checks differ.
 ## Related Skills
 
 - [go-style-core](../go-style-core/SKILL.md#house-style-wins) for project rules and local conventions.
-- [go-linting](../go-linting/SKILL.md#verification-gate) when the request also changes the validation gate itself.
+- [go-linting](../go-linting/SKILL.md#verification-gate) for lint setup recommendations and changes to the validation gate.
 - [go-security](../go-security/SKILL.md#quick-reference) for what a `gosec` finding means and which security rules no tool fully checks.

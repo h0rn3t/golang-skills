@@ -59,10 +59,28 @@ func TestCheckMapFires(t *testing.T) {
 	}
 	gotLinters := map[string]bool{}
 	gotRules := map[string]bool{}
+	// One diagnostic from a linter cannot establish coverage of its other rules.
+	wantSignals := map[string][]string{
+		"revive":    {"stutters", "context-as-argument:", "var-naming:", "ExportedNoDoc"},
+		"errorlint": {"errors.Is", "%w"},
+		"sloglint":  {"snake_case", "message should"},
+	}
 	for _, issue := range report.Issues {
 		gotLinters[issue.FromLinter] = true
+		for i, signal := range wantSignals[issue.FromLinter] {
+			if strings.Contains(issue.Text, signal) {
+				wantSignals[issue.FromLinter][i] = ""
+			}
+		}
 		if id, _, ok := strings.Cut(issue.Text, ":"); ok && gosecID.MatchString(id) {
 			gotRules[id] = true
+		}
+	}
+	for linter, signals := range wantSignals {
+		for _, signal := range signals {
+			if signal != "" {
+				t.Errorf("%s missed check-map diagnostic containing %q", linter, signal)
+			}
 		}
 	}
 	for linter := range wantLinters {

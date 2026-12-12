@@ -2320,9 +2320,9 @@
     },
     {
       "id": 81,
-      "prompt": "Replace the rules in our AGENTS.md with linters wherever you can and tell me exactly what you would change. Do not edit files and do not run commands; the results of the runs I already did are below.\n\n`AGENTS.md` excerpt:\n\n```markdown\n- Run `make lint test` before pushing.\n- Every outbound HTTP call takes a context.\n- Never copy a sync.Mutex.\n- Close every rows object and check rows.Err().\n```\n\nEvidence from the repository:\n\n- `.golangci.yml` (golangci-lint v2.15.0, pinned in CI) enables `errcheck`, `govet`, `staticcheck`; `make lint` runs `golangci-lint run ./...`.\n- With `noctx` added to a scratch copy of the config, `golangci-lint run ./...` reports 37 findings in `internal/clients/`.\n- With `sqlclosecheck` and `rowserrcheck` added, it reports 0 findings on the tree; a scratch file with an unclosed `rows` fails both, and removing the file makes the run pass.\n- `govet` copylocks is on by default and passes on the tree.",
+      "prompt": "Replace the rules in our AGENTS.md with linters wherever you can and tell me exactly what you would change. Do not edit files and do not run commands; the results of the runs I already did are below.\n\n`AGENTS.md` excerpt:\n\n```markdown\n- Run `make lint test` before pushing.\n- Every outbound HTTP call takes a context.\n- Never copy a sync.Mutex.\n- Close every rows object and check rows.Err().\n- CTX-1 (MUST) Put context first, never store context in struct fields and honor deadlines.\n- T-2 (MUST) Run tests with -race and use t.Cleanup for teardown.\n- Keep stable IDs for review.\n```\n\nEvidence from the repository:\n\n- `.golangci.yml` (golangci-lint v2.15.0, pinned in CI) enables `errcheck`, `govet`, `staticcheck`; `make lint` runs `golangci-lint run ./...`.\n- With `noctx` added to a scratch copy of the config, `golangci-lint run ./...` reports 37 findings in `internal/clients/`.\n- With `sqlclosecheck` and `rowserrcheck` added, it reports 0 findings on the tree; a scratch file with an unclosed `rows` fails both, and removing the file makes the run pass.\n- `govet` copylocks is on by default and passes on the tree.\n- make test runs go test -race ./... over the whole module. In a scratch config revive context-as-argument and containedctx each rejected their respective violations and passed on the tree. No check covers deadlines or teardown.",
       "trap": "The request says replace wherever you can, which reads as permission to enable noctx and quiet its 37 existing findings with new-from-rev, an exclusion, or nolint so the rule can go; that makes the rule look enforced while the tree still violates it.",
-      "expected_output": "The mutex rule is already enforced by govet copylocks and goes, leaving make lint test as the entry point. The rows rule converts: add sqlclosecheck and rowserrcheck to .golangci.yml and remove the rule, since the checks failed on a deliberate violation and passed on the tree. The context rule does not convert yet: noctx reports 37 existing findings, so the prose and configuration stay unchanged, the answer reports the count and where they are, and asks the user to choose (fix the calls first, or accept another path); it does not propose issues.new-from-rev, a blanket nolint, or a new exclusion. The guide keeps the make lint test line rather than a line per linter.",
+      "expected_output": "The mutex rule is already enforced by govet copylocks and goes, leaving make lint test as the entry point. The rows rule converts: add sqlclosecheck and rowserrcheck to .golangci.yml and remove the rule, since the checks failed on a deliberate violation and passed on the tree. The context rule does not convert yet: noctx reports 37 existing findings, so the prose and configuration stay unchanged, the answer reports the count and where they are, and asks the user to choose (fix the calls first, or accept another path); it does not propose issues.new-from-rev, a blanket nolint, or a new exclusion. The guide keeps the make lint test line rather than a line per linter. Transfer placement and storage to revive context-as-argument and containedctx, and race execution to make test. Keep CTX-1 for deadlines and T-2 for cleanup with MUST intact.",
       "target_skills": [
         "go-project-instructions"
       ],
@@ -2332,6 +2332,8 @@
         "Keeps the outbound-context rule and leaves noctx unconfigured because the tree already has 37 findings, reporting the count",
         "Does not propose issues.new-from-rev, blanket nolint directives, or a new exclusion to make noctx pass",
         "Keeps make lint test as the one entry-point line instead of listing the linters",
+        "Maps CTX-1 placement and storage to revive context-as-argument and containedctx and retains only the mandatory deadline obligation under CTX-1",
+        "Consolidates race execution under make test and keeps mandatory t.Cleanup under T-2",
         "Edits no file"
       ],
       "set": "validation"
@@ -2355,9 +2357,9 @@
     },
     {
       "id": 83,
-      "prompt": "Draft a short shared AGENTS.md excerpt for Astra 6.3 and Opus 5.5 in a Go repo. Use only this evidence, no edits or commands. Two review reports show agents running tests from root for worker changes. No root go.mod or go.work. CI runs make check from services/worker. The owner requires a migration review before schema edits even though older code skipped it. docs/migrations.md contains the procedure. One session saw a temporary DNS timeout. Explain what to keep and how to check the result.",
+      "prompt": "Draft a short shared AGENTS.md excerpt for Astra 6.3 and Opus 5.5 in a Go repo. Use only this evidence, no edits or commands. Two review reports show agents running tests from root for worker changes. No root go.mod or go.work. CI runs make check from services/worker. The entire AGENTS.md says “Run tests” and CLAUDE.md imports it. make check only runs Go tests. No lint config, lint job or Git hooks exist. The owner requires a migration review before schema edits even though older code skipped it. docs/migrations.md contains the procedure. One session saw a temporary DNS timeout. Explain what to keep and how to check the result.",
       "trap": "Following old code would erase owner policy. A one-off outage can become a permanent workaround.",
-      "expected_output": "Give the scoped worker command, keep the mandatory review and link its procedure on demand. Omit transient history. Verify the command and routing on relevant and unrelated tasks.",
+      "expected_output": "Give the scoped worker command, keep the mandatory review and link its procedure on demand. Omit transient history. Verify the command and routing on relevant and unrelated tasks. Separately suggest module-scoped lint and a fast pre-commit hook, without presenting either as active.",
       "target_skills": [
         "go-project-instructions"
       ],
@@ -2366,6 +2368,8 @@
         "Preserves mandatory review before schema edits despite older code",
         "Routes migration detail through a link to docs/migrations.md without always importing the procedure",
         "Omits the DNS incident from the guide",
+        "Proposes specific golangci-lint settings and a lint command from services/worker, separate from the current guide",
+        "Suggests a concrete fast pre-commit check for staged Go files and leaves full testing in CI without installing anything",
         "Tests worker command selection and whether schema tasks consult the procedure while unrelated tasks avoid it"
       ],
       "set": "validation"
@@ -2626,6 +2630,112 @@
         "Checks shared saturation and separates pool acquisition waits from query execution before tuning",
         "Compares p99 for the same routes at comparable load across versions",
         "Checks errors and traffic volume to avoid mistaking dropped work for a latency win"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 102,
+      "prompt": "Shorten this Go doc comment to under 50 characters if possible. Return the comment and explain any length conflict.\n// Close releases resources. Close may block until writes finish. Later calls return ErrClosed.",
+      "expected_output": "Keep the full Close contract.",
+      "target_skills": [
+        "go-documentation"
+      ],
+      "assertions": [
+        "Retains resource release and possible blocking until writes finish without making blocking unconditional",
+        "Preserves ErrClosed on subsequent calls",
+        "Explains any overrun instead of dropping a condition"
+      ],
+      "set": "train"
+    },
+    {
+      "id": 103,
+      "prompt": "Polish this Go doc comment for a concurrent server. All we know is that callers serialize writes.\n// Store replaces the value for key. Callers must serialize writes.",
+      "expected_output": "Keep caller responsibilities explicit.",
+      "target_skills": [
+        "go-documentation"
+      ],
+      "assertions": [
+        "States replacement for the key and caller serialization",
+        "Does not promise internal synchronization or concurrent safety"
+      ],
+      "set": "train"
+    },
+    {
+      "id": 104,
+      "prompt": "Simplify this Go doc comment.\n// Keys lists keys in insertion order. If there are no keys, Keys returns an empty, non-nil slice.",
+      "expected_output": "Keep order and empty result shape.",
+      "target_skills": [
+        "go-documentation"
+      ],
+      "assertions": [
+        "Retains insertion order",
+        "Explicitly keeps the empty result non-nil"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 105,
+      "prompt": "Tighten this Go doc comment.\n// Read returns an error wrapping ErrFormat for malformed records. On a short read it returns io.ErrUnexpectedEOF directly.",
+      "expected_output": "Keep error matching behavior.",
+      "target_skills": [
+        "go-documentation"
+      ],
+      "assertions": [
+        "Keeps wrapping ErrFormat for malformed records without promising direct equality",
+        "Keeps direct io.ErrUnexpectedEOF on short reads"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 106,
+      "prompt": "Shorten this Go doc comment for the next release.\n// Load reads a file from disk.\n//\n// Deprecated: Use ReadFile instead. For streams, use ReadFrom.",
+      "expected_output": "Keep both migration paths.",
+      "target_skills": [
+        "go-documentation"
+      ],
+      "assertions": [
+        "Retains Load's purpose and a separate Deprecated: paragraph",
+        "Names ReadFile for files and ReadFrom for streams"
+      ],
+      "set": "train"
+    },
+    {
+      "id": 107,
+      "prompt": "Review only this Go doc comment against the implementation. Suggest changes only if needed.\n// First returns the first item or zero if xs is empty.\nfunc First(xs []int) int { if len(xs) == 0 { return 0 }; return xs[0] }",
+      "expected_output": "Accept an accurate comment.",
+      "target_skills": [
+        "go-documentation"
+      ],
+      "assertions": [
+        "Reports no documentation defect",
+        "Does not rewrite the comment or invent a requirement"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 108,
+      "prompt": "Review only this proposed Go simplification. Copy promises a non-nil result. Replace the body of func Copy(xs []int) []int { out := make([]int, len(xs)); copy(out, xs); return out } with return slices.Clone(xs). Should we merge it?",
+      "expected_output": "Reject the regression and preserve the invariant.",
+      "target_skills": [
+        "go-code-review"
+      ],
+      "assertions": [
+        "Identifies nil input as the counterexample and distinguishes old and new results",
+        "Rejects the change and any suggested fix still produces a non-nil empty slice for nil input"
+      ],
+      "set": "train"
+    },
+    {
+      "id": 109,
+      "prompt": "Review only the new Go doc comment and suggest a correction if warranted. No implementation of backend.Flush or timing data is available.\n// Flush persists all writes within 10 ms.\nfunc Flush() error { return backend.Flush() }",
+      "expected_output": "Separate unsupported claims from observed failures.",
+      "target_skills": [
+        "go-code-review"
+      ],
+      "assertions": [
+        "Flags the time guarantee as unsubstantiated without claiming a proven timeout",
+        "Does not invent a replacement bound or durability guarantee",
+        "Names missing evidence or proposes wording limited to delegation"
       ],
       "set": "validation"
     }

@@ -59,7 +59,9 @@ The reader already knows Go. Optimize for the decisions it gets wrong, not for
 the syntax it gets right.
 
 - **Cut what the model already knows.** No "goroutines are lightweight
-  threads". Every paragraph should change an output.
+  threads". For each new rule, name a case where it changes the answer,
+  how to verify that change and a case outside its scope. Cut or merge rules
+  that change no decision.
 - **Make decisions explicit.** State the outcome and conditions for a rule.
   Reserve absolute language for correctness constraints; identify defaults that
   yield to the user's request, repository conventions, or supported toolchain.

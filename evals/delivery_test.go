@@ -168,6 +168,8 @@ func TestCompactionKeepsPerEditRules(t *testing.T) {
 		{"skills/go-code/SKILL.md", "## Incremental Implementation", []string{"## Route Before The First Edit"}},
 		{"skills/go-code/SKILL.md", "## Security Check", []string{"## Close With The Gate"}},
 		{"skills/go-code/SKILL.md", "## Close With The Gate", []string{"## Writing New Code"}},
+		{"skills/go-documentation/SKILL.md", "## Preserve the API Contract", []string{"## What to Document"}},
+		{"skills/go-code-review/SKILL.md", "### Check Proposed Fixes", []string{"## Less Code"}},
 		{"skills/go-code-review/SKILL.md", "## Security", []string{"## HTTP"}},
 		{"skills/go-code-review/SKILL.md", "## HTTP", []string{"## Database"}},
 		{"skills/go-code-review/SKILL.md", "## Database", []string{"## Concurrency"}},
@@ -186,7 +188,7 @@ func TestCompactionKeepsPerEditRules(t *testing.T) {
 		offsets := map[string]int{}
 		off := 0
 		for ln := range strings.Lines(string(raw)) {
-			if strings.HasPrefix(ln, "## ") {
+			if strings.HasPrefix(ln, "## ") || strings.HasPrefix(ln, "### ") {
 				offsets[strings.TrimSuffix(ln, "\n")] = off
 			}
 			off += len(ln)

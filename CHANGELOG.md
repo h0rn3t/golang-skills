@@ -4,6 +4,24 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- `go-project-instructions` now checks each part of a compound rule,
+  groups verified checks under their gate command and reports why any
+  checkable requirements remain in AGENTS.md or CLAUDE.md. For sparse
+  guides it also suggests missing lint and pre-commit checks.
+
+- `go-documentation` preserves API promises when shortening comments and
+  flags unsupported guarantees. `go-code-review` checks proposed fixes
+  against caller contracts before recommending them.
+
+### Fixed
+
+- The prompt hook routes "why does it fail? fix it" (`Почему worker.go
+  падает? Исправь это`) to `go-troubleshooting` instead of `go-code`: a
+  fix request no longer skips the diagnosis it asks for. A pasted
+  diagnostic with only "fix" still routes to `go-code`.
+
 ## [1.61.0] - 2026-12-12
 
 ### Changed

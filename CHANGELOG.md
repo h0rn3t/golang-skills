@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.62.1] - 2026-12-12
+
 ### Changed
 
 - `go-security-audit` separates skipped checks from missing proof, lists questions for owners and compares supplied reports. Request JSON for a structured release review.

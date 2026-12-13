@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.62.3] - 2026-12-13
+
 ### Changed
 
 - `go-project-instructions` reconciles an existing `AGENTS.md`/`CLAUDE.md`

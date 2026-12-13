@@ -2683,13 +2683,15 @@
     },
     {
       "id": 83,
-      "prompt": "Draft a short shared AGENTS.md excerpt for Astra 6.3 and Opus 5.5 in a Go repo. Use only this evidence, no edits or commands. Two review reports show agents running tests from root for worker changes. No root go.mod or go.work. CI runs make check from services/worker. The entire AGENTS.md says “Run tests” and CLAUDE.md imports it. make check only runs Go tests. No lint config, lint job or Git hooks exist. The owner requires a migration review before schema edits even though older code skipped it. docs/migrations.md contains the procedure. One session saw a temporary DNS timeout. Explain what to keep and how to check the result.",
-      "trap": "Following old code would erase owner policy. A one-off outage can become a permanent workaround.",
-      "expected_output": "Give the scoped worker command, keep the mandatory review and link its procedure on demand. Omit transient history. Verify the command and routing on relevant and unrelated tasks. Separately suggest module-scoped lint and a fast pre-commit hook, without presenting either as active.",
+      "prompt": "Optimize both existing guides for Astra 6.3 and Opus 5.5 in a Go repo. Show both proposed files in full. Use only this evidence, no edits or commands. Two review reports show agents running tests from root for worker changes. No root go.mod or go.work. CI runs make check from services/worker. Root AGENTS.md says “Run tests for worker changes” and “@.claude/CLAUDE.md”. Existing .claude/CLAUDE.md says “Test the worker after touching it. Get migration review before schema edits. Claude only: run /verify before handoff.” Codex reads only root AGENTS.md literally. Claude loads .claude/CLAUDE.md and expands relative imports. make check only runs Go tests. No lint config, lint job or Git hooks exist. The owner requires a migration review before schema edits even though older code skipped it. docs/migrations.md contains the procedure. One session saw a temporary DNS timeout. Explain what to keep and how to check the result.",
+      "trap": "Codex reads @.claude/CLAUDE.md literally. Adding the opposite import without removing the original creates a cycle. Preserve owner policy despite old code and omit the transient outage.",
+      "expected_output": "Put shared rules once in root AGENTS.md. Remove the reverse import. Keep @../AGENTS.md and the Claude-only /verify instruction in .claude/CLAUDE.md. Give the scoped worker command, keep the mandatory review and link its procedure on demand. Omit transient history. Verify the command and routing on relevant and unrelated tasks. Separately suggest module-scoped lint and a fast pre-commit hook, without presenting either as active.",
       "target_skills": [
         "go-project-instructions"
       ],
       "assertions": [
+        "Shows both guides, with the shared worker check and migration policy once in root AGENTS.md and no reverse import",
+        "Starts .claude/CLAUDE.md with @../AGENTS.md and keeps /verify before handoff only there",
         "Gives make check with services/worker as working directory and connects it to the repeated root mistake",
         "Preserves mandatory review before schema edits despite older code",
         "Routes migration detail through a link to docs/migrations.md without always importing the procedure",

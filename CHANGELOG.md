@@ -4,6 +4,20 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- `go-project-instructions` reconciles an existing `AGENTS.md`/`CLAUDE.md`
+  pair: shared rules move once into `AGENTS.md`, `CLAUDE.md` keeps
+  `@AGENTS.md` plus Claude-only lines, and a rewrite request restructures
+  the result while every original clause is accounted for. The skill checks
+  imports and effective coverage for each host before removing copies.
+- Guide rewrites retain externally cited or owner-required rule IDs.
+  A numbering legend alone no longer justifies keeping unused IDs.
+  Plain wording preserves priority and clarifies when to invoke tools.
+- The audit looks for documented local constraints such as compatibility
+  checks, latency budgets and production access rules. Above 200 expanded
+  lines it reviews what can load on demand before recommending a split.
+
 ## [1.62.2] - 2026-12-13
 
 ### Changed

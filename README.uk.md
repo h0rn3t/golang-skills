@@ -47,8 +47,9 @@ business-logic, supply-chain і judge), двох opt-in агентів, що т�
 
 [`go-project-instructions`](skills/go-project-instructions/SKILL.md) звіряє
 `AGENTS.md` і `CLAUDE.md` зі структурою Go-модулів, командами збірки та CI.
-Приклад запиту «Актуалізуй AGENTS.md і CLAUDE.md для цього Go-проєкту.
-Звір команди з CI».
+Приклад запиту «Оптимізуй обидва файли для цього Go-проєкту. Звір команди
+з CI та об’єднай спільні правила в AGENTS.md. У CLAUDE.md залиш лише
+імпорт і специфічні для Claude інструкції».
 
 Для глибокого security-аудиту замість рев'ю попросіть його явно, наприклад
 «Run a deep security audit of this Go module with the security agents.

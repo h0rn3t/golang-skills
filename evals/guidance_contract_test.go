@@ -206,3 +206,39 @@ func TestValidationCoverage(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectGuideConsolidation(t *testing.T) {
+	t.Parallel()
+	skill := readFile(t, filepath.Join(repoRoot(t), "skills/go-project-instructions/SKILL.md"))
+	_, example, ok := strings.Cut(skill, "## Example\n")
+	if !ok {
+		t.Fatal("missing paired guide example")
+	}
+	guide := func(name string) string {
+		t.Helper()
+		_, body, found := strings.Cut(example, "`"+name+"`\n\n```markdown\n")
+		body, _, closed := strings.Cut(body, "\n```")
+		if !found || !closed {
+			t.Fatalf("missing or incomplete example for %s", name)
+		}
+		return body
+	}
+	agents, claude := guide("AGENTS.md"), guide("CLAUDE.md")
+	if strings.Contains(agents, "@") || strings.Contains(agents, "/verify") {
+		t.Error("shared guide must stand alone without Claude imports or commands")
+	}
+	if !strings.HasPrefix(claude, "@AGENTS.md\n") || strings.Count(claude, "@") != 1 {
+		t.Fatal("Claude guide must start with one import of its sibling")
+	}
+	expanded := strings.Replace(claude, "@AGENTS.md", agents, 1)
+	for host, body := range map[string]string{"Codex": agents, "Claude": expanded} {
+		for _, rule := range []string{"cd services/api && make check", "Before schema edits", "docs/migrations.md"} {
+			if strings.Count(body, rule) != 1 {
+				t.Errorf("%s must receive %q exactly once", host, rule)
+			}
+		}
+	}
+	if strings.Count(expanded, "/verify") != 1 || !strings.Contains(claude, "before handoff") {
+		t.Error("Claude must retain the handoff command and its trigger")
+	}
+}

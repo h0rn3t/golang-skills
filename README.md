@@ -48,8 +48,9 @@ behavior they change, then recheck them. A read-only request ends at the report.
 
 Use [`go-project-instructions`](skills/go-project-instructions/SKILL.md) to
 audit or update `AGENTS.md` and `CLAUDE.md` against the Go module layout,
-build recipes, and CI. For example, ask “Update AGENTS.md and CLAUDE.md for
-this Go repo. Verify the commands against CI.”
+build recipes, and CI. For example, ask “Optimize both guides for this Go
+repo. Verify commands against CI and consolidate shared rules in AGENTS.md.
+Keep only the import and Claude-specific instructions in CLAUDE.md.”
 
 For a deep security audit rather than a review, ask for it explicitly, for
 example “Run a deep security audit of this Go module with the security

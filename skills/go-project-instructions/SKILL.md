@@ -30,10 +30,11 @@ hosts use the repository, verify the effective guidance for each host.
    steps 2–5, then evaluate candidates with
    [INSTRUCTION-ABLATION.md](references/INSTRUCTION-ABLATION.md) before
    publishing edits. Keep audits read-only and respect the run budget.
-   When updating both guides, use their existing locations and
-   create a missing counterpart where the host can discover it. When
-   updating one guide, read the other for context and report conflicts
-   outside scope.
+   Use existing locations. When both files are requested, create a missing
+   counterpart where its host will discover it (step 2). If one guide
+   already serves both hosts, keep it alone unless the user requests a pair
+   or separate host rules require one within scope. When updating one guide,
+   read the other for context and report conflicts outside scope.
 2. **Find the instructions in effect.** Read existing root guides and the
    nested guides for the requested modules or directories. Check for
    `AGENTS.override.md`, `.claude/CLAUDE.md`, path-scoped rules, local
@@ -45,7 +46,7 @@ hosts use the repository, verify the effective guidance for each host.
    access. List other agent rule files in the scope (`.cursor/rules/`,
    `.github/copilot-instructions.md`, `GEMINI.md`) and report rules that
    diverge from the guides; edit them only when named in the request.
-   Preserve existing import and symlink arrangements. Before
+   Map imports and symlinks, including reverse imports and cycles. Before
    editing through a shared arrangement,
    check that its target and affected guides are within the authorized
    scope. Inspect local changes before applying a patch.
@@ -57,6 +58,9 @@ hosts use the repository, verify the effective guidance for each host.
    test commands, tags, service prerequisites, integration opt-ins, and
    linter or generator configuration where relevant. Verify architecture
    and package paths against the source tree and durable design docs.
+   Look for local constraints that change a decision, such as a required
+   compatibility check, a latency budget for a hot path or restrictions
+   on production access. Include only supported requirements.
    **Check sparse guides even when there are no rules to convert.** On
    creation, audit or update, if the effective instructions omit lint or
    pre-commit guidance, inspect the actual setup using
@@ -146,21 +150,43 @@ hosts use the repository, verify the effective guidance for each host.
    that leaves the agent no command to check its own change. A guide whose
    `git log` stops at its creation commit while `go.mod`, CI, or the build
    recipes changed after it is stale until each claim is re-traced.
-6. **Apply the smallest authorized edit.**
-   Keep the existing language, structure, and project-specific policies
-   unless the user asks to restructure or translate; labels and emphasis
-   are formatting, not policy. Put shared rules at their
-   existing source of truth and module-specific commands at the scope they
-   serve. Keep host-specific guidance and applicable nested exceptions.
-   When creating both root files, write shared rules in `AGENTS.md` and
-   import it with `@AGENTS.md` in `CLAUDE.md`. A `CLAUDE.md` that only tells
-   the agent in words to read `AGENTS.md` gets the import instead: prose
-   loads the file only if the agent decides to open it. For a new guide,
-   write each line from the evidence of steps 3-4, not from `/init` or a
-   generated summary: commands with working directories and prerequisites,
-   locations a name or tree listing would mislead about, and durable local
-   constraints that an agent needs. Keep secrets, local machine paths, and
-   temporary observations out of persistent instructions.
+6. **Write for the project.** Keep the project's language unless asked
+   to translate. A narrow fix preserves structure. A request to optimize,
+   simplify or rewrite the guides permits rebuilding them from the evidence
+   in steps 3–5, even when that replaces the entire text. Keep policy intact.
+   Start with how to verify a change, then the non-obvious boundaries,
+   decisions and exceptions that affect work here. Write each line from
+   that evidence, not from `/init` or a generated summary: commands with
+   working directories and prerequisites, and locations a name or tree
+   listing would mislead about. Link detailed procedures at the point of
+   use. Omit empty sections, secrets, machine-local paths and temporary
+   observations.
+
+   **Consolidate an existing pair** when both files are in scope for a
+   broad update, including deduplication. Use the same layout for a new pair.
+
+   - Draft one `AGENTS.md` per shared scope. Combine equivalent obligations
+     even when phrased differently. Compare action, trigger, force, scope
+     and exceptions. Keep complementary details from either file. Keep
+     module exceptions local. Label Codex-only actions explicitly since
+     Claude may read this file too. Keep Claude-only actions in `CLAUDE.md`.
+   - When Claude needs an import, start `CLAUDE.md` with a standalone
+     `@AGENTS.md` beside the shared file, or `@../AGENTS.md` from
+     `.claude/CLAUDE.md` to the root. Compute other paths relative to the
+     importing file. With no Claude-only instructions the import is the
+     entire file. Replace prose pointers and Markdown links intended to
+     load mandatory rules. Keep a working symlink or existing shared source
+     that already delivers each rule once. If Claude loads both directly,
+     avoid a second load. Never rely on Codex expanding Claude imports.
+   - Simulate the candidate for each host and launch directory **before
+     removing a copy**. Check for a reverse import, indirect cycles,
+     broken or rebased links, shadowing overrides, exclusions and truncation.
+     Recheck nested discovery when adding a root guide. Remove a redundant
+     reverse import only after transferring its unique obligations. If a
+     move loses required coverage, exposes a disputed rule to another host
+     or requires editing an out-of-scope target, preserve the affected
+     arrangement and report why. Continue independent improvements.
+
    Hold every guide to these rules:
    - **Always-loaded text is a budget.** The root guide and its imports
      carry universal rules and brief triggers for task-specific actions.
@@ -168,8 +194,9 @@ hosts use the repository, verify the effective guidance for each host.
      needs (release, migrations, profiling) goes in a maintained doc,
      nested guide, or path-scoped rule that loads with that work, linked in
      one line from the root that says what the target holds and when to
-     read it. A guide over 200 lines is a finding to split, not a target;
-     an `@path` import counts toward it, since imports load with the guide.
+     read it. Above 200 lines, review what can load on demand before
+     recommending a split. An `@path` import counts toward the limit,
+     since imports load with the guide.
    - **Rules are concrete.** "Run `make check` from `services/api` before
      committing" replaces "test your changes"; "handlers live in
      `internal/http/`" replaces "keep files organized". A rule the agent
@@ -178,16 +205,18 @@ hosts use the repository, verify the effective guidance for each host.
      `docs/migrations.md` and obtain review.”
      Avoid vague qualifiers such as “consider”. Keep the obligation in
      the loaded guide and link the detailed procedure on demand.
-   - **Labels earn their place.** Rule IDs (`CS-5`, `G-1`) are kept only
-     when something cites them: specs, design docs, commit messages, MR
-     review comments, or CI output. Grep for them first; uncited IDs are
-     dropped together with any "never renumber" rule that exists only to
-     protect them. Severity markers (`MUST`/`SHOULD`/`CAN`, all-caps
-     emphasis) are replaced by wording: a mandatory step is a plain
-     imperative ("Run … before calling a change done"), a recommendation
-     says when it applies ("prefer X where it reads better"), an optional
-     step says "optional". Capitals and emphasis make current models apply
-     a rule too eagerly; they never make a rule clearer.
+   - **Keep IDs that people or tools use.** Search for references to rule
+     IDs (`CS-5`, `G-1`) in specs, code, tests, CI, history and available
+     reviews. Keep IDs with external citations or an explicit owner
+     requirement to retain them. A “never renumber” legend alone does not
+     establish that requirement. Drop unused IDs and their
+     obsolete legend. Preserve working references when merging rules,
+     including links within the guide. Flag uncertain dependencies.
+   - **State priority in words.** Replace severity labels and all-caps
+     emphasis with an imperative for a requirement, a conditional
+     preference for a recommendation, or “optional” for a choice. Preserve
+     the original priority and exceptions. Aggressive tool prompts can
+     make Claude invoke a tool too often. State exactly when to use it.
    - **Every line changes behavior.** Drop text the agent would do anyway
      or cannot act on: legends for removed labels, restated tool defaults,
      CLI command catalogs the host's own skill already provides, CI or
@@ -233,7 +262,12 @@ hosts use the repository, verify the effective guidance for each host.
    decision cannot guide it. Report static predictions separately from
    observed document reads, actions and costs.
    Before finishing an audit or update, reconcile the original clauses
-   against the result. For every remaining checkable clause report its ID
+   against the result. Map each original location to its surviving rule,
+   check, justified removal or unresolved conflict. Group equivalent rows.
+   Verify each host gets the intended rules once at decision time. Report
+   any exceptions and count expanded lines per host and scope separately.
+   A second pass on unchanged evidence should produce no edits.
+   For every remaining checkable clause report its ID
    or location, candidate tool, what it misses or why conversion stopped,
    and the next concrete step. Group identical outcomes. Keep this inventory
    in the response, outside the guides.
@@ -259,6 +293,26 @@ and runs `make check`. The API Makefile's `check` target runs tests with
 `-race`. Document `(cd services/api && make check)` for that module and cite
 the workflow step and the Makefile target. Keep a separate command for
 other modules when their checks differ.
+
+Suppose both root guides repeat the API check. Only `CLAUDE.md` mentions
+required review before schema edits and `/verify` before handoff.
+Codex reads the root `AGENTS.md`. Claude reads the root `CLAUDE.md` and
+expands imports. The review procedure is in `docs/migrations.md`.
+
+`AGENTS.md`
+
+```markdown
+For API changes run `(cd services/api && make check)`.
+Before schema edits, obtain review per [the procedure](docs/migrations.md).
+```
+
+`CLAUDE.md`
+
+```markdown
+@AGENTS.md
+
+Run `/verify` before handoff.
+```
 
 ## Related Skills
 

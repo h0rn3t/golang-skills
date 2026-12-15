@@ -1378,11 +1378,37 @@ func TestPromptRouting(t *testing.T) {
 			write(changed)
 			return dir
 		}
+		const productionReview = "сделай код-ревью изменений которые еще не попали в production"
+		for _, tc := range []struct {
+			ref, file, prompt string
+			want              bool
+		}{
+			{"refs/heads/production", "svc/feed.go", productionReview, true},
+			{"refs/remotes/origin/production", "svc/feed.go", "зроби код-ревʼю змін, які ще не потрапили в production", true},
+			{"refs/heads/production", "README.md", productionReview, false},
+			{"refs/heads/production", "svc/feed.go", "review changes against production", true},
+		} {
+			dir := worktree(t, []string{"svc/go.mod"}, []string{tc.file})
+			cmd := exec.CommandContext(t.Context(), "bash", "-c",
+				`git update-ref "$1" HEAD && git add -A && git -c user.email=t@example.com -c user.name=t -c commit.gpgsign=false commit -q -m change`, "bash", tc.ref)
+			cmd.Dir = dir
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("commit ahead of production: %v\n%s", err, out)
+			}
+			code, out := promptEvent(t, t.TempDir(), "production-review", dir, tc.prompt)
+			if code != 0 || strings.Contains(out, "`golang-skills:go-code-review`") != tc.want || (!tc.want && out != "") {
+				t.Errorf("%q (%s, %s): exit %d, stdout %q, want review = %t", tc.prompt, tc.ref, tc.file, code, out, tc.want)
+			}
+		}
 		for _, tt := range []struct {
 			name, prompt       string
 			committed, changed []string
 			want               bool
 		}{
+			{
+				name: "production-in-a-module", prompt: productionReview,
+				committed: []string{"go.mod", "feed.go"}, want: true,
+			},
 			{
 				name: "project-in-a-module", prompt: "сделай ревью всего проекта поищи проблемы",
 				committed: []string{"go.mod", "feed.go"}, want: true,

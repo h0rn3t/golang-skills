@@ -199,6 +199,7 @@ var (
 	goPatch        = regexp.MustCompile(`(?m)^(?:\+\+\+ |--- )[^\r\n]+\.go\r?$`)
 	// The working tree as what a review is of.
 	changeNoun = words(`changes?|diffs?|PR|MR|(?:pull|merge) request|commits?|изменени\w*|змін\w*|правк\w*|коммит\w*|коміт\w*`)
+	production = words(`production`)
 	buildWord  = words(`build`)
 	// An explicit target outside Go outweighs a nearby go.mod for an implicit request.
 	otherTarget  = words(`frontend|npm|pnpm|yarn|python|javascript|typescript|rust|\w+\.(?:py|js|ts|tsx|jsx|json|md|rs|java|css|html)`)
@@ -360,15 +361,39 @@ func goFiles(dir string) []string {
 
 // reviewsGo infers the language for a review request that does not name Go.
 // Below the working directory, a module only supplies context for a review
-// without a subject. A request to review changes uses the working tree.
+// without a subject. Change reviews can also name production as their base.
 func reviewsGo(prompt, cwd string) bool {
 	match := reviewAsked.FindStringIndex(prompt)
 	if match == nil || !filepath.IsAbs(cwd) {
 		return false
 	}
-	return inGoModule(cwd) ||
-		(strings.TrimSpace(prompt[match[1]:]) == "" && moduleBelow(cwd)) ||
-		(changeNoun.MatchString(prompt) && changedGo(cwd))
+	if inGoModule(cwd) {
+		return true
+	}
+	if strings.TrimSpace(prompt[match[1]:]) == "" {
+		return moduleBelow(cwd)
+	}
+	if !changeNoun.MatchString(prompt) {
+		return false
+	}
+	return changedGo(cwd) || (production.MatchString(prompt) && goSinceProduction(cwd))
+}
+
+// goSinceProduction checks committed changes from the merge base, preferring
+// the locally cached origin branch. Never use prompt text as a revision.
+func goSinceProduction(dir string) bool {
+	for _, base := range []string{"refs/remotes/origin/production", "refs/heads/production"} {
+		args := []string{"git", "--no-lazy-fetch", "diff", "--quiet", "--no-ext-diff", "--no-textconv",
+			"--no-renames", base + "...HEAD", "--", ":(top)*.go"}
+		code, _, timedOut, err := runCapped(args, dir, false, 2*time.Second)
+		if err != nil || timedOut {
+			return false
+		}
+		if code == 0 || code == 1 {
+			return code == 1
+		}
+	}
+	return false
 }
 
 // moduleBelow reports a go.mod one or two directories below dir: a

@@ -4,6 +4,12 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Review requests about changes pending production now route to
+  `go-code-review` even from a clean monorepo root when committed Go files
+  differ from the merge base with `origin/production` or local `production`.
+
 ## [1.62.3] - 2026-12-13
 
 ### Changed

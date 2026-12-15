@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.62.4] - 2026-12-15
+
 ### Fixed
 
 - Review requests about changes pending production now route to

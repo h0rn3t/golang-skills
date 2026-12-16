@@ -10,6 +10,7 @@ description: Use when writing, reviewing or explaining Go tests, including synct
 
 ## Resource Routing
 
+- `references/TEST-PATTERNS.md` — Read for golden files, parallel comparisons or fake time examples.
 - `references/TEST-ORGANIZATION.md` - Read when choosing or naming test doubles, structuring packages, black-box tests, or larger test suites, or when a parent test fails over subtests that all pass.
 - `references/VALIDATION-APIS.md` - Read when designing an exported validation function or a `*test` package that other packages' tests call.
 - `references/INTEGRATION.md` - Read when testing external services, HTTP handlers, databases, or long-running setup.
@@ -17,46 +18,26 @@ description: Use when writing, reviewing or explaining Go tests, including synct
 
 ## What Earns a Test
 
-> **Normative**: A test exists for the bug it catches. Before writing a test
-> or a case, name the plausible change to the code that turns it red; one that
-> no such change can fail is not written. Scope: the tests this task writes —
-> an existing passing test stays unless the user asks
-> ([Holding the Bar](../go-linting/SKILL.md#holding-the-bar)).
+Name a plausible change that would fail each new case. Omit cases without
+one. Preserve existing tests unless asked ([Holding the Bar](../go-linting/SKILL.md#holding-the-bar)).
 
-- **Through the contract.** Call the exported entry point and assert what the
-  documentation promises. An unexported helper gets its own test only when
-  the entry point cannot reach its inputs (a parser, money arithmetic).
-  Observe through the contract too: after `Create`, a `Get`, not a `SELECT`
-  on the table behind it.
-- **`want` comes from outside the code**: a literal or a hand-checked
-  fixture, never the function under test, its helpers, or the same formula —
-  `want := Total(a, b)` repeats the implementation, including its defects.
-- **One case per input class, plus each boundary**: nil and empty, one and
-  many, the limit and one past it, each error path. A row that takes the same
-  branch with the same class of input as another is a duplicate.
-- **Nothing that cannot break on its own**: a getter or setter, a constructor
-  that only assigns, a pass-through to the standard library or a dependency,
-  a restated constant, generated code, or what the compiler checks —
-  `var _ Store = (*memStore)(nil)` proves the interface. For a constant, test
-  what depends on it: not `MaxRetries == 5` but five attempts and no sixth.
-- **No mock echo.** Asserting that a double received what the code handed it
-  proves the wiring, not the behavior: assert the observable result, through a
-  fake ([TEST-ORGANIZATION.md](references/TEST-ORGANIZATION.md#test-double-types)).
-  A spy stays where the call is the contract — an email sent, an event emitted.
-  Where the package has the real store too, the cases live in one
-  `func testStore(t *testing.T, s Store)` run against the fake and, under the
-  `integration` tag, the real store; a case only the fake passes is a bug in
-  the fake.
-- **Coverage is a question, not a target.** An uncovered line asks which bug
-  would go unnoticed there; when the answer is none, it stays uncovered.
+- Exercise the documented entry point. Observe writes through public reads.
+  Test a helper separately only for otherwise unreachable inputs.
+- Choose independent expected values from literals or hand-checked fixtures.
+  Never reuse the implementation or repeat its formula.
+- **One case per input class, plus each boundary**: separate absent,
+  explicit `null` or nil, and empty whenever the contract distinguishes them.
+  Merge only equivalent cases on the same path. Cover one and many, the
+  limit and one past it, each error path.
+- Skip trivial assignments, forwarding, generated code and compiler guarantees.
+  Check effects such as retry counts. Use a spy only for contractual calls.
+  Share contract cases between fake and real stores. Tag only real runs integration
+  ([test doubles](references/TEST-ORGANIZATION.md#test-double-types)).
+- Use uncovered lines to find missing bugs. Coverage alone earns no case.
 
-Before closing, mutate the body in your head: a wrong constant or comparison,
-the other branch, a dropped side effect, a zero-value return, a missing nil,
-empty, or unauthorized check. Each needs a test that turns red; the one none
-catches is the missing case. Review runs the same probe for real
-([go-code-review](../go-code-review/SKILL.md#testing)).
-
----
+Check sensitivity to wrong comparisons, constants, branches, dropped effects,
+zero returns and missing input or access checks. Add cases for plausible
+surviving defects ([review probes](../go-code-review/SKILL.md#testing)).
 
 ## Use the Toolchain's Test APIs
 
@@ -86,13 +67,9 @@ func TestFetch(t *testing.T) {
 }
 ```
 
-`NewTestServer` serves over an in-memory network, so it works inside a
-`synctest` bubble — and only `srv.Client()` reaches it. Its `srv.URL` is
-`http://example.com` (empty until the first `Client()` call starts the server),
-so code that builds its own client from that URL talks to the real
-example.com instead of the handler. When the code under test dials `srv.URL`
-with a client of its own, `srv.Start()` puts the same server on loopback and
-keeps the registered cleanup and the handler-panic failure:
+`NewTestServer` works in a synctest bubble. Only `srv.Client()` reaches
+its in-memory network. Client starts the server and sets srv.URL to
+`http://example.com`. For code building its own client use loopback:
 
 ```go
 srv := httptest.NewTestServer(t, http.HandlerFunc(handle))
@@ -100,20 +77,12 @@ srv.Start() // FetchURL builds its own client: listen on 127.0.0.1
 got, err := FetchURL(t.Context(), srv.URL)
 ```
 
-Inside a `synctest.Test` bubble the clock is fake and starts at 2000-01-01 UTC;
-time advances only when every goroutine in the bubble is durably blocked. That
-turns a two-second timeout test into a microsecond one, deterministically.
-`go fix -testingcontext ./...` rewrites the `context.WithCancel` form.
-
----
+Bubble time starts at 2000-01-01 UTC and advances when every goroutine
+is durably blocked. See [fake time](references/TEST-PATTERNS.md#fake-time).
 
 ## Useful Test Failures
 
-> **Normative**: Test failures must be diagnosable without reading the test
-> source.
-
-Every failure message must include: function name, inputs, actual (got), and
-expected (want). Use the format `YourFunc(%v) = %v, want %v`.
+Show function, inputs, got and want without requiring source inspection.
 
 ```go
 t.Errorf("Add(2, 3) = %d, want %d", got, 5)
@@ -146,42 +115,9 @@ serialization is the contract. For JSON v2 options and golden-test limits, see
 
 ### Golden files
 
-When exact bytes are the contract and too long for a literal (a rendered
-report, generated code, a command's output), `want` lives in
-`testdata/<name>.golden` and is rewritten only behind a flag:
-
-```go
-var update = flag.Bool("update", false, "rewrite testdata/*.golden from current output")
-
-func TestRender(t *testing.T) {
-	got := Render(order)
-	golden := filepath.Join("testdata", "order.golden")
-	if *update {
-		if err := os.MkdirAll("testdata", 0o750); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(golden, got, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	want, err := os.ReadFile(golden)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(got, want) {
-		t.Errorf("Render(order) differs from %s:\n got: %q\nwant: %q", golden, got, want)
-	}
-}
-```
-
-`go test -update` records what the code does, so the first golden file is
-checked by hand like any other `want`, and each later rewrite is a change to
-expected output reviewed in the diff
-([Holding the Bar](../go-linting/SKILL.md#holding-the-bar)). When an old
-implementation still runs beside the new one (a port, a rewrite), a fuzz target
-that feeds both the same input and compares the results is the stronger oracle.
-
----
+For large exact outputs use [golden files](references/TEST-PATTERNS.md#golden-files).
+Require `-update`, hand-check the first recording and review later changes.
+Compare ports against the old implementation with differential fuzzing.
 
 ## t.Error vs t.Fatal
 
@@ -193,13 +129,9 @@ produced. Never `t.Fatal`/`t.FailNow` from a goroutine other than the test's.
 
 ## Table-Driven Tests
 
-**Use table tests when:** all cases run the same code path with no conditional
-setup, mocking, or assertions. A single `shouldErr` bool is acceptable.
+Share a table for uniform setup, execution and assertions (one error flag
+is fine). Split complex branches and conditional mocks into separate tests.
 
-**Don't use table tests when:** cases need complex setup, conditional mocking,
-or multiple branches — write separate test functions instead.
-
-**Key rules:**
 - Use field names when cases span many lines or have same-type adjacent fields
 - Include inputs in failure messages — never identify rows by index
 - Subtest names are short and carry no `/`, which splits a `-run` pattern; no
@@ -222,44 +154,6 @@ explores. The time-capped fuzz run for a parser at a trust boundary is
 > ([go-code](../go-code/SKILL.md#incremental-implementation)), not a second gate.
 
 ---
-
-### Parallel comparisons
-
-When go-cmp is already available, use a literal oracle for independent cases.
-
-```go
-func TestFields(t *testing.T) {
-    for _, tc := range []struct {
-        name, input string
-        want        []string
-    }{
-        {"spaces", "a  b", []string{"a", "b"}},
-        {"tabs", "a\tb", []string{"a", "b"}},
-    } {
-        t.Run(tc.name, func(t *testing.T) {
-            t.Parallel()
-            if diff := cmp.Diff(tc.want, strings.Fields(tc.input)); diff != "" {
-                t.Errorf("Fields(-want +got)\n%s", diff)
-            }
-        })
-    }
-}
-```
-
-### Fake time
-
-```go
-func TestDeadline(t *testing.T) {
-    synctest.Test(t, func(t *testing.T) {
-        ctx, cancel := context.WithTimeout(t.Context(), time.Second)
-        defer cancel()
-        synctest.Sleep(time.Second)
-        if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
-            t.Fatalf("deadline error = %v", ctx.Err())
-        }
-    })
-}
-```
 
 ## Test Helpers
 

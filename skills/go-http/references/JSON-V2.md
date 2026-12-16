@@ -48,7 +48,7 @@ Keep request deadlines: waiting for EOF is part of this API's contract.
 Test valid input with trailing whitespace, exact and exceeded size limits,
 empty input, `null`, unknown and wrong-case names, duplicate names, invalid
 UTF-8, a second document, and trailing junk. For client response limits, use
-the complete-buffer approach in [go-http](../SKILL.md#bounded-response-bodies).
+the complete-buffer approach in [go-http](CLIENTS.md#bounded-response-bodies).
 
 ## Defaults that can change the contract
 

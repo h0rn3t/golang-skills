@@ -122,7 +122,7 @@ Change enforcement only when the request explicitly covers conversion or the gat
 Configuration: `gosec` in `linters.enable`, the ID absent from
 `linters.settings.gosec.excludes`. What a finding means and how to fix it,
 including suppressing a taint finding on a defended line, is in
-[go-security's Quick Reference](../../go-security/SKILL.md#quick-reference).
+[go-security's Quick Reference](../../go-security/references/CONTROLS.md).
 
 | Guide says | Check | Coverage |
 |---|---|---|

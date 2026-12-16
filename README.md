@@ -4,7 +4,7 @@
 
 AI [Agent Skills](https://agentskills.io/) for writing idiomatic,
 production-quality Go 1.27 code. The pack contains **26 modular skills**,
-**96 reference files**, **13 bundled scripts**, and **7 asset templates**.
+**102 reference files**, **13 bundled scripts**, and **7 asset templates**.
 The Claude Code plugin also ships a `go-verify` agent, read-only security
 agents for deep audits (mapper, auditor, validator, attack-path,
 business-logic, supply-chain, and judge), two opt-in agents that test and
@@ -302,8 +302,8 @@ temporary directory does. The log rotates at 4 MB;
 ## Validation
 
 `evals/` contains the structural Go test suite, fixtures, golden tests, and
-the optional `evalrun`/`abrun` harnesses. The 2026-12-12 working tree (base `46d5bcc`) has **149 trigger evals** and
-**124 quality evals**; `evalrun -kind quality -ids 65,66 -n 3 -no-skill` runs
+the optional `evalrun`/`abrun` harnesses. The [evaluation corpus](docs/EVALUATION.md) has **160 trigger evals** and
+**132 quality evals**; `evalrun -kind quality -ids 65,66 -n 3 -no-skill` runs
 chosen cases repeatedly without the plugin, the control a new case is checked
 against, and `-go-doc` lets the sessions check an API with `go doc`. Model-driven eval output is local scratch data and is not
 stored in this repository. The suite also checks every `SKILL.md` against

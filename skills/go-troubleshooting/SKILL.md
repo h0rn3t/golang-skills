@@ -1,6 +1,6 @@
 ---
 name: go-troubleshooting
-description: Use when investigating a Go failure or ticket whose cause is unknown — wrong or missing results, tenant-specific behavior, a regression, stage/prod/CI differences, a panic, hang, deadlock, leak, unexplained CPU/RSS growth, or a flaky test. Also use when a build or test breaks or a user asks why an inline diff or function failed, even if the cause looks obvious. Use for pasted compiler diagnostics, assertion failures, stack traces, profiles, logs, or requests to find a Go issue's root cause, even without the word debug. Does not cover rewriting ticket text, implementing an already-diagnosed fix alone (use go-code), or optimizing a known bottleneck (see go-performance).
+description: Use when diagnosing Go failures, regressions, ticket symptoms, flaky tests, hangs, leaks, resource growth or environment differences. Start here for unknown causes, pasted diagnostics and requests to investigate and fix. Route diagnosed fixes to go-code and known bottlenecks to go-performance.
 ---
 
 # Go Troubleshooting
@@ -144,7 +144,9 @@ Write that failing test before the fix when it can reach the original
 mechanism: at the call site that failed, or at the shared function whose
 contract the fix corrects. A test that cannot — one caller when the bug needs
 several, or a unit that cannot rebuild the chain — does not lock the mechanism
-down: report that gap instead of adding the test. Cover the trigger and a
+down. Explain the gap, compare before/after observations of the original
+trigger, and state what remains uncertain. Missing evidence leaves the fix
+unverified. Cover the trigger and a
 nearby working case (for example, colliding IDs across tenants). After the fix,
 re-run the reproduction from before it was shrunk, when one exists. For
 nondeterminism, report runs/failures and seed or workload details; a lower

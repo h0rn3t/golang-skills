@@ -52,7 +52,7 @@ func TestLiteral(t *testing.T) {
 }
 
 func TestGo127RetainedStringExample(t *testing.T) {
-	code := exampleBlock(t, "skills/go-performance/SKILL.md", "## Retained Substrings")
+	code := exampleBlock(t, "skills/go-performance/references/OPTIMIZATIONS.md", "## Retained Substrings")
 	runExampleTest(t, `package example
 import ("strings"; "testing"; "unsafe")
 func TestOwnership(t *testing.T) {

@@ -1,6 +1,7 @@
 package evals_test
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,7 +11,7 @@ import (
 )
 
 func TestHTTPClientExampleEnforcesWholeResponseLimit(t *testing.T) {
-	code := exampleBlock(t, "skills/go-http/SKILL.md", "### Bounded Response Bodies")
+	code := exampleBlock(t, "skills/go-http/references/CLIENTS.md", "### Bounded Response Bodies")
 	runExampleTest(t, `package example
 import ("encoding/json"; "fmt"; "io"; "net/http"; "strings"; "testing")
 func decodeResponse(resp *http.Response, dst any) error {
@@ -39,7 +40,7 @@ func TestResponseLimit(t *testing.T) {
 }
 
 func TestHTTPHandlerExampleRejectsTrailingJSON(t *testing.T) {
-	code := exampleBlock(t, "skills/go-http/SKILL.md", "## Handler Shape")
+	code := exampleBlock(t, "skills/go-http/references/HANDLERS.md", "## Handler Shape")
 	runExampleTest(t, `package example
 import (json "encoding/json/v2"; "fmt"; "errors"; "log/slog"; "net/http"; "net/http/httptest"; "strings"; "testing"; "context")
 var ErrConflict = errors.New("conflict")
@@ -134,6 +135,8 @@ func TestPatch(t *testing.T) {
  for _, tt := range []struct { body string; status int; want Account }{
   {"{\"phone\":\"+2\"}", 200, Account{"a@x", "+2", "hash", []string{"go"}}},
   {"{\"phone\":null}", 200, Account{"a@x", "", "hash", []string{"go"}}},
+  {"{\"tags\":[]}", 200, Account{"a@x", "+1", "hash", []string{}}},
+  {"{\"phone\":\"+2\",\"tags\":null}", 400, Account{"a@x", "+1", "hash", []string{"go"}}},
   {"{}", 200, Account{"a@x", "+1", "hash", []string{"go"}}},
   {"{\"tags\":[\"db\"]}", 200, Account{"a@x", "+1", "hash", []string{"db"}}},
   {"null", 400, Account{"a@x", "+1", "hash", []string{"go"}}},
@@ -157,8 +160,8 @@ func TestPatch(t *testing.T) {
 // every method a path does not serve is a 405 whose Allow lists what it does
 // serve, HEAD included, and the served methods still reach their handlers.
 func TestHTTPExampleHeadNotAllowed(t *testing.T) {
-	routing := exampleBlock(t, "skills/go-http/SKILL.md", "## Routing")
-	recipe := exampleBlock(t, "skills/go-http/SKILL.md", "Only when the contract makes `HEAD` a 405")
+	routing := exampleBlock(t, "skills/go-http/references/HANDLERS.md", "## Routing")
+	recipe := exampleBlock(t, "skills/go-http/references/HANDLERS.md", "Only when the contract makes `HEAD` a 405")
 	handler := regexp.MustCompile(`s\.handle\w+`)
 	var routes []string
 	for line := range strings.SplitSeq(routing, "\n") {
@@ -364,5 +367,21 @@ func runExampleTest(t *testing.T, code string) {
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("example go test: %v\n%s", err, out)
+	}
+}
+
+func TestEmptyArrayContract(t *testing.T) {
+	contract := guidanceSection(t, "go-code/references/NEW-CODE.md", "### Contract Table", "### Plain Code")
+	requireGuidance(t, contract, "#what-earns-a-test", "#partial-updates", "fresh nil slice", "got != nil && len(got) == 0")
+	if strings.Contains(contract, "empty case is built from nil") {
+		t.Fatal("unconditional nil substitution")
+	}
+	requireGuidance(t, guidanceSection(t, "go-testing/SKILL.md", "## What Earns a Test", "## "), "absent", "explicit `null` or nil", "equivalent cases on the same path")
+	for body, want := range map[string]bool{"[]": true, "[ ]": true, "null": false, "[1]": false, "[": false} {
+		var got []int
+		err := json.Unmarshal([]byte(body), &got)
+		if ok := err == nil && got != nil && len(got) == 0; ok != want {
+			t.Errorf("%s accepted=%t, want %t", body, ok, want)
+		}
 	}
 }

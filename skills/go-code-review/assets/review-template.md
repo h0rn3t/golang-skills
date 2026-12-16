@@ -11,6 +11,8 @@ Findings: N (Must Fix X, Should Fix Y, Nits Z) this round. Use
 Prior blockers: [finding ID or file:line, fixed | open | unverified | pre-existing, evidence].
 Include this line when rechecking prior blockers, including ones on unchanged
 code. State what evidence is missing for an unverified blocker.
+Reviewed scope: [modules, programs and shared packages inspected within the request].
+Limit the verdict to that scope.
 [Goal and any unmet or unverified acceptance criteria, with evidence]
 Needs a human: [changed CI workflows, auth, payment, release or installer
 paths] — omit the line when the diff touches none; a review covers these but
@@ -54,11 +56,12 @@ contradictory evidence at the reviewed revision, and any gap. Distinguish
 author or CI results from checks run during this review.
 
 ## Automated Checks
-Gate result per go-linting (PASS/FAIL/INCOMPLETE) with the checks actually run,
-e.g. `gate: INCOMPLETE — gofmt pass, build pass, vet pass, test -race pass,
-golangci-lint unavailable (not installed)`. A check that could not run is
-`unavailable (reason)`, never clean.
+Use [go-linting](../../go-linting/SKILL.md#verification-gate) per module.
+Separate own runs from supplied results. Give pass, fail, `skipped (reason)`
+for deliberate omissions or `unavailable (reason)` for missing evidence.
+PASS requires all required checks to pass. A required omission leaves
+INCOMPLETE. A violation means FAIL even with missing evidence. List both.
 
 ## Not Reviewed
-What stayed outside the review and why — tool unavailable, needs a human
-decision, needs an external contract.
+List each remaining in-scope module, program, package or check and its reason
+(e.g. time limit, missing access or external contract).

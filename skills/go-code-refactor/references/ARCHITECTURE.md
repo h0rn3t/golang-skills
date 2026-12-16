@@ -29,6 +29,9 @@ Here, **business module** means an owned feature/domain package tree, not a Go m
 
 ## Package-scale rule
 
+Follow [mode selection](../SKILL.md#choose-the-mode) first. In consultations
+use existing evidence only. Measurement, commands and moves apply only in Apply.
+
 > **Normative**: Modules own the tree; layers live inside a module when they
 > earn a package. `handlers/`, `services/`, `repositories/`, `models/` may be
 > the tree of one cohesive service; several independently changing domains

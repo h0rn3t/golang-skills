@@ -1,6 +1,6 @@
 ---
 name: go-logging
-description: Use when choosing a logging approach, configuring slog, writing structured log statements, or deciding log levels in Go. Also use when making a Go service observable — request-scoped context, trace correlation, metric shape and label cardinality, dashboards and alerts as done-criteria — or when setting up production logging or migrating from log to slog, even if the user doesn't explicitly mention logging. Does not cover error handling strategy (see go-error-handling).
+description: Use when choosing Go log levels, configuring or migrating slog, logging requests, correlating traces, defining metrics, dashboards or alerts. Error handling strategy belongs to go-error-handling.
 ---
 
 # Go Logging

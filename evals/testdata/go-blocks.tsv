@@ -148,12 +148,12 @@ skills/go-generics/SKILL.md	6	10fbe3d96faf1200	illustrative	comparison or counte
 skills/go-generics/SKILL.md	7	8fd272b1225778f3	wrapped-fragment	TestNumericIteratorExamples
 skills/go-generics/SKILL.md	8	2f0e6bea7885d58d	illustrative	partial idiom in Composing and Writing Constraints
 skills/go-generics/SKILL.md	9	62bc7b689cee97d5	wrapped-fragment	TestGo127GenericExamples
-skills/go-http/SKILL.md	1	7cba9853b4be681f	wrapped-fragment	TestHTTPExampleHeadNotAllowed
-skills/go-http/SKILL.md	2	714633f707f5d314	wrapped-fragment	TestHTTPExampleHeadNotAllowed
-skills/go-http/SKILL.md	3	fc187115d59fff57	wrapped-fragment	TestHTTPHandlerExampleRejectsTrailingJSON
-skills/go-http/SKILL.md	4	7e4c24d75b32b751	illustrative	partial idiom in Clients
-skills/go-http/SKILL.md	5	101be3c65254e6b4	wrapped-fragment	TestHTTPClientExampleEnforcesWholeResponseLimit
-skills/go-http/SKILL.md	6	e3d421bc1f95742d	wrapped-fragment	TestHTTPExamplePartialUpdate
+skills/go-http/references/HANDLERS.md	1	7cba9853b4be681f	wrapped-fragment	TestHTTPExampleHeadNotAllowed
+skills/go-http/references/HANDLERS.md	2	714633f707f5d314	wrapped-fragment	TestHTTPExampleHeadNotAllowed
+skills/go-http/references/HANDLERS.md	3	fc187115d59fff57	wrapped-fragment	TestHTTPHandlerExampleRejectsTrailingJSON
+skills/go-http/references/CLIENTS.md	1	7e4c24d75b32b751	illustrative	partial idiom in Clients
+skills/go-http/references/CLIENTS.md	2	101be3c65254e6b4	wrapped-fragment	TestHTTPClientExampleEnforcesWholeResponseLimit
+skills/go-http/SKILL.md	1	271f056a98d7e060	wrapped-fragment	TestHTTPExamplePartialUpdate
 skills/go-http/references/GRPC.md	1	30cf536bc06901af	illustrative	partial idiom in Shutdown
 skills/go-http/references/GRPC.md	2	a0259612c25401cd	illustrative	partial idiom in Testing
 skills/go-http/references/JSON-V2.md	1	3e535fb1aff224fa	wrapped-fragment	TestJSONV2ExampleRejectsInvalidDocuments
@@ -209,9 +209,9 @@ skills/go-packages/references/IMPORTS.md	2	ed06cea1579fb4a1	illustrative	package
 skills/go-packages/references/IMPORTS.md	3	1921957b480532a9	illustrative	package layout with external project types
 skills/go-packages/references/IMPORTS.md	4	4faf0ac029c335fb	illustrative	package layout with external project types
 skills/go-packages/references/PACKAGE-SIZE.md	1	92ee0483954e41a2	wrapped-fragment	TestPackagesExampleSubcommands
-skills/go-performance/SKILL.md	1	0c4439a488816b0d	illustrative	partial idiom in Prefer strconv over fmt
-skills/go-performance/SKILL.md	2	8a7d13a777249a69	wrapped-fragment	TestPerformanceExampleByteReuse
-skills/go-performance/SKILL.md	3	0efc638b8c4dfd04	wrapped-fragment	TestGo127RetainedStringExample
+skills/go-performance/references/OPTIMIZATIONS.md	1	0c4439a488816b0d	illustrative	partial idiom in Prefer strconv over fmt
+skills/go-performance/references/OPTIMIZATIONS.md	2	8a7d13a777249a69	wrapped-fragment	TestPerformanceExampleByteReuse
+skills/go-performance/references/OPTIMIZATIONS.md	3	0efc638b8c4dfd04	wrapped-fragment	TestGo127RetainedStringExample
 skills/go-performance/references/ALLOCATIONS.md	1	271e8e16faf085a1	executable	TestPerformanceExampleAllocsGuard
 skills/go-performance/references/BENCHMARKS.md	1	43b0d8ce6179bc35	wrapped-fragment	TestPerformanceExampleBenchmarkPair
 skills/go-performance/references/BENCHMARKS.md	2	02e59f22f497d2b7	illustrative	partial idiom in Sub-benchmarks
@@ -255,11 +255,11 @@ skills/go-style-core/references/SWITCH-PATTERNS.md	1	1710e1612d47872d	illustrati
 skills/go-testing/SKILL.md	1	d61d0bf6f0fd295a	illustrative	partial idiom in Use the Toolchain's Test APIs
 skills/go-testing/SKILL.md	2	5e06da0d7d47fb0f	illustrative	partial idiom in Use the Toolchain's Test APIs
 skills/go-testing/SKILL.md	3	9415599182d9a405	illustrative	partial idiom in Useful Test Failures
-skills/go-testing/SKILL.md	4	8b47f5d441e91ce9	illustrative	partial idiom in Golden files
-skills/go-testing/SKILL.md	5	c29ebf14f3dd8157	wrapped-fragment	TestComparisonAndClockExamples
-skills/go-testing/SKILL.md	6	76f30c11ee57a307	wrapped-fragment	TestComparisonAndClockExamples
-skills/go-testing/SKILL.md	7	564f5d8c5045651a	wrapped-fragment	TestTestingExampleHelper
-skills/go-testing/SKILL.md	8	4a70127049fc0af8	illustrative	partial idiom in Test Error Semantics
+skills/go-testing/references/TEST-PATTERNS.md	1	8b47f5d441e91ce9	illustrative	partial idiom in Golden files
+skills/go-testing/references/TEST-PATTERNS.md	2	c29ebf14f3dd8157	wrapped-fragment	TestComparisonAndClockExamples
+skills/go-testing/references/TEST-PATTERNS.md	3	76f30c11ee57a307	wrapped-fragment	TestComparisonAndClockExamples
+skills/go-testing/SKILL.md	4	564f5d8c5045651a	wrapped-fragment	TestTestingExampleHelper
+skills/go-testing/SKILL.md	5	4a70127049fc0af8	illustrative	partial idiom in Test Error Semantics
 skills/go-testing/references/INTEGRATION.md	1	af48752780831466	illustrative	partial idiom in TestMain
 skills/go-testing/references/INTEGRATION.md	2	e0732f39b48fb0df	illustrative	partial idiom in Use Real Transports
 skills/go-testing/references/INTEGRATION.md	3	f566696006d10e09	executable	TestTestingExampleRealDatabaseHelper

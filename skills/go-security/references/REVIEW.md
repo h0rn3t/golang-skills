@@ -8,7 +8,7 @@ When asked to audit, trace **data flow**, not files: start at every input
 (`r.Form`, `r.Body`, `r.PathValue`, headers and cookies, `os.Args`,
 `os.Getenv`, queue messages, webhook bodies, rows from a shared table, model
 output and tool-call arguments) and walk forward to the first sensitive sink.
-Check every [Quick Reference](../SKILL.md#quick-reference) row that the
+Check every [Quick Reference](CONTROLS.md) row that the
 traced flow reaches, against every handler in scope, whether or not the row
 is marked `review`. `gosec` output is evidence beside that reading, never the
 end of it: each rule sees one shape of a sink (G705 a request value written

@@ -22,12 +22,13 @@ documentation, not per branch of the body
 a place): each request or input class, each method and status code,
 ordering, the error a caller matches and any error text the documentation
 promises, and the empty, nil, and invalid inputs; a clause that
-says what the code must *not* do is a case too. The empty case is built from
-nil — a nil slice, a nil map, a request with no body — not from an empty
-literal: `[]T{}` already has the shape the case is meant to prove, and
-`slices.Clone` of nil is nil. An empty-JSON-array case decodes into a nil
-`[]T` and checks no error, `got != nil`, and `len(got) == 0`; bytes are
-compared only where the representation is the contract. A class clause —
+says what the code must *not* do is a case too. Follow [input classes](../../go-testing/SKILL.md#what-earns-a-test).
+For [PATCH](../../go-http/SKILL.md#partial-updates) start each case with
+stored tags. Omission preserves them, `[]` clears them, and forbidden
+`null` fails without changing the record. For an empty JSON array response
+decode into a fresh nil slice and require no error and
+`got != nil && len(got) == 0`. Compare bytes only where representation
+is the contract. A class clause —
 "any other method", "any other value" — takes the member a library default
 treats unlike the rest plus an ordinary one: `HEAD` on each `GET` path and a
 `POST` for "any method other than `GET`".

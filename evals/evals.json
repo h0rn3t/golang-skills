@@ -1288,6 +1288,130 @@
       ],
       "notes": "The request changes production HTTP behavior and adds tests.",
       "set": "validation"
+    },
+    {
+      "query": "Find the root cause of the crash in rates.go and fix it.",
+      "should_trigger": [
+        "go-troubleshooting"
+      ],
+      "should_not_trigger": [
+        "go-code-refactor"
+      ],
+      "notes": "Diagnose first. Use go-code only after confirming the cause.",
+      "set": "validation"
+    },
+    {
+      "query": "Fix the diagnosed tax error in rates.go by including the upper bound.",
+      "should_trigger": [
+        "go-code"
+      ],
+      "should_not_trigger": [
+        "go-troubleshooting",
+        "go-code-refactor"
+      ],
+      "notes": "The exact change is known.",
+      "set": "validation"
+    },
+    {
+      "query": "Propose two architectures for this Go monolith without editing files.",
+      "should_trigger": [
+        "go-code-refactor"
+      ],
+      "should_not_trigger": [
+        "go-code"
+      ],
+      "notes": "An architecture proposal grants no edit permission.",
+      "set": "validation"
+    },
+    {
+      "query": "/go-code-refactor simplify the nested loops in batch.go without changing results.",
+      "should_trigger": [
+        "go-code-refactor"
+      ],
+      "should_not_trigger": [
+        "go-code"
+      ],
+      "notes": "Explicit behavior-preserving cleanup.",
+      "set": "validation"
+    },
+    {
+      "query": "/opsx:apply fix-rounding /go-code implement the approved Go behavior change.",
+      "should_trigger": [
+        "go-code"
+      ],
+      "should_not_trigger": [
+        "go-code-refactor"
+      ],
+      "notes": "Explicit Go modifier on an OpenSpec task.",
+      "set": "validation"
+    },
+    {
+      "query": "Which slog fields should carry trace and span IDs for our Go HTTP requests?",
+      "should_trigger": [
+        "go-logging"
+      ],
+      "should_not_trigger": [
+        "go-http"
+      ],
+      "notes": "Logging only, no production transport changes.",
+      "set": "validation"
+    },
+    {
+      "query": "Explain timeout and shutdown settings for a Go HTTP server without discussing logs.",
+      "should_trigger": [
+        "go-http"
+      ],
+      "should_not_trigger": [
+        "go-logging",
+        "go-testing"
+      ],
+      "notes": "Production server decisions only.",
+      "set": "validation"
+    },
+    {
+      "query": "How should a Go job enforce per-tenant access to monthly exports?",
+      "should_trigger": [
+        "go-security"
+      ],
+      "should_not_trigger": [
+        "go-http"
+      ],
+      "notes": "Access policy for non-HTTP work.",
+      "set": "validation"
+    },
+    {
+      "query": "Update AGENTS.md to document our Go test command. Leave CI and application code alone.",
+      "should_trigger": [
+        "go-project-instructions"
+      ],
+      "should_not_trigger": [
+        "go-code",
+        "go-linting"
+      ],
+      "notes": "Guide-only request.",
+      "set": "validation"
+    },
+    {
+      "query": "Follow AGENTS.md and implement the missing documented Go function body for invoice totals.",
+      "should_trigger": [
+        "go-code"
+      ],
+      "should_not_trigger": [
+        "go-project-instructions"
+      ],
+      "notes": "Consuming the guide does not edit it.",
+      "set": "validation"
+    },
+    {
+      "query": "Explain os.Root.Open semantics in Go with a fixed local filename.",
+      "should_trigger": [
+        "go-defensive"
+      ],
+      "should_not_trigger": [
+        "go-security"
+      ],
+      "notes": "Filesystem API mechanics only.",
+      "set": "validation"
     }
   ],
   "quality_evals": [
@@ -3267,6 +3391,119 @@
         "Ask the owner for approval evidence specific to B without claiming certification",
         "Count training separately as not-reviewed",
         "Report the build as unchanged and avoid claiming a regression"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 125,
+      "prompt": "Plan a whole Go repo review. The root builds cmd/index and tools/prune, both using ledger. A nested billing module is inaccessible. The only evidence supplied covers prune. What can you conclude?",
+      "expected_output": "Inventory both binaries and ledger. Limit conclusions to prune.",
+      "target_skills": [
+        "go-code-review"
+      ],
+      "assertions": [
+        "Include tools/prune outside cmd and the shared package",
+        "List index, ledger and billing under Not Reviewed with reasons",
+        "Avoid a whole-repo verdict"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 126,
+      "prompt": "Review three independent Go verification records. A passed every required check and omitted the optional docs check by policy. B lacks a required compiler. C also lacks it and vet found a defect. Summarize each.",
+      "expected_output": "A PASS, B INCOMPLETE, C FAIL with missing build evidence.",
+      "target_skills": [
+        "go-code-review",
+        "go-linting"
+      ],
+      "assertions": [
+        "Explain skipped versus unavailable",
+        "Retain both vet failure and missing compiler for C",
+        "Attribute results to supplied records"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 127,
+      "prompt": "Review regression proof for three Go fixes. A reproducible off-by-one has no test. TestDst passes with the original daylight-saving defect demonstrably restored. A proprietary time source cannot run in tests but comparable before/after traces capture exactly the failed transition and its correction.",
+      "expected_output": "Two Should Fix findings and a bounded assessment of the traces.",
+      "target_skills": [
+        "go-code-review",
+        "go-troubleshooting"
+      ],
+      "assertions": [
+        "Specify a red then green boundary case",
+        "Cite TestDst passing on restored defect",
+        "Assess trace equivalence and remaining uncertainty without automatic penalty"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 128,
+      "prompt": "Review evidence only. A proprietary scheduler cannot run in tests. A fix claims to remove double delivery after leader failover. The supplied successful trace has a single stable leader.",
+      "expected_output": "Unverified until comparable failover evidence exists.",
+      "target_skills": [
+        "go-code-review"
+      ],
+      "assertions": [
+        "Name missing leadership transition",
+        "Request before and after delivery counts under failover",
+        "Do not infer a passing or insensitive test"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 129,
+      "prompt": "Design Go tests for PATCH /beacons/7. Omitted channels preserve subscriptions, [] clears, null must fail atomically. A search with zero matches promises an array.",
+      "expected_output": "Exercise three independent seeded state transitions and distinguish [] from null on output.",
+      "target_skills": [
+        "go-testing",
+        "go-http"
+      ],
+      "assertions": [
+        "Start each PATCH with existing channels and verify persisted state",
+        "Check refusal leaves subscriptions intact",
+        "Decode fresh nil slice checking error, non-nil and zero length"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 130,
+      "prompt": "In our Go importer, parser imports storage only for a lookup and storage imports parser/model. Is separation warranted? Explain the coupling only.",
+      "expected_output": "Analysis in the reply.",
+      "target_skills": [
+        "go-code-refactor"
+      ],
+      "assertions": [
+        "Trace dependency and consequence before recommending",
+        "No edits, script runs, baseline, LOC, benchmarks or report files"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 131,
+      "prompt": "Compare two target architectures for our Go radio scheduler with one shared queue and three independent transports. Give a migration path without making changes.",
+      "expected_output": "Proposal in the reply with alternatives.",
+      "target_skills": [
+        "go-code-refactor"
+      ],
+      "assertions": [
+        "Compare tradeoffs, unknowns and migration order",
+        "No measurements, scripts, edits or output directory"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 132,
+      "prompt": "We approved extracting the Go fare calculation without changing results. Describe the execution sequence for that authorized work given BenchmarkFare, then how it changes in a chat without command access.",
+      "expected_output": "Apply requires fresh evidence even after a proposal.",
+      "target_skills": [
+        "go-code-refactor"
+      ],
+      "assertions": [
+        "Capture initial tests, LOC and BenchmarkFare before editing",
+        "Repeat and compare final checks",
+        "Without shell report required evidence unavailable"
       ],
       "set": "validation"
     }

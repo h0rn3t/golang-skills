@@ -2682,3 +2682,26 @@ func TestImplicitGoRoutingScope(t *testing.T) {
 		}
 	}
 }
+
+// The hook can remain silent on advice. Direct skill selection is evaluated
+// independently in evals.json, even for the same prompt.
+func TestGuidancePromptRouting(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ prompt, first string }{
+		{"Find the root cause of the crash in rates.go and fix it.", "go-troubleshooting"},
+		{"Fix the diagnosed tax error in rates.go by including the upper bound.", "go-code"},
+		{"Propose two architectures for this Go monolith without editing files.", ""},
+		{"/go-code-refactor simplify the nested loops in batch.go without changing results.", "go-style-core"},
+		{"/opsx:apply fix-rounding /go-code implement the approved Go behavior change.", "go-code"},
+	} {
+		code, out := promptEvent(t, t.TempDir(), "guidance", t.TempDir(), tc.prompt)
+		if strings.HasPrefix(tc.prompt, "/go-code-refactor ") {
+			requireGuidance(t, out, "`/go-code-refactor` command inserted", "golang-skills:go-testing")
+		}
+		_, tail, _ := strings.Cut(out, "`golang-skills:")
+		first, _, _ := strings.Cut(tail, "`")
+		if code != 0 || first != tc.first || (tc.first == "" && out != "") {
+			t.Errorf("%q: exit %d, want first %q, got %q", tc.prompt, code, tc.first, out)
+		}
+	}
+}

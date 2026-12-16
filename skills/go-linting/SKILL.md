@@ -39,14 +39,12 @@ go mod tidy -diff     # go.mod/go.sum drift; prints the change, writes nothing
 
 Gate rules:
 
-- Read the convention files [go-style-core](../go-style-core/SKILL.md#house-style-wins)
-  names. Use their gate at its required scope; do not automatically union it with this one.
-  A specific request such as "check it builds" selects that check, not the full
-  gate. Report the selected scope; build-only success is not full-gate success.
-- Run from the target module or workspace, not the installed skill directory.
-  For a local change without a prescribed gate, start with affected packages;
-  include consumers for shared APIs and broaden for cross-package risk or release.
-  Documentation-only work needs the applicable documentation checks.
+- Follow [local instructions](../go-style-core/SKILL.md#house-style-wins)
+  at their required scope. Report narrow requests such as build-only as such.
+  Run documentation checks for documentation changes.
+- Run in the target module or workspace. Without a prescribed gate start
+  with affected packages, add consumers of shared APIs and broaden for
+  cross-package risk or release.
 - For modernization, identify existing packages from the task's actual diff,
   including staged and untracked files when relevant. Pass explicit quoted
   package arguments (for example `go fix -diff ./internal/store`). An empty
@@ -58,19 +56,12 @@ Gate rules:
   the check is `pass` when no hunk lies in the lines the task wrote or
   changed, and the report counts the other hunks as pre-existing; a hunk in
   those lines is `fail`.
-- `golangci-lint config path` exits non-zero when the repository has no lint
-  config; lint with the bundled baseline then. Without it golangci-lint runs
-  five default linters: none of the `noctx`, `bodyclose`, `rowserrcheck`,
-  `sqlclosecheck`, `gosec`, or `sloglint` checks the skills name runs, and
-  `errcheck` reports the deferred `rows.Close`, `tx.Rollback`, and
-  `resp.Body.Close` the baseline excludes.
-- The default gate always runs `-race`. A repository gate without it gets one
-  `-race` run of the changed packages for a concurrency change: inspect a
-  `make test` recipe first, since a plain `go test` is not evidence of a race
-  check, and keep its setup in the race-enabled equivalent.
-- A check's result is its own exit status, not the pipeline's: `go test ./... | tail`
-  exits 0 on a failure, and `| head` kills `go test` with SIGPIPE before later
-  packages run. Run gate commands unpiped or under `set -o pipefail`.
+- Check `golangci-lint config path`. Without a repository config supply
+  the bundled baseline explicitly. The default linters omit required checks.
+- Default to `-race`. For concurrency changes inspect a repository gate's
+  recipe and add a race run on changed packages with the same setup if absent.
+- Preserve each exit status. Run unpiped or use `set -o pipefail`. Avoid
+  truncating commands with `head`, which can interrupt later packages.
 - Run `govulncheck` and `go mod tidy -diff` before release, for dependency
   changes in the requested diff (including staged changes, and any edit to
   `go.mod` or `go.sum`), or when requested. Otherwise report each
@@ -104,7 +95,8 @@ Gate rules:
 - Report each selected check as `pass`, `fail`, or `unavailable (reason)`;
   explicitly omitted checks are `skipped (reason)`. Overall `PASS` requires all
   required checks to pass; `FAIL` means a finding; `INCOMPLETE` means required
-  evidence is unavailable with no known finding. Report both when they coexist.
+  evidence is missing (even a deliberate omission) with no known finding.
+  With a finding report FAIL and list missing evidence separately.
   Missing tools, unsupported toolchains, and infrastructure failures are not
   clean results. Attribute an environment gap from evidence, not error text alone.
   A missing tool is reported, not installed: unless the task asks, the gate

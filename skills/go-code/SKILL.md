@@ -1,6 +1,6 @@
 ---
 name: go-code
-description: Use when writing or fixing Go code (a behavior-preserving refactor routes to go-code-refactor), whether or not the task has one obvious topic — it loads the go-* skills the task needs and runs the closing gate. Also use when asked to implement a Go package, function, or handler whose declarations and documentation already exist — write the bodies, fill in a stub, replace panic("not implemented") — even if the request names only the package. Use it too when /go-code modifies another workflow (e.g. /opsx:apply /go-code); as a modifier it selects Go rules, not a change name or path. Use directly for a diagnosed fix.
+description: Use when implementing new Go behavior, filling documented stubs or fixing a diagnosed defect. Includes package, function and handler bodies and explicit /go-code requests. Diagnose unknown failures with go-troubleshooting first. Behavior-preserving changes belong to go-code-refactor.
 ---
 
 # Go Code Profile
@@ -9,91 +9,62 @@ Route Go work to the relevant owners, then close with their verification gate.
 
 ## Resource Routing
 
-- `references/NEW-CODE.md` — Read for new implementations and stub bodies only.
-Run scripts from the target project. Load skills via `Skill` or read `../<name>/SKILL.md` into context. Report missing resources.
+Load via Skill or read sibling SKILL.md files. Report missing resources.
 
-- `../go-style-core/SKILL.md` — Load on every task (step 2); it carries the idiom card, and its references are read only for a decision the task requires.
-- `../go-linting/SKILL.md` — With a shell, load alongside go-style-core at step 2; its gate and receipt verifier close step 6.
-- `../go-security/SKILL.md` — Load before a security-sensitive edit. Use `../go-security/references/REVIEW.md` for the [Security Check](#security-check) on a changed trust boundary.
-- `references/INTENSITY.md` — Read when the prompt carries `lite` or `ultra` (`/go-code ultra <task>`, `ultra mode`): what each level changes.
-- `references/INCREMENTAL-IMPLEMENTATION.md` — Read for uncertain dependencies, shared contracts or staged rollouts.
-- `references/NEW-CODE-EXAMPLES.md` — Read for examples of Contract Tables, Plain Code bodies, budgeted helpers, and business-rule chains.
-- `../go-code-refactor/references/LADDER.md` — Read before the first edit on every task, unless `## The Restraint Ladder` is already in context (the plugin's session-start hook prints it): step 5 climbs it for each added entity.
-- `../go-code-refactor/references/OVER-ENGINEERING.md` — Read its replacement table only when seeking a simpler existing API.
+- `references/NEW-CODE.md` — Read for new implementations and stub bodies only.
+- `references/NEW-CODE-EXAMPLES.md` — Worked tables, helpers and rule chains as needed.
+- `references/INTENSITY.md` — Read for lite or ultra.
+- `references/INCREMENTAL-IMPLEMENTATION.md` — Uncertain dependencies, shared contracts or staged rollout.
+- `../go-code-refactor/references/LADDER.md` — Before the first edit unless the session hook supplied the ladder.
+- `../go-code-refactor/references/OVER-ENGINEERING.md` — When seeking simpler replacements.
 
 ## Workflow
 
 1. **Resolve invocation.** `$go-code <task>` or `/go-code <task>` selects Go
    work. Leading `lite`, `full` or `ultra` sets [restraint](references/INTENSITY.md).
-   Only this file loads automatically. As a modifier (`/opsx:apply add-auth /go-code`)
-   it never names a change or path. The host owns state, checkpoints and delegation.
-2. **Load `go-style-core` and read the code.** With a shell, load `go-linting`
-   in the same initial Skill message. `go-style-core` carries the
-   idiom card. Then inspect repository instructions, `go.mod` (its `go`
-   directive sets the idiom), neighboring code and tests. Without a shell
-   tool, skip commands at step 6 and leave `go-linting` unread. A new function,
-   package, or stub body makes step 4 apply. A fix skips the table but adds
-   one case that fails before and passes after. If the mechanism cannot be reached, explain why and give alternative evidence
-   ([go-troubleshooting](../go-troubleshooting/SKILL.md#fix-and-regression-proof)),
-   so `go-testing` is loaded for it too; a restructuring skips both.
-3. **Load the owners before the first edit.** Match the task against
-   [Route Before The First Edit](#route-before-the-first-edit) and load each
-   matched owner plus every `Also load` entry whose condition holds, all in
-   one message. When step 4 applies or the task is a fix, `go-testing` is one of them.
-   A new or changed handler, RPC method, or consumer that reads a request
-   body, parameter, or message loads `go-security` in that message too. Select by the decisions being changed: a routine local
-   variable or `if` triggers no owner. No edit before every selected skill is
-   in context; add owners when new evidence requires them. Wait for successful
-   Skill results before the edit message; do not dispatch loads and edits together.
-4. **Write the Contract Table, for new code only.** Turn the documentation
-   and the request into the test file the [Contract Table](#contract-table)
-   describes before the first production edit: a case written after the body
-   checks only what the body already does. When the [Security Check](#security-check)
-   finds an affected boundary, its cases go in this table.
-5. **Implement the authorized scope.** Follow
-   [Incremental Implementation](#incremental-implementation). Every task — new code, a fix,
-   a restructuring — climbs the restraint ladder in [LADDER.md](../go-code-refactor/references/LADDER.md#the-restraint-ladder)
-   before each new helper, type, layer, interface, option or import. Fix the
-   root cause it identifies. For new code follow [Plain Code](#plain-code),
-   count surviving package declarations in the [Declaration Budget](#declaration-budget)
-   and run the [Delete Pass](#delete-pass) once all cases pass. Restructure
-   [delete-first](../go-code-refactor/SKILL.md#delete-before-you-restructure).
-   Preserve required behavior, validation, security controls, meaningful tests
-   and [assertion style](../go-testing/SKILL.md#assertions-match-the-repository).
-   Add dependencies only on request. Follow [go-packages](../go-packages/SKILL.md#dependency-ladder)
-   for module changes. Resolve routine choices. Ask only when missing information
-   changes correctness, scope or authorization.
-   On unexpected failure, pause dependent steps. Keep independent work moving.
-   Continue test-first work when a new case fails for the expected reason.
-   Preserve the first failure and [investigate](../go-troubleshooting/SKILL.md#investigation-loop)
-   before editing further on that path. Resume once a verified correction
-   clears the failure or evidence shows it cannot affect the next step.
-   Report any remaining failed check.
-6. **Reader Pass, then verify and report.** Start with the current task's diff
-   and keep simplifications within the authorized scope. Read surrounding
-   code and callers as needed to check contracts and the order of effects.
-   Trace the entry point to its result or side effects. Make the main
-   decision, state transitions, error exits, and write order easy to find.
-   Keep a one-use name only when it exposes a domain boundary or state, and a
-   helper only when it hides detail that obscures the caller's decision.
-   Inline any other wrapper and rerun the cases. Before the gate, run the
-   [Security Check](#security-check) for new code and any change to a trust
-   boundary.
-   With a shell, use `go-linting`. If absent, load it with the namespaced
-   `Skill` tool or read its `SKILL.md`. Select the gate scope and run the
-   Contract Table file with that gate.
-   Hook receipts count only as [go-linting](../go-linting/SKILL.md#verification-gate)
-   verifies them. Without a shell, read each case against its code path.
-   Use the [closing report](#close-with-the-gate) and [report length](../go-style-core/SKILL.md#how-much-to-say).
+   Only this file loads automatically. In OpenSpec, `/opsx:apply /go-code` or
+   `/opsx:apply add-auth /go-code` selects Go rules. The modifier never names
+   a change or path. The host owns state, checkpoints and delegation.
+2. **Orient.** Load `go-style-core` (idiom card) and, with a shell, `go-linting`
+   together. Inspect repository instructions, `go.mod`, neighbors and tests.
+   Without a shell leave go-linting unread, skip commands and trace cases manually.
+3. **Load owners before editing.** Use [routing](#route-before-the-first-edit),
+   including applicable companions. Load matched skills together. Wait for
+   successful results before editing. Add owners as evidence changes.
+   New bodies and fixes require `go-testing`. New or changed handlers, RPCs
+   and consumers reading client data require `go-security`.
+4. **New functions, packages or stubs** — Run the [Security Check](#security-check)
+   first. Write [Contract Table](#contract-table) tests in the package before
+   production edits. A diagnosed fix skips the table. Write a case failing
+   before and passing after. If unreachable explain why, compare alternative evidence
+   and state residual uncertainty ([proof](../go-troubleshooting/SKILL.md#fix-and-regression-proof)).
+   Restructuring skips both.
+5. **Implement within scope.** Follow [Incremental Implementation](#incremental-implementation).
+   Every task — new code, a fix, a restructuring — climbs the restraint ladder in [LADDER.md](../go-code-refactor/references/LADDER.md#the-restraint-ladder)
+   for every new helper, type, layer, interface, option or import. Fix the root
+   cause. For new code apply [Plain Code](#plain-code), count surviving
+   [declarations](#declaration-budget) and run the [Delete Pass](#delete-pass)
+   after green tests. Restructure [delete-first](../go-code-refactor/SKILL.md#delete-before-you-restructure).
+   Preserve behavior, controls, tests and [assertions](../go-testing/SKILL.md#assertions-match-the-repository).
+   Add dependencies only on request ([ladder](../go-packages/SKILL.md#dependency-ladder)).
+   Ask only about unresolved correctness, scope or permission.
+   Expected red tests allow implementation. On unexpected failure preserve
+   diagnostics and [investigate](../go-troubleshooting/SKILL.md#investigation-loop).
+   Pause dependent work until cleared. Continue independent work and report gaps.
+6. **Reader Pass, then verify and report.** Trace the current task's diff
+   from entry through callers, decisions, errors and effects in order.
+   Keep one-use names for domain boundaries or state and helpers that
+   clarify decisions. Inline other wrappers within scope and rerun cases.
+   Recheck security on new code and changed trust boundaries. With a shell
+   load go-linting if missing and [close](#close-with-the-gate) including
+   the contract tests. Credit only verified matching hook receipts.
 
 ## Incremental Implementation
 
-Test assumptions that could invalidate the design before relying on them. For multiple
-behaviors, complete one observable path across layers at a time. With a
-shell, run focused cases for that path and affected callers before building
-on it. Keep completed paths buildable. Only expected failures of pending
-cases may remain from this change. A local fix needs no artificial split.
-Leave commits to the host and the final gate to step 6.
+Test risky assumptions first. Complete one observable path across layers,
+keep it buildable and run focused cases and callers before depending on it.
+Only expected pending cases may remain red. A local fix needs no split.
+Leave commits to the host.
 
 ## Route Before The First Edit
 
@@ -129,25 +100,16 @@ A local or unexported name alone needs neither `go-naming` nor `go-documentation
 
 ## Security Check
 
-An entry point the task adds or changes that reads client input or returns
-stored data is a trust boundary; a changed control (middleware, a tenant
-filter, a path or URL check, a fix) or protected operation changes every
-entry point behind it. Before the Contract Table, answer each with allowed and
-denied cases through those entry points:
+Trace changed entry points reading client data or returning stored data,
+including those behind changed controls or operations. Before editing,
+cover allowed and denied cases through each affected path.
 
-- **Who may act?** The operation uses the principal and tenant the check saw,
-  not ones the input names.
-- **What may the input set?** Decode into the client-writable fields of this
-  action and state, never the stored record: its `Role`, `ID`, or owner field
-  is set by any sender.
-- **What can the input cost?** Each list it reads, exports, or sends, and each
-  goroutine and message it starts, is bounded
-  ([RESOURCES.md](../go-security/references/RESOURCES.md)).
-- **Does the precondition hold at the write?** State, membership, an active
-  account: in the write's `WHERE` or a locked row
-  ([go-database](../go-database/SKILL.md#transactions)).
-- **What does the answer expose?** No hash, token, or internal field in the
-  response, error body, or log line.
+- Bind principal and tenant to checked identities. Decode only fields writable
+  for this action and state. Exclude IDs, roles and ownership set by the server.
+- Bound lists, exports, goroutines and messages ([limits](../go-security/references/RESOURCES.md)).
+- Enforce state and membership at write time via predicates or locks
+  ([transactions](../go-database/SKILL.md#transactions)).
+- Exclude secrets and internal fields from responses, errors and logs.
 
 Apply [go-security's implementation checks](../go-security/references/REVIEW.md#check-an-implementation)
 before editing and on the final diff; report on step 6's `security:` line.
@@ -171,13 +133,8 @@ current diff and scope, each as `pass`, `fail`, `unavailable (reason)`, or
 Name the test file and result, not each case. New code always carries the
 `security:` line: the control and its case, or `no trust boundary changed`.
 
-```text
-<what the change does, in one sentence>
-checks: gofmt pass · build pass · vet pass · test -race pass · fix pass (2 pre-existing hunks) · lint pass · govulncheck skipped (no dependency change)
-added package-level declarations: 1 — parseLimit: handleList, handleSearch
-security: body sets only title and due (case: owner_id in body → 400) · read scoped to caller's tenant (case: other tenant → 404)
-<one sentence per material gap, or nothing>
-```
+Report surviving package-level declarations with their callers and reasons.
+State remaining gaps briefly.
 
 ## Writing New Code
 

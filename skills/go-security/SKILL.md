@@ -1,19 +1,17 @@
 ---
 name: go-security
-description: Use when writing or reviewing Go code that touches untrusted input, secrets, or credentials, or decides who may act on what — authentication, authorization, tenant isolation in handlers, exports, and background jobs, OAuth or gRPC identity — and for SQL, shell, or template injection, path traversal, SSRF, cookies and security headers, password hashing, TLS settings, token comparison, or what may appear in a log line. Also use when a handler accepts a file name, URL, or command argument from a client, or when asked to find "vulnerabilities", even if the user never says "security". Does not cover the os.Root and crypto/rand mechanics (see go-defensive) or the dependency CVE scan in the gate (see go-linting).
+description: Use when writing or reviewing Go trust boundaries, untrusted input, authentication, authorization, tenant isolation, secrets, tokens, TLS, cookies, uploads, SQL, commands, templates or outbound URLs. Use for Go security questions. Filesystem and random API mechanics belong to go-defensive, dependency checks to go-linting.
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 ---
 
 # Go Security
 
-A vulnerability is a trust boundary nobody named. Before writing or reviewing,
-answer three questions: **where does untrusted data enter**, **which sensitive
-operation does it reach** (query, shell, file path, URL fetch, HTML, log), and
-**what is the blast radius if the defense fails**. Every rule below is one of
-those paths, with the standard-library defense that closes it.
+For new or changed trust boundaries, identify the input, the protected
+operation and affected data before implementation or review.
 
 ## Resource Routing
 
+- `references/CONTROLS.md` — Read for authorization, storage, credentials, sensitive output, resource-intensive processing, external destinations or audit review.
 - `references/INJECTION.md` - Read when untrusted data reaches SQL, `os/exec`, a template or a template's source, a file path, an outbound URL, a redirect, or a decompressor, or is served back as a download.
 - `references/RESOURCES.md` - Read when a request decodes a body, file, or archive, sends a list the server loops or queries over, reads or exports a collection that grows, imports a spreadsheet, starts background work, or sends a message; and when auditing the `RESOURCES` family.
 - `references/SECRETS-AND-CRYPTO.md` - Read when handling passwords, a login or reset flow, tokens, API keys, TLS configuration, or choosing a hash or cipher.
@@ -38,47 +36,23 @@ those paths, with the standard-library defense that closes it.
 
 ## Quick Reference
 
-| Threat | Defense | Caught by |
-|---|---|---|
-| SQL injection | `QueryContext(ctx, q, args...)` placeholders; identifiers from a `switch` over known names | `gosec` G201/G202, and G701 for a request value in the query text |
-| Foreign row by ID | `AND org_id =` the caller's tenant, a parameter beside the ID ([INJECTION.md](references/INJECTION.md#sql)); a foreign ID is `sql.ErrNoRows` | review |
-| Tenant from the client | The tenant the middleware checked is the one the query uses; no `OrgID` in the request type ([ACCESS-CONTROL.md](references/ACCESS-CONTROL.md#the-tenant-the-check-saw)) | review |
-| Route outside the auth wrapper | Wrap the whole mux once and list the public patterns in the wrapper ([ACCESS-CONTROL.md](references/ACCESS-CONTROL.md#authenticate-the-whole-mux)) | review |
-| Auth that fails open | Every branch answers and returns: a store or verifier error is `503`, never anonymous; an empty allowlist denies | review |
-| Batch, export, import, background job | Authorize each item as the requesting principal when the effect happens ([ACCESS-CONTROL.md](references/ACCESS-CONTROL.md#every-door-to-the-same-effect)) | review |
-| Cache shared across tenants | The tenant in the key: `struct{ org, id string }`, not the ID alone | review |
-| Precondition checked, then written: a quota, balance, or one-time code; a record's state; membership; an active account | The precondition in the write's `WHERE`, or a row locked in its transaction ([go-database](../go-database/SKILL.md#transactions)) | review — `-race` sees no race between two transactions |
-| Model output, tool-call arguments | Untrusted input; the tool handler authorizes as the user the agent acts for ([ACCESS-CONTROL.md](references/ACCESS-CONTROL.md#model-output-and-tool-calls)) | review |
-| Command injection | `exec.CommandContext(ctx, "gzip", "--keep", "--", name)`: argv, no shell, `--` before input where the program honors it | `gosec` G204, which fires on this safe form too: suppress it on that line with the reason, as in [Injection](#injection) |
-| XSS | `html/template` (contextual escaping) | review — `gosec` G203 sees an unsafe `template.HTML` conversion and G705 a request value written to the response, not a stored value or a hand-built `Content-Type` |
-| Template written by a client | Never `Parse` client text: it calls any exported method on the data; fixed placeholders ([INJECTION.md](references/INJECTION.md#html-and-templates)) | review — `gosec` G708 sees a request value in `text/template`'s `Parse` only, not `html/template`'s |
-| Path traversal | `root.Open(name)` on an `os.Root` opened once at startup ([go-defensive](../go-defensive/SKILL.md#confine-filesystem-access) owns the form) | review — `gosec` G703 reports a request value in `os.Open` and passes `root.Open`; G304 fires on every variable path, so the bundled config excludes it |
-| Upload served inline | `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, a `Content-Type` you derived; or a separate origin. At intake the type comes from the bytes and an extension allowlist, never the client's `Content-Type` ([INJECTION.md](references/INJECTION.md#html-and-templates)) | review |
-| Mail recipients and headers | Bcc only in the envelope, never a header; CR and LF rejected in a header value from input ([SECRETS-AND-CRYPTO.md](references/SECRETS-AND-CRYPTO.md#keeping-secrets-out-of-output)) | review |
-| SSRF | One check on the first request and every redirect, in the client's `RoundTripper`: `https`, the default port, host by whole label (`host == d` or `strings.HasSuffix(host, "."+d)`) ([INJECTION.md](references/INJECTION.md#outbound-urls-ssrf)); else a `net.Dialer.Control` that rejects, on the dialed address, `netip.Addr.IsPrivate()`/loopback and the CGNAT and NAT64 prefixes those methods miss ([INJECTION.md](references/INJECTION.md#arbitrary-public-destinations)) | review — `gosec` G704 reports the request either way ([below](#a-taint-finding-on-a-defended-line)) |
-| Decompression bomb | `io.LimitReader` on the `gzip.Reader`, not only `MaxBytesReader` on the body; the same cap on a fetched response body | review — `gosec` G110 sees `io.Copy` from the reader, not `io.ReadAll` |
-| Duration or count from input | Parse, then clamp to a server [min, max]; 0 and huge are both attacks | review |
-| Collection from input or from use | A maximum length at decode for a list the client sends (IDs, a split cell, bulk items); a page and a cursor for a collection that grows, a record's children included; an export streamed under a cap ([RESOURCES.md](references/RESOURCES.md#decoder-bounds), [go-database](../go-database/SKILL.md#bounded-reads)) | review |
-| Import file (XLSX, CSV) | Cap the upload and the unzipped size; a row iterator stopping at the row cap, never the whole sheet in a slice; caps on cells and cell length ([RESOURCES.md](references/RESOURCES.md#decoder-bounds)) | review |
-| Message the server sends per request | Email, one-time code, call, push: a cooldown per recipient and purpose, checked and reserved in one statement before the send ([SECRETS-AND-CRYPTO.md](references/SECRETS-AND-CRYPTO.md#messages-a-request-sends)) | review |
-| Open redirect | One leading `/`; reject `//`, `\`, and control characters; or an allowlist of hosts | review — `gosec` G710 reports the redirect either way ([below](#a-taint-finding-on-a-defended-line)) |
-| Predictable tokens | `crypto/rand.Text()` / `rand.Read` | `gosec` G404 |
-| Timing leak on compare | `subtle.ConstantTimeCompare(a, b) == 1` | review |
-| Webhook signature | HMAC over the raw body bytes and the signed timestamp, `hmac.Equal`, a tolerance window, decode only after ([SIGNATURES.md](references/SIGNATURES.md#inbound-webhook-signatures)) | review |
-| Signature or certificate the client submits | Verify before the state changes: over the server's copy of the document, chained to trusted roots at the signing time, revocation checked, the subject's identifier equal to the authenticated user's; display fields from the verified certificate only ([SIGNATURES.md](references/SIGNATURES.md#signatures-the-client-submits)) | review |
-| Account enumeration at login | A dummy hash for an unknown user, one error for both failures, a semaphore on concurrent hashes ([SECRETS-AND-CRYPTO.md](references/SECRETS-AND-CRYPTO.md#passwords)) | review |
-| Weak password hash | argon2id (or `crypto/pbkdf2` when stdlib-only) | review — G401 and the G501/G505 import blocklists catch MD5/SHA1 only, not `sha256.Sum256(password)` |
-| `InsecureSkipVerify: true` | Never outside a test against a local self-signed server; `RootCAs` for a private CA | `gosec` G402 |
-| `MinVersion` | Leave unset (1.2 is the default) unless the service is TLS 1.3-only | `gosec` G402 |
-| `CurvePreferences` | No list: the default has `X25519MLKEM768`, `SecP256r1MLKEM768`, and `SecP384r1MLKEM1024`. A list that omits any is a finding, fixed by deleting it, not reordering it (order is ignored); only opt-in `MLKEM1024` needs a list ([SECRETS-AND-CRYPTO.md](references/SECRETS-AND-CRYPTO.md#tls)) | review |
-| CSRF | `http.NewCrossOriginProtection().Handler(mux)`; it passes `GET`, `HEAD`, and `OPTIONS`, so those methods never change state, and a cookie-authenticated WebSocket checks `Origin` itself at the handshake | review |
-| CORS with credentials | Exact-origin allowlist, `Vary: Origin`; the same list in `AddTrustedOrigin` ([HTTP Surface](#http-surface)) | review |
-| Secret in a log, `fmt`, or JSON | The secret type in [go-logging](../go-logging/SKILL.md#what-not-to-log), which covers an exported struct field; a struct with the secret in an unexported field prints itself without it (same section) | review |
-| Detail returned in an error, a generated file, or a message | On every channel the client sees — the response, an import report or export, an email, a notification — a validation error stays specific and any other error becomes generic text; its detail goes to the server log, never `err.Error()` into the channel | review |
-| Known CVE in deps | `govulncheck ./...` (gate) | gate |
+Apply controls at the changed boundary before editing and verify them
+again on the resulting diff. Follow Resource Routing for [operation-specific checks](references/CONTROLS.md).
 
-Apply a row's defense **at the boundary**, once — not at every call site
-downstream, where it is forgotten.
+- Derive identity and tenant from verified credentials. Fail closed. Check
+  ownership per item, including background work and cached data. Enforce
+  state and membership at the write. Scope reads and writes to that tenant.
+- Accept only writable fields, reject invalid input before effects, and
+  return only authorized data. Bound bytes, decoded collections, durations,
+  fan-out and repeated actions. Limit expanded data independently.
+- Use parameterized queries and explicit identifier choices. Separate code
+  from data for commands and templates. Confine paths, validate destinations
+  and redirects, and apply appropriate download and header handling.
+- Verify signatures before writes. Keep credentials out of output, errors
+  and logs. Use secure randomness and appropriate password and token handling.
+  Keep TLS verification and defaults. Check cookies and origins.
+- Keep non-validation failures generic across all client-visible channels.
+  Verify dependency checks with [go-linting](../go-linting/SKILL.md).
 
 `gosec` is in the baseline `.golangci.yml`; a finding it raises is a gate
 failure, not advice. See [go-linting](../go-linting/SKILL.md). A row marked
@@ -177,7 +151,7 @@ the middleware).
 ## Review Mode
 
 An audit traces data flow from every input to its first sink, checks every
-Quick Reference row that flow reaches, with `gosec` output as evidence beside
+[control](references/CONTROLS.md) that flow reaches, with `gosec` output as evidence beside
 the reading, and ranks each finding critical to low by
 what the evidence shows: [REVIEW.md](references/REVIEW.md).
 

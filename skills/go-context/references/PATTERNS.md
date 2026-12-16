@@ -214,7 +214,7 @@ An operation's `context.Canceled` may come from a child context while the
 incoming request is still alive. Check `r.Context().Err()` before omitting a
 response; otherwise an unwritten response becomes an implicit 200. Keep
 internal error details out of the response and use the
-[HTTP error mapping](../../go-http/SKILL.md#mapping-errors-to-status-codes)
+[HTTP error mapping](../../go-http/references/HANDLERS.md#mapping-errors-to-status-codes)
 for status selection and sanitized server-side diagnostics.
 
 The `r.Context()` is cancelled when:

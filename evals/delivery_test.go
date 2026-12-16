@@ -174,6 +174,8 @@ func TestCompactionKeepsPerEditRules(t *testing.T) {
 		{"skills/go-code-review/SKILL.md", "## HTTP", []string{"## Database"}},
 		{"skills/go-code-review/SKILL.md", "## Database", []string{"## Concurrency"}},
 		{"skills/go-code-review/SKILL.md", "## Testing", []string{"## Design", "## Style", "## Naming", "## Documentation"}},
+		{"skills/go-code-refactor/SKILL.md", "## Choose the mode", []string{"## Resource Routing", "## Workflow"}},
+		{"skills/go-code-refactor/SKILL.md", "## Resource Routing", []string{"## Workflow"}},
 		{"skills/go-code-refactor/SKILL.md", "## Delete Before You Restructure", []string{"## Risk Tiers", "## When Not to Refactor"}},
 		{"skills/go-troubleshooting/SKILL.md", "## Fix and Regression Proof", []string{"## Symptom → First Capture", "## Reading Runtime Evidence"}},
 		{"skills/go-troubleshooting/SKILL.md", "## Investigation Result", []string{"## Symptom → First Capture", "## Reading Runtime Evidence"}},

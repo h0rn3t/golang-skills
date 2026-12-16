@@ -149,4 +149,4 @@ Each was measured on 1.27 against the version it was meant to improve:
   Call it once per request, and only where the profile names it.
 - **Preallocating where the size is a guess.** An oversized capacity retains
   memory the workload never uses; the rule is in
-  [Prefer Specifying Container Capacity](../SKILL.md#prefer-specifying-container-capacity).
+  [Prefer Specifying Container Capacity](OPTIMIZATIONS.md#prefer-specifying-container-capacity).

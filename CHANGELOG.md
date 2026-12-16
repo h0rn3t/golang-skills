@@ -4,6 +4,26 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- Shortened seven skill descriptions and split HTTP client and handler
+  guidance. Load detailed test examples, optimization advice, boundary
+  controls and guide audit steps only for the corresponding decisions.
+- Added scenario budgets and paired evaluation instructions for skill
+  selection, review coverage, contract tests and refactor modes.
+
+### Fixed
+
+- Refactor analysis and proposals stop at the reply. Only authorized Apply
+  runs baseline and final checks, including applicable benchmarks.
+
+- Repository reviews cover all entry points and shared packages, name gaps,
+  and distinguish deliberate skips from unavailable evidence even on failure.
+- Review regression tests against the original failure mechanism. Assess
+  alternative evidence when a test cannot reproduce it.
+- Contract tests distinguish omission, null and empty collections where
+  observable. The PATCH example rejects null tags without modifying storage.
+
 ## [1.62.4] - 2026-12-15
 
 ### Fixed

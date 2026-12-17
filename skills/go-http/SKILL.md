@@ -15,7 +15,7 @@ Use [go-security](../go-security/SKILL.md) for changed trust boundaries.
 - `references/HANDLERS.md` — For handlers and routes read before choosing request and response behavior.
 - `references/CLIENTS.md` — For client calls read before choosing transport, timeouts, retries or response limits.
 - `references/WEB-SERVER.md` - Read when assembling a complete server: routing, handler, and graceful shutdown in one `main`.
-- `references/JSON-V2.md` - Read when choosing a JSON API, decoding a bounded document with v2, migrating wire formats, or testing exact JSON bytes.
+- `references/JSON-V2.md` - Read for JSON API selection, bounded v2 decoding, wire format migration or exact JSON bytes.
 - `references/GRPC.md` - Read when writing a gRPC server or client: status codes, generated-server embedding, `grpc.NewClient`, bounded `GracefulStop`, and bufconn tests.
 
 ## Routing
@@ -88,9 +88,11 @@ response, check status and bound the entire body before decoding.
 ## Partial Updates
 
 For PATCH, distinguish a required stored value from a required request field.
-If the contract allows partial changes, keep omitted values. Test a change
-to one field while another required value stays unchanged. Test explicit
-`null` and empty values separately. For JSON v2, follow these steps.
+Keep omitted values when the contract allows partial changes.
+Test a change to one field. Check that other required values stay unchanged.
+Test explicit `null` and empty values separately.
+
+For JSON v2, validate the merged record before saving it.
 
 1. Load the record. Copy only client-writable fields into the request.
 2. Copy every shared slice, map and pointer with `slices.Clone`,

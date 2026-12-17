@@ -11,7 +11,7 @@ description: Use when writing, reviewing or explaining Go tests, including synct
 ## Resource Routing
 
 - `references/TEST-PATTERNS.md` — Read for golden files, parallel comparisons or fake time examples.
-- `references/TEST-ORGANIZATION.md` - Read when choosing or naming test doubles, structuring packages, black-box tests, or larger test suites, or when a parent test fails over subtests that all pass.
+- `references/TEST-ORGANIZATION.md` - Read for test double selection and naming, package structure, black-box tests or large suites. Also read when a parent test fails despite passing subtests.
 - `references/VALIDATION-APIS.md` - Read when designing an exported validation function or a `*test` package that other packages' tests call.
 - `references/INTEGRATION.md` - Read when testing external services, HTTP handlers, databases, or long-running setup.
 - `../go-http/references/JSON-V2.md` - Read when testing JSON v2 defaults, migration compatibility, or golden bytes.

@@ -13,13 +13,30 @@ All notable changes to this repository are documented here.
 - `abrun` reports OpenCode steps, shell calls, skills loaded before the first
   Go edit attempt and whether it targeted a test file. It records
   `-opencode-hooks` and shows total spend per valid run when all costs are known.
+- `abrun` lists failed golden tests and subtests in `golden_failed_tests`
+  alongside the full `go_failure` output. The implementation corpus adds
+  provider email, multipart input, patch maps and request-scoped logging.
 
 ### Changed
+
+- Keep contract tests in the final diff and identify cases that failed or
+  could not run. Check each mail caller separately. Test partial updates
+  against stored values and streaming uploads at the byte limit.
+  Use the package’s context logger to preserve request and job fields.
 
 - The routing note and edit gate now recognize mail recipients, CSV readers,
   upload parameters and HTTP request bodies. The Go workflow loads owners
   before editing. It covers recipient visibility, early rejection of oversized
-  imports and omitted fields in partial updates.
+  imports and omitted fields in partial updates. The gate also recognizes
+  provider calls to `SendEmail` and `SendMail`, multipart readers and
+  `patch map[string]any`. Security summaries must cite a test or trace.
+- In the original 17-task implementation comparison, DeepSeek V4.1 Flash
+  with OpenCode hooks passed 47/51 → 50/51 golden runs. Across eight
+  newsletter runs per arm it passed 0/8 → 8/8. Sonnet 5.5 without shell
+  access passed 50/51 in both arms. These runs changed both routing and
+  skill text. With skill text held fixed at `34369a6`, Flash passed 10/10
+  with each routing version on newsletter and casefile. On casefile,
+  `go-security` loads rose from 0/5 to 5/5.
 
 - Rewrote Go skill instructions in simplified technical English. The steps
   distinguish new implementations, diagnosed fixes and refactors, and state

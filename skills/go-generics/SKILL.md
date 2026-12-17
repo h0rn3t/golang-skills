@@ -87,8 +87,8 @@ constraint, and `|` for unions.
 
 ### Self-referential constraints
 
-A type parameter may appear in its own constraint, so a constraint can require
-that a type combines with, compares to, or produces its own kind:
+A type parameter may appear in its own constraint.
+The constraint can require a type to combine with, compare to or produce its own kind.
 
 ```go
 type Adder[A Adder[A]] interface{ Add(A) A }
@@ -101,8 +101,8 @@ func Sum[A Adder[A]](zero A, xs ...A) A {
 }
 ```
 
-Reach for it only when the method genuinely takes or returns the implementing
-type; `comparable` or `cmp.Ordered` covers equality and ordering.
+Use this pattern only when the method takes or returns the implementing type.
+Use `comparable` for equality or `cmp.Ordered` for ordering.
 
 ### Hashing generic keys
 
@@ -153,8 +153,8 @@ type Set[T comparable] struct{ m map[T]struct{} }
 seen := map[string]struct{}{}
 ```
 
-**Don't use generics for interface satisfaction.** If `T` is only used to
-satisfy an interface, accept the interface — unless `T` is a slice element:
+**Don't use generics for interface satisfaction.** If `T` only satisfies an
+interface, accept the interface. This rule excludes slice elements.
 
 ```go
 // Bad
@@ -169,8 +169,7 @@ func ProcessAll[T io.Reader](rs []T) error
 
 **Choose the least restrictive constraint.** For equality alone, use
 `comparable` instead of `interface{ ~int | ~string }`. Check interface inputs.
-If a caller passes `any` holding a slice or map, `==` or a map key operation
-can panic at run time.
+`any` can hold a slice or map. In that case, `==` or a map key operation can panic.
 
 ---
 
@@ -226,8 +225,8 @@ result := slices.Contains[[]string](names, "alice") // explicit — unnecessary
 result := slices.Contains(names, "alice")           // inferred — preferred
 ```
 
-Supply type arguments explicitly only when the compiler has no arguments
-to infer from, infers the wrong type, or the explicit type improves readability.
+Supply explicit type arguments if inference lacks input or gives the wrong type.
+You can also supply them to improve readability.
 Check the inferred type of untyped constants.
 
 ## Related Skills

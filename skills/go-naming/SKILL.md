@@ -10,7 +10,7 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 
 - `scripts/check-naming.sh` - Run when checking SCREAMING_SNAKE_CASE constants, `Get`-prefixed methods with no parameters, generic package names, or receivers named `this`/`self`.
 - `scripts/check-naming-ast.go` - Implementation helper built and run by `check-naming.sh`; not run or read directly.
-- `references/IDENTIFIERS.md` - Read for the conventions themselves — package, interface, receiver, constant, initialism, getter and type-suffix names — when a choice for an exported identifier or package-level symbol is in doubt.
+- `references/IDENTIFIERS.md` - Read when unsure about an exported identifier or package-level symbol. Covers packages, interfaces, receivers, constants, initialisms, getters and type suffixes.
 - `references/REPETITION.md` - Read when names repeat package, receiver, type, or local context.
 - `references/VARIABLES.md` - Read when choosing local variable names, receiver names, or loop identifiers.
 

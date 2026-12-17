@@ -26,9 +26,11 @@ request. Add them to an existing test file in the package or create
 2. For a clause such as "any other method", test an ordinary member and one
    the library treats differently. For "any method other than `GET`", test
    `POST` and `HEAD` on each `GET` path.
-3. For [PATCH](../../go-http/SKILL.md#partial-updates), start each case with
-   stored tags. Verify that omission preserves them and `[]` clears them.
-   If the contract forbids `null`, verify that the request fails without a write.
+3. For [PATCH](../../go-http/SKILL.md#partial-updates), start with a populated record.
+   Change one field. Check that omitted fields keep their stored values.
+   Test explicit empty values and `null` against the contract.
+   For example, if `[]` clears tags, verify that the stored tags become empty.
+   For a rejected change, check that no write occurred.
 4. For an empty JSON array, decode the response into a fresh nil slice.
    Require no error and `got != nil && len(got) == 0`.
    Compare bytes only when the contract specifies the representation.

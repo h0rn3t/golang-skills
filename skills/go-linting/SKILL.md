@@ -155,8 +155,7 @@ is a [go-code-review](../go-code-review/SKILL.md) finding.
 
 ## Holding the Bar
 
-> **Normative**: A failing check turns green by a change to the code, never by
-> a change to the check.
+> **Normative**: Fix the code that fails the check. Never weaken the check to make it pass.
 
 Check the diff for changes that hide failures.
 

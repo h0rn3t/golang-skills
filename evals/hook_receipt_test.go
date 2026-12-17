@@ -767,7 +767,11 @@ func TestPromptBoundaryOwners(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, prompt := range []string{strings.ReplaceAll(string(mail), "%s", "newsletter"), "Implement the Go package in ./casefile"} {
+	for _, prompt := range []string{strings.ReplaceAll(string(mail), "%s", "newsletter"), "Implement the Go package in ./casefile",
+		"Implement the Go package in ./bulletin",
+		"Implement the Go package in ./attachments",
+		"Implement the Go package in ./preferences",
+	} {
 		code, out := promptEvent(t, t.TempDir(), "boundary", cwd, prompt)
 		if code != 0 || !strings.Contains(out, "Skill tool, name `golang-skills:go-security`") {
 			t.Errorf("missing explicit security owner for %q (exit %d): %s", prompt, code, out)

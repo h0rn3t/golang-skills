@@ -171,7 +171,7 @@ skills/go-linting/SKILL.md	1	e66767e70e14bf12	illustrative	partial idiom in Noli
 skills/go-logging/SKILL.md	1	0e6fe53cdb4a9149	wrapped-fragment	TestLoggingExampleStructured
 skills/go-logging/SKILL.md	2	7a44a8b03453dba1	illustrative	partial idiom in Typed Attributes
 skills/go-logging/SKILL.md	3	dba51b77333aadae	illustrative	partial idiom in Fanning out to several sinks
-skills/go-logging/SKILL.md	4	99238b8d87183087	illustrative	partial idiom in Log or Return, Not Both
+skills/go-logging/SKILL.md	4	5fe7100986386a7d	illustrative	partial idiom in Log or Return, Not Both
 skills/go-logging/SKILL.md	5	f78a1c36ec796c5a	wrapped-fragment	TestLoggingExampleRedaction
 skills/go-logging/references/LEVELS-AND-CONTEXT.md	1	138f4685a975132d	illustrative	partial idiom in Custom Verbosity Levels
 skills/go-logging/references/LEVELS-AND-CONTEXT.md	2	b36d8afdb40a4cec	illustrative	comparison or counterexample

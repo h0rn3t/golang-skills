@@ -242,6 +242,14 @@ func TestSecurityBoundaryHints(t *testing.T) {
 		want bool
 	}{
 		{"To, Cc, Bcc []string", true},
+		{"client.SendEmail(visible, hidden, text)", true},
+		{"func Save(parts *multipart.Reader)", true},
+		{"parts := multipart.NewReader(src, boundary)", true},
+		{"func Apply(patch map[string]any)", true},
+		{"fields := map[string]any{}", false},
+		{"func Write(w *multipart.Writer)", false},
+		{"client.SendEmailReport(job)", false},
+		{"// client.SendEmail(a)\nvar sample = `patch map[string]any multipart.NewReader(src, b)`", false},
 		{"provider.Send(Message{From: sender, To: recipients})", true},
 		{"smtp.SendMail(addr, auth, from, recipients, body)", true},
 		{"func Import(upload io.Reader) error", true},

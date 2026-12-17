@@ -8,7 +8,7 @@ description: Use when writing concurrent Go code with goroutines, channels, mute
 ## Resource Routing
 
 - `references/GOROUTINE-PATTERNS.md` - Read when starting, stopping, or waiting for goroutines.
-- `references/SYNC-PRIMITIVES.md` - Read when choosing between mutexes, atomics, channels, and once-like primitives, or when code stops, resets, or drains a timer.
+- `references/SYNC-PRIMITIVES.md` - Read to choose mutexes, atomics, channels or once-like primitives. Also read before stopping, resetting or draining a timer.
 - `references/BUFFER-POOLING.md` - Read when considering channel-backed or sync.Pool-style reuse.
 - `references/ADVANCED-PATTERNS.md` - Read for bounded errgroup work, cooperative cancellation, request/reply channels, and CPU-bound parallelization.
 
@@ -69,9 +69,9 @@ wg.Wait()
 `process` must honor `ctx` and must not panic; `WaitGroup.Go` does not propagate
 errors or cancel tasks. For variable-size input or sibling cancellation on
 error, use the bounded `errgroup` pattern in `references/ADVANCED-PATTERNS.md`.
-`bash <installed-skill-dir>/../go-security/scripts/check-bounds.sh` reports an
-errgroup `Go` in a loop with no `SetLimit` (`errgroup-unbounded`) and a `go`
-statement in an HTTP handler (`goroutine-per-request`).
+`bash <installed-skill-dir>/../go-security/scripts/check-bounds.sh` reports
+an errgroup `Go` in a loop without `SetLimit` (`errgroup-unbounded`).
+It also reports a `go` statement in an HTTP handler (`goroutine-per-request`).
 
 **Test for leaks** with `synctest.Test`. Check where a goroutine blocks after
 the test function returns.

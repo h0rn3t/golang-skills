@@ -14,7 +14,7 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 - `scripts/bench-compare.sh` - Run when comparing benchmark results, saving baselines, or producing JSON benchmark metadata.
 - `scripts/bench-verdict.go` - The statistics helper `bench-compare.sh --verdict` builds and calls; `scripts/bench-verdict_test.go` holds its unit tests. Neither is run or read directly.
 - `references/BENCHMARKS.md` - Read when writing benchmarks, comparing workloads, recording experiments, using benchstat, or profiling with pprof.
-- `references/ZERO-ALLOCATION.md` - Read when the profile shows allocation and GC, or a hot path must reach 0 allocs/op: reading `-gcflags=-m`, escape causes, append-style APIs, pooling traps.
+- `references/ZERO-ALLOCATION.md` - Read for allocation and GC profiles or a hot path that requires 0 allocs/op. Covers `-gcflags=-m`, escapes, append-style APIs and pooling traps.
 
 Apply performance-specific guidance to measured bottlenecks, including retained
 memory. Do not add allocations or complexity without evidence that it helps.
@@ -34,8 +34,8 @@ Measure cost and tolerance for stale data first. Check [keys, expiry, invalidati
 ## Benchmarking and Profiling
 
 For an optimization request, follow these steps from the project directory.
-Routine choices such as `strconv` for a single value, known capacity or
-`strings.Builder` in a loop do not require this process.
+Skip this process for routine choices. Examples include `strconv` for a single
+value, known capacity and `strings.Builder` in a loop.
 
 Name the target metric. Check the issue or PR for previous attempts. Repeat
 a rejected idea only if the workload, implementation or evidence changed.
@@ -181,4 +181,4 @@ and measure on representative workloads.
 - [go-database](../go-database/SKILL.md): a query per row, pools, and batching when the time is a round trip.
 - [go-http](../go-http/SKILL.md): client reuse and timeouts when the time is waiting on a service.
 - [go-style-core](../go-style-core/SKILL.md): whether an optimization is worth its readability cost.
-- [go-troubleshooting](../go-troubleshooting/SKILL.md): a slow, leaking, or hanging program with no named hot path yet; profile capture and the symptom catalog live there.
+- [go-troubleshooting](../go-troubleshooting/SKILL.md) covers slow programs, leaks and hangs without a known hot path. Use its symptom catalog and profile capture steps.

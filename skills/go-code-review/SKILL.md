@@ -8,9 +8,9 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 
 ## Resource Routing
 
-- `../go-style-core/SKILL.md` - Load on every review before the first finding (Review Procedure step 2); its convention files fix the report language.
+- `../go-style-core/SKILL.md` - Load on every review before the first finding (Review Procedure step 2). Its convention files set the report language.
 - `assets/review-template.md` - Use when formatting review output with Must Fix, Should Fix, and Nits sections.
-- `scripts/pre-review.sh` - Run before manual review to collect gofmt, go vet, and golangci-lint results; with `--new-from-rev`, also the moves that lower the bar.
+- `scripts/pre-review.sh` - Run before manual review to collect gofmt, go vet and golangci-lint results. With `--new-from-rev`, also check for changes that lower the bar.
 
 ## Review Procedure
 
@@ -26,8 +26,8 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
    - List reviewed areas in Summary. List each gap with its reason under
      Not Reviewed. Limit conclusions to inspected code.
    - Report defects on all in-scope lines, even untouched lines.
-     Use `pre-existing` only if a repro or code trace proves the defect on
-     the full change's base and the change did not worsen it.
+     Use `pre-existing` only when a repro or trace proves both conditions.
+     The defect existed on the full change's base. The change did not worsen it.
      Otherwise, if origin is unclear, use `origin undetermined` and name the gap.
    - On a repeat review, check the diff since the reviewed revision.
      If that revision is unknown, check the full change. Recheck prior blockers
@@ -170,7 +170,7 @@ go test -count=1 -overlay="$m/overlay.json" ./internal/pay/   # which test fails
 
 - [ ] **File ordering**: Types → constructors → exported methods → unexported → utilities → [go-functions](../go-functions/SKILL.md)
 - [ ] **Naked parameters**: Add `/* name */` comments for ambiguous bool/int args, or use custom types → [go-functions](../go-functions/SKILL.md)
-- [ ] **Looks additive**: an appended parameter, variadic included, an interface method, a non-comparable field, a field in an unkeyed literal, or a promoted method breaks importers that already compiled → [go-functions](../go-functions/SKILL.md#changing-an-exported-api)
+- [ ] **Looks additive**. Check existing importers for breakage from an appended parameter (even variadic) or a new interface method. Include non-comparable fields, fields in unkeyed literals and promoted methods → [go-functions](../go-functions/SKILL.md#changing-an-exported-api)
 
 ## Interfaces
 
@@ -185,7 +185,7 @@ go test -count=1 -overlay="$m/overlay.json" ./internal/pay/   # which test fails
 ## Style
 
 - [ ] **Current Go** Does the module directive support the chosen idiom? Check go fix output. → [idiom card](../go-style-core/SKILL.md#current-go-idiom-card), [go-style-core](../go-style-core/SKILL.md#write-current-go)
-- [ ] **Pass values**: small fixed-size types (`string`, `time.Time`, a few ints) travel by value; a pointer parameter means mutation or identity → [go-functions](../go-functions/SKILL.md)
+- [ ] **Pass values**. Pass small fixed-size types (`string`, `time.Time`, a few ints) by value. Check that pointer parameters express mutation or identity → [go-functions](../go-functions/SKILL.md)
 
 ## Logging
 
@@ -203,7 +203,7 @@ go test -count=1 -overlay="$m/overlay.json" ./internal/pay/   # which test fails
 ## Naming
 
 - [ ] **Package names**: No stuttering (use `chubby.File` not `chubby.ChubbyFile`); avoid `util`, `common`, `misc` → [go-naming](../go-naming/SKILL.md)
-- [ ] **Built-in names stay free**: `error`, `string`, `len`, `cap`, `append`, `copy`, `new`, `make` name only the builtins; a local of that name is a finding → [go-style-core](../go-style-core/SKILL.md)
+- [ ] **Built-in names stay free**. Report locals named `error`, `string`, `len`, `cap`, `append`, `copy`, `new` or `make` → [go-style-core](../go-style-core/SKILL.md)
 
 ## Documentation
 

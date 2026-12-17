@@ -22,7 +22,7 @@ Choose the mode from the requested outcome. Invoking this skill grants no edit p
 
 Keep Analysis and Proposal read-only. Use existing code and evidence only.
 No scripts, edits, output directories, report files, baselines, LOC counts
-or benchmarks in either mode, even when a reference describes them.
+or benchmarks in either mode. These limits apply even when a reference describes those steps.
 
 ## Resource Routing
 
@@ -30,7 +30,7 @@ Only Apply runs the Workflow. Within one package without exported changes,
 this file and go-style-core are enough. Open a file below only when its
 trigger matches your next step.
 
-- `references/BEHAVIOR-TRAPS.md` — Before a step that moves a `defer`, nil versus empty, a goroutine, channel or lock, struct layout, or a numeric conversion.
+- `references/BEHAVIOR-TRAPS.md` — Read before moving a `defer`, goroutine, channel, lock or numeric conversion. Include changes to struct layout or nil versus empty values.
 - `references/PLAYBOOK.md` — When the audit names no transformation, and for Kept markers.
 - `references/POLICY-TABLES.md` — Repeated selection from one policy.
 - `references/CATALOG.md` — Moves across function, type or package boundaries.
@@ -40,7 +40,7 @@ trigger matches your next step.
 - `references/ARCHITECTURE-BEHAVIOR.md` - Before moving code a use case's atomicity, error identity, or authorization passes through.
 - `references/ARCHITECTURE-CHECKS.md` - When installing or reading the architecture checker.
 - `testdata/architecture/README.md` - When a staged plan needs a compilable layered example.
-- `scripts/check-architecture.sh` - Run from the module root to check `internal/` imports against `architecture.json`; exit 1 on a violation or a stale `known` entry, 2 when a package fails to load or the policy is missing.
+- `scripts/check-architecture.sh` - Run from the module root to check `internal/` imports against `architecture.json`. Exit 1 indicates a violation or stale `known` entry. Exit 2 indicates a missing policy or a package load failure.
 - `scripts/check-architecture.go` - The checker the wrapper builds and runs; `scripts/check-architecture_test.go` holds its unit tests. Neither is run or read directly.
 - `references/STRUCTURAL.md` - Before moving a type between packages, breaking an import cycle, or changing an exported API.
 - `references/MODERNIZATION.md` - When a hunk adopts a newer API or `go fix -diff` proposes one: safe, conditional, report-only.
@@ -196,11 +196,11 @@ Compare state, assumptions, handoffs and the sites a future change would touch.
 Identify new responsibilities even in small diffs. File length alone proves nothing.
 
 Before writing, climb the restraint ladder. Stop at the first sufficient rung.
-For each helper, count call sites and identify the [Declaration Budget](../go-code/SKILL.md#declaration-budget)
+Count each helper's call sites. Identify its [Declaration Budget](../go-code/SKILL.md#declaration-budget)
 reason (two calls, outside caller, distinct algorithm or different abstraction).
-Keep qualifying existing helpers. Inline trivial wrappers. If `Render` calls
-`writeHeader`, `writeRow` and `writeTotal` once each and they only rename its
-steps, keep those few lines in `Render`.
+Keep qualifying existing helpers. Inline trivial wrappers.
+Suppose `Render` calls `writeHeader`, `writeRow` and `writeTotal` once each.
+If they only rename its steps, keep those few lines in `Render`.
 
 Prove unreachability before deletion. For apparently redundant live checks,
 copies, locks or waits inspect `git log -S'<line>' --oneline -- <file>`.
@@ -221,10 +221,9 @@ one tier unless the Low / zero row permits the transformation.
 | **Medium** | Extract function or method, inline across packages, adding or removing one parameter, introducing generics, a bulk rewrite ([MECHANICAL.md](references/MECHANICAL.md)) | Tests that provably reach the touched lines |
 | **High** | Signature change across many callers, cross-package moves, package split or merge, breaking an import cycle, a module or layer boundary move (`references/ARCHITECTURE.md`), any exported API change | Full net, and it is a findings-list item unless the user asked for it |
 
-`go fix` inline keeps behavior or leaves the call alone. A rename that
-compiles is not proven safe: rename may introduce dynamic errors through
-reflection, templates, serialization conventions, or indirect interface
-assertions.
+`go fix` inline keeps behavior or leaves the call alone.
+A rename may introduce dynamic errors even when the code compiles.
+Check reflection, templates, serialization conventions and indirect interface assertions.
 
 ## When Not to Refactor
 
@@ -256,9 +255,9 @@ benefit. Report any significant duplication that remains.
 
 ## Architecture at Package Scale
 
-For a god package, shared global layers, drivers in services or an import
-cycle, follow [ARCHITECTURE.md](references/ARCHITECTURE.md#package-scale-rule)
-for layering, candidate cards and High-tier moves.
+For a god package, shared global layers, drivers in services or an import cycle,
+read [ARCHITECTURE.md](references/ARCHITECTURE.md#package-scale-rule).
+Apply its layering, candidate cards and High-tier moves.
 
 ## Concision Gate
 

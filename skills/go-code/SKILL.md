@@ -27,11 +27,11 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
    It never names a change or path. Leave state, checkpoints and delegation to the host.
 2. **Load owners before editing.** Use the [routing table](#route-before-the-first-edit).
    Load `go-style-core`, all matching owners and their companions in one batch.
-   - With a shell, include `go-linting`. Without a shell leave go-linting unread,
-     skip commands and trace cases manually.
+   - With a shell, include `go-linting`. Without a shell leave go-linting unread.
+     In that case, skip commands. Trace cases manually.
    - New bodies and fixes require `go-testing`.
-   - Include `go-security` for file imports, changes to mail recipients and
-     new or changed handlers, RPCs or consumers that read client data.
+   - Load `go-security` for file imports, changes to mail recipients or partial updates.
+     Also load it for new or changed handlers, RPCs or consumers that read client data.
    Wait for successful loads. Send the first edit in a separate message.
 3. **Check the scope.** Load additional owners as soon as the scope changes.
    - Read repository instructions, `go.mod`, neighboring code and tests.
@@ -42,6 +42,7 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
      that satisfies all contracts.
 4. **New functions, packages or stubs.** Run the [Security Check](#security-check) first.
    Write [Contract Table](#contract-table) tests in the package before editing production code.
+   Keep these tests in the final diff. Without a shell, trace cases manually after writing the tests.
    For other tasks, use the applicable rule below.
    - **Bug fix.** A diagnosed fix skips the table.
      - If a regression test can reach the original failure, write it before
@@ -65,8 +66,8 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
    - If a test fails because the planned behavior is missing, continue implementation.
      On unexpected failure, preserve diagnostics and [investigate](../go-troubleshooting/SKILL.md#investigation-loop).
      Pause dependent work until you resolve the failure. Continue independent work. Report gaps.
-6. **Reader Pass, then verify and report.** Trace the task's diff from the entry
-   point through callers, decisions, errors and effects in execution order.
+6. **Reader Pass, then verify and report.** Trace the diff from
+   the entry point. Follow callers, decisions, errors and effects in execution order.
    - Keep one-use names for domain boundaries or state. Keep helpers that clarify
      decisions. Inline other wrappers within scope.
    - Rerun cases for changed and preserved paths. Change an expected result only
@@ -108,7 +109,7 @@ A local or unexported name alone needs neither `go-naming` nor `go-documentation
 | linter config, CI checks | [go-linting](../go-linting/SKILL.md) | — |
 | Production HTTP handlers, routing, middleware, servers and clients, or gRPC services and clients (exclude test scaffolding) | [go-http](../go-http/SKILL.md) ([GRPC.md](../go-http/references/GRPC.md) for gRPC) | [go-security](../go-security/SKILL.md) for new or changed entry points or when input reaches a file, shell, URL, or template |
 | SQL queries, transactions, repositories, migrations | [go-database](../go-database/SKILL.md) | [go-security](../go-security/SKILL.md) if a request value picks a row by ID or names a column, table, or sort order |
-| untrusted input crossing a trust boundary, file imports, mail recipient visibility, authentication, authorization, tenant or owner scoping, sensitive data, secrets, tokens, TLS, cookies | [go-security](../go-security/SKILL.md) | [go-defensive](../go-defensive/SKILL.md) |
+| untrusted input crossing a trust boundary, file imports (including multipart uploads), mail recipient visibility through any provider, client-supplied patch fields, authentication, authorization, tenant or owner scoping, sensitive data, secrets, tokens, TLS, cookies | [go-security](../go-security/SKILL.md) | [go-defensive](../go-defensive/SKILL.md) |
 | retries, idempotency, circuit breakers, overload, backpressure, fallback | [go-resilience](../go-resilience/SKILL.md) | [go-error-handling](../go-error-handling/SKILL.md) if error classification or wrapping changes, plus the HTTP, SQL, context, or concurrency owner when its mechanics change |
 | ticket, wrong result, environment regression, panic, hang, leak, flaky test; cause unknown | [go-troubleshooting](../go-troubleshooting/SKILL.md) | the owner of the mechanism once found |
 | JSON and other wire formats, struct tags | [go-http](../go-http/SKILL.md) ([JSON-V2.md](../go-http/references/JSON-V2.md)) | [go-defensive](../go-defensive/SKILL.md) (tags) |
@@ -120,6 +121,9 @@ Trace each changed entry point that reads client data or returns stored data.
 Include paths behind changed controls or operations. Check where one person's
 data can reach others through mail, notifications, exports or shared caches.
 Before editing, cover allowed and denied cases through each affected path.
+If you change a shared sender, test each caller's recipient visibility.
+Include callers that still send to one person.
+Check [delivery and visible headers](../go-security/references/SECRETS-AND-CRYPTO.md#keeping-secrets-out-of-output) separately.
 
 - Bind principal and tenant to checked identities. Decode only fields writable
   for this action and state. Exclude IDs, roles and ownership set by the server.
@@ -129,7 +133,7 @@ Before editing, cover allowed and denied cases through each affected path.
 - Exclude secrets and internal fields from responses, errors and logs.
 
 Apply [go-security's implementation checks](../go-security/references/REVIEW.md#check-an-implementation)
-before editing and on the final diff; report on step 6's `security:` line.
+before editing and on the final diff. Report the result in step 6.
 
 ## Close With The Gate
 
@@ -149,9 +153,13 @@ Run routine checks inline. Report only results you observed for the current
 diff and scope. Use `pass`, `fail`, `unavailable (reason)` or `skipped (reason)`
 per go-linting.
 
-- Name the test file and result. Omit individual cases.
-- For new code, include a `security:` line. Give the control and its test
-  case, or write `no trust boundary changed`.
+- Name the test file and result. Identify failed or unverified cases.
+- Include a `security:` line for new code, a changed trust boundary or a security routing hint.
+  - If the router flags a boundary, load `go-security` before editing.
+  - For a changed boundary, name the control, the test or manual trace and the observed result.
+  - For `no trust boundary changed`, name the paths you checked.
+    Explain why inputs, permissions and recipients stayed the same.
+  - If you cannot check the boundary, write `unverified` and explain the gap.
 - List surviving package-level declarations, their callers and reasons.
 - State remaining gaps briefly.
 

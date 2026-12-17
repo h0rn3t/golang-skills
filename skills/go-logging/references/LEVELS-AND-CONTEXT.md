@@ -62,6 +62,9 @@ Pass `*slog.Logger` as a function parameter alongside context.
 
 ### When to Use Each
 
+If the package already carries a logger in context, use its accessor.
+Apply these defaults when choosing a new convention.
+
 | Situation | Recommendation |
 |-----------|---------------|
 | HTTP handlers / middleware chains | Logger in context |

@@ -86,6 +86,11 @@ the syntax it gets right.
   routes there instead of restating it.
 - **Respect report scope.** Give evidence and severity for findings at the
   depth requested; a skill default must not override an explicit severity filter.
+- **Give each step one action.** Start with a verb or the condition that
+  triggers the action. Aim for 20 words or fewer per procedural sentence.
+  Keep scope, exceptions and exact API names even when they take more space.
+  Use the same term for the same decision throughout the workflow.
+  For each check, name the result the agent can observe.
 - **Require honest reporting.** Where a skill tells the agent to run something,
   it also says: report a skipped or failing step as skipped or failing.
 - **No Go version markers at or below the baseline.** Go 1.27 is the minimum

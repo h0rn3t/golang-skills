@@ -12,13 +12,13 @@ identify the input, protected operation and affected data.
 ## Resource Routing
 
 - `references/CONTROLS.md` - Read for authorization, storage, credentials, sensitive output, resource-intensive processing, external destinations or audit review.
-- `references/INJECTION.md` - Read when untrusted input reaches SQL, `os/exec`, a template or template source, a path, an outbound URL, a redirect, a decompressor or a download.
-- `references/RESOURCES.md` - Read for body, file and archive decoding, CSV and spreadsheet imports, client lists used in loops or queries, growing collections and exports, background work and outbound messages. Use for the `RESOURCES` audit family.
+- `references/INJECTION.md` - Read for untrusted input to SQL, `os/exec`, templates, template sources, paths, outbound URLs, redirects, decompressors or downloads.
+- `references/RESOURCES.md` - Read for body, file, archive, CSV or spreadsheet input. Include multipart uploads. Also read for client lists in loops or queries, growing collections, exports, background work and outbound messages. Use for the `RESOURCES` audit family.
 - `references/SECRETS-AND-CRYPTO.md` - Read for mail recipients and headers, passwords, login, reset, tokens, API keys, TLS, hashes or ciphers.
 - `references/SIGNATURES.md` - Read to verify inbound webhooks or client-submitted signed documents, signatures and certificates.
-- `references/ACCESS-CONTROL.md` - Read for auth middleware, route registration, tenant queries, batches, exports, imports, background jobs, caches, model tool calls, mTLS, gRPC, queue identity, OAuth login or credentialed CORS.
-- `references/REVIEW.md` - Read for the `go-code` security check on a changed trust boundary, audits, vulnerability searches or ranking a security finding.
-- `references/AUDIT.md` - For an explicit deep or full audit of a repository, module, package or diff, use the phases, inventory, coverage ledger, families, deduplication and verdict.
+- `references/ACCESS-CONTROL.md` - Read for auth middleware, route registration, tenant queries, batches, exports, imports, jobs or caches. Include model tool calls, mTLS, gRPC, queue identity, OAuth login and credentialed CORS.
+- `references/REVIEW.md` - Read for changed trust boundaries in `go-code`, audits, vulnerability searches or finding severity.
+- `references/AUDIT.md` - Read for explicit deep or full audits of a repository, module, package or diff.
 - `references/VALIDATION.md` - Read with AUDIT.md before validating or assigning status to a candidate. Use its vote, focus, decision, conflict and fingerprint rules.
 - `references/ORCHESTRATION.md` - Read with AUDIT.md to coordinate a deep audit or run one in a single context. Follow its rules for agents, models, task records, run storage, inventory coverage and resumption.
 - `references/ATTACK-PATHS.md` - Read after deduplication in a full or deep audit or when asked how findings combine. Check chains of validated findings and hardening items within one service, across services or via a service account.
@@ -43,7 +43,9 @@ Verify each applicable control again on the final diff.
   Check ownership per item, including background work and cached data.
   Scope reads and writes to that tenant. Enforce state and membership
   at the write.
-- Accept only writable fields. Reject invalid input before any effect.
+- Accept only writable fields. For patch maps, distinguish a missing key from a key with a nil value.
+  Validate all supplied keys and values before changing the destination.
+  Reject invalid input before any effect.
   Return only authorized data.
 - Limit bytes, decoded collections, durations, fan-out and repetitions.
   Set separate limits for expanded data.
@@ -99,8 +101,7 @@ out, err := exec.CommandContext(ctx, "git", "log", "--end-of-options", ref, "--"
 Check how the program ends option parsing. Git uses `--end-of-options`
 because `--` separates revisions from paths. Getopt-style programs such
 as `gzip` use `--`. Others treat it as an operand or continue parsing.
-Without a reliable delimiter, prefix file names with `./` or use stdin
-so the program cannot interpret the value as an option.
+Without a reliable delimiter, prevent option parsing. Prefix relative file names with `./` or use stdin.
 
 ## Secrets
 

@@ -421,15 +421,16 @@ func (m *metrics) sub(o metrics) metrics {
 
 // result is one (arm, fixture, repetition) run.
 type result struct {
-	Arm    string   `json:"arm"`
-	Task   string   `json:"task"`
-	Rep    int      `json:"rep"`
-	Skills []string `json:"skills"`
-	Before metrics  `json:"before"`
-	After  metrics  `json:"after"`
-	Delta  metrics  `json:"delta"`
-	Build  bool     `json:"build"`
-	Golden bool     `json:"golden"`
+	Arm               string   `json:"arm"`
+	Task              string   `json:"task"`
+	Rep               int      `json:"rep"`
+	Skills            []string `json:"skills"`
+	Before            metrics  `json:"before"`
+	After             metrics  `json:"after"`
+	Delta             metrics  `json:"delta"`
+	Build             bool     `json:"build"`
+	Golden            bool     `json:"golden"`
+	GoldenFailedTests []string `json:"golden_failed_tests,omitempty"`
 	// CodexSkillEvidence фіксує captured output; nil означає старий звіт або інший runner.
 	CodexSkillEvidence *codexSkillEvidence `json:"codex_skill_evidence,omitempty"`
 	// Review is the review corpus's score; nil on the other corpora. A review
@@ -1340,7 +1341,8 @@ func runOne(o options, abDir string, a arm, taskName string, rep int) (res resul
 	}
 	if err := goCmd(o.timeout, work, goldenArgs...); err != nil {
 		res.GoFail = err.Error()
-		res.BehaviorFailure, res.HarnessFailure = classifyGolden(res.Build, err.Error())
+		res.GoldenFailedTests = goldenFailedTests(res.GoFail)
+		res.BehaviorFailure, res.HarnessFailure = classifyGolden(res.Build, res.GoFail)
 	} else {
 		res.Golden = true
 	}
@@ -1756,6 +1758,18 @@ func goplsCalls(out []byte) int {
 // model renamed or deleted an exported symbol says "undefined", and that is a
 // broken contract the model owns, not a harness fault.
 var goldenCollision = regexp.MustCompile(`redeclared in this block|other declaration of`)
+
+// goCmd prefixes the first line with the command and its exit status.
+// Go indents subtests and prints each failing parent as a separate line.
+var goldenFailLine = regexp.MustCompile(`(?m)^(?:go test [^\n]*?: exit status \d+: )?[ \t]*--- FAIL: (\S+) \([0-9.]+s\)\r?$`)
+
+func goldenFailedTests(output string) []string {
+	var names []string
+	for _, match := range goldenFailLine.FindAllStringSubmatch(output, -1) {
+		names = append(names, match[1])
+	}
+	return names
+}
 
 // classifyGolden splits a failed golden run into the two causes that must never
 // be averaged together. built is whether the model's package compiled before

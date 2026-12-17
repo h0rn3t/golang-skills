@@ -100,8 +100,8 @@ return errors.New(msg) // or fmt.Errorf("%s", msg); never fmt.Errorf(msg)
 t.Fatal(msg)           // the non-f form, not t.Fatalf(msg)
 ```
 
-Prefer `%q` over `%s` with manual quoting when formatting strings for logging
-or error messages — it safely escapes special characters and wraps in quotes:
+Use `%q` for quoted strings in logs and error messages.
+It adds quotes and escapes special characters.
 
 ```go
 return fmt.Errorf("unknown key %q", key) // produces: unknown key "foo\nbar"

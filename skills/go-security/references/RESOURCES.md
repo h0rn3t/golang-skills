@@ -35,6 +35,12 @@ Decoders are parsers running on attacker bytes; bound them.
 | CSV import | Stream the capped input through `csv.Reader.Read`. Never use `ReadAll` on the upload or the CSV reader. Set `FieldsPerRecord` for the column count. Only the byte cap bounds a quoted multiline field. |
 | Client collections | Check lengths and values during decoding, before loops or queries. Include ID lists, split cells, bulk items and maximum route steps. Count while splitting with `range strings.SplitSeq(cell, ",")`. Stop past the cap. Follow [go-database](../../go-database/SKILL.md#bounded-reads) for queries. |
 
+For streaming multipart imports, limit each part before reading its contents.
+Read at most one byte beyond the part limit to detect excess data.
+Reject an oversized part immediately. Do not drain it to reach the next part.
+If the import must be atomic, validate the bounded input before any write.
+Test the exact byte limit and one extra byte. Check that rejection leaves storage unchanged for atomic imports.
+
 For CSV, count data rows separately from a required header. At the limit,
 read once more. Accept `io.EOF`, return read errors and reject the first extra
 record immediately. If rejection must leave storage unchanged, validate the

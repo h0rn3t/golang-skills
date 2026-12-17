@@ -37,10 +37,11 @@ var ownerPatterns = []struct {
 }
 
 var (
-	// Match recipient fields and upload decoders in code, excluding examples
+	// Match mail delivery, upload decoders and patch parameters in code, excluding examples
 	// in comments and strings. A bare To field or io.Reader is ambiguous.
-	recipientCode = regexp.MustCompile(`\bsmtp\.SendMail\s*\(|\bBcc\s*(?:\[\]string|:)|\b(?:Mail|Email|Message)\s*\{[^{}]*\b(?:To|Cc)\s*:`)
-	importCode    = regexp.MustCompile(`\bcsv\.NewReader\s*\(|\bupload\s+io\.Reader\b`)
+	recipientCode = regexp.MustCompile(`\b(?:SendMail|SendEmail)\s*\(|\bBcc\s*(?:\[\]string|:)|\b(?:Mail|Email|Message)\s*\{[^{}]*\b(?:To|Cc)\s*:`)
+	importCode    = regexp.MustCompile(`\bcsv\.NewReader\s*\(|\bupload\s+io\.Reader\b|\bmultipart\.(?:Reader\b|NewReader\s*\()`)
+	patchCode     = regexp.MustCompile(`\bpatch\s+map\s*\[\s*string\s*\]\s*any\b`)
 	requestParam  = regexp.MustCompile(`\b(\w+)\s+\*http\.Request\b`)
 	bodySelector  = regexp.MustCompile(`\b(\w+)\.Body\b`)
 	cryptoPath    = regexp.MustCompile(`\bcrypto/`)
@@ -59,7 +60,7 @@ func securityCrypto(text string) bool {
 
 func securityBoundary(text string) bool {
 	code := goTokens.ReplaceAllString(text, " ")
-	if recipientCode.MatchString(code) || importCode.MatchString(code) {
+	if recipientCode.MatchString(code) || importCode.MatchString(code) || patchCode.MatchString(code) {
 		return true
 	}
 	// A response body alone says nothing about a handler accepting input.
@@ -152,6 +153,7 @@ var canonical = map[string]string{
 	"log/slog": "slog", "net/http": "http", "database/sql": "sql",
 	"os/exec": "exec", "fmt": "fmt", "html/template": "template",
 	"text/template": "template", "encoding/csv": "csv", "net/smtp": "smtp", "io": "io",
+	"mime/multipart": "multipart",
 }
 
 // matchesUnqualified reports a match of re that does not follow an

@@ -9,7 +9,7 @@ description: Use when creating or splitting Go packages, organizing imports or d
 
 - `references/IMPORTS.md` - Read when grouping imports, using blank imports, dot imports, or import aliases.
 - `references/PACKAGE-SIZE.md` - Read when splitting packages, avoiding `init`, structuring `main`, or designing CLI flags/subcommands.
-- `references/DEPENDENCIES.md` - Read when checking the API selected by a build or workspace, running `go mod init` or setting the `go` directive, adding a module, using `replace` or `exclude`, pinning a tool, tidying, or scanning before a release.
+- `references/DEPENDENCIES.md` - Read to check which API a build or workspace selects. Include `go mod init`, the `go` directive, new modules, `replace`, `exclude`, tool pinning, tidying and pre-release scans.
 
 ## Dependency Ladder
 
@@ -19,8 +19,8 @@ Choose the first option that meets the contract at reasonable maintenance cost.
 
 1. Check `go doc <pkg>` for a standard library API.
 2. Look for a supported API in a module already in `go.mod`.
-3. Consider a new module (including `golang.org/x/...`) only if earlier
-   options lack required behavior or need materially more work to build and maintain.
+3. Consider a new module (including `golang.org/x/...`) only if earlier options
+   lack required behavior or require substantially more maintenance or development.
 
 Check semantics, supported versions and maintenance cost. Line count alone
 cannot decide. Respect project dependency conventions. The ladder does
@@ -84,9 +84,9 @@ directive, pre-add checks, `replace`, `exclude`, tool pinning, tidy and release 
 - For one cohesive service, consider `internal/handlers`, `internal/services`,
   `internal/repositories` and `internal/models`. For independent domains,
   place layers under `internal/<module>/`.
-- For existing oversized packages, shared layers or a monolith, use
-  [go-code-refactor's ARCHITECTURE.md](../go-code-refactor/references/ARCHITECTURE.md)
-  for import analysis, target layout, staged moves and boundary tests.
+- For oversized packages, shared layers or a monolith, read
+  [go-code-refactor's ARCHITECTURE.md](../go-code-refactor/references/ARCHITECTURE.md).
+  Use it for import analysis, target layout, staged moves and boundary tests.
 - Flag generic names (`util`, `helper`, `common`, `shared`, `lib`) per
   [go-naming](../go-naming/references/IDENTIFIERS.md#avoid-uninformative-names).
 

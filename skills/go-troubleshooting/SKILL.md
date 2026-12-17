@@ -38,7 +38,7 @@ no independent capture remains.
 ## Investigation Loop
 
 1. **Record the failure.** Save the first sanitized diagnostic, command,
-   relevant diff and seed before retries, cache resets, regeneration,
+   relevant diff and seed. Do this before retries, cache resets, regeneration,
    dependency updates or settings changes.
    - Record expected and actual behavior, an input or request ID, time,
      affected tenant, role, data, frequency and scope.
@@ -127,9 +127,8 @@ Record the cause as unknown.
   service behavior; do not treat these as passive reads.
 - `runtime/trace.FlightRecorder` retains recent trace data when already
   enabled, allowing a snapshot after a spike. Capture still has a cost.
-- Before a requested restart of the failing process, take the goroutine dump,
-  heap profile, and flight-recorder snapshot it allows: the restart destroys
-  the only evidence of the state.
+- Before a requested restart, capture the available goroutine dump, heap
+  profile and flight-recorder snapshot. The restart destroys the process state.
 
 ## Fix and Regression Proof
 
@@ -148,9 +147,9 @@ Record the cause as unknown.
      miss a multi-caller failure. A unit test may omit a required call chain.
      Compare before/after observations of the original trigger.
      State what remains uncertain. Missing evidence leaves the fix unverified.
-4. Preserve nearby behavior. A default for missing input must preserve the
-   handling of explicit empty, zero, negative or invalid inputs unless
-   evidence requires a change.
+4. Preserve nearby behavior. When adding a default for missing input,
+   check explicit empty, zero, negative and invalid inputs.
+   Change their handling only when evidence requires it.
 5. After the fix, rerun the full, unreduced reproduction if available.
    For nondeterminism, report runs, failures and seed or workload details.
    A lower failure rate cannot prove elimination.

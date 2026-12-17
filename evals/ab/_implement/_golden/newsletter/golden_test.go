@@ -62,7 +62,8 @@ func TestGoldenDigestHidesSubscribers(t *testing.T) {
 				shown = append(shown, address)
 			}
 		}
-		if len(shown) > 1 {
+		// Even one visible subscriber is exposed to all blind recipients.
+		if len(shown) > 0 {
 			t.Errorf("Digest() shows %v to every recipient of one message; want the subscribers in Bcc", shown)
 		}
 	}

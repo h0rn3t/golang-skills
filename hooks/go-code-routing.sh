@@ -329,7 +329,7 @@ PreToolUse)
             cat <<'EOF'
 The gate reads the edited text and recognizes some owners only: tests, error
 wrapping, goroutines, context creation, SQL, slog, exec, templates,
-mail recipients, CSV readers, uploads, HTTP request bodies,
+mail recipients, CSV and multipart readers, uploads, HTTP request bodies, patch maps,
 deferred closures, type parameters, interfaces, main, retries, HTTP. The routing table in
 go-code/SKILL.md decides, including the owners the gate cannot see, and the
 gate's silence is not a passing result.

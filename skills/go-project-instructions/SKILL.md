@@ -36,8 +36,8 @@ Stop here. Skip the full audit. Leave checks unchanged.
    - For creation or updates, edit only the requested files and scopes.
      Keep existing locations. If the user requests both guides, create a
      missing guide where its host can discover it.
-   - If one guide serves both hosts, keep it unless the user requests a pair
-     or separate host rules require one within scope. When updating one guide,
+   - Keep a shared guide unless the user requests two guides or in-scope host rules require separate guides.
+     When updating one guide,
      read the other for context. Report out-of-scope conflicts.
    - For measured comparisons, collect evidence in steps 2–5. Evaluate
      variants with [INSTRUCTION-ABLATION.md](references/INSTRUCTION-ABLATION.md)

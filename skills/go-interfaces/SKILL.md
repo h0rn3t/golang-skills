@@ -88,11 +88,10 @@ panic. One example is a value stored under a key only this package writes.
 ## Generic Methods Cannot Satisfy Interfaces
 
 A method may declare its own type parameters, but an interface method
-cannot. A type whose only implementation of `Do` is `Do[T any]()` does
-**not** satisfy `interface{ Do() }` — the compile-time assertion
-`var _ I = (*T)(nil)` is how you find out. When callers dispatch through an
-interface, keep a non-generic method (or a free generic function) as the entry
-point. See [go-generics](../go-generics/SKILL.md).
+cannot. A type with only `Do[T any]()` does **not** satisfy `interface{ Do() }`.
+Check with the compile-time assertion `var _ I = (*T)(nil)`.
+When callers dispatch through an interface, keep a non-generic method
+(or a free generic function) as the entry point. See [go-generics](../go-generics/SKILL.md).
 
 ---
 
@@ -127,15 +126,15 @@ without a compile error.
 
 **Validation**
 
-If you add or change an exported interface or a constructor's return type,
-run `bash <installed-skill-dir>/scripts/check-interface-compliance.sh`
-once from the project at the end of the task. Review two types of findings.
+Check new or changed exported interfaces and constructor return types.
+Run `bash <installed-skill-dir>/scripts/check-interface-compliance.sh` once
+from the project at the end of the task. Review two types of findings.
 
 - The package implements its exported interface but never converts a value to it.
   Conversions include assignments, returns, arguments, composite-literal
   elements, sends and explicit conversions.
-- An exported function returns the interface, but no function or method in
-  the package accepts it as a parameter (`returned_by` in `--json`).
+- An exported function returns the interface (`returned_by` in `--json`).
+  No function or method in the package accepts it as a parameter.
 
 For generic interfaces, the script checks instantiations named in the package.
 It skips generated files and paths that `go ./...` ignores (`testdata`,
@@ -154,8 +153,8 @@ reslice or reallocate. See [RECEIVER-TYPE.md](references/RECEIVER-TYPE.md).
 
 **Decoder exception.** If only decoders need pointers, keep encoders and
 `String` on the value, as in `time.Time` and `netip.Addr`. Pointer methods
-are skipped for any value that is not addressable, such as a map element or
-a field of a struct passed by value. For such a value `encoding/json` v1 and
+can be unavailable on non-addressable values. Examples include map elements
+and fields of structs passed by value. For such a value `encoding/json` v1 and
 `fmt` print the raw value without an error
 or a `vet` finding.
 

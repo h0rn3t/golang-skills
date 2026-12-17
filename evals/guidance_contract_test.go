@@ -419,11 +419,26 @@ func TestHTTPRoleRoutes(t *testing.T) {
 
 func TestImplementationBoundaries(t *testing.T) {
 	before := guidanceSection(t, "go-code/SKILL.md", "## Workflow", "4. **New functions")
-	requireGuidance(t, before, "first edit", "mail recipients", "file imports", "go-security")
+	requireGuidance(t, before, "first edit", "mail recipients", "file imports", "partial updates", "go-security")
+	report := guidanceSection(t, "go-code/SKILL.md", "## Close With The Gate", "## Writing New Code")
+	requireGuidance(t, report, "security routing hint", "test or manual trace", "name the paths you checked", "load `go-security`", "unverified")
 	patch := guidanceSection(t, "go-http/SKILL.md", "## Partial Updates", "1. Load the record")
 	requireGuidance(t, patch, "required", "omitted", "`null`", "one field")
 	mail := guidanceSection(t, "go-security/references/SECRETS-AND-CRYPTO.md", "## Keeping secrets out of output", "## Deprecated")
 	requireGuidance(t, mail, "unrelated recipients", "`Bcc`", "single recipient", "visibility")
 	csv := guidanceSection(t, "go-security/references/RESOURCES.md", "## Decoder bounds", "## What grows")
 	requireGuidance(t, csv, "first extra", "`io.EOF`", "unread", "before any write")
+}
+
+func TestImplementationEvidence(t *testing.T) {
+	workflow := guidanceSection(t, "go-code/SKILL.md", "4. **New functions", "5. **Implement")
+	requireGuidance(t, workflow, "before editing production code", "tests in the final diff")
+	security := guidanceSection(t, "go-code/SKILL.md", "## Security Check", "## Close With The Gate")
+	requireGuidance(t, security, "each caller", "one person", "visible headers")
+	patch := guidanceSection(t, "go-code/references/NEW-CODE.md", "### Contract Table", "### Plain Code")
+	requireGuidance(t, patch, "omitted fields", "stored values", "no write")
+	multipart := guidanceSection(t, "go-security/references/RESOURCES.md", "For streaming multipart imports", "For CSV, count")
+	requireGuidance(t, multipart, "one byte beyond", "before any write", "one extra byte")
+	logging := guidanceSection(t, "go-logging/SKILL.md", "## Request-Scoped Logging", "## Log or Return")
+	requireGuidance(t, logging, "existing accessor", "logger.InfoContext", "default logger")
 }

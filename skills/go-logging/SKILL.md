@@ -9,7 +9,7 @@ description: Use when choosing a logging approach, configuring slog, writing str
 
 - `references/LEVELS-AND-CONTEXT.md` - Read when choosing log levels, deciding logger-in-context versus explicit parameters, or excluding sensitive fields.
 - `references/LOGGING-PATTERNS.md` - Read when configuring slog handlers, logging HTTP requests, testing handlers, or migrating from `log.Printf`.
-- `references/OBSERVABILITY.md` - Read when verifying a service optimization after rollout, adding metrics, histograms, or a route label, correlating logs with OpenTelemetry traces, wiring propagation or sampling, or exposing profiles in a production service.
+- `references/OBSERVABILITY.md` - Read for post-rollout checks, metrics, histograms, route labels or production profiles. Include OpenTelemetry log correlation, propagation and sampling.
 
 ## Choosing a Logger
 
@@ -91,10 +91,13 @@ debug attributes.
 
 1. In middleware, add the request ID, user ID or trace ID to the logger.
 2. Pass the logger in the context for handlers and middleware. For libraries
-   and background workers, pass it explicitly
+   and background workers, prefer an explicit logger unless the package already stores it in context
    ([decision table](references/LEVELS-AND-CONTEXT.md#when-to-use-each)).
-3. Use `slog.InfoContext` or `slog.ErrorContext` to pass context to
-   `Handler.Handle`. The built-in `TextHandler` and `JSONHandler` ignore the context.
+3. If the context carries a logger, retrieve it with the package's existing accessor.
+   Call `logger.InfoContext` or `logger.ErrorContext` on that logger.
+   Package functions such as `slog.InfoContext` use the default logger.
+   Passing the context to `Handler.Handle` alone does not select the request logger.
+   The built-in `TextHandler` and `JSONHandler` ignore the context.
 
 To record an ID, enrich the logger or read the ID in a custom handler.
 In a custom handler, wrap the results of `WithAttrs` and `WithGroup` too.
@@ -106,12 +109,11 @@ See [LOGGING-PATTERNS.md](references/LOGGING-PATTERNS.md#context-attributes).
 ## Log or Return, Not Both
 
 Follow [go-error-handling](../go-error-handling/SKILL.md#error-flow).
-The only exception to the handle-once rule: at the top of the chain, a
-handler logs the details and sends a status.
-Make one `*Context` call with the required fields.
+Only the top-level handler may both log the details and send a status.
+Make one `*Context` call with the required fields. Here `logger` is the request logger.
 
 ```go
-slog.ErrorContext(r.Context(), "checkout failed", "err", err, "user_id", uid)
+logger.ErrorContext(r.Context(), "checkout failed", "err", err, "user_id", uid)
 http.Error(w, "internal error", http.StatusInternalServerError)
 ```
 

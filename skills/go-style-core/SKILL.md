@@ -108,6 +108,8 @@ beyond the modernizers.
 |---|---|
 | Existing code modernization | [go-code-refactor](../go-code-refactor/references/MODERNIZATION.md) |
 | Wrapping and `errors.Is(err, target)` | [go-error-handling](../go-error-handling/SKILL.md) |
+| Use `errors.New` for literal messages without formatting or wrapping. Preserve existing error identity. | [go-error-handling](../go-error-handling/SKILL.md#error-types) |
+| Use `strings.Builder` to accumulate a string in a loop. Keep `+` for a few fixed pieces. | [go-performance](../go-performance/references/OPTIMIZATIONS.md#string-concatenation) |
 | `time.Tick`, synchronization and AfterFunc completion | [go-concurrency](../go-concurrency/SKILL.md) |
 | JSON wire shape including base64 byte slices | [go-http](../go-http/references/JSON-V2.md) |
 | Test clocks and HTTP fixtures | [go-testing](../go-testing/SKILL.md) |

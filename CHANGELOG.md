@@ -13,6 +13,9 @@ All notable changes to this repository are documented here.
 
 ### Changed
 
+- Refactors now revisit lint findings and `go fix` suggestions in rewritten
+  logic before reporting. The idiom card covers literal errors and string
+  accumulation in loops.
 - A single-package refactor loads `go-style-core` up front and the owner of
   each decision it changes; `go-testing` only for tests beyond an output
   table, `go-linting` only to read a failing check, references only on
@@ -33,6 +36,9 @@ All notable changes to this repository are documented here.
 
 ### Fixed
 
+- `verify-refactor.sh` uses the project lint config or explicitly selects
+  the bundled config for both `baseline` and `after`. This catches findings
+  the default linters missed.
 - `abrun` now counts completed OpenCode skill calls from both `input.id`
   and `input.name`. Runs using `input.id` previously showed 0% skill usage.
 - Read-only refactor audits rank findings by maintenance cost and omit unmeasured

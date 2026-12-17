@@ -416,6 +416,53 @@ func TestWrappersExitTwoWhenGoEnvFails(t *testing.T) {
 	}
 }
 
+// The default linters miss the literal fmt.Errorf. Only the bundled config
+// enables perfsprint here, and a broken project config must stay visible.
+func TestVerifyRefactorLintConfig(t *testing.T) {
+	script := skillScript(t, "go-code-refactor", "verify-refactor.sh")
+	const project = "version: \"2\"\nlinters:\n  default: none\n  enable: [govet]\n"
+	for _, tc := range []struct {
+		name, path, config, want string
+	}{
+		{"bundled", "", "", "fail"},
+		{"repository", ".golangci.yml", project, "pass"},
+		{"package", "pkg/.golangci.yaml", project, "pass"},
+		{"broken", ".golangci.yml", "linters: [", "unavailable"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeTree(t, dir, map[string]string{
+				"go.mod": "module example\n\ngo 1.27\n",
+				"pkg/msg.go": `// Package pkg reports errors.
+package pkg
+
+import "fmt"
+
+// Message returns an error.
+func Message() error { return fmt.Errorf("empty message") }
+`,
+			})
+			if tc.path != "" {
+				writeFile(t, filepath.Join(dir, tc.path), tc.config)
+			}
+			for _, mode := range []string{"baseline", "after"} {
+				out := runCommandInDir(t, dir, 0, "bash", script, "--json", mode, "./pkg/...")
+				var got struct {
+					Status string `json:"lint_status"`
+					Log    string `json:"lint_log_path"`
+				}
+				if err := json.Unmarshal(out, &got); err != nil {
+					t.Fatal(err)
+				}
+				log := readFile(t, filepath.Join(dir, got.Log))
+				if got.Status != tc.want || (tc.want == "fail" && !strings.Contains(log, "perfsprint")) {
+					t.Errorf("%s lint = %s, want %s\n%s", mode, got.Status, tc.want, log)
+				}
+			}
+		})
+	}
+}
+
 // A run whose only test calls t.Skip exercised nothing: test and race are
 // recorded as skipped, and diff exits 1 although the summaries match.
 func TestVerifyRefactorAllSkipped(t *testing.T) {

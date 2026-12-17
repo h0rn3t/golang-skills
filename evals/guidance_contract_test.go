@@ -370,6 +370,7 @@ func TestRefactorModes(t *testing.T) {
 	final := guidanceSection(t, refactorSkill, "### 5. Verify", "### 6.")
 	requireGuidance(t, initial, "With no shell tool", "unavailable", "Before editing", "baseline <pattern>", "loc-baseline <pattern>", "`Benchmark*` covers", "--save")
 	requireGuidance(t, final, "after <pattern>", "loc-diff <pattern>", "Compare any saved benchmark", "--baseline")
+	requireGuidance(t, final, "after.lint.raw", "after.fix.diff", "pre-existing", "Rerun affected checks", "API or behavior changes", "#holding-the-bar")
 
 	mode := guidanceSection(t, refactorSkill, "## Choose the mode", "## Resource Routing")
 	requireGuidance(t, mode, "read-only", "No scripts, edits, output directories, report files, baselines, LOC counts or benchmarks", "Only on authorization", "Start fresh")

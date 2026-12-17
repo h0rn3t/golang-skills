@@ -122,9 +122,8 @@ Stage cross-package type moves through aliases ([structural moves](references/ST
 ### 5. Verify
 
 Run the [Reader Pass](../go-code/SKILL.md#workflow). Compare the cases from
-step 2 against their original results. With a shell, finish
-with `golangci-lint run <pattern>`; load `go-linting` only to read a failing
-or unavailable check.
+step 2 against their original results. Load `go-linting` only to interpret
+a failing or unavailable check.
 For plugin receipts follow [the verifier](../go-linting/references/RECEIPTS.md#the-verifier)
 before direct checks. Otherwise run the check or report it unavailable.
 
@@ -142,9 +141,15 @@ Only for a saved benchmark:
 bash "<installed-skill-dir>/../go-performance/scripts/bench-compare.sh" --baseline .refactor-verify/bench.txt ./path/to/pkg
 ```
 
-`after` ran the gate's gofmt, build, vet, test, and race rows, `diff` its
-`go fix` row (a hunk new since baseline fails); finish lint and apply go-linting's
-conditional `govulncheck` and `go mod tidy -diff` per affected module for
+`after` runs gofmt, build, vet, test, race and lint. Check lint separately
+from `passed`. Inspect `after.lint.raw` and every `go fix -diff` hunk in
+`after.fix.diff`, even when `diff` finds no new hunks. In rewritten logic,
+resolve findings that can be fixed without changing behavior, including
+pre-existing ones. Rerun affected checks after corrections. Report findings
+that require API or behavior changes separately.
+[Never suppress findings](../go-linting/SKILL.md#holding-the-bar) to reach zero.
+
+Run `govulncheck` and `go mod tidy -diff` per affected module for
 dependency changes (including staged changes), release, or explicit requests.
 Report both skipped otherwise. A tidy diff fails. Ignore vendor/ and testdata/
 for gofmt. Each test run needs its own per-test PASS (-json or -v) and exit zero.

@@ -107,7 +107,9 @@ A local or unexported name alone needs neither `go-naming` nor `go-documentation
 ## Security Check
 
 Trace changed entry points reading client data or returning stored data,
-including those behind changed controls or operations. Before editing,
+or code that sends or shows one person's data to others: mail,
+notifications, exports, shared caches. Include those behind changed
+controls or operations. Before editing,
 cover allowed and denied cases through each affected path.
 
 - Bind principal and tenant to checked identities. Decode only fields writable

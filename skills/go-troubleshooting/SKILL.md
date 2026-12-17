@@ -1,6 +1,6 @@
 ---
 name: go-troubleshooting
-description: Use when diagnosing Go failures, regressions, ticket symptoms, flaky tests, hangs, leaks, resource growth or environment differences. Start here for unknown causes, pasted diagnostics and requests to investigate and fix. Route diagnosed fixes to go-code and known bottlenecks to go-performance.
+description: Use when investigating a Go failure or ticket whose cause is unknown — wrong or missing results, tenant-specific behavior, a regression, stage/prod/CI differences, a panic, hang, deadlock, leak, unexplained CPU/RSS growth, or a flaky test. Also use when a build or test breaks or a user asks why an inline diff or function failed, even if the cause looks obvious. Use for pasted compiler diagnostics, assertion failures, stack traces, profiles, logs, or requests to find a Go issue's root cause, even without the word debug. Does not cover rewriting ticket text, implementing an already-diagnosed fix alone (use go-code), or optimizing a known bottleneck (see go-performance).
 ---
 
 # Go Troubleshooting

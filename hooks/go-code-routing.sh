@@ -236,7 +236,8 @@ PreToolUse)
     # The gate runs on Claude Code only: it exports CLAUDE_PROJECT_DIR and sends
     # Skill|Read. Codex sets PLUGIN_ROOT (and CLAUDE_PLUGIN_ROOT). A host with
     # Edit but without those events would otherwise block every edit, and the
-    # third attempt would stop the session.
+    # third attempt would stop the session. The opencode adapter
+    # (hooks/helper/opencode.go) sends both events and sets it.
     [[ -n "${CLAUDE_PROJECT_DIR:-}" && -z "${PLUGIN_ROOT:-}" ]] || exit 0
     routers=""
     for r in go-code go-code-refactor go-code-review; do

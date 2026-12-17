@@ -12,8 +12,9 @@ live in [OVER-ENGINEERING.md](OVER-ENGINEERING.md).
 
 > **Normative**: The ladder runs *after* the problem is understood, not instead
 > of it. Read the code the change touches and trace the real flow end to end
-> first, then climb. It shortens the solution, never the reading — the smallest
-> diff in the wrong place is a second bug, not laziness.
+> first, then climb. It shortens the solution, never the reading.
+> A rung qualifies only if it covers the request and preserves every
+> caller's remaining guarantees.
 
 Before writing a new line — type, layer, interface, option, helper, import —
 stop at the first rung that holds:
@@ -48,14 +49,12 @@ makes the **call site** read worse, take the lower one: the ladder minimizes
 concepts, not clarity. [go-style-core](../../go-style-core/SKILL.md) owns the
 order — Clarity > Simplicity > Concision — and it outranks every rung here.
 
-Two options on the same rung, same size → take the one correct on edge cases.
-Lazy means less code, not a flimsier algorithm.
+Every option must be correct on edge cases, even when the fix costs more lines.
 
 **A bug fix is a root-cause fix.** A report names a symptom. Before the edit,
-find every caller of the function you are about to touch and land the fix
-where they all route through: one guard in the shared function is a smaller
-diff than a guard in every caller, and patching only the path the ticket named
-leaves the sibling callers broken.
+find every caller. Fix a shared invariant once where all affected paths meet.
+When callers have different rules, keep the difference where the caller's
+intent is known. A guard for one path can reject valid input on another.
 [go-troubleshooting](../../go-troubleshooting/SKILL.md) owns the method while
 the cause is still unknown.
 

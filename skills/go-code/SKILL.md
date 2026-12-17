@@ -1,6 +1,6 @@
 ---
 name: go-code
-description: Use when implementing new Go behavior, filling documented stubs or fixing a diagnosed defect. Includes package, function and handler bodies and explicit /go-code requests. Diagnose unknown failures with go-troubleshooting first. Behavior-preserving changes belong to go-code-refactor.
+description: Use when writing or fixing Go code (a behavior-preserving refactor routes to go-code-refactor), whether or not the task has one obvious topic — it loads the go-* skills the task needs and runs the closing gate. Also use when asked to implement a Go package, function, or handler whose declarations and documentation already exist — write the bodies, fill in a stub, replace panic("not implemented") — even if the request names only the package. Use it too when /go-code modifies another workflow (e.g. /opsx:apply /go-code); as a modifier it selects Go rules, not a change name or path. Use directly for a diagnosed fix.
 ---
 
 # Go Code Profile
@@ -27,6 +27,10 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
    a change or path. The host owns state, checkpoints and delegation.
 2. **Orient.** Load `go-style-core` (idiom card) and, with a shell, `go-linting`
    together. Inspect repository instructions, `go.mod`, neighbors and tests.
+   Before changing shared code, trace every caller and check affected
+   exports, tests, fixtures and configuration. Separate what must change
+   from what must stay unchanged for each caller. Identify a check for
+   each distinct contract. Choose the smallest change that satisfies all.
    Without a shell leave go-linting unread, skip commands and trace cases manually.
 3. **Load owners before editing.** Use [routing](#route-before-the-first-edit),
    including applicable companions. Load matched skills together. Wait for
@@ -54,7 +58,9 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
 6. **Reader Pass, then verify and report.** Trace the current task's diff
    from entry through callers, decisions, errors and effects in order.
    Keep one-use names for domain boundaries or state and helpers that
-   clarify decisions. Inline other wrappers within scope and rerun cases.
+   clarify decisions. Inline other wrappers within scope. Rerun cases for
+   changed and preserved paths. Change an expected result only when the contract changes
+   or independent evidence shows the old expectation was wrong.
    Recheck security on new code and changed trust boundaries. With a shell
    load go-linting if missing and [close](#close-with-the-gate) including
    the contract tests. Credit only verified matching hook receipts.
@@ -159,7 +165,19 @@ Apply the [delete pass](references/NEW-CODE.md#delete-pass) after tests pass.
 
 ### Declaration Budget
 
-Check [declarations](references/NEW-CODE.md#declaration-budget) before adding abstractions.
+Before adding an abstraction, identify the need it serves. Use the
+[owner](#route-before-the-first-edit) for each decision and check surviving
+[declarations](references/NEW-CODE.md#declaration-budget).
+
+| Proposed addition | What justifies it today? |
+|---|---|
+| Interface or wrapper | Which consumer needs the contract or extra behavior? |
+| Factory or functional option | Which construction choice or setting varies? |
+| Type parameter | Which types share an algorithm? |
+| Goroutine | What work can overlap, and who stops it? |
+| Cache | Which measured cost or explicit requirement calls for it? |
+| Package | Which responsibility needs a separate boundary? |
+| Dependency | What do existing code and the standard library lack? |
 
 ### Business Rules
 

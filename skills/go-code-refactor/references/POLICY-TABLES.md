@@ -72,6 +72,10 @@ func Surcharge(name string, kg int) (int, error) {
     }
     return 0, nil
 }
+
+// Zones keeps its ordered literal: the names repeat the map keys, but
+// deriving them would need a slice table and a search loop for every lookup.
+func Zones() []string { return []string{"domestic", "regional", "overseas"} }
 ```
 
 Here the zone facts live in one table, while the accessors retain their distinct

@@ -78,14 +78,14 @@ promises against code and tests → [go-documentation](../go-documentation/SKILL
 
 ## Less Code
 
-- [ ] Show the [shorter form](../go-code-refactor/SKILL.md#delete-before-you-restructure) with a [cut tag](../go-code-refactor/references/OVER-ENGINEERING.md#tags). Preserve clarity, validation, data-loss handling and tests.
+- [ ] Show the [simpler form](../go-code-refactor/SKILL.md#delete-before-you-restructure) with a [cut tag](../go-code-refactor/references/OVER-ENGINEERING.md#tags). Preserve clarity, validation, data-loss handling and tests.
 - [ ] Search for existing equivalents (`reuse:` with symbol and file), orphaned declarations and [expired shortcuts](../go-code-refactor/references/PLAYBOOK.md#10-mark-what-you-deliberately-left-alone).
 
 ## Correctness
 
-- [ ] Trace normal, empty, nil, zero, maximum and concurrent inputs. Replay ticket scenarios twice and concurrently. Wrong results, silent loss or persisting defects are Must Fix.
+- [ ] Trace normal, empty, nil, zero, maximum and concurrent inputs. Check values just below, at and above each changed limit where representable. Replay ticket scenarios twice and concurrently. Wrong results, silent loss or persisting defects are Must Fix.
 - [ ] Check ordering, locks, context and nil invariants, recovery after errors, timeouts and partial writes. Check [unknown enum values](../go-style-core/references/IOTA.md#unknown-members-fail-loudly).
-- [ ] Check callers and implementations beyond the diff for exported changes. Broken callers are Must Fix.
+- [ ] Check callers and implementations beyond the diff, including shared unexported helpers. Compare each caller's result and effects with its contract even when its code did not change. Broken callers are Must Fix.
 
 ## Security
 

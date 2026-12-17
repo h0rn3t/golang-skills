@@ -47,6 +47,21 @@ func TestParseOpencodeStream(t *testing.T) {
 	}
 }
 
+func TestParseOpencodeStreamCompletedSkills(t *testing.T) {
+	// OpenCode 2.5.1 uses input.id. Older transcripts use input.name.
+	transcript := `{"type":"tool_use","part":{"tool":"skill","state":{"status":"completed","input":{"id":"go-code-refactor"}}}}
+{"type":"tool_use","part":{"tool":"skill","state":{"status":"completed","input":{"name":"go-style-core"}}}}
+{"type":"tool_use","part":{"tool":"skill","state":{"status":"completed","input":{"id":"go-style-core"}}}}
+{"type":"tool_use","part":{"tool":"skill","state":{"status":"error","input":{"id":"go-testing"}}}}
+{"type":"tool_use","part":{"tool":"skill","state":{"status":"error","input":{"name":"go-linting"}}}}
+{"type":"tool_use","part":{"tool":"skill","state":{"status":"running","input":{"id":"go-code"}}}}`
+
+	skills, _, _ := parseOpencodeStream([]byte(transcript))
+	if want := []string{"go-code-refactor", "go-style-core"}; !slices.Equal(skills, want) {
+		t.Errorf("completed skills = %v, want %v", skills, want)
+	}
+}
+
 func TestWriteOpencodeHome(t *testing.T) {
 	armDir := t.TempDir()
 	writeTestFile(t, filepath.Join(armDir, "skills", "go-code-refactor", "SKILL.md"), "skill body\n")
@@ -290,5 +305,28 @@ not json
 `
 	if got, want := opencodeCommands([]byte(transcript)), 2; got != want {
 		t.Errorf("opencodeCommands(transcript) = %d, want %d", got, want)
+	}
+}
+
+func TestInstallOpencodePlugin(t *testing.T) {
+	t.Parallel()
+	arm, home := t.TempDir(), t.TempDir()
+	if err := installOpencodePlugin(home, arm); err == nil {
+		t.Fatal("installOpencodePlugin on an arm without the plugin = nil, want an error")
+	}
+	src := filepath.Join(arm, opencodePlugin)
+	if err := os.MkdirAll(filepath.Dir(src), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(src, []byte("export default {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := installOpencodePlugin(home, arm); err != nil {
+		t.Fatalf("installOpencodePlugin() error = %v, want nil", err)
+	}
+	// The plugin finds its tree through the link, so it must point at the arm.
+	got, err := os.Readlink(filepath.Join(home, ".config", "opencode", "plugins", "golang-skills.ts"))
+	if err != nil || got != src {
+		t.Fatalf("plugin link = %q, %v; want %q", got, err, src)
 	}
 }

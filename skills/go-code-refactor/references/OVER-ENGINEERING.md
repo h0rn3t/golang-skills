@@ -80,7 +80,7 @@ rest are yours.
 
 ## Tags
 
-One tag per finding. The tag names why the code should stop existing.
+One tag per finding. Identify the complexity removed by the proposed change.
 
 | Tag | Means | Replacement |
 |---|---|---|
@@ -88,38 +88,43 @@ One tag per finding. The tag names why the code should stop existing.
 | `reuse:` | Helper, type, or pattern the repository already has, written again | Name the existing symbol and its file |
 | `stdlib:` | Hand-rolled thing the standard library, the language, or the toolchain ships (`slices`, `go:embed`, struct tags, `synctest`) | Name the function or feature |
 | `dep:` | Module doing what the stdlib or the toolchain already does | Name the stdlib replacement |
-| `yagni:` | Abstraction with one implementation, config nobody sets, layer with one caller | Inline it |
+| `yagni:` | Unused flexibility, such as an option no caller sets | Remove it after checking caller needs |
+| `merge:` | Copies of one rule that must change together | Name the shared decision and keep caller-specific effects separate |
+| `split:` | Independent responsibilities obscure a decision or prevent focused tests | Name the boundary and the job to extract |
 | `shrink:` | Same behavior, fewer lines | Show the shorter form |
+
+Check the [declaration budget](../../go-code/SKILL.md#declaration-budget).
+One implementation alone does not prove an interface is redundant. Similar
+syntax alone cannot justify a merge. Length alone cannot justify a split.
 
 ## Output
 
-Ranked biggest cut first, one line per finding:
+In [Analysis](../SKILL.md#choose-the-mode), rank by the maintenance burden
+removed. Give evidence and a concrete replacement for each finding.
+Leave line counts and dependency savings out of the report. Only Apply
+can report measured changes from a baseline and a verified diff.
 
 ```
-<file>:L<line>: <tag> <what to cut>. <replacement>.
+<file>:L<line>: <tag> <evidence>. <proposed change>.
 ```
 
-End with `net: -<N> lines, -<M> deps`. Nothing to cut: `Lean already.`
-
-Examples:
+If no finding holds, reply `Lean already.` for the inspected scope.
 
 ```
-internal/store/repo.go:L14: yagni: UserRepository interface, one implementation, defined next to it. Return *PostgresStore; the consumer declares the interface it needs.
-internal/util/strings.go:L8: stdlib: 22-line contains() over a slice. slices.Contains.
-internal/api/wrap.go:L30-52: delete: retry wrapper around an in-process call that cannot fail transiently. Nothing.
-net: -180 lines, -2 deps
+internal/billing/quote.go:L24: merge: Quote and Invoice duplicate the same rounding policy. Share the rounding calculation.
+internal/report/send.go:L38: split: Testing CSV formatting requires a live mailer. Extract formatting and keep delivery in Send.
+internal/util/strings.go:L8: stdlib: contains compares strings for exact equality. Use slices.Contains.
 ```
 
 ## Go hunt list
 
-Ordered by how much usually comes out.
+Treat these as leads. Check caller contracts before recommending a change.
 
 **Layers that only forward**
 
-- Interface declared in the same package as its single implementation, and
-  returned by the constructor → [go-interfaces](../../go-interfaces/SKILL.md)
-  owns the rule; the cut is to return the concrete type and let the consumer
-  declare what it needs.
+- If a constructor returns a provider-defined interface with one implementation,
+  check whether consumers need it and whether a concrete return would break
+  compatibility → [go-interfaces](../../go-interfaces/SKILL.md).
 - Wrapper struct whose every method calls the same field with the same
   arguments. Call the inner type.
 - `Manager`, `Service`, `Handler` layer with one caller and no state.

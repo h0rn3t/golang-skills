@@ -1,6 +1,6 @@
 ---
 name: go-code-refactor
-description: Use when analyzing, simplifying or modernizing existing Go code without changing behavior. Includes messy, bloated or hard-to-follow functions, dead code, package splits and architecture proposals for Go monoliths. New behavior belongs to go-code.
+description: Use when refactoring, cleaning up, simplifying, restructuring, or modernizing existing Go code while keeping observable behavior identical — reducing nesting, splitting long functions, deleting dead code, renaming for clarity, or adopting newer Go APIs. Also use when a user hands over a Go file or package and calls it messy, hard to follow, too long, bloated, over-engineered, or outdated, even if they never say "refactor", and when an existing Go monolith needs an architecture proposal — layers, modules, package boundaries, a god package to split — before or instead of a rewrite. Does not cover writing new Go code or the style rules themselves (see go-style-core and the rule owners).
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 ---
 
@@ -23,13 +23,15 @@ or benchmarks in either mode, including when a reference describes them.
 
 ## Resource Routing
 
-Only Apply continues into execution and the Workflow below.
+Only Apply continues into execution and the Workflow below. An Apply inside
+one package with no exported change needs this file and go-style-core; open
+a file below only when its trigger matches a step you are about to take.
 
-- `references/BEHAVIOR-TRAPS.md` — Pre-commit checklist for every Apply and relevant traps before risky steps.
-- `references/PLAYBOOK.md` — Transformation recipes and Kept markers.
+- `references/BEHAVIOR-TRAPS.md` — Before a step that moves a `defer`, nil versus empty, a goroutine, channel or lock, struct layout, or a numeric conversion.
+- `references/PLAYBOOK.md` — When the audit names no transformation, and for Kept markers.
 - `references/POLICY-TABLES.md` — Repeated selection from one policy.
 - `references/CATALOG.md` — Moves across function, type or package boundaries.
-- `references/SAFETY-NET.md` — Thin or missing tests.
+- `references/SAFETY-NET.md` — Thin or missing tests on a concurrent, I/O or package-crossing path.
 - `references/MECHANICAL.md` — Repeated edits across sites.
 - `references/ARCHITECTURE.md` — Proposal or package-scale issues.
 - `references/ARCHITECTURE-BEHAVIOR.md` - Before moving code a use case's atomicity, error identity, or authorization passes through.
@@ -39,7 +41,7 @@ Only Apply continues into execution and the Workflow below.
 - `scripts/check-architecture.go` - The checker the wrapper builds and runs; `scripts/check-architecture_test.go` holds its unit tests. Neither is run or read directly.
 - `references/STRUCTURAL.md` - Before moving a type between packages, breaking an import cycle, or changing an exported API.
 - `references/MODERNIZATION.md` - When a hunk adopts a newer API or `go fix -diff` proposes one: safe, conditional, report-only.
-- `references/LADDER.md` — Before editing unless the hook supplied the restraint ladder.
+- `references/LADDER.md` — Before adding a helper, type, layer, option or import, unless the hook supplied the restraint ladder.
 - `references/OVER-ENGINEERING.md` - When the ask is "what can we delete", or a simpler stdlib API is sought.
 - `scripts/verify-refactor.sh` - Baseline and final check results, and production LOC before and after.
 - `scripts/check-debt.sh` - Harvest `Kept:` markers and flag the ones naming no ceiling and no fix.
@@ -59,10 +61,13 @@ With no shell tool, skip all commands and measurements. Read no scripts. Treat o
 [edit hook receipts](../go-style-core/SKILL.md#the-edit-hook-record) as
 observations only. Unconfirmed required checks remain unavailable.
 
-Before the first edit load [go-style-core](../go-style-core/SKILL.md),
-[go-testing](../go-testing/SKILL.md), and with a shell [go-linting](../go-linting/SKILL.md).
-Load all [applicable owners](../go-code/SKILL.md#route-before-the-first-edit)
-via Skill or their files. Wait for successful loads. Skip incidental generated
+Before the first edit load [go-style-core](../go-style-core/SKILL.md) via
+Skill or its file, plus the [owner](../go-code/SKILL.md#route-before-the-first-edit)
+of each decision the diff changes: a refactor that keeps error text and
+wrapping needs no go-error-handling. Load [go-testing](../go-testing/SKILL.md)
+before a test that needs helpers, fakes, fixtures, golden files, fuzzing or
+concurrency; a table test pinning outputs needs none. Wait for successful
+loads. Batch independent reads and loads into one message. Skip incidental generated
 files. For other platforms use `GOOS=<os> GOARCH=<arch> go vet -tags=<tags> ./...`
 with a shell. Report unexecuted tests.
 
@@ -83,8 +88,9 @@ the findings list with its row:
 bash "<installed-skill-dir>/../go-performance/scripts/bench-compare.sh" --save .refactor-verify/bench.txt ./path/to/pkg
 ```
 
-If tests are missing, add characterization within scope unless prohibited
-([SAFETY-NET.md](references/SAFETY-NET.md)). Run against unchanged code,
+If tests are missing, add characterization within scope unless prohibited:
+one table test per exported entry point that pins its full output and error
+text ([SAFETY-NET.md](references/SAFETY-NET.md) for its triggers). Run against unchanged code,
 retain previous failures and recapture the baseline. Report limitations.
 Isolate baseline or environment failures. Continue independent work without
 assuming equivalence. Regenerate generated targets through authorized inputs.
@@ -92,8 +98,10 @@ Ask only when the generator, contract or scope remains unclear.
 
 ### 2. Audit before rewriting
 
-Record location, readability cost and intended change. Report unrelated
-defects of every severity without fixing them.
+Record location, readability cost and intended change. For shared code,
+identify each distinct caller contract and the case
+that exercises it. Include error paths and observable effects. Report
+unrelated defects of every severity without fixing them.
 
 ### 3. Scope mechanical modernization
 
@@ -113,8 +121,10 @@ Stage cross-package type moves through aliases ([structural moves](references/ST
 
 ### 5. Verify
 
-Run the [Reader Pass](../go-code/SKILL.md#workflow). With a shell, use the
-already loaded `go-linting` gate.
+Run the [Reader Pass](../go-code/SKILL.md#workflow). Compare the cases from
+step 2 against their original results. With a shell, finish
+with `golangci-lint run <pattern>`; load `go-linting` only to read a failing
+or unavailable check.
 For plugin receipts follow [the verifier](../go-linting/references/RECEIPTS.md#the-verifier)
 before direct checks. Otherwise run the check or report it unavailable.
 
@@ -156,7 +166,9 @@ Use `assets/refactor-report.md`; report skipped checks as skipped.
 Exported names and signatures; struct tags and serialization order; error
 text, `%w` chains, sentinels, exit and HTTP codes; the order and count of side
 effects (I/O, logs, queries, locks, sends, `defer`); concurrency shape; numeric
-types and overflow points; nil versus empty collections on the wire.
+types and overflow points; nil versus empty collections on the wire;
+`defer` order and arguments, receiver kinds, timeouts, evaluation order and
+`&&`/`||` short-circuit, package init order.
 [BEHAVIOR-TRAPS.md](references/BEHAVIOR-TRAPS.md) has the mechanism behind each.
 Internal names, function boundaries, control-flow shape, and comments are fair
 game — that is where the readability gain lives.
@@ -171,14 +183,16 @@ line count after each step. Growth is a new declaration, layer, indirection,
 file, or dependency, and it needs a reason in the report; a guard clause or a
 named constant is a name, not growth.
 
-Trace one scenario across files before and after. Compare state, assumptions,
+Trace the affected scenarios across files before and after. Compare state, assumptions,
 handoffs and next-change sites. Identify new responsibilities even for small
 diffs. File length alone proves nothing.
 
 Climb the restraint ladder before writing. Stop at the first sufficient rung.
 For each helper count call sites and identify its [Declaration Budget](../go-code/SKILL.md#declaration-budget)
 reason (two calls, outside caller, distinct algorithm or different abstraction).
-Keep qualifying existing helpers. Inline trivial wrappers.
+Keep qualifying existing helpers. Inline trivial wrappers. A few-line
+`writeHeader`, `writeRow` and `writeTotal` that `Render` calls once each are
+not added: they only rename its steps at its own level.
 
 Prove unreachability before deletion. For apparently redundant live checks,
 copies, locks or waits inspect `git log -S'<line>' --oneline -- <file>`.
@@ -213,12 +227,23 @@ scope under time pressure and propose larger repairs separately. Apply
 
 ## Remove Duplication to the End
 
-Separate selection from computation. Consolidate each shared fact once.
-Equal literals alone establish nothing. Prefer an existing accessor, a switch
-for logic or a table for values ([policy tables](references/POLICY-TABLES.md)).
-Preserve order, unknown-key failure and error text. Include callers in the
-comparison. Stop before adding lookup machinery or coupling and report
-material duplication left.
+When branches differ only in values, select the values once and share the
+computation. Extracting constants or changing `if` to `switch` leaves repeated
+conditions intact. Define each policy fact once. Combine only fields of one
+record. Equal literals or matching keys alone don't imply a shared policy.
+A folded branch keeps its exact output: widths, padding, separators and
+spacing are values too. Before folding, a test pins each branch's full
+output, not a substring.
+
+Reuse an existing exported accessor before adding a helper. Use a `switch`
+for logic or a directly indexed [map or slice literal](references/POLICY-TABLES.md)
+for values. Keep the `switch` if the table needs a search helper, a method
+or a loop to rebuild a list.
+
+Map iteration order is unspecified. Keep ordered literals even when they
+repeat map keys. Preserve error text and where unknown keys fail. Stop when
+readability no longer improves across callers or coupling outweighs the
+benefit. Report any significant duplication that remains.
 
 ## Architecture at Package Scale
 

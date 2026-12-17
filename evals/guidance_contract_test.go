@@ -383,6 +383,26 @@ func TestRefactorModes(t *testing.T) {
 	}
 }
 
+func TestSharedCallerContracts(t *testing.T) {
+	const code = "go-code/SKILL.md"
+	before := guidanceSection(t, code, "## Workflow", "4. **New functions")
+	requireGuidance(t, before, "every caller", "fixtures", "must stay unchanged")
+	after := guidanceSection(t, code, "6. **Reader Pass", "## Incremental Implementation")
+	requireGuidance(t, after, "changed and preserved paths", "expected result")
+	requireGuidance(t, guidanceSection(t, refactorSkill, "### 2. Audit", "### 3."), "distinct caller contract")
+	requireGuidance(t, guidanceSection(t, reviewSkill, "## Correctness", "## Security"), "below, at and above", "unexported")
+}
+
+func TestRefactorCutList(t *testing.T) {
+	const audit = "go-code-refactor/references/OVER-ENGINEERING.md"
+	requireGuidance(t, guidanceSection(t, audit, "## Tags", "## Output"), "`merge:`", "`split:`")
+	output := guidanceSection(t, audit, "## Output", "## Go hunt list")
+	requireGuidance(t, output, "#choose-the-mode", "Apply", "evidence")
+	if strings.Contains(output, "net:") {
+		t.Error("read-only cut lists cannot report a net change without an applied diff")
+	}
+}
+
 func TestEditRoutes(t *testing.T) {
 	const code = "go-code/SKILL.md"
 	requireGuidance(t, guidanceSection(t, code, "## Resource Routing", "## Workflow"), "NEW-CODE.md", "new implementations and stub bodies only", "LADDER.md", "Before the first edit")

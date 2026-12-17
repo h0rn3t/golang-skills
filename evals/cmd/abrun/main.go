@@ -212,6 +212,8 @@ type options struct {
 	// removes them all; run creates it, it is not a flag.
 	keepRoot string
 	repair   bool
+	// opencodeHooks installs each arm's opencode plugin (-opencode-hooks).
+	opencodeHooks bool
 	// judge runs the blind pairwise readability judge on judgePair after the
 	// runs; judgeModel is the model it asks.
 	judge      bool
@@ -270,6 +272,7 @@ func main() {
 	flag.StringVar(&o.voteModel, "vote-model", "", "with -team and -runner opencode: add go-security-validator-alt, the validator pinned to this model, and ask the coordinator to cast the different-model vote through it")
 	flag.BoolVar(&o.team, "team", false, "with -audit and -shell go: ask for a coordinated audit with the plugin's security agents (mapper, auditor, validator) and the audit-store.sh run store; the report records audit \"team\" and counts agent starts by type")
 	flag.BoolVar(&o.remediate, "remediate", false, "review corpus only, claude runner with -shell go: hand the session the fixture's findings with permission to fix them, let it edit, then score the hidden exploit tests (remediation success rate) and what the fix broke (regression rate)")
+	flag.BoolVar(&o.opencodeHooks, "opencode-hooks", false, "opencode runner only: install each arm's hooks/opencode/golang-skills.ts plugin, which runs the plugin's Claude Code hooks (routing gate, edit checks, prompt and ladder notes); an arm without the file fails")
 	flag.BoolVar(&o.repair, "repair", false, "grant one repair turn for an independent contract failure or production line growth in a refactor")
 	flag.BoolVar(&o.judge, "judge", false, "after the runs, ask a blind pairwise judge which arm's production code reads better (through the claude CLI, whatever -runner is)")
 	flag.StringVar(&o.judgeModel, "judge-model", judgeModelDefault, "model the -judge comparisons ask")
@@ -677,7 +680,7 @@ func run(o options) error {
 				return err
 			}
 		}
-		homes, err := opencodeHomes(arms, o.audit, o.shell, o.voteModel)
+		homes, err := opencodeHomes(arms, o.audit, o.shell, o.voteModel, o.opencodeHooks)
 		defer homes()
 		if err != nil {
 			return err
@@ -779,6 +782,9 @@ func validateOptions(o options) error {
 	}
 	if o.voteModel != "" && (!o.team || o.runner != runnerOpencode) {
 		return exitError{2, "-vote-model needs -team and -runner " + runnerOpencode}
+	}
+	if o.opencodeHooks && o.runner != runnerOpencode {
+		return exitError{2, "-opencode-hooks needs -runner " + runnerOpencode}
 	}
 	if armNamed(o.arms, toolsArm) && o.corpus != corpusReview {
 		return exitError{2, "the " + toolsArm + " arm needs -corpus " + corpusReview}

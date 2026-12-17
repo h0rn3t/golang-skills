@@ -7,6 +7,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -58,7 +59,7 @@ func opencodePermission(shell string) string {
 // just as much as the skilled arms do: run under the operator's own home it
 // would load whatever go-* skills they have installed globally and stop being a
 // control. The returned cleanup removes every home and is safe to call on error.
-func opencodeHomes(arms []arm, audit bool, shell, voteModel string) (func(), error) {
+func opencodeHomes(arms []arm, audit bool, shell, voteModel string, hooks bool) (func(), error) {
 	var homes []string
 	cleanup := func() {
 		for _, home := range homes {
@@ -81,9 +82,35 @@ func opencodeHomes(arms []arm, audit bool, shell, voteModel string) (func(), err
 		if err := checkOpencodeSkills(home, a.Name, a.dir); err != nil {
 			return cleanup, err
 		}
+		if hooks && a.dir != "" {
+			if err := installOpencodePlugin(home, a.dir); err != nil {
+				return cleanup, fmt.Errorf("%s arm: %w", a.Name, err)
+			}
+		}
 		arms[i].home = home
 	}
 	return cleanup, nil
+}
+
+// opencodePlugin is the opencode v2 plugin that runs the plugin's Claude Code
+// hooks (hooks/opencode/golang-skills.ts, hooks/helper/opencode.go).
+const opencodePlugin = "hooks/opencode/golang-skills.ts"
+
+// installOpencodePlugin links the arm's own plugin file into the home's
+// global plugins directory. The plugin finds its tree by resolving the link,
+// so every arm runs the hooks and helper of its own copy. An arm without the
+// file fails: comparing hooked sessions with unhooked ones measures the hooks,
+// not the skill text.
+func installOpencodePlugin(home, armDir string) error {
+	src := filepath.Join(armDir, opencodePlugin)
+	if _, err := os.Stat(src); err != nil {
+		return fmt.Errorf("-opencode-hooks: no %s in the arm's tree: %w", opencodePlugin, err)
+	}
+	dir := filepath.Join(home, ".config", "opencode", "plugins")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	return os.Symlink(src, filepath.Join(dir, filepath.Base(src)))
 }
 
 // opencodeAuth reads the credentials opencode wrote at login. An arm home is a
@@ -161,7 +188,8 @@ func writeOpencodeHome(home, armDir string, auth []byte, audit bool, shell, vote
 	// opencode >=2 stores credentials in opencode.db (sqlite), not auth.json.
 	// Without it an isolated home serves every model as unavailable
 	// (provider.no-route), so copy the operator's database when present.
-	// Only the main file is copied; -shm/-wal are recreated on open.
+	// The -wal file goes with it: a fresh login stays there until a checkpoint,
+	// and a copy without it carries stale credentials. -shm is rebuilt on open.
 	if src, err := opencodeDbPath(); err == nil && src != "" {
 		if _, err := copyOpencodeDb(src, data); err != nil {
 			return err
@@ -284,7 +312,14 @@ func copyOpencodeDb(src, dstDir string) (string, error) {
 	if err := os.WriteFile(dst, data, 0o600); err != nil {
 		return "", err
 	}
-	return dst, nil
+	wal, err := os.ReadFile(src + "-wal")
+	if errors.Is(err, fs.ErrNotExist) {
+		return dst, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return dst, os.WriteFile(dst+"-wal", wal, 0o600)
 }
 
 // checkOpencodeSkills asserts that an arm home loads exactly the skills that arm
@@ -526,6 +561,8 @@ func opencodeEnv(home, dir string) []string {
 		"XDG_DATA_HOME="+filepath.Join(home, ".local", "share"),
 		"XDG_STATE_HOME="+filepath.Join(home, ".local", "state"),
 		"XDG_CACHE_HOME="+filepath.Join(home, ".cache"),
+		// Hook state and the usage log of -opencode-hooks stay in the arm home.
+		"CLAUDE_PLUGIN_DATA="+filepath.Join(home, ".local", "share", "golang-skills"),
 	)
 }
 
@@ -539,15 +576,15 @@ type opencodeEvent struct {
 		Text  string  `json:"text"`
 		Cost  float64 `json:"cost"`
 		State struct {
-			Input json.RawMessage `json:"input"`
+			Status string          `json:"status"`
+			Input  json.RawMessage `json:"input"`
 		} `json:"state"`
 	} `json:"part"`
 }
 
 // parseOpencodeStream pulls the go-* skills the model loaded, its last message,
-// and the session cost out of an NDJSON transcript. opencode reports a skill as
-// a call to one `skill` tool carrying the name, where claude emits a Skill
-// tool_use block per call.
+// and the session cost out of an NDJSON transcript. Only completed skill calls
+// count. OpenCode 2 uses input.id and older versions use input.name.
 func parseOpencodeStream(out []byte) (skills []string, final string, cost float64) {
 	fired := map[string]bool{}
 	for line := range strings.SplitSeq(string(out), "\n") {
@@ -560,16 +597,17 @@ func parseOpencodeStream(out []byte) (skills []string, final string, cost float6
 		}
 		switch ev.Type {
 		case "tool_use":
-			if ev.Part.Tool != "skill" {
+			if ev.Part.Tool != "skill" || ev.Part.State.Status != "completed" {
 				continue
 			}
 			var in struct {
+				ID   string `json:"id"`
 				Name string `json:"name"`
 			}
 			if json.Unmarshal(ev.Part.State.Input, &in) != nil {
 				continue
 			}
-			if name := normalizeSkill(in.Name); name != "" {
+			if name := normalizeSkill(cmp.Or(in.ID, in.Name)); name != "" {
 				fired[name] = true
 			}
 		case "text":

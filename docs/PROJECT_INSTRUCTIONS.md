@@ -63,9 +63,19 @@ with `go-code`, `go-code-refactor`, and `go-style-core`.
 
 OpenCode discovers skills from its home-derived directories, by default
 `~/.config/opencode/skills/go-*/` (also `~/.opencode`, `~/.claude`,
-`~/.agents`). Install the pack there and start a new session. There are no
-Claude plugin hooks here: the `go-check-receipt.sh` / `hook_credit=true`
-flow does not apply (opencode runs the normal `go-linting` gate directly).
+`~/.agents`). Install the pack there and start a new session. Without the
+plugin below there are no hooks: the `go-check-receipt.sh` /
+`hook_credit=true` flow does not apply (opencode runs the normal
+`go-linting` gate directly).
+
+opencode 2 runs the Claude Code hooks through
+`hooks/opencode/golang-skills.ts`: symlink it into
+`~/.config/opencode/plugins/` (or a project's `.opencode/plugins/`; set
+`GOLANG_SKILLS_ROOT` to the plugin checkout when you copy it instead). It
+needs bash and Go, like the hooks. With it the routing note, the skill-load
+gate, the edit checks and their receipts behave as in Claude Code; only the
+Stop check of the final message has no opencode event. The block below still
+saves the blocked first edit.
 
 In the project's `AGENTS.md` (the file OpenCode reads for project
 instructions):

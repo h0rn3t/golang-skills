@@ -1,6 +1,6 @@
 ---
 name: go-project-instructions
-description: Use when creating, auditing, reconciling or shortening Go project AGENTS.md or CLAUDE.md, correcting commands, moving rules to checks or comparing guide quality and cost. Reading a guide during ordinary Go work stays with the task owner.
+description: Use when asked to audit, create, update, reconcile, or optimize AGENTS.md or CLAUDE.md for a Go repository, including stale commands, changed module layout, conflicting rules, repeated agent mistakes, or excessive context and tool use. Also use for moving agent guidance into checks or comparing instruction variants for task quality and cost. Ordinary Go work that only reads those files belongs to the skill for that work.
 ---
 
 # Go Project Instructions

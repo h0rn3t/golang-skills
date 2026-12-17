@@ -4,8 +4,27 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- opencode 2 plugin `hooks/opencode/golang-skills.ts` runs the Claude Code
+  hooks through `go-hook-helper.sh opencode`: routing note, ladder,
+  skill-load gate, edit checks and receipts. `abrun -opencode-hooks`
+  installs it in every arm home.
+
 ### Changed
 
+- A single-package refactor loads `go-style-core` up front and the owner of
+  each decision it changes; `go-testing` only for tests beyond an output
+  table, `go-linting` only to read a failing check, references only on
+  their trigger. opencode A/B (DeepSeek V4.1 Flash, refactor corpus, n=4):
+  $/run 0.0102 → 0.0075 with Δlines and golden unchanged.
+- Folding branches keeps each branch's exact output; a test pins it first.
+
+- Go implementation and refactoring now check which behavior must stay
+  unchanged for each caller of shared code. Reviews check callers outside
+  the diff and both sides of changed limits.
+- Over-engineering audits use `merge:` for duplicated policy and `split:`
+  for independent responsibilities. New abstractions need a concrete use.
 - Shortened seven skill descriptions and split HTTP client and handler
   guidance. Load detailed test examples, optimization advice, boundary
   controls and guide audit steps only for the corresponding decisions.
@@ -14,6 +33,10 @@ All notable changes to this repository are documented here.
 
 ### Fixed
 
+- `abrun` now counts completed OpenCode skill calls from both `input.id`
+  and `input.name`. Runs using `input.id` previously showed 0% skill usage.
+- Read-only refactor audits rank findings by maintenance cost and omit unmeasured
+  savings. Only Apply reports measured changes.
 - Refactor analysis and proposals stop at the reply. Only authorized Apply
   runs baseline and final checks, including applicable benchmarks.
 

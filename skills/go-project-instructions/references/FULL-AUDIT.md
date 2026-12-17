@@ -2,7 +2,7 @@
 
 > Sources: [Project instructions](../SKILL.md#resource-routing) and [check map](CHECK-MAP.md).
 > Authority: project policy and examples.
-> Last verified: 2026-12-16
+> Last verified: 2026-12-17
 
 ## Contents
 
@@ -87,6 +87,7 @@ and lines that would not change what the agent does.
 
 A rule is generic only if dropping it would not change what an agent
 does in this repository; when unsure, classify it as project.
+
 ## Step 5 Resolve drift with evidence
 
 For each stale claim, missing instruction or conflict, record the guide path
@@ -116,17 +117,18 @@ claims against executable configuration.
 
 ## Step 6 Write for the project
 
-Keep the project's language unless asked
-to translate. A narrow fix preserves structure. A request to optimize,
-simplify or rewrite the guides permits rebuilding them from the evidence
-in steps 3–5, even when that replaces the entire text. Keep policy intact.
-Start with how to verify a change, then the non-obvious boundaries,
-decisions and exceptions that affect work here. Write each line from
-that evidence, not from `/init` or a generated summary: commands with
-working directories and prerequisites, and locations a name or tree
-listing would mislead about. Link detailed procedures at the point of
-use. Omit empty sections, secrets, machine-local paths and temporary
-observations.
+Follow [Write clear instructions](../SKILL.md#write-clear-instructions) for both guides.
+If the user asks for a narrow fix, keep the structure.
+If the user asks for a rewrite, simplification or optimization, you can
+rebuild the guides from the evidence in steps 3–5. Keep project policy intact.
+
+Start with the checks for a change. Give the prerequisites and working
+directory for each command. Then explain local decisions and exceptions.
+Name locations that an agent could misread from the directory tree.
+Link to detailed procedures where the agent needs them.
+Use verified evidence for each claim. A generated summary or `/init` output
+can contain errors. Omit empty sections, secrets, machine-local paths and
+temporary observations.
 
 **Consolidate an existing pair** when both files are in scope for a
 broad update, including deduplication. Use the same layout for a new pair.
@@ -153,24 +155,18 @@ broad update, including deduplication. Use the same layout for a new pair.
   or requires editing an out-of-scope target, preserve the affected
   arrangement and report why. Continue independent improvements.
 
-Hold every guide to these rules:
+Review each guide against these rules.
+
 - **Always-loaded text is a budget.** The root guide and its imports
   carry universal rules and brief triggers for task-specific actions.
-  A procedure one workflow
-  needs (release, migrations, profiling) goes in a maintained doc,
-  nested guide, or path-scoped rule that loads with that work, linked in
-  one line from the root that says what the target holds and when to
-  read it. Above 200 lines, review what can load on demand before
-  recommending a split. An `@path` import counts toward the limit,
-  since imports load with the guide.
-- **Rules are concrete.** "Run `make check` from `services/api` before
-  committing" replaces "test your changes"; "handlers live in
-  `internal/http/`" replaces "keep files organized". A rule the agent
-  cannot act on or check needs clarification. State the trigger and
-  required action directly. For example, “Before schema edits, read
-  `docs/migrations.md` and obtain review.”
-  Avoid vague qualifiers such as “consider”. Keep the obligation in
-  the loaded guide and link the detailed procedure on demand.
+  If only one workflow needs a procedure, put it in a maintained document,
+  a nested guide or a rule for that path. In the root guide, link to the
+  procedure and say when to read it. Keep the required action in the guide.
+  If the guide exceeds 200 lines, check what can load on demand before
+  recommending a split. Count each `@path` import because it loads with the guide.
+- **Make each rule testable.** Replace “test your changes” with a verified
+  instruction such as “Before you commit, run `make check` from `services/api`.”
+  If the agent cannot tell what to do or how to check the result, flag the ambiguity.
 - **Keep IDs that people or tools use.** Search for references to rule
   IDs (`CS-5`, `G-1`) in specs, code, tests, CI, history and available
   reviews. Keep IDs with external citations or an explicit owner
@@ -214,6 +210,7 @@ Hold every guide to these rules:
   agent behavior ("think before coding", "keep changes surgical") stays
   out of the project guide; it belongs in user-level instructions such
   as `~/.claude/CLAUDE.md` or in a plugin.
+
 ## Step 7 Verify and report
 
 1. Check Markdown, relative links, imports, command targets and working directories.

@@ -91,6 +91,11 @@ the syntax it gets right.
   Keep scope, exceptions and exact API names even when they take more space.
   Use the same term for the same decision throughout the workflow.
   For each check, name the result the agent can observe.
+- **Check the meaning after a rewrite.** Use plain English and active verbs.
+  Introduce a term before the first step that uses it. Keep warnings, causes,
+  numbers, units and uncertainty. Keep commands and identifiers exact.
+  If a check is optional, say so. If it can take 15 minutes, do not turn
+  that estimate into a timeout. Leave clear sentences alone.
 - **Require honest reporting.** Where a skill tells the agent to run something,
   it also says: report a skipped or failing step as skipped or failing.
 - **No Go version markers at or below the baseline.** Go 1.27 is the minimum

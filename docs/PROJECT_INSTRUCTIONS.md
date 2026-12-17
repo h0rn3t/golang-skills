@@ -1,9 +1,8 @@
 # Project Instructions Template
 
-A short block for a work project's instruction file, so the first Go edit
-starts from the router and `go-style-core`, which carries the idiom card,
-instead of depending on the model to pick them. Paste the block for the client the team
-uses; a team on several clients keeps both, one per file.
+Choose the block for your client. If the team uses several clients, put
+each block in the file that its client reads. The router selects the skills
+for the task. `go-style-core` provides the Go idiom card.
 
 ## Claude Code with the plugin
 
@@ -12,18 +11,22 @@ In the project's `CLAUDE.md`:
 ```markdown
 ## Go work
 
-Start reviews with `golang-skills:go-code-review` and unexplained failures or slowness
-with `golang-skills:go-troubleshooting`. Keep both read-only unless fixes are requested.
-Finish the review or confirm the cause first, then route requested edits
-and recheck the findings or reproduction. For a known bottleneck include
-`golang-skills:go-performance`. For dependencies include `golang-skills:go-packages`.
+For a review, start with `golang-skills:go-code-review`.
+For an unexplained failure or slowdown, start with `golang-skills:go-troubleshooting`.
+Keep both tasks read-only unless the user asks for fixes.
 
-Before the first Go edit, including changes limited to `go.mod`, `go.sum`
-or `go.work`, in one message:
+If the user asks for fixes, finish the review or confirm the cause first.
+Then use the router to select skills for the edits.
+After the edits, recheck the findings or try to reproduce the problem.
+For a known bottleneck, include `golang-skills:go-performance`.
+For dependencies, include `golang-skills:go-packages`.
+
+Before the first Go edit, load these skills in one message.
+This also applies if you change only `go.mod`, `go.sum` or `go.work`.
 
 1. Load the router with the Skill tool: `golang-skills:go-code` to write or
    fix Go, `golang-skills:go-code-refactor` for a behavior-preserving refactor.
-2. Load `golang-skills:go-style-core`; it carries the idiom card.
+2. Load `golang-skills:go-style-core`. It contains the Go idiom card.
 3. Load only the owner skills the router's "Route Before The First Edit" table
    names for this task, never the whole pack.
 
@@ -84,32 +87,35 @@ instructions):
 ## Go work (OpenCode + Muse Spark)
 
 The golang-skills pack is installed in `~/.config/opencode/skills`.
-Start reviews with `go-code-review` and unexplained failures or slowness
-with `go-troubleshooting`. Keep both read-only unless fixes are requested.
-Finish the review or confirm the cause first, then route requested edits
-and recheck the findings or reproduction. For a known bottleneck include
-`go-performance`. For dependencies include `go-packages`.
+For a review, start with `go-code-review`.
+For an unexplained failure or slowdown, start with `go-troubleshooting`.
+Keep both tasks read-only unless the user asks for fixes.
 
-Before the first Go edit, including changes limited to `go.mod`, `go.sum`
-or `go.work`, in one message:
+If the user asks for fixes, finish the review or confirm the cause first.
+Then use the router to select skills for the edits.
+After the edits, recheck the findings or try to reproduce the problem.
+For a known bottleneck, include `go-performance`.
+For dependencies, include `go-packages`.
+
+Before the first Go edit, load these skills in one message.
+This also applies if you change only `go.mod`, `go.sum` or `go.work`.
 
 1. Load the router with the skill tool: `go-code` to write or fix Go,
    `go-code-refactor` for a behavior-preserving refactor.
-   Fallback when the skill tool is unavailable: read whole
-   `~/.config/opencode/skills/go-code/SKILL.md` (or `go-code-refactor/SKILL.md`).
-2. Load `go-style-core` the same way; it carries the idiom card.
+   If the tool is unavailable, read the router's full `SKILL.md` under
+   `~/.config/opencode/skills/`.
+2. Load `go-style-core` the same way. It contains the Go idiom card.
 3. Load only the owner skills the router's "Route Before The First Edit" table
    names for this task, never the whole pack. Wait for all loads before editing.
 
-No hook checks this here: name the skills you loaded before the first edit.
-Close with the router's verification gate run directly:
+Before the first edit, name the skills you loaded.
+Finish with the router's verification gate. Without the plugin, run the checks directly.
 
 - `gofmt -l`, `go vet`, `go test -race`, `golangci-lint` from the target module.
-- Report each as `pass` / `fail` / `unavailable (reason)`; silence is never pass.
-- Do not wait for a hook receipt; there is none on this host.
+- Report each as `pass` / `fail` / `unavailable (reason)`. A missing result cannot count as a pass.
+- Without the plugin, do not wait for a hook receipt.
 - Bundled checks run as `bash <installed-skill-dir>/../go-<area>/scripts/*.sh`.
-- Keep subagents bounded: one routine edit stays in this session, no fan-out
-  just to repeat a check.
+- Keep a routine edit in this session. Do not start subagents just to repeat a check.
 ```
 
 Replace `~/.config/opencode/skills` with the install directory when it
@@ -135,14 +141,18 @@ instructions:
 The golang-skills pack is installed in `<skills>` (for example
 `~/.agents/skills`).
 
-Start reviews with `go-code-review` and unexplained failures or slowness
-with `go-troubleshooting`. Keep both read-only unless fixes are requested.
-Finish the review or confirm the cause first, then route requested edits
-and recheck the findings or reproduction. For a known bottleneck include
-`go-performance`. For dependencies include `go-packages`.
+For a review, start with `go-code-review`.
+For an unexplained failure or slowdown, start with `go-troubleshooting`.
+Keep both tasks read-only unless the user asks for fixes.
 
-Before the first Go edit, including changes limited to `go.mod`, `go.sum`
-or `go.work`, read whole:
+If the user asks for fixes, finish the review or confirm the cause first.
+Then use the router to select skills for the edits.
+After the edits, recheck the findings or try to reproduce the problem.
+For a known bottleneck, include `go-performance`.
+For dependencies, include `go-packages`.
+
+Before the first Go edit, read each file below in full.
+This also applies if you change only `go.mod`, `go.sum` or `go.work`.
 
 1. The router: `<skills>/go-code/SKILL.md` to write or fix Go, or
    `<skills>/go-code-refactor/SKILL.md` for a behavior-preserving refactor.
@@ -150,7 +160,7 @@ or `go.work`, read whole:
 3. Only the owner skills the router's routing table names for this task,
    never the whole pack.
 
-No hook checks this here: name the skills you read before the first edit.
+Before the first edit, name the skills you read.
 ```
 
 Replace `<skills>` with the install directory from the

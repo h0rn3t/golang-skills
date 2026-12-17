@@ -44,6 +44,8 @@ func TestPortableGuideScope(t *testing.T) {
 	const base = "skills/go-project-instructions/"
 	guide := guidanceText(t, base+"SKILL.md")
 	checks := guidanceText(t, base+"references/CHECK-MAP.md")
+	style := guidanceSection(t, "go-project-instructions/SKILL.md", "## Write clear instructions", "## Single correction")
+	requireGuidance(t, style, "plain English", "condition before the action", "level of certainty", "warnings", "flags")
 	quick := guidanceSection(t, "go-project-instructions/SKILL.md", "## Single correction", "## Resource Routing")
 	requireGuidance(t, quick, "working directory", "reverse imports", "Edit only authorized text", "Stop here")
 	if strings.Contains(quick, "FULL-AUDIT.md") {
@@ -271,7 +273,7 @@ func TestProjectGuideConsolidation(t *testing.T) {
 			}
 		}
 	}
-	if strings.Count(expanded, "/verify") != 1 || !strings.Contains(claude, "before handoff") {
+	if strings.Count(expanded, "/verify") != 1 || !strings.Contains(claude, "Before you hand off the work, run `/verify`") {
 		t.Error("Claude must retain the handoff command and its trigger")
 	}
 }

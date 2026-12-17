@@ -1,12 +1,32 @@
 ---
 name: go-project-instructions
-description: Use when asked to audit, create, update, reconcile, or optimize AGENTS.md or CLAUDE.md for a Go repository, including stale commands, changed module layout, conflicting rules, repeated agent mistakes, or excessive context and tool use. Also use for moving agent guidance into checks or comparing instruction variants for task quality and cost. Ordinary Go work that only reads those files belongs to the skill for that work.
+description: Use when asked to audit, create, update, rewrite, reconcile, or optimize AGENTS.md or CLAUDE.md for a Go repository. Use for plain English rewrites, stale commands, changes to module layout, conflicting rules, repeated agent mistakes, or excessive context and tool use. Also use for moving agent guidance into checks or comparing instruction variants for task quality and cost. Ordinary Go work that only reads those files belongs to the skill for that work.
 ---
 
 # Go Project Instructions
 
-Limit the instructions agents load to durable project rules and the commands
-developers and CI actually use.
+Keep the project rules that affect an agent's decisions. Give the commands
+that developers and CI use.
+
+## Write clear instructions
+
+Apply these rules to new guides, rewrites, single corrections and suggested text.
+Keep the project's language unless the user requests a translation.
+For English guides, use plain English.
+
+- Put the condition before the action. Give prerequisites before the step
+  that needs them. Keep exceptions next to the action they limit.
+- Use active verbs and complete sentences. Give one instruction per sentence.
+  Use the same term for the same thing. Cut filler. Leave clear text alone.
+- For a wording change, keep commands, flags, paths, identifiers, imports
+  and quoted errors exact. Correct a stale command only after you verify it.
+- Compare each rewrite with the source. Keep warnings, negations, numbers,
+  units, causes and the original level of certainty. Preserve the difference
+  between a requirement, a recommendation and an option. If the source is
+  unclear, report the gap outside the guide. Do not guess.
+
+For example, rewrite “Execution of `make check` is required prior to a push
+if the API changes” as “If you change the API, run `make check` before you push.”
 
 ## Single correction
 
@@ -23,7 +43,7 @@ Stop here. Skip the full audit. Leave checks unchanged.
 
 ## Resource Routing
 
-- `references/FULL-AUDIT.md` — Read for a full audit, creation, broad update or consolidation after steps 1–2.
+- [references/FULL-AUDIT.md](references/FULL-AUDIT.md) after steps 1–2 for a full audit, creation, broad update or consolidation.
 - [Codex project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md) for directory scope, overrides, and instruction discovery.
 - [Claude Code project instructions](https://code.claude.com/docs/en/memory) for discovery, `@path` imports, and scoped rules.
 - [references/CHECK-MAP.md](references/CHECK-MAP.md) before classifying or converting rules, including sparse guide checks.
@@ -37,8 +57,7 @@ Stop here. Skip the full audit. Leave checks unchanged.
      Keep existing locations. If the user requests both guides, create a
      missing guide where its host can discover it.
    - Keep a shared guide unless the user requests two guides or in-scope host rules require separate guides.
-     When updating one guide,
-     read the other for context. Report out-of-scope conflicts.
+     When updating one guide, read the other for context. Report out-of-scope conflicts.
    - For measured comparisons, collect evidence in steps 2–5. Evaluate
      variants with [INSTRUCTION-ABLATION.md](references/INSTRUCTION-ABLATION.md)
      before publishing edits. Respect the run budget and read-only scope.
@@ -84,8 +103,8 @@ expands imports. The review procedure is in `docs/migrations.md`.
 `AGENTS.md`
 
 ```markdown
-For API changes run `(cd services/api && make check)`.
-Before schema edits, obtain review per [the procedure](docs/migrations.md).
+If you change the API, run `(cd services/api && make check)`.
+Before schema edits, get a review as described in [the migration guide](docs/migrations.md).
 ```
 
 `CLAUDE.md`
@@ -93,7 +112,7 @@ Before schema edits, obtain review per [the procedure](docs/migrations.md).
 ```markdown
 @AGENTS.md
 
-Run `/verify` before handoff.
+Before you hand off the work, run `/verify`.
 ```
 
 ## Related Skills

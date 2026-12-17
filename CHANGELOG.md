@@ -19,6 +19,10 @@ All notable changes to this repository are documented here.
 
 ### Changed
 
+- `go-project-instructions` now puts conditions before actions when it writes
+  `AGENTS.md` and `CLAUDE.md`. It checks that rewrites keep warnings,
+  exceptions and the difference between required and optional steps.
+
 - Keep contract tests in the final diff and identify cases that failed or
   could not run. Check each mail caller separately. Test partial updates
   against stored values and streaming uploads at the byte limit.

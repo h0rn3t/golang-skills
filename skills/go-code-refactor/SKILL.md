@@ -196,8 +196,9 @@ Compare state, assumptions, handoffs and the sites a future change would touch.
 Identify new responsibilities even in small diffs. File length alone proves nothing.
 
 Before writing, climb the restraint ladder. Stop at the first sufficient rung.
-Count each helper's call sites. Identify its [Declaration Budget](../go-code/SKILL.md#declaration-budget)
-reason (two calls, outside caller, distinct algorithm or different abstraction).
+A helper the refactor adds meets one of the four [Declaration Budget](../go-code/SKILL.md#declaration-budget)
+rules (two calls, outside caller, distinct algorithm or different abstraction),
+or it is not added; the report names the rule each kept helper meets.
 Keep qualifying existing helpers. Inline trivial wrappers.
 Suppose `Render` calls `writeHeader`, `writeRow` and `writeTotal` once each.
 If they only rename its steps, keep those few lines in `Render`.
@@ -241,12 +242,14 @@ conditions intact. Define each policy fact once. Combine only fields of one
 record. Equal literals or matching keys alone don't imply a shared policy.
 A folded branch keeps its exact output: widths, padding, separators and
 spacing are values too. Before folding, a test pins each branch's full
-output, not a substring.
+output, not a substring. A fold already in the code stays folded: never
+unfold it to keep the output.
 
 Reuse an existing exported accessor before adding a helper. Use a `switch`
 for logic or a directly indexed [map or slice literal](references/POLICY-TABLES.md)
-for values. Keep the `switch` if the table needs a search helper, a method
-or a loop to rebuild a list.
+for values. A table exists to delete the branches, not to be serviced: no
+search helper, no method, no loop to rebuild a list that was already a
+literal. If the lookup needs those, the `switch` was shorter.
 
 Map iteration order is unspecified. Keep ordered literals even when they
 repeat map keys. Preserve error text and where unknown keys fail. Stop when

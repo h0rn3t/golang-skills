@@ -1,34 +1,78 @@
-# Repository Guidelines
+# Repository guidelines
 
-## Project Structure & Module Organization
+This repository packages Go skills for coding agents. The root has no `go.mod`.
+Run the structural tests in `evals/` and the hook helper tests in `hooks/helper/`.
 
-This repository packages Go-focused Agent Skills; it is not a Go application and has no root `go.mod`.
+## Check a change
 
-- `skills/go-*/`: runtime skills. Keep each `SKILL.md` with its optional `references/`, `scripts/`, and `assets/`.
-- `evals/`: the only Go module; contains structural tests, fixtures, golden cases, and the `evalrun`/`abrun` runners.
-- `hooks/` and `agents/`: Claude Code routing, post-edit hooks, the optional `go-verify` agent, and the security-audit agents.
-- `docs/`: authoring, ownership, script-contract, and release policy. `source/` contains licensed upstream snapshots and is not edited.
+Put Go 1.27, `gofmt` and `golangci-lint` on `PATH`. CI uses `golangci-lint` v2.15.0.
+Without it, `TestScriptFunctional/SetupLintDryRun` fails.
 
-## Build, Test, and Development Commands
+While you edit, run the test that covers your change. For example, run
+`(cd evals && go test -count=1 -run 'TestSkillArchitecture' .)` from the root.
 
-Run these from the repository root:
+Before you open a pull request, run these checks from the root.
 
 ```bash
 (cd evals && go test -count=1 -race -shuffle=on ./...)
+(cd hooks/helper && go test -count=1 -race -shuffle=on ./...)
 bash -n hooks/*.sh
 golangci-lint config verify --config skills/go-linting/assets/golangci.yml
 ```
 
-The first command is the CI structural suite, including the Agent Skills frontmatter check in `TestStructure`; the others validate shell syntax and the pinned lint configuration. Model-driven runs are opt-in and costly: `cd evals && go run ./cmd/evalrun -set validation -kind all -j 2 -out evals-results.json`.
+The structural suite checks frontmatter in `TestStructure`. It also compiles
+Go examples, runs scripts and tests the hooks in scripted sessions.
 
-## Coding Style & Naming Conventions
+Model runs cost tokens. Run them only on request. For commands and comparisons,
+see [Model evaluations](docs/MAINTAINER_GUIDE.md#model-evaluations).
+Keep reports, traces and scratch directories outside the repository.
 
-Write decision-oriented Markdown. Keep each `SKILL.md` at 400 lines or fewer and references at 300 or fewer. Route every bundled resource in `## Resource Routing`, use relative links, and assign each rule one owner in `docs/RULE_OWNERSHIP.md`. Go examples must be formatted and compilable; target Go 1.27, the minimum supported version. Use `gofmt` for Go and portable Bash for hooks and scripts.
+## Edit skills
 
-## Testing Guidelines
+- Keep each `SKILL.md` in `skills/go-*/` with its `references/`, `scripts/` and `assets/`.
+- Write in plain English. Put the condition first. Tell the agent what to do
+  and how to check the result. Keep exceptions with the rule.
+- Limit each `SKILL.md` to 400 lines and each reference to 300 lines.
+  List every bundled resource in `## Resource Routing`. Use relative links.
+- Give each rule one owner in [the ownership map](docs/RULE_OWNERSHIP.md).
+  In other skills, link to the owner and say when to read the rule.
+  Before you change a documented exception, update the map.
+- Follow the [authoring template](docs/SKILL_AUTHORING_TEMPLATE.md).
+  For test names and limits, see [Skill checks](docs/MAINTAINER_GUIDE.md#skill-checks).
+- Write Go examples that compile. Format Go code with `gofmt`.
+  Use portable Bash for hooks and scripts.
 
-Put structural tests in `evals/*_test.go` with descriptive `Test...` names. Update fixtures and golden cases when changing scripts, hooks, routing, manifest counts, or example behavior. Run a focused subtest while iterating, then the full race-enabled suite before opening a PR. Keep model-run reports and traces outside the repository.
+Go 1.27 is the minimum for both the toolchain and the module's `go` directive.
+The directive sets the language version. For version claims, follow
+[the compatibility guide](skills/go-style-core/references/COMPATIBILITY.md).
+The release workflow reads its baseline sentence and `GOLANGCI_LINT_VERSION`
+in `validate-skills.yml` by pattern. Preserve both spellings.
 
-## Commit & Pull Request Guidelines
+## Update tests and supporting files
 
-Use the history’s scoped conventional style, such as `feat(go-http): ...`, `fix(hooks): ...`, `docs: ...`, or `release: 1.21.2`. Keep commits focused. PRs should explain intent, list affected files, record validation commands and baseline failures, update `CHANGELOG.md` under `## [Unreleased]` for user-visible changes, and update README/manifests when resource counts or versions change. For releases, follow [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md); do not bump versions for ordinary PRs.
+Put structural tests in `evals/*_test.go`. Give each test a descriptive `Test...` name.
+If you change scripts, hooks, routing, manifest counts or example behavior,
+update the affected fixtures and golden cases.
+
+For routing and checks, see [Claude Code hooks](docs/MAINTAINER_GUIDE.md#claude-code-hooks).
+The optional `go-verify` agent and the security audit agents live in `agents/`.
+For script output, follow [the JSON contracts](docs/SCRIPT_JSON_CONTRACTS.md).
+
+Do not edit the upstream snapshots in `source/`. Keep their licenses and
+provenance headers. List each snapshot in `THIRD_PARTY_NOTICES.md`.
+The project's own files use Apache-2.0.
+
+## Submit changes
+
+Keep each commit focused. Follow the existing format, for example
+`feat(go-http): ...`, `fix(hooks): ...` or `docs: ...`.
+
+In the pull request, explain the purpose and list the affected files.
+Record the checks you ran and any failures that already existed.
+
+- For user-visible changes, update `## [Unreleased]` in `CHANGELOG.md`.
+- If counts or versions change, update `README.md`, `README.uk.md`,
+  `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`.
+- For a release, follow [the release checklist](docs/RELEASE_CHECKLIST.md).
+  Use one `release: X.Y.Z` commit and an annotated `vX.Y.Z` tag.
+  Do not bump versions in ordinary pull requests.

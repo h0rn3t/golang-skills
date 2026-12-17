@@ -1,6 +1,6 @@
 ---
 name: go-code
-description: Use when writing or fixing Go code (a behavior-preserving refactor routes to go-code-refactor), whether or not the task has one obvious topic — it loads the go-* skills the task needs and runs the closing gate. Also use when asked to implement a Go package, function, or handler whose declarations and documentation already exist — write the bodies, fill in a stub, replace panic("not implemented") — even if the request names only the package. Use it too when /go-code modifies another workflow (e.g. /opsx:apply /go-code); as a modifier it selects Go rules, not a change name or path. Use directly for a diagnosed fix.
+description: Use when writing or fixing Go code, even if the task has no single obvious topic. For a behavior-preserving refactor, use go-code-refactor. This skill loads the go-* skills the task needs and runs the closing gate. Also use when asked to implement a Go package, function, or handler whose declarations and documentation already exist. This includes requests to write the bodies, fill in a stub, or replace panic("not implemented"). Use it even if the request names only the package. Use it too when /go-code modifies another workflow (e.g. /opsx:apply /go-code); as a modifier it selects Go rules, not a change name or path. Use directly for a diagnosed fix.
 ---
 
 # Go Code Profile

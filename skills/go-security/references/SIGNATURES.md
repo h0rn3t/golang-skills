@@ -63,9 +63,9 @@ deduplicating by event ID is [go-resilience](../../go-resilience/SKILL.md)'s.
 
 ## Signatures the client submits
 
-A signed document, an approval with a qualified electronic signature, a
-certificate pasted into a form: the client sends a signature and the
-certificate that should verify it. Stored as received, they prove nothing —
+The client sends a signature and a certificate to verify it. Examples include
+signed documents, approvals with qualified electronic signatures, and certificates
+pasted into forms. Stored as received, they prove nothing —
 the client chose both. The server verifies before the state changes:
 
 ```go
@@ -103,15 +103,14 @@ func verifySubmittedSignature(doc, sig, certDER []byte, roots, intermediates *x5
 - **What was signed** is the server's copy: the stored document, or the hash
   the server computed and handed to the signing client. A digest the request
   carries is the client's claim about the document.
-- **When** is a time the client did not choose: a timestamp token from a
-  trusted timestamp authority inside the signature, or the time the server
-  received it.
+- **When**. Use a time independent of the client. Accept a timestamp token from a
+  trusted timestamp authority inside the signature or the server's receipt time.
 - **Revocation** is not in `Verify`: it checks the chain and the validity
   period only. Check OCSP or the CRL as of the signing time through the
   provider, and record the answer beside the signature.
-- **Who** is the identifier the provider puts in the certificate — a subject
-  serial number, a tax or personal ID in an extension — compared with the one
-  stored for the authenticated user. A name is not an identifier.
+- **Who**. Compare the provider's certificate identifier with the identifier
+  stored for the authenticated user. Examples include a subject serial number or a
+  tax or personal ID in an extension. A name is not an identifier.
 - **Algorithms and formats** outside `crypto/*` — national curves, CAdES or
   XAdES containers — go through the provider's verifier SDK or service with
   the same order of checks. A stub verifier never sets the signed state: an

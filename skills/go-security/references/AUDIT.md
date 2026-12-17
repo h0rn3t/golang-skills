@@ -73,17 +73,14 @@ Include the current ledger. List unstarted tasks as `pending`.
 2. **Conventions.** Read the instruction files
    [go-style-core](../../go-style-core/SKILL.md#house-style-wins) names and
    the lint config; note which are missing.
-3. **Inventory.** Give each entry point an ID (`E1`, `E2`, …) and record:
-   HTTP and gRPC routes with their middleware as actually registered, CLI
-   commands, queue consumers, cron and background jobs, webhooks, callbacks,
-   and async workers. Beside them, the assets (stores, caches, files,
-   external clients), the caller roles, the trust boundaries, and the
-   sensitive effects (writes, reads of another principal's data, process,
-   file, and network operations, privileged calls). A control outside the
+3. **Inventory.** Give each entry point an ID (`E1`, `E2`, …). Record HTTP and gRPC routes with
+   their actual middleware registrations. Include CLI commands, queue consumers,
+   cron and background jobs, webhooks, callbacks, and async workers. Record assets (stores, caches, files, external clients), caller roles, and trust
+   boundaries. Identify sensitive effects. Include writes, reads of another
+   principal's data, process, file, and network operations, and privileged calls. A control outside the
    repository (proxy, ingress, IdP) is never assumed present or absent.
-4. **Diff context.** A diff audit reads the unchanged callers, callees, and
-   other entry points that reach the effects the diff touches, and says that
-   it widened the context.
+4. **Diff context.** For a diff audit, read unchanged callers, callees, and other entry points that
+   reach the affected operations. Report that you widened the context.
 5. **Rank.** For each entry point and family, compute
    `priority = 3×exposure + 3×impact + 2×privilege + complexity + uncertainty`,
    each factor an integer 0–3 with its reason. An unknown factor is marked
@@ -109,10 +106,9 @@ The unit is `(module, entry point or scope item, family, build variant)`.
 `reviewed` says the unit was examined, not that it is secure. Coverage is
 `reviewed / (reviewed + partial + blocked + pending)` over the identified
 applicable units; `not-applicable` rows are excluded, and an empty
-denominator is `null`, never 100%. Surfaces known to exist but not
-inventoried (reflective route registration, plugin loading, generated
-handlers not read) are listed separately: the percentage covers the
-inventory, not every possible entry point. Report totals per module, family,
+denominator is `null`, never 100%. List known surfaces outside the inventory separately. Examples include reflective
+route registration, plugin loading, and unread generated handlers. Calculate the
+percentage only over the inventory. Report totals per module, family,
 and build variant.
 
 ## Scan
@@ -134,10 +130,10 @@ table names where the checks live; this file does not repeat them.
 | `SUPPLY` | Dependency CVEs, module directives, build-time code, CI and container builds | [SUPPLY-CHAIN.md](SUPPLY-CHAIN.md), [go-linting](../../go-linting/SKILL.md), [go-packages](../../go-packages/SKILL.md) | 1104, 494, 829 |
 
 A CWE is a guide, not an assignment: choose it from the proven mechanism, and
-leave it empty when the mechanism is uncertain. `LOGIC`, `RESOURCES`, and
-`SUPPLY` have a discovery method of their own, because none has a dangerous
-call to search for: invariants and the sequences that break them, what grows
-and who sets its size, and who else can put code into the build.
+leave it empty when the mechanism is uncertain. Three categories lack a specific dangerous call to search for. For `LOGIC`, trace
+invariants and the sequences that break them. For `RESOURCES`, identify what grows
+and who controls its size. For `SUPPLY`, identify who else can add code to the
+build.
 
 Before mapping entries, identify the frameworks the code uses.
 
@@ -150,15 +146,15 @@ Before mapping entries, identify the frameworks the code uses.
   message to the delayed effect.
 
 A **candidate** names *caller → input → sink → missing control → affected
-resource*, with file:line and symbol for each hop, the controls seen on the
+resource*. Record file:line and symbol for each hop. List the controls seen on the
 path, and the entry IDs that reach it. It carries no status: discovery
 proposes, validation decides. A CWE name without the path is not a
 candidate, and the ledger row stays `partial`. A style defect with no
 security effect is not raised to a vulnerability.
 
 For each candidate and each reviewed entry, also walk the error, retry,
-cancellation, async, and cache paths, and the other doors to the same effect
-([REVIEW.md](REVIEW.md) "Every door"); record each walked path in the ledger.
+cancellation, async, and cache paths. Check other routes to the same effect
+([REVIEW.md](REVIEW.md) "Every door"). Record each walked path in the ledger.
 After a root cause is found, search for its variants and record every
 reachable location before dedup.
 
@@ -171,31 +167,29 @@ validate, never a finding by itself; a clean run clears no ledger row.
 
 ## Validate
 
-Every material candidate is checked again by a context that did not find it
-and tries to disprove it; the votes, the candidate statuses, `evidence_level`,
-and the rule that turns votes into a status are in
-[VALIDATION.md](VALIDATION.md).
+Have a separate context try to disprove each material candidate. It must be
+independent of the context that found the candidate. See
+[VALIDATION.md](VALIDATION.md) for votes, candidate statuses, `evidence_level`,
+and the decision rule.
 
 ## Dedup
 
-Merge candidates that share the root cause, the violated control, the
-boundary, and the sensitive operation: one finding with every entry and
-location as a variant. Keep apart defects that only share a CWE or a sink —
+Merge candidates that share the root cause, the violated control, the boundary,
+and the sensitive operation. Report one finding. Include every entry and location
+as a variant. Keep apart defects that only share a CWE or a sink —
 two handlers that each skip the owner check on different resources are two
 findings. Nothing disappears: rejected and hardening candidates stay in the
-report with their reason. Each finding carries one fingerprint, built from
-[VALIDATION.md](VALIDATION.md#fingerprint-vocabulary)'s five fields, so the
-next audit can recognize it; merged candidates share it and separate defects
-never do. `F1`, `F2`, … stay as labels for reading one report.
+report with their reason. Each finding carries one fingerprint so the next audit can recognize it. Use
+[VALIDATION.md](VALIDATION.md#fingerprint-vocabulary)'s five fields. Merged
+candidates share it and separate defects never do. `F1`, `F2`, … stay as labels for reading one report.
 
 ## Attack paths
 
-In `full` and `deep`, after dedup, look for combinations of surviving
-findings and hardening items that together cross a boundary none crosses
-alone — inside one service, between services, or through a service account.
-[ATTACK-PATHS.md](ATTACK-PATHS.md) owns the method. Each path names the
-fingerprints of its parts, is validated by the same decision rule as a
-candidate, and has its own rank; it never raises the rank of a part.
+In `full` and `deep`, combine surviving findings and hardening items after
+deduplication. Look for combinations that cross a boundary no part crosses alone.
+Check within a service, between services, and through service accounts.
+[ATTACK-PATHS.md](ATTACK-PATHS.md) owns the method. List the fingerprints of each path's parts. Apply the candidate decision rule to
+the path. Rank the path separately. Never raise a part's rank because of the path.
 
 ## Report
 
@@ -204,12 +198,11 @@ the verdict:
 
 - `result`: `FINDINGS` when at least one finding survives validation as
   `verified` or `plausible`, else `NO_FINDINGS_IN_REVIEWED_SCOPE`.
-- `completion`: `COMPLETE` only when no ledger row is `pending`, `blocked`,
-  or `partial`, every material candidate has a decision by
-  [VALIDATION.md](VALIDATION.md#decision-rule), and the
-  [coverage review](ORCHESTRATION.md#coverage-review) of the inventory is
-  closed; else `INCOMPLETE`, with each open row, undecided candidate, or the
-  open review named. With a run store, the value is the one its `status`
+- `completion`. Mark `COMPLETE` only if all three conditions hold. No ledger row
+  is `pending`, `blocked`, or `partial`. Every material candidate has a
+  [decision](VALIDATION.md#decision-rule). The inventory's [coverage
+  review](ORCHESTRATION.md#coverage-review) is closed. Otherwise mark
+  `INCOMPLETE`. Name every open row, undecided candidate, and open review. With a run store, the value is the one its `status`
   command computes.
 
 `FINDINGS` with `INCOMPLETE` is normal. `NO_FINDINGS_IN_REVIEWED_SCOPE` never

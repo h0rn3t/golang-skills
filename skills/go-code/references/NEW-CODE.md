@@ -115,10 +115,10 @@ Before each addition, apply the [restraint ladder](../../go-code-refactor/refere
 Keep the declaration only if the code already shows one of these needs.
 
 1. **Two call sites.** Name both sites in the diff in your report.
-2. **External caller.** A caller outside the function needs the declaration:
-   the caller reads a field through `errors.AsType`, the declaration satisfies
-   an interface that a [consumer declares](../../go-interfaces/SKILL.md), or the
-   declaration owns a resource that outlives one call. To match a wrapped sentinel, use `errors.Is`.
+2. **External caller.** A caller outside the function needs the declaration. For example, the caller reads
+   a field through `errors.AsType`, the declaration satisfies an interface that a
+   [consumer declares](../../go-interfaces/SKILL.md), or the declaration owns a
+   resource that outlives one call. To match a wrapped sentinel, use `errors.Is`.
    Matching alone requires no new type.
 3. **Distinct algorithm.** A parser or scheduler has a name that explains more
    than its body would at the call site. The caller remains readable in execution order.

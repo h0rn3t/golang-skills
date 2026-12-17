@@ -55,14 +55,13 @@ use the replacement in the last column. Never skip the job.
 | `go-security-test-engineer` | Security tests in an isolated copy | sonnet | the copy only | [REMEDIATION.md](REMEDIATION.md) | the remediating context writes the test first |
 | `go-security-remediator` | Fixes permitted findings | opus | the target tree, by permission | [REMEDIATION.md](REMEDIATION.md) | the session the user asked |
 
-The last two never start from an audit: a request to audit is not a
-permission to change code, and [REMEDIATION.md](REMEDIATION.md) is a
-separate workflow the user asks for after the report.
+Never start either of the last two tasks during an audit. An audit request grants
+no permission to change code. After the report, the user can request the separate
+[remediation workflow](REMEDIATION.md).
 
-The model in the table is the agent's default. The coordinator may override
-it per task (the `model` parameter where the host has one); in `deep`, cast
-one of a candidate's three votes with a different model than the discoverer
-used, so one model's blind spot is not confirmed three times. The report's
+The model in the table is the agent's default. The coordinator may override it per task (the `model` parameter where the host has
+one). In `deep`, cast one of a candidate's three votes with a different model than
+the discoverer used. This reduces the risk of repeating one model's blind spot. The report's
 `execution` line lists the models that actually ran, or `unknown`, and says
 `multi-model` as [VALIDATION.md](VALIDATION.md#how-a-validation-ran) defines it.
 
@@ -96,9 +95,8 @@ description of where to look.
 
 Every record below is defined in `assets/audit-contracts.schema.json` under
 `$defs/<name>`; the coordinator checks a record against it before storing
-it. A record that fails is sent back once; failing again, it is stored as
-what it is — an `unresolved` vote, a `partial` ledger row with the reason —
-never repaired by guessing.
+it. Return an invalid record once. If it fails again, record an `unresolved` vote or a
+`partial` ledger row with the reason, as applicable. Never guess a correction.
 
 | Task | The worker gets | The worker returns |
 |---|---|---|
@@ -111,14 +109,13 @@ never repaired by guessing.
 | judge | the report and the store | `review-request` records, each open |
 | any task that ran a tool | — | a `tool-run` per command that actually ran |
 
-What stays out of a task matters as much: a validation task carries no
-status, severity, vote, or reasoning from anyone else, and a resolve task
-carries the two anchors without the verdicts attached to them.
+Exclude other reviewers' statuses, severities, votes, and reasoning from
+validation tasks. For a resolve task, provide both anchors without their verdicts.
 
-The schema states the shape. The store adds the rules a shape cannot: a
-`refute` needs its `control_anchor`, a `confirm` its `rank`, an `unresolved`
-its `missing_fact`; a `reviewed` ledger row needs `evidence`, a `partial`
-one `remaining`, and a `blocked` or `not-applicable` one `reason`.
+The schema states the shape. The store checks requirements beyond record shape. A `refute` vote needs
+`control_anchor`, a `confirm` vote needs `rank`, and an `unresolved` vote needs
+`missing_fact`. A `reviewed` ledger row needs `evidence`. A `partial` row needs
+`remaining`. Both `blocked` and `not-applicable` rows need `reason`.
 
 ## The run store
 
@@ -158,10 +155,9 @@ bash <installed-skill-dir>/scripts/audit-store.sh status --store "$STORE" --json
 | `review-requests.jsonl` | the coverage review and any other request to look again |
 | `report.md` | the report, written by the coordinator |
 
-Evidence is redacted before it is stored, as in every phase. A host that
-refuses the `bash .../audit-store.sh` command itself keeps the same records
-in the conversation and applies the same completion rule by hand; the report
-then says the store was not used. A refused `ls` or `true` proves nothing: a
+Evidence is redacted before it is stored, as in every phase. If the host rejects `bash .../audit-store.sh`, keep the same records in the
+conversation. Apply the same completion rule manually. Report that you did not use
+the store. A refused `ls` or `true` proves nothing: a
 shell limited to an allowlist may still run `bash`, so try the store command
 first. Never write store files by hand; only the script checks a record.
 
@@ -189,14 +185,12 @@ bash <installed-skill-dir>/scripts/audit-store.sh add --store "$STORE" --kind gr
    audit goes on.
 
 The graph is not a complete call graph, and its own `limits` say what it
-leaves out. What stays in `unresolved` after the mapper has read the code is
-copied into the report under known but uninventoried surfaces, beside the
-coverage figures and never inside them: coverage counts the inventory, and
-these are the places the inventory may be missing.
+leaves out. After the mapper reads the code, list remaining `unresolved` items under known but
+uninventoried surfaces. Place them beside the coverage figures. Exclude them from
+the calculation because coverage counts only inventory entries.
 
-When the script cannot run — no Go toolchain, a module that does not load
-(exit 2) — the limitation is recorded and the map is built by reading alone,
-to the same `inventory` record.
+If the Go toolchain is missing or a module fails to load (exit 2), record the
+limitation. Read the code manually to build the same `inventory` record.
 
 ## Coverage review
 
@@ -218,9 +212,8 @@ of the graph against the map, and returns each miss with its anchor:
 | Build variants | `//go:build` lines, and platform file suffixes |
 
 Each miss is added to the map as a new entry, and the ledger gets a
-`pending` row for every family that applies to it. The review is closed by
-storing its `review-request` with `closed: true` once every miss is in the
-map; until then `status` reports `coverage-review-open` and `completion` is
+`pending` row for every family that applies to it. Once the map includes every miss, store the `review-request` with `closed: true`.
+Until then, `status` reports `coverage-review-open` and `completion` stays
 `INCOMPLETE`. A review by the context that built the map is `self-review`
 and is reported so.
 
@@ -230,21 +223,18 @@ and is reported so.
 bash <installed-skill-dir>/scripts/audit-store.sh resume --store "$STORE" --target .
 ```
 
-`resume` compares the stored snapshot with the tree. When the revision, the
-dirty state, or the tree hash differs, it refuses with exit 2: records of
-two snapshots are never mixed, and the new run starts a new store. When they
-match, it lists what is still open — `pending` and `partial` ledger rows,
-tasks not `done`, candidates without a decision, an open coverage review —
-and exits 1 while anything is. Accepted records are not requested again.
+`resume` compares the stored snapshot with the tree. When the revision, the dirty state, or the tree hash differs, it refuses with exit
+2. Start a new store for the new run. Never mix records from two snapshots. When they match, it lists what is still open. This includes `pending` and
+   `partial` ledger rows, tasks not `done`, candidates without a decision, an open
+   coverage review. It exits 1 while anything remains open. Accepted records are not requested again.
 
 ## Fingerprints and baseline
 
 A finding is stored with the five fields of
 [VALIDATION.md](VALIDATION.md#fingerprint-vocabulary). `add` computes the
 fingerprint from them and rejects a record whose own value disagrees;
-`fingerprint` prints one without storing anything. Line numbers and wording
-are not part of it, so code that moved keeps its fingerprint, and the same
-missing check on another resource gets another one.
+`fingerprint` prints one without storing anything. Line numbers and wording are not part of it. Moving code preserves its
+fingerprint. The same missing check on another resource gets another one.
 
 When the user names a previous audit to compare with, pass that run's
 `baseline.jsonl`:
@@ -263,17 +253,14 @@ bash <installed-skill-dir>/scripts/audit-store.sh diff --store "$STORE" --baseli
 | `NOT_RECHECKED` | Known before, not confirmed now, and its place was not fully reviewed |
 
 A finding that is merely absent is never `FIXED`: an audit that did not
-review its place says `NOT_RECHECKED`. `diff` writes this run's
-`baseline.jsonl` into the store for the next audit, with or without
-`--baseline`, and exits 1 when a finding is `NEW` or `REGRESSED`. A `NEW`
-entry whose symbol matches a baseline entry with another fingerprint carries
-`similar_to`: a hint that the mechanism or control was named differently,
-for a person to judge, never a state.
+review its place says `NOT_RECHECKED`. `diff` writes this run's `baseline.jsonl` into the store for the next audit, with
+or without `--baseline`. It exits 1 when a finding is `NEW` or `REGRESSED`. A `NEW` entry whose symbol matches a baseline entry with another fingerprint
+carries `similar_to`. A reviewer can check whether the mechanism or control
+changed names. Never treat this hint as a state.
 
-Only the user accepts a risk. On their explicit statement the coordinator
-stores a `baseline-entry` with `state: ACCEPTED_RISK`, their reason, and the
-date; no agent proposes or records one by itself, and the store refuses
-every other state by hand.
+Only the user accepts a risk. On their explicit statement the coordinator stores a `baseline-entry` with `state:
+ACCEPTED_RISK`, their reason, and the date. No agent may propose or record one
+independently. The store refuses every other state by hand.
 
 ## One context
 

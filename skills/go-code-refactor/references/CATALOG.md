@@ -45,11 +45,11 @@ or layer in the report.
 
 - **Smell**: a parameter list that outgrew what the function needs, or one
   parameter that stopped being relevant to its job.
-- **In Go**: no single action changes a signature at every call site. Stage
-  it: write the new variant beside the old one, make the old body one call to
-  the new one and mark it `//go:fix inline` so `go fix` rewrites the call sites
-  (an `eg` template in [MECHANICAL.md](MECHANICAL.md) covers what that body
-  cannot express), verify, then delete the old function once nothing calls it.
+- **In Go**: no single action changes a signature at every call site. Write the new function beside the old one. Replace the old body with a single call
+  to the new function. Mark the old function `//go:fix inline` so `go fix`
+  rewrites its callers. If the body cannot express the change, use the `eg`
+  template in [MECHANICAL.md](MECHANICAL.md). Verify the change. Delete the old
+  function only when no callers remain.
   That keeps a wide signature change mechanical and reviewable rather than
   scattered by hand.
 - **Tool**:
@@ -84,31 +84,28 @@ eg -t template.go -w ./...   # a migration the old body cannot express
 
 ## Split or merge a package
 
-- **In Go**: package boundaries encode API and ownership decisions no tool can
-  see, so both directions are manual: move the declarations and break the
-  resulting cycle with a consumer-side interface ([STRUCTURAL.md](STRUCTURAL.md))
-  before reaching for anything larger.
+- **In Go**: package boundaries encode API and ownership decisions that tools
+  cannot infer. Move the declarations manually in either direction. If the move
+  creates a cycle, first try to break it with a consumer-side interface
+  ([STRUCTURAL.md](STRUCTURAL.md))
 - **Risk**: high. Target layout belongs to
   [go-packages](../../go-packages/SKILL.md).
 
 ## Replace repeated switch with polymorphism
 
-- **Smell**: the **same** switch over a type tag or state value recurs at
-  several call sites, so every new case has to be added in lock-step at each of
-  them.
+- **Smell**: the **same** switch over a type tag or state value recurs at several
+  call sites. Each new case requires the same change at every site.
 - **In Go**: an interface with one method per varying behavior, one implementing
   type per case, and callers invoking the method instead of switching.
-- **Risk**: medium — and this is the entry most often reached for too early. One
-  switch in one place is not this smell; PLAYBOOK §8 lists the interface added
-  for a single implementation as an anti-pattern, and the ladder in
+- **Risk**: medium — and this is the entry most often reached for too early. One switch in one place is not this smell. PLAYBOOK §8 lists the interface added
+  for a single implementation as an anti-pattern. The ladder in
   [LADDER.md](LADDER.md) outranks this entry. The honest
   form of the trigger is three or more existing sites, today, that must change
   together. Anticipated future cases are not sites.
 
-A table of data usually beats both shapes. When the cases differ only in
-values — a rate, a prefix, a format string — the switch collapses into a map or
-slice of structs with no interface and no new types at all, which is shorter
-than either the repeated switch or the polymorphic hierarchy.
+A table of data usually beats both shapes. If only values differ, use a map or slice of structs. Examples include a rate, a
+prefix, or a format string. This removes repeated switches without adding an
+interface or a named type.
 [Remove Duplication to the End](../SKILL.md#remove-duplication-to-the-end)
 owns that fold and says when it is finished.
 

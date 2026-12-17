@@ -141,9 +141,9 @@ The weakest route determines the effective protection.
 
 ## Model output and tool calls
 
-A model's output and a tool call's arguments are untrusted input, like a
-request body, whoever wrote the prompt: a retrieved document or a fetched page
-steers them.
+Treat model output and tool arguments as untrusted input, just like a request
+body. A retrieved document or fetched page can influence both, regardless of who
+wrote the prompt.
 
 - Decode tool arguments into a typed request struct that rejects unknown
   fields. Schema validation proves the shape and nothing else.
@@ -165,15 +165,14 @@ steers them.
 ## Service identity
 
 **mTLS.** With `ClientAuth: tls.RequireAndVerifyClientCert` and `ClientCAs`
-set, the caller is `r.TLS.VerifiedChains[0][0]`. Map it to a principal by an
-exact field (a URI SAN, a SPIFFE ID) through a fixed table, never by a
-substring of the subject. Under `RequestClientCert` or `RequireAnyClientCert`,
+set, the caller is `r.TLS.VerifiedChains[0][0]`. Map it to a principal by an exact field (a URI SAN, a SPIFFE ID) through a fixed
+table. Never match a substring of the subject. Under `RequestClientCert` or `RequireAnyClientCert`,
 `PeerCertificates` is whatever the client sent, unverified. A tenant in the
 request body never overrides the certificate's.
 
-When a proxy terminates TLS and forwards the identity in a header, the backend
-trusts that header only if it accepts connections from that proxy alone and
-the proxy overwrites the client's copy. Neither is visible in the service's
+If a proxy terminates TLS and forwards identity in a header, check both conditions
+before trusting the header. The backend must accept connections only from that
+proxy. The proxy must overwrite the client's copy. Neither is visible in the service's
 source: the finding is `plausible` and names that fact.
 
 **gRPC.** `grpc.UnaryInterceptor` and `ChainUnaryInterceptor` cover unary
@@ -185,9 +184,8 @@ internal server. The peer's verified chain is
 `p.AuthInfo.(credentials.TLSInfo).State.VerifiedChains` after
 `peer.FromContext(ctx)`.
 
-**Queues and events.** A message claiming to be an admin event or a provider
-callback is authenticated by a signature or by the broker identity of its
-producer, never by a `type` field in the body. A tenant in the payload is not
+**Queues and events.** For admin events and provider callbacks, verify a signature or the producer's
+broker identity. Never trust a `type` field in the body as proof. A tenant in the payload is not
 isolation: the consumer takes it from the subscription the broker
 authenticated, or checks the payload against it. Dead-letter queues and error
 topics carry whole payloads: the redaction rules for logs apply there.
@@ -212,22 +210,22 @@ tok, err := conf.Exchange(ctx, r.FormValue("code"), oauth2.VerifierOption(verifi
 
 - The callback rejects a `state` that is not the one stored for this browser,
   and uses it once.
-- An ID token is verified against the provider's keys, `iss`, `aud` equal to
-  your client ID, `exp`, and the `nonce` you sent; a token decoded without
-  verification identifies nobody.
+- Verify the ID token with the provider's keys. Check `iss`, `exp`, and the
+  `nonce` you sent. Require `aud` to match your client ID. Decoding alone proves
+  no identity.
 - With several providers, `state` also records which one was started, and
   the callback rejects a code from another.
 - Linking a provider to an existing account needs a current session and the
-  provider's verified subject; merging accounts on an unverified email hands
-  one to whoever registers that address first.
+  provider's verified subject. Merging accounts on an unverified email hands one
+  to whoever registers that address first.
 - The post-login redirect is a [local redirect](INJECTION.md#local-redirects).
 
 ## CORS with credentials
 
 CORS relaxes the same-origin policy, so the allowlist is the whole defense.
-Reflecting `Origin` with `Allow-Credentials` lets every site read every
-response with the user's cookies, and `"null"` is the origin of a sandboxed
-iframe any site can create. A credentialed cross-origin `POST` that CORS
+Reflecting `Origin` with `Allow-Credentials` lets every site read every response
+with the user's cookies. Any site can create a sandboxed iframe with the origin
+`"null"`. A credentialed cross-origin `POST` that CORS
 allows is still rejected by `CrossOriginProtection` unless the same origin is
 trusted there:
 

@@ -92,9 +92,9 @@ func Recordf(format string, args ...any) {
 }
 ```
 
-The legacy `go vet -printf.funcs=Recordf` flag does the same only on runs
-that pass it; a listed name ending in `f` is checked as `Printf`-like, any
-other as `Print`-like.
+The legacy `go vet -printf.funcs=Recordf` flag does the same only on runs that
+pass it. Vet treats names ending in `f` as `Printf`-like. It treats other listed
+names as `Print`-like.
 
 ---
 

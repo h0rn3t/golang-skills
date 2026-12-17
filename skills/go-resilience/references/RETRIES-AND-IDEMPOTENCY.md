@@ -58,9 +58,9 @@ provide that guarantee.
    attempt fits. Check cancellation and remaining time after each wait
    and before dispatch.
 
-For locally computed delay, use a saturating/capped exponential calculation and
-sample jitter from its bounded window (for example, full jitter from zero to
-the cap for that attempt). Avoid shifts/multiplication that overflow durations.
+For local delays, cap the exponential calculation to prevent overflow. Sample
+jitter within the bounded window. For example, full jitter ranges from zero to the
+cap for that attempt. Avoid shifts/multiplication that overflow durations.
 Bound the retry count even when random delay happens to be zero. Production
 clients should not share a fixed seed that synchronizes retries; tests can use
 controlled randomness.
@@ -79,9 +79,9 @@ past adds no positive server delay; it does not remove local backoff/budgets.
 
 For a valid server delay, use at least that delay and the selected local delay;
 any added jitter must not move the attempt earlier. The local backoff cap caps
-local policy, not the server's valid instruction. If the resulting delay leaves
-no useful attempt before the caller deadline, return the current failure with
-relevant retry metadata or use an already-authorized durable rescheduling path.
+local policy, not the server's valid instruction. If the delay leaves no useful attempt before the caller deadline, return the
+current failure with relevant retry metadata. Alternatively, use a durable
+rescheduling path if already authorized.
 Do not sleep out the request just to return a timeout, or shorten a large valid
 value to a supposedly safe maximum. A numeric overflow must not become a short
 retry interval; decline the retry when its requested wait cannot be represented.
@@ -120,7 +120,7 @@ payload semantics. Reusing a key for a different intent is a conflict; distinct
 intent may legitimately have an identical payload. When fixing an existing caller, recover the exact key used on the first wire
 attempt. A persisted logical ID is not evidence that the request used it as its
 key. If that key is lost, or previous attempts used different keys, treat those
-outcomes as unresolved; introducing a stable key only protects future work under
+outcomes as unresolved. Introducing a stable key only protects future work under
 that key. Retention starts according to the receiver's contract, not when the
 current retry loop starts.
 

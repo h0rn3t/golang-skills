@@ -39,9 +39,9 @@ single-row parser with one worker, a summary might read
 ## Writing Benchmarks
 
 Go benchmarks use the `testing.B` type and live in `_test.go` files. Function
-names must start with `Benchmark`. Use `b.Loop()`: unlike `b.N` loops,
-it keeps the loop body from being optimized away without blocking inlining in
-the body, so the body compiles as the caller's code does.
+names must start with `Benchmark`. Use `b.Loop()`. Unlike a `b.N` loop, it prevents the compiler from removing the
+loop body while allowing inlining. The compiler handles the body as it would in
+the caller.
 
 ```go
 func BenchmarkStrconv(b *testing.B) {
@@ -111,9 +111,9 @@ the comparison was skipped.
 
 ### Interpreting benchstat Output
 
-One table per unit (`sec/op`, then `B/op` and `allocs/op` with `-benchmem`);
-the `sec/op` table from a go1.27.1 run where `Format` switched from
-`fmt.Sprint` to `strconv.Itoa` and `Parse` did not change:
+One table per unit (`sec/op`, then `B/op` and `allocs/op` with `-benchmem`). This
+`sec/op` table comes from a go1.27.1 run where `Format` switched from `fmt.Sprint`
+to `strconv.Itoa` and `Parse` did not change:
 
 ```
          │   old.txt    │               new.txt               │
@@ -124,9 +124,9 @@ geomean     36.97n        23.70n       -35.90%
 ```
 
 - **Value ± %**: the median and its 95% confidence interval
-- **vs base**: change of the median from the first file (negative = faster),
-  with the p-value and the samples per file; `~` means no significant
-  difference at p < 0.05, and the row gives no percentage
+- **vs base**: change of the median from the first file (negative = faster), with
+  the p-value and the samples per file. `~` means no significant difference at p <
+  0.05, and the row gives no percentage.
 - **geomean**: geometric mean of the column across benchmarks
 
 Tips:
@@ -183,10 +183,9 @@ bottleneck.
 In the exact `for b.Loop() { ... }` form, the compiler keeps arguments and
 results of calls, and variables assigned inside the loop, alive.
 
-That guarantee does not cover manual `b.N` loops or `RunParallel`. In a `b.N`
-loop assign the result to a package-level sink (`sink = expensiveFunc()`); in
-`RunParallel` keep the sink per goroutine and store it once after the loop,
-because goroutines writing one plain variable race:
+That guarantee does not cover manual `b.N` loops or `RunParallel`. In a `b.N` loop assign the result to a package-level sink (`sink =
+expensiveFunc()`). In `RunParallel` keep the sink per goroutine and store it once
+after the loop. Concurrent writes to one plain variable cause a race.
 
 ```go
 var sinkParallel atomic.Int64

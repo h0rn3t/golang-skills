@@ -19,6 +19,9 @@ All notable changes to this repository are documented here.
 
 ### Changed
 
+- Simplified Go skill descriptions, reference instructions and the refactor
+  report. Clarified when to keep a helper and how to classify project rules.
+
 - `go-project-instructions` now puts conditions before actions when it writes
   `AGENTS.md` and `CLAUDE.md`. It checks that rewrites keep warnings,
   exceptions and the difference between required and optional steps.

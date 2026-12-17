@@ -68,9 +68,8 @@ var DDL string
 
 ## Dot Imports (`import .`)
 
-**Do not** use dot imports. They make programs much harder to read because it is
-unclear whether a name like `Quux` is a top-level identifier in the current
-package or in an imported package.
+**Do not** use dot imports. They make programs much harder to read . For example, `Quux` could name a
+top-level identifier in the current package or in an imported package.
 
 **Exception:** The `import .` form can be useful in tests that, due to circular
 dependencies, cannot be made part of the package being tested:

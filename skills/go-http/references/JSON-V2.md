@@ -45,9 +45,9 @@ Validate required fields and domain rules before side effects; `{}` still
 decodes successfully. A second EOF decode is unnecessary with `UnmarshalRead`.
 Keep request deadlines: waiting for EOF is part of this API's contract.
 
-Test valid input with trailing whitespace, exact and exceeded size limits,
-empty input, `null`, unknown and wrong-case names, duplicate names, invalid
-UTF-8, a second document, and trailing junk. For client response limits, use
+Test valid input with trailing whitespace. Test input at the size limit and above
+it. Include empty input, `null`, unknown names, wrong-case names, duplicate names,
+and invalid UTF-8. Check for a second document and trailing junk. For client response limits, use
 the complete-buffer approach in [go-http](CLIENTS.md#bounded-response-bodies).
 
 ## Defaults that can change the contract
@@ -90,6 +90,6 @@ copy experimental examples using removed `format`/`unknown` tag options,
 
 Compare decoded values when formatting and order are irrelevant. When exact
 bytes are the contract, compare bytes and explicitly preserve newlines,
-escaping, and nil/empty representation. `json.Deterministic(true)` sorts map
-keys but does not promise identical bytes across toolchain versions, builds,
-or custom marshalers that ignore the option; it is not canonical JSON.
+escaping, and nil/empty representation. `json.Deterministic(true)` sorts map keys . It cannot guarantee identical bytes
+across toolchain versions, builds, or custom marshalers that ignore the option.
+The result is not canonical JSON.

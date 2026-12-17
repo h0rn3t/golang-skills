@@ -4,9 +4,9 @@
 > Authority: project policy — the rules, the exception format, and the evaluation scenarios; the tool mechanics are as documented upstream; the checker needs only `go list` and the standard library
 > Last verified: 2026-09-13
 
-Companion to [ARCHITECTURE.md](ARCHITECTURE.md): how to install and read the
-bundled checker, what each rule fails, what the checker cannot see, the
-optional `depguard` duplicate, and the report shape. The checker is
+Companion to [ARCHITECTURE.md](ARCHITECTURE.md) explains how to install and read
+the bundled checker. It describes what each rule fails, what the checker cannot
+see, the optional `depguard` duplicate, and the report shape. The checker is
 [`scripts/check-architecture.go`](../scripts/check-architecture.go), run
 through [`scripts/check-architecture.sh`](../scripts/check-architecture.sh);
 its unit tests are
@@ -34,9 +34,9 @@ module root (default `.`). Interpret the exit code before reading the report.
 
 - Exit 0 means a clean graph.
 - Exit 1 means a violation or a stale, duplicate or unexplained `known` entry.
-- Exit 2 means a tool error. Check for a missing `go.mod`, a module root
-  whose `go.mod` is in a parent directory, a package load failure, missing
-  or invalid `architecture.json`, an unknown flag or an invalid `--limit`.
+- Exit 2 means a tool error. Check for a missing `go.mod`, a module root whose `go.mod` is in a parent
+  directory, a package load failure. Also check for missing or invalid
+  `architecture.json`, an unknown flag or an invalid `--limit`.
   Supply a non-negative integer for `--limit`.
 
 Use `--json` for one result object.
@@ -104,9 +104,8 @@ are rejected so a typo cannot silently disable a rule.
 
 A layered module has a root contract package (`internal/order`) and layer
 packages (`internal/order/handlers`, `…/services`, `…/repositories`,
-`…/models`, nested subpackages included). A flat module is one package tree
-whose root is its public implementation; it may contain I/O and is consumed
-by another module's services through its root only.
+`…/models`, nested subpackages included). A flat module is one package tree whose root is its public implementation. It may
+contain I/O. Other modules' services use only its root.
 
 ## Rules
 
@@ -122,9 +121,9 @@ by another module's services through its root only.
 | `stale`, `duplicate`, `unexplained` | a `known` entry matches no current violation, appears twice, or lacks a reason or owner | remove or complete the entry; the list only shrinks |
 
 An entry in `known` is a review decision with an owner and a removal
-condition. **A refactor never adds one to make its own run pass**, never
-broadens a driver list or the platform list, and never switches `layout`; each
-of those is a separate architecture decision the report names.
+condition. **A refactor never adds one to make its own run pass**. Never broaden a driver
+list or the platform list or switch `layout`. Report each as a separate
+architecture decision.
 
 ## What the checker does not cover
 
@@ -140,11 +139,10 @@ review item; the checker sees imports, not signatures.
 ## Optional depguard duplicate
 
 `depguard` can restate the `driver` rule per file inside `golangci-lint`; it
-duplicates that one rule and none of the others. The configuration is schema
-version 2 and enables the linter explicitly; both the global (`internal/services`)
-and module-first (`internal/<module>/services`) spellings are covered, nested
-packages included; a `handlers` rule is the same shape with only the database
-entries. Validate it with the repository's pinned `golangci-lint`
+duplicates that one rule and none of the others. The configuration is schema version 2 and enables the linter explicitly. Both the
+global (`internal/services`) and module-first (`internal/<module>/services`)
+spellings are covered, nested packages included. A `handlers` rule is the same
+shape with only the database entries. Validate it with the repository's pinned `golangci-lint`
 (`golangci-lint config verify --config <file>`) before adopting it.
 
 ```yaml
@@ -180,9 +178,9 @@ linters:
               desc: persistence belongs in repositories
 ```
 
-`go-arch-lint` can state the module and layer edges declaratively as
-components with `mayDependOn` once the target tree exists; it is a separate
-binary and a second gate step, and it has no exception ledger with owners.
+`go-arch-lint` can state the module and layer edges declaratively as components
+with `mayDependOn` once the target tree exists. It requires a separate binary and
+a second gate step. It has no exception ledger with owners.
 
 ## Report contract
 

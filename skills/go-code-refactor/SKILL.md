@@ -1,6 +1,6 @@
 ---
 name: go-code-refactor
-description: Use when refactoring, cleaning up, simplifying, restructuring, or modernizing existing Go code while keeping observable behavior identical — reducing nesting, splitting long functions, deleting dead code, renaming for clarity, or adopting newer Go APIs. Also use when a user hands over a Go file or package and calls it messy, hard to follow, too long, bloated, over-engineered, or outdated, even if they never say "refactor", and when an existing Go monolith needs an architecture proposal — layers, modules, package boundaries, a god package to split — before or instead of a rewrite. Does not cover writing new Go code or the style rules themselves (see go-style-core and the rule owners).
+description: Use when refactoring, cleaning up, simplifying, restructuring, or modernizing existing Go code while keeping observable behavior identical. Examples include reducing nesting, splitting long functions, deleting dead code, renaming for clarity, or adopting newer Go APIs. Also use when a user calls a Go file or package messy, hard to follow, too long, bloated, over-engineered, or outdated. The user need not say "refactor". Use when an existing Go monolith needs an architecture proposal before or instead of a rewrite. This includes layers, modules, package boundaries and a god package to split. Does not cover writing new Go code or the style rules themselves (see go-style-core and the rule owners).
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 ---
 
@@ -195,10 +195,10 @@ Trace affected scenarios across files before and after each change.
 Compare state, assumptions, handoffs and the sites a future change would touch.
 Identify new responsibilities even in small diffs. File length alone proves nothing.
 
-Before writing, climb the restraint ladder. Stop at the first sufficient rung.
-A helper the refactor adds meets one of the four [Declaration Budget](../go-code/SKILL.md#declaration-budget)
-rules (two calls, outside caller, distinct algorithm or different abstraction),
-or it is not added; the report names the rule each kept helper meets.
+Before you write code, apply the restraint ladder. Stop at the first sufficient rung.
+Add a helper only if it meets a [Declaration Budget](../go-code/references/NEW-CODE.md#declaration-budget) criterion.
+The criteria are two call sites, an external caller, a distinct algorithm or a different level of abstraction.
+For each helper you keep, name the criterion in the report.
 Keep qualifying existing helpers. Inline trivial wrappers.
 Suppose `Render` calls `writeHeader`, `writeRow` and `writeTotal` once each.
 If they only rename its steps, keep those few lines in `Render`.
@@ -247,9 +247,8 @@ unfold it to keep the output.
 
 Reuse an existing exported accessor before adding a helper. Use a `switch`
 for logic or a directly indexed [map or slice literal](references/POLICY-TABLES.md)
-for values. A table exists to delete the branches, not to be serviced: no
-search helper, no method, no loop to rebuild a list that was already a
-literal. If the lookup needs those, the `switch` was shorter.
+for values. If the lookup needs a search helper or a method, keep the `switch`.
+Keep it also if a loop would rebuild an existing literal.
 
 Map iteration order is unspecified. Keep ordered literals even when they
 repeat map keys. Preserve error text and where unknown keys fail. Stop when

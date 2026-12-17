@@ -162,7 +162,9 @@ Check the diff for changes that hide failures.
 | Move | In the diff |
 |---|---|
 | Silence a checker | a new `//nolint`, `//lint:ignore`, or `#nosec`; a `.golangci.yml` edit that disables a linter, adds an exclusion, or raises a threshold |
-| Make a test easier | a new `t.Skip` or `testing.Short()` guard; a test file or test function deleted; an assertion, `// Output:` line, or table case removed from a test that stays; a `testdata/*.golden` file rewritten to match the new output |
+| Make a test easier | Add a `t.Skip` or `testing.Short()` guard. Delete a test file or test function. |
+| Weaken a test | Remove an assertion, `// Output:` line or table case from a test that stays. |
+| Change expected output | Rewrite a `testdata/*.golden` file to match the new output. |
 | Drop a check | `-race` removed from the `Makefile`, CI, or a script |
 | Leave the work unfinished | `panic("not implemented")` where the behavior should be |
 | Quiet the compiler | `_` on an error a changed signature now returns; `return nil, nil` or a zero value added for `missing return`; `n, _ := strconv.Atoi(s)`: the build passes and the behavior is invented |

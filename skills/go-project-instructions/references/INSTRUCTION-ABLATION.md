@@ -63,9 +63,9 @@ Measure the rule with its peers before generalizing to these target models.
 
 1. **Pick tasks.** Use one or two real changes as a starting sample. Freeze
    the task prompt, pre-change snapshot, rubric, and mandatory hidden tests.
-   Map each proposed deletion or rewrite, across all conditions, to a
-   task that puts the rule at stake and an observable outcome that
-   distinguishes compliance from violation. Keep unexercised claims
+   For each condition, map each proposed deletion or rewrite to a task that tests the
+   rule. Identify an observable outcome that distinguishes compliance from
+   violation. Keep unexercised claims
    unchanged in every candidate and report them as untested.
 2. **Define conditions.** Compare A (original text), B (converted and
    shortened text), and C (minimal guidance). C retains the commands,
@@ -154,9 +154,9 @@ context loaded, invalid runs, and any missing model series. Keep raw
 artifacts outside the repository and cite their location.
 
 Apply the decision only to the exact tested package and within authorized
-scope. To attribute an effect to one rule or remove it from a different
-package, run a targeted comparison with only that rule changed in the
-intended surrounding instructions. A task touching a rule's area is evidence
+scope. Before you attribute an effect to one rule or remove it from another package, run
+a targeted comparison. Change only that rule in the intended surrounding
+instructions. A task touching a rule's area is evidence
 of applicability. Attribution requires an observed outcome tied to the rule.
 Keep the current text where the evidence is inconclusive or a required model
 series is missing. Report policy that still lacks an equivalent check.

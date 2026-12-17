@@ -70,9 +70,8 @@ Do not patch already-correct local code to compensate for an unverified deploy.
 ## Compare a Working Case
 
 Keep the request, actor scope, fixture, and observation point equivalent.
-List differences before attributing causality. If both code and a feature flag
-differ, compare the same code under each flag, or the same flag under each
-revision in an authorized test environment. Do not change both and claim to
+List differences before attributing causality. If both code and a feature flag differ, use an authorized test environment.
+Compare the same code under each flag or the same flag under each revision. Do not change both and claim to
 know which mattered.
 
 A successful request for a different ID can hide a collision or absent row.
@@ -103,9 +102,9 @@ A compact working note is enough; expand only for multiple competing causes.
 | A flag removes archived rows | Flag is false; exact deployed branch still unknown | Match source to image, then compare one flag value at a time on the same fixture | Not run; source unavailable |
 | SQL omits tenant scope | Auth scope reaches the repository; query filters only ID | Same ID in two tenants, assert the selected tenant for each caller | Record actual result when executed |
 
-Choose the cheapest check that separates plausible explanations: inspect a
-branch/input, compare records, run a focused reproduction, then use runtime
-instrumentation if the distinction depends on timing or process state.
+Choose the cheapest check that separates plausible explanations. Inspect a branch
+or input, compare records, or run a focused reproduction. If the distinction
+depends on timing or process state, use runtime instrumentation.
 
 After a negative result, update or discard the hypothesis. Check whether the
 experiment exercised the intended revision, input, and path. Do not reinterpret

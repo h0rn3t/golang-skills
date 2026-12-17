@@ -38,36 +38,35 @@ Use `go tool fix help` as the authority. The table supplements the
 | `unsafefuncs` | `unsafe.Add(p, n)` instead of `unsafe.Pointer(uintptr(p) + n)` |
 | `omitzero` | Deletes `omitempty` from a struct-typed field: a no-op under `encoding/json` v1, a wire change under `encoding/json/v2`, whose `omitempty` omits a struct that encodes as `{}`; the `omitzero` tag it offers instead omits a zero struct, a behavior change `go fix` does not apply |
 
-The x/tools `modernize` suite, versioned apart from the toolchain, also
-carries `appendclipped` and `slicesdelete`: they are not `go fix` analyzers,
-and they change nilness or zero the old slice tail, so never classify them as
-behavior-preserving swaps. Check the installed tool's help before naming
+The x/tools `modernize` suite has its own version. It includes `appendclipped` and
+`slicesdelete`. Neither analyzer belongs to `go fix`. These changes can alter
+nilness or zero the old slice tail. Never classify them as behavior-preserving
+swaps. Check the installed tool's help before naming
 flags. Report incorrect fixes; do not silently discard them.
 
 ## Tier 1 — safe swaps
 
-The [idiom card](../../go-style-core/SKILL.md#current-go-idiom-card) gives each form
-and its trap; an entry here names only what keeps the swap behavior-identical
-on existing code, and the `go fix` analyzer where one exists.
+The [idiom card](../../go-style-core/SKILL.md#current-go-idiom-card) gives each
+form and its trap. Each entry below gives the conditions that preserve existing
+behavior. It also names the `go fix` analyzer where one exists.
 
 - **`new(expr)`**: a hand edit, only where the temp has no other use;
   `go fix -newexpr` rewrites only `func ptr(x T) *T { return &x }` helpers and
   their calls.
 - **`errors.AsType[T]`**: same matching semantics as `errors.As`,
   not the same miss: `As` leaves the target as it was, `AsType` returns the
-  zero value. Swap only where the target is declared for the call and read
-  only after a match; a target holding a prior value that is read after a
-  failed match keeps that value explicitly or stays on `errors.As`.
+  zero value. Replace the call directly only if the code declares the target for that call and
+  reads it only on success. If the code reads a prior value after a failed match,
+  preserve that value explicitly or keep `errors.As`.
   `T` must implement `error`, so a behavior target (`interface{ Timeout() bool }`)
   embeds `error` or stays on `errors.As`. `go fix -errorsastype`.
-- **`wg.Go`**: preserve goroutine count and `Add`-before-start. If the
-  old code calls `Add` inside the goroutine, correcting that race is a Tier 3
-  fix for that call site, and so is a trailing `wg.Done()` an early `return`
-  skips — `go fix` rewrites it anyway. `go fix -waitgroupgo`.
-- **`strings.Cut`, `bytes.Cut`, and `CutLast`**: without
-  the separator both return `(s, "", false)`, so check what the old `-1`
-  branch returned before folding it into `ok` — anything other than `(s, "")`
-  needs an explicit `if !ok`. A last-segment split modeled on `filepath.Split`
+- **`wg.Go`**: preserve goroutine count and `Add`-before-start. If the old code calls `Add` inside the goroutine, fixing that race is Tier 3. The
+  same applies if an early `return` skips a trailing `wg.Done()`. The `go fix`
+  tool rewrites it anyway. `go fix -waitgroupgo`.
+- **`strings.Cut`, `bytes.Cut`, and `CutLast`**: without the separator these
+  functions return `(s, "", false)`. Check what the old `-1` branch returned
+  before folding it into `ok`. Anything other than `(s, "")` needs an explicit `if
+  !ok`. A last-segment split modeled on `filepath.Split`
   returned `("", s)`: unguarded, `CutLast` swaps the halves on an input
   without the separator.
 - **Redundant type arguments in a conversion or a composite-literal
@@ -79,13 +78,13 @@ on existing code, and the `go fix` analyzer where one exists.
   swap. `strings.Lines` is **not** a drop-in: it keeps each trailing newline.
 - **`for i := range n`**: only when the body does not mutate `i` or
   `n`; `range n` evaluates `n` once. `go fix -rangeint`.
-- **Delete `x := x`**: in a `range` loop, the only form `go fix -forvar`
-  rewrites; in a three-clause loop only when the body never assigns the copy,
-  since the copy keeps those writes off the loop counter.
+- **Delete `x := x`**. The `go fix -forvar` analyzer rewrites only `range` loops.
+  In a three-clause loop, delete the copy only if the body never assigns to it.
+  The copy protects the loop counter from those writes.
 - **`min`, `max`, `clear`**: float helpers need a NaN and signed-zero
-  check first. Replace a delete loop with `clear(m)` only when no key can hold
-  a NaN, through an array, struct, or interface included: the loop cannot
-  delete a NaN key and `clear` can, making that a Tier 3 fix. Neither shrinks
+  check first. Replace a delete loop with `clear(m)` only if no key can contain a NaN. Check
+  arrays, structs, and interfaces too. The loop cannot delete a NaN key, but
+  `clear` can. That change is a Tier 3 fix. Neither shrinks
   the table ([go-data-structures](../../go-data-structures/SKILL.md#map-capacity-after-a-burst)). `go fix -minmax`.
 - **`cmp.Or`**: not for expensive or side-effecting fallbacks.
 - **Test-only conveniences**: `t.Context()`, `t.Chdir()`, `slog.DiscardHandler`,
@@ -117,9 +116,9 @@ slices.Sort(keys)
 ```
 
 Check nilness and capacity before replacing any collection loop or copy.
-**Watch the sort**: `sort.Slice` is unstable, `slices.SortFunc` is
-unstable, `slices.SortStableFunc` is stable — match what the original used,
-because for equal keys the output order is observable.
+**Preserve sort stability.** Equal keys can expose a change in output order. Both
+`sort.Slice` and `slices.SortFunc` are unstable. Use `slices.SortStableFunc` for a
+stable sort.
 
 ## Tier 2 — safe with a condition
 
@@ -132,13 +131,12 @@ because for equal keys the output order is observable.
   error in the chain has an `Is` or `As` method. Otherwise the swap starts
   matching errors the old comparison missed, which is a bug fix: Tier 3, as
   [PLAYBOOK.md](PLAYBOOK.md#5-error-handling-in-an-existing-codebase) lists it.
-- **`net.JoinHostPort` over `fmt.Sprintf("%s:%d", host, port)`.** Identical for
-  IPv4 and hostnames; for IPv6 the old form produced an unusable address, so if
-  IPv6 can reach this code the swap is a **bug fix** — Tier 3. `go vet` and a
-  default `go fix` (`hostport`) catch only an address passed to `net.Dial`
-  or `(*net.Dialer).Dial`, and to `net.DialTimeout` through a variable (an
-  inline `fmt.Sprintf` argument there is missed); grep `"%s:%d"` for that,
-  `DialContext`, `net.Listen`, `http.Server.Addr`, and URLs.
+- **`net.JoinHostPort` over `fmt.Sprintf("%s:%d", host, port)`.** IPv4 addresses and hostnames give identical results. The old form produces an
+  unusable IPv6 address. If IPv6 can reach this code, classify the swap as a Tier
+  3 **bug fix**. By default, `go vet` and `go fix` (`hostport`) check addresses in `net.Dial` and
+  `(*net.Dialer).Dial`. For `net.DialTimeout`, they catch a variable but miss an
+  inline `fmt.Sprintf` argument. Search for `"%s:%d"` there and in `DialContext`,
+  `net.Listen`, `http.Server.Addr`, and URLs.
 - **`os.Root` over `os.Open` with path joining.** `os.Root` refuses paths that
   escape the directory, including via symlinks. That is the point, and it is a
   behavior change wherever an escaping path currently succeeds.
@@ -149,10 +147,9 @@ because for equal keys the output order is observable.
   time-based tests deterministic — but it virtualizes the clock inside the
   bubble, so a test that measured real durations behaves differently.
 - **`httptest.NewTestServer(t, h)` over `httptest.NewServer(h)`.**
-  The server is in memory and only `srv.Client()` reaches it. `srv.URL` is `""`
-  until `Client()` runs and `http://example.com` after, so any other client,
-  including one the code under test builds itself, sends the request to the
-  real host. Condition: every request goes through `srv.Client()`. Code that
+  The server is in memory and only `srv.Client()` reaches it. `srv.URL` is `""` until `Client()` runs and `http://example.com` afterward. Any
+  other client sends the request to the real host. This includes clients that the
+  code under test creates. Condition: every request goes through `srv.Client()`. Code that
   dials `srv.URL` with its own client calls `srv.Start()` first, which listens
   on loopback and sets `srv.URL` to that address.
 - **Generic methods.** A package-level helper that conceptually belongs to one
@@ -161,9 +158,9 @@ because for equal keys the output order is observable.
   moving or renaming an exported function is Tier 3. Generic methods still
   cannot satisfy interfaces ([go-interfaces](../../go-interfaces/SKILL.md)).
 - **`(*big.Int).Divide(x, y, r, mode)`** over `QuoRem` plus a sign
-  fix-up. Condition: the mode matches what the old code computed — `Trunc` is
-  `QuoRem`, `Floor` is `DivMod` for a positive divisor, and `big.Round` rounds
-  half to even (5/2 is 2, 7/2 is 4), not half up as money usually needs.
+  fix-up. Match the old rounding mode. `Trunc` matches `QuoRem`. For a positive divisor,
+  `Floor` matches `DivMod`. The `big.Round` mode rounds half to even (5/2 gives 2,
+  7/2 gives 4). Money usually requires half up.
 - **`bytes.Buffer.Peek(n)`** over `buf.Bytes()[:n]`. Condition: the
   old code never ran with fewer than `n` bytes buffered, where the slice
   panicked and `Peek` returns the short slice with `io.EOF`.
@@ -220,21 +217,19 @@ If the refactor coincides with a toolchain bump, some failures are not yours.
 Attribute before rewriting. Verified against go1.27.0:
 
 - **`encoding/json` v1 runs on the v2 engine** (the `jsonv2` GOEXPERIMENT is
-  on), so JSON error text is v2's. To confirm a failing error-string assertion
-  is the backend, `GOEXPERIMENT=nojsonv2` swaps it out and removes
-  `encoding/json/v2` and `jsontext` from the build: run it on packages that
-  import only `encoding/json`.
-- **Removed `GODEBUG` keys fail the build** (`asynctimerchan`,
-  `gotypesalias`, `tlsunsafeekm`, `tlsrsakex`, `tls3des`, `tls10server`,
-  `x509keypairleaf`): delete a `godebug` line or `//go:debug` comment pinning
-  one rather than carrying it forward.
+  on), so JSON error text is v2's. To check whether the backend caused an error-string assertion to fail, try
+  `GOEXPERIMENT=nojsonv2`. This switches backends and removes `encoding/json/v2`
+  and `jsontext` from the build. Run it on packages that import only
+  `encoding/json`.
+- **Removed `GODEBUG` keys fail the build** (`asynctimerchan`, `gotypesalias`,
+  `tlsunsafeekm`, `tlsrsakex`, `tls3des`, `tls10server`, `x509keypairleaf`).
+  Delete a `godebug` line or `//go:debug` comment pinning one.
 - **Platform floors.** Go requires macOS 13 Ventura or later; `linux/ppc64`
   builds ELFv2 binaries (Linux 3.13+); `windows/arm` (32-bit) is not in
   `go tool dist list`. A CI or release matrix naming another target fails or
   ships binaries that do not run.
-- **Float results differ by architecture.** arm64 always fuses `a*b + c` into a
-  single FMA, amd64 from `GOAMD64=v3`; an exact float compare can pass on amd64
-  CI and fail on an arm64 laptop. `float64(a*b) + c` prevents fusing. Relevant
+- **Float results differ by architecture.** arm64 always fuses `a*b + c` into a single FMA, amd64 from `GOAMD64=v3`. An exact
+  float compare can pass on amd64 CI and fail on an arm64 laptop. `float64(a*b) + c` prevents fusing. Relevant
   wherever money or aggregates are compared exactly.
 
 Attribute suspected toolchain failures by rerunning the unchanged source
@@ -242,10 +237,10 @@ on that toolchain in an isolated checkout, preserving the user's working tree.
 
 ## Tools worth running once
 
-To check leaks, write the `goroutineleak` profile in the tested process —
-`_ = pprof.Lookup("goroutineleak").WriteTo(w, 1)` — or use the existing
-`goleak` harness: writing the profile is what triggers detection, so
-`Count` alone and a passing `go test` prove nothing. Read the stacks; an empty
+To check leaks, write the `goroutineleak` profile in the tested process with `_ =
+pprof.Lookup("goroutineleak").WriteTo(w, 1)` or use the existing `goleak` harness.
+Writing the profile is what triggers detection. Thus `Count` alone and a passing
+`go test` prove nothing. Read the stacks; an empty
 profile still misses leaks that are blocked on a reachable channel or mutex.
 
 | Tool | What it finds |

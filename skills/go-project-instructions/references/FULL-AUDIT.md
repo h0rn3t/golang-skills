@@ -38,55 +38,50 @@ Continue [the workflow](../SKILL.md#workflow) after scope and discovery.
 
 ## Step 4 Classify every obligation
 
-Split each bullet, table row and
-numbered rule into independently testable clauses. Carry its ID, force,
-scope and exceptions into each decision. Trace repeated clauses across
-sections, including gate lists and the definition of done. Consult
-[CHECK-MAP.md](CHECK-MAP.md#reading-a-row) before classifying
-even a MUST or a familiar Go idiom. Search the project's other checks
-and tests for gaps in the map. Mark owner policy and mandatory constraints
-independently of class. Preserve their force, scope and exceptions
-even when older code violates them. Treat a disputed obligation as
-conflicting. For all other rules, classify factual descriptions
-separately from obligations. Assign each clause exactly one class and
-record the evidence. Use the first applicable class below, subject
-to the policy protections in step 5.
-Also record uncited rule IDs, severity markers and all-caps emphasis,
-and lines that would not change what the agent does.
-- **false**: a factual claim contradicted by the repository, such as a tool for another host
-  (`gh` on GitLab), a build flag the Dockerfile lacks, a CI step that
-  does not exist, a dependency not in `go.mod`. Cite the file. Drop it
-  or reword it to the observed state.
-- **conflicting**: contradicts a check's configuration or another guide
-  (a rule a linter setting disables). Report both sources; the user
-  decides.
-- **enforced**: a linter, formatter, hook, test, or CI job checks it
-  over the rule's whole scope (cite the config line). A check excluded
-  for part of that scope (an ID in `gosec.excludes`, a path exclusion)
-  does not count there. Group covered clauses under the command that runs them.
-- **convertible**: a tool the project could run checks the rule over
-  its whole scope, but no configuration runs it: a golangci-lint
-  linter, a `gosec` rule, `govulncheck`, a `go vet` analyzer,
-  `go mod tidy -diff`, or a test. Name the tool, the rule ID, and the
-  missing configuration line; [CHECK-MAP.md](CHECK-MAP.md)
-  maps common wording to checks. For partial coverage, separate any
-  independently enforceable requirement and classify the remainder on
-  its own. A heuristic alone cannot replace an obligation.
-- **duplicate**: stated again in the same guide or another guide that
-  the same host loads for the same scope. Check discovery per host
-  before calling a copy redundant: Codex stops at the git root, so a
-  rule in the workspace `AGENTS.md` above a nested repository is not
-  loaded there. Keep one copy at the source of truth.
-- **generic**: standard Go or engineering practice the agent follows
-  without being told (`%w` wrapping, sender closes channels, "keep
-  changes minimal", "measure before optimizing"), and a repository
-  overview, directory tree, or README summary the agent gets by listing
-  or reading the tree. Drop it.
-- **project**: a local convention, boundary, or procedure the agent
-  cannot infer from the code or general practice. Keep it.
+1. Split each bullet, table row and numbered rule into clauses you can test separately.
+   Keep each rule's ID, force, scope and exceptions. Find copies across sections,
+   including gate lists and the definition of done.
+2. Read [CHECK-MAP.md](CHECK-MAP.md#reading-a-row) even for a MUST or a familiar Go idiom.
+   Check the project's other tools and tests for gaps in the map.
+3. Mark owner policy and mandatory constraints separately from the class.
+   Preserve their force, scope and exceptions even when older code violates them.
+4. If an obligation is disputed, classify it as **conflicting**.
+   Otherwise, separate factual claims from obligations.
+   Use the first applicable class below. Apply the policy protections in step 5.
+5. Record exactly one class and the evidence for each clause.
+   Also record uncited rule IDs, severity markers and all-caps emphasis.
+   Flag lines that would not change what the agent does.
 
-A rule is generic only if dropping it would not change what an agent
-does in this repository; when unsure, classify it as project.
+- **false**. The repository contradicts a factual claim. Examples include
+  a tool for another host (`gh` on GitLab) or a build flag the Dockerfile lacks.
+  Check for nonexistent CI steps and dependencies missing from `go.mod`.
+  Cite the file. Remove the claim or describe the observed state.
+- **conflicting**. A rule contradicts a check's configuration or another guide.
+  For example, a linter setting disables the rule. Report both sources.
+  Keep the rule until the user decides.
+- **enforced**. A linter, formatter, hook, test or CI job checks the entire scope.
+  Cite the configuration line. Exclude paths and rule IDs the check skips,
+  such as IDs in `gosec.excludes`. Group covered clauses under the command
+  that runs them.
+- **convertible**. A tool the project could run checks the entire scope,
+  but no configuration runs it. Consider a golangci-lint linter, a `gosec` rule,
+  `govulncheck`, a `go vet` analyzer, `go mod tidy -diff` or a test.
+  Name the tool, the rule ID and the missing configuration line.
+  [CHECK-MAP.md](CHECK-MAP.md) maps common wording to checks.
+  For partial coverage, separate each independently enforceable requirement.
+  Classify the rest separately. A heuristic alone cannot replace an obligation.
+- **duplicate**. The same host loads the rule more than once for the same scope.
+  Check discovery per host, including repeats within a guide.
+  Codex stops at the git root. It skips a workspace `AGENTS.md` above a nested repository.
+  Keep one copy at the source of truth.
+- **generic**. The agent already follows the practice or can read the information
+  from the tree. Examples include `%w` wrapping, sender closes channels,
+  "keep changes minimal" and "measure before optimizing".
+  Also check repository overviews, directory trees and README summaries.
+  Drop a rule only if this leaves agent behavior unchanged in this repository.
+  When in doubt, classify it as **project**.
+- **project**. The agent cannot infer a local convention, boundary or procedure
+  from the code or general practice. Keep it.
 
 ## Step 5 Resolve drift with evidence
 
@@ -150,10 +145,9 @@ broad update, including deduplication. Use the same layout for a new pair.
   removing a copy**. Check for a reverse import, indirect cycles,
   broken or rebased links, shadowing overrides, exclusions and truncation.
   Recheck nested discovery when adding a root guide. Remove a redundant
-  reverse import only after transferring its unique obligations. If a
-  move loses required coverage, exposes a disputed rule to another host
-  or requires editing an out-of-scope target, preserve the affected
-  arrangement and report why. Continue independent improvements.
+  reverse import only after transferring its unique obligations. If a move loses required coverage, exposes a disputed rule to another host or
+  requires editing an out-of-scope target, keep the current arrangement. Report
+  why. Continue independent improvements.
 
 Review each guide against these rules.
 
@@ -179,37 +173,32 @@ Review each guide against these rules.
   preference for a recommendation, or “optional” for a choice. Preserve
   the original priority and exceptions. Aggressive tool prompts can
   make Claude invoke a tool too often. State exactly when to use it.
-- **Every line changes behavior.** Drop text the agent would do anyway
-  or cannot act on: legends for removed labels, restated tool defaults,
-  CLI command catalogs the host's own skill already provides, CI or
-  Dockerfile internals the agent never runs. Keep what alters a
+- **Every line changes behavior.** Drop instructions the agent already follows or cannot act on. Remove legends for
+  deleted labels and restatements of tool defaults. Omit CLI catalogs the host's
+  skill already provides and CI or Dockerfile details the agent never uses. Keep what alters a
   decision: layout, gates with their working directory, prerequisites,
   and project policy.
 - **Resolve stale descriptions narrowly.** In a new or rewritten root
   guide, tell agents to follow existing conventions when descriptive
   guidance is stale and report the discrepancy. Explicit policy and
   task acceptance criteria still apply.
-- **The agent verifies its own change.** List the build, lint, and test
-  commands it runs before calling a change done, through the entry point
-  CI already uses (`make check`, a Taskfile target, a script), with tool
-  versions as CI pins them. When that check is slow, also name the
+- **The agent verifies its own change.** List the build, lint, and test commands the agent must run before it reports
+  completion. Use the same entry point as CI (`make check`, a Taskfile target, or
+  a script). Include the tool versions CI pins. When that check is slow, also name the
   command for one package (`go test ./internal/billing/...`) to run
   while iterating.
 - **Group by verification command.** Give one invocation per distinct
   scope, trigger and obligation level. Fold repeated checks into it,
   including previously enforced clauses. Preserve cited IDs as compact
   references or retirement notes where required. Keep only the uncovered
-  policy in a mixed rule. Report missing checks. A guide is
-  advice, not a control: a boundary on secrets, production hosts, or
-  destructive commands needs host permissions or a hook, and the
-  report says which is missing.
-- **New rules need evidence.** Add a rule from configuration, explicit
-  policy, an agent mistake the user reports as recurring, or a review
-  finding the agent should have known from the repository, not from
-  general Go advice the agent already follows. Project-independent
-  agent behavior ("think before coding", "keep changes surgical") stays
-  out of the project guide; it belongs in user-level instructions such
-  as `~/.claude/CLAUDE.md` or in a plugin.
+  policy in a mixed rule. Report missing checks. A guide alone cannot enforce a boundary on secrets, production hosts, or
+  destructive commands. Check for host permissions or a hook. Report which control
+  is missing.
+- **New rules need evidence.** Base new rules on configuration, explicit policy, or recurring mistakes the user
+  reports. Include review findings the agent could have anticipated from
+  repository evidence. Omit general Go advice the agent already follows. Project-independent agent behavior ("think before coding", "keep changes
+  surgical") stays out of the project guide. It belongs in user-level instructions
+  such as `~/.claude/CLAUDE.md` or in a plugin.
 
 ## Step 7 Verify and report
 

@@ -32,17 +32,15 @@ stop at the first rung that holds:
    loader, struct tags over a hand-written marshaler, a DB constraint over an
    app-side check, `t.Cleanup` over hand-rolled teardown, `testing/synctest`
    over sleep-based waits, a build tag over a runtime switch.
-5. **A module already in `go.mod`?** Use it. Never add a new one for what a few
-   lines do — [go-packages](../../go-packages/SKILL.md) owns the module rungs
-   (stdlib → a module already in `go.mod` → a new module, `golang.org/x/...`
-   included).
+5. **A module already in `go.mod`?** Use it. Never add a new one for what a few lines do.
+   [go-packages](../../go-packages/SKILL.md) owns the module rungs (stdlib → a
+   module already in `go.mod` → a new module, `golang.org/x/...` included).
 6. **Can it be one line?** One line.
 7. **Only then**: the minimum that works, in the fewest files — a new file only
    when the existing one is unwieldy.
 
-The ladder runs per entity, not once per task: each helper, type, and method
-written to implement a needed feature gets its own climb — "the feature is
-needed" does not carry over. Judge the final diff, not the opening plan.
+Apply the ladder separately to each helper, type, and method. A required feature
+does not justify every declaration that implements it. Judge the final diff, not the opening plan.
 
 Two rungs both work → take the higher one and move on. But if the higher rung
 makes the **call site** read worse, take the lower one: the ladder minimizes
@@ -58,10 +56,10 @@ intent is known. A guard for one path can reject valid input on another.
 [go-troubleshooting](../../go-troubleshooting/SKILL.md) owns the method while
 the cause is still unknown.
 
-**Never on the chopping block**: input validation at trust boundaries, error
-handling that prevents data loss, security controls, accessibility basics in
-anything user-facing, clarity at the call site, the tests that fail when the
-logic breaks, and anything the user asked for explicitly. Lazy, not negligent
+**Always preserve** input validation at trust boundaries, error handling that
+prevents data loss, and security controls. Keep basic accessibility in user
+interfaces and clarity at the call site. Keep tests that catch broken logic and
+everything the user explicitly requested. Lazy, not negligent
 — a "simplification" that drops a bounds check is a bug.
 
 ## Ship, Then Question

@@ -42,9 +42,8 @@ rows, err := db.QueryContext(ctx, q, orgID, limit) // col is ours; orgID and lim
 `gosec` G201/G202 flag `fmt.Sprintf` and `+` feeding a query function. A
 `//nolint:gosec` there needs the allowlist visible in the same function.
 
-Authorization sits on the same boundary. A row the caller reaches by ID is
-selected with the caller's tenant in the `WHERE`, so a foreign ID is
-`sql.ErrNoRows` rather than a loaded row that a later `if` may forget:
+Authorization sits on the same boundary. When you select a row by ID, include the caller's tenant in the `WHERE` clause. A
+foreign ID then returns `sql.ErrNoRows`. This avoids relying on a later `if`.
 
 ```go
 // ✗ Bad — the row is loaded first; the ownership check lives in each handler, until one skips it
@@ -81,9 +80,9 @@ with its own file-name grammar (ImageMagick `msl:`, `ffmpeg` protocols) stays
 injectable: normalize to `./`+`filepath.Base(name)`, allow-list the extension. Also:
 
 - Set `cmd.Dir` explicitly; inherit nothing from the request.
-- A path passed to a subprocess escapes `os.Root`: the child resolves the name
-  itself, so in an attacker-writable directory a symlink can be swapped in
-  between your check and its open.
+- Passing a path to a subprocess bypasses `os.Root`. The child resolves the name
+  itself. In a writable directory, an attacker can substitute a symlink between
+  your check and the child's open.
   [go-defensive](../../go-defensive/SKILL.md#confine-filesystem-access) has
   the form that hands the child the open file instead.
 
@@ -91,10 +90,9 @@ injectable: normalize to `./`+`filepath.Base(name)`, allow-list the extension. A
 
 ## HTML and templates
 
-The template *source* is code. `template.New("").Parse(text)` on text a client
-wrote lets it call every exported method reachable from the data
-(`{{.Store.DeleteAll}}`) and loop without bound; `html/template` escapes the
-output, not the template. A user-editable message keeps the template fixed
+The template *source* is code. `template.New("").Parse(text)` on text a client wrote lets it call every exported
+method reachable from the data (`{{.Store.DeleteAll}}`) and loop without bound.
+`html/template` escapes the output, not the template. A user-editable message keeps the template fixed
 and takes named placeholders:
 
 ```go
@@ -116,12 +114,10 @@ Set `Content-Type` yourself: without one, `net/http` sniffs the first 512
 bytes, and client text that starts with markup is served as `text/html`. Add
 `X-Content-Type-Options: nosniff` in middleware.
 
-At intake the server decides a file's type from its bytes
-(`http.DetectContentType` or the format's signature) and an extension
-allowlist; the `Content-Type` the client sent decides nothing. A file the
-client uploaded and later downloads is input on the way out: its
-stored `Content-Type` is whatever the uploader sent, and served inline from
-your origin an uploaded `text/html` runs with your cookies. Serve it as an
+Determine the file type from its bytes (`http.DetectContentType` or the format's
+signature) and an extension allowlist. Ignore the client's `Content-Type`. Treat uploaded files as untrusted even on download. The stored `Content-Type` can
+come from the uploader. If you serve uploaded `text/html` inline from your origin,
+it runs with your cookies. Serve it as an
 attachment with a type you derived, or from a separate origin that holds no
 session:
 
@@ -143,30 +139,27 @@ symlink inside the directory that points outside it. `os.OpenRoot` resolves
 every component inside the directory, so a `..` escape and an escaping
 symlink return an error instead of a file. Two more sinks:
 
-- **Archive extraction** (`archive/zip`, `archive/tar`): the entry name, type,
-  and size are attacker-controlled — `../` and absolute names, a symlink entry
-  that a later entry writes through, and a 1 KB zip that expands to
-  gigabytes. go-defensive's archive loop checks all three.
-- **Deletes**: a `{id}` that cleans to the directory or above it — `ws/..`
-  from `ws%2F..`, `.` from `%2E`, `..` from `%2E%2E` — makes
-  `os.RemoveAll(filepath.Join(dir, id))` delete the directory or its parent;
-  an `os.Root` refuses `.` and `..`, but `root.RemoveAll("ws/..")` with `ws`
-  present still empties it ([go-defensive](../../go-defensive/SKILL.md#deletes-name-what-they-remove)).
+- **Archive extraction** (`archive/zip`, `archive/tar`). Attackers control entry
+  names, types, and sizes. Check for `../`, absolute names, and symlinks that
+  later entries write through. A 1 KB zip can expand to gigabytes. go-defensive's archive loop checks all three.
+- **Deletes**. If `{id}` resolves to the directory or its parent,
+  `os.RemoveAll(filepath.Join(dir, id))` can delete either. Check `ws/..` from
+  `ws%2F..`, `.` from `%2E`, and `..` from `%2E%2E`. Although `os.Root` rejects
+  `.` and `..`, `root.RemoveAll("ws/..")` still empties the root if `ws` exists
+  ([go-defensive](../../go-defensive/SKILL.md#deletes-name-what-they-remove)).
 
 ---
 
 ## Outbound URLs (SSRF)
 
-A URL from a client that the server fetches is a request the attacker sends
-from **inside** your network: cloud metadata endpoints (`169.254.169.254`),
-`localhost` admin ports, internal services with no auth. `url.Parse` validates
+Fetching a client URL lets an attacker send requests from **inside** your network.
+Targets include cloud metadata (`169.254.169.254`), `localhost` admin ports, and
+internal services without authentication. `url.Parse` validates
 syntax, not intent.
 
-Where the legitimate hosts are known, an **allowlist** of scheme, host by
-whole label, port, and for a proxy the whole path from a fixed set is the
-defense. The first request, each redirect, and a
-second URL from the same record are the same input; a check in the client's
-transport sees them all:
+If you know the legitimate hosts, **allowlist** the scheme, host by whole label,
+and port. For a proxy, also require an exact path from a fixed set. Check the first request, every redirect, and any second URL from the same record.
+Put the check in the client's transport to cover all three.
 
 ```go
 func allowedHost(host, domain string) bool {
@@ -194,16 +187,15 @@ func partnerClient(domain string) *http.Client {
 `strings.HasSuffix(host, domain)` without the dot accepts `evilpartner.example`
 for `partner.example`; `strings.Contains` accepts it anywhere in the name.
 The suffix trusts every subdomain, even one a partner gives its customers:
-use `host == domain` when one host is legitimate. A hostname says nothing of
-the address it resolves to: with DNS you do not control, `next` is
-`publicClient`'s transport below, so the address check runs at connect too.
+use `host == domain` when one host is legitimate. A hostname does not guarantee a safe address. If you do not control DNS, use the
+`publicClient` transport below as `next`. It also checks the address at connect
+time.
 
 ### Arbitrary public destinations
 
 When any public host is legitimate — webhooks, link previews — check the
-address the client dials. `net.Dialer.Control` runs after DNS resolution and
-before the connect, for every connection the client opens, so a rebinding
-answer and a redirect to `127.0.0.1` fail the same check:
+address the client dials. `net.Dialer.Control` runs after DNS resolution and before the connect on every
+connection. A rebinding answer and a redirect to `127.0.0.1` fail the same check:
 
 ```go
 // blockedPrefixes are the special-purpose ranges the netip.Addr methods below
@@ -279,21 +271,16 @@ fragments. See the [WHATWG URL parser](https://url.spec.whatwg.org/#relative-sla
 
 ## Decoding untrusted structures
 
-Decoder size bounds are in [RESOURCES.md](RESOURCES.md#decoder-bounds). What a
-decoded document may set is this file's: decode into a request type holding
-only the client-writable fields, never into the storage model — a `Role`,
-`OrgID`, or `IsAdmin` field on it is set by whoever sends the body. The
-writable fields depend on the action and the record's state: one upsert type
-shared by every action lets each set what only one may, so each action gets
-its own request type, or an allowlist of fields per state checked before the
-write.
+Decoder size bounds are in [RESOURCES.md](RESOURCES.md#decoder-bounds). Decode into a request type with only client-writable fields. Never decode into the
+storage model. Otherwise a client could set `Role`, `OrgID`, or `IsAdmin`. Writable fields depend on the action and record state. A shared upsert type can
+expose fields that only one action allows. Use a separate request type per action
+or check a per-state field allowlist before each write.
 
-The response is the mirror image: `json.Marshal` writes every exported field,
-so a storage record encoded as the response ships the `PasswordHash`,
-`ResetToken`, or `OrgID` added to it later. Encode a response type that names
+If you encode a storage record, `json.Marshal` can expose exported fields added
+later. Examples include `PasswordHash`, `ResetToken`, and `OrgID`. Encode a response type that names
 the public fields, as the [go-http handler](../../go-http/SKILL.md#handler-shape)
 does, never the storage model.
 
-`encoding/gob` and any format that instantiates types from the wire must
-never see untrusted bytes — that is deserialization RCE in other languages and
-a denial-of-service vector in Go.
+Never pass untrusted bytes to `encoding/gob` or any format that instantiates types
+from the wire. This risks denial of service in Go and deserialization RCE in other
+languages.

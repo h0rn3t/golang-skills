@@ -56,10 +56,8 @@ The audit adds how to read it:
   reaches, with a call trace. That is a candidate: the trace's first frame is
   where the audit's own entry points must be connected to it.
 - A result at **package** or **module** level says the vulnerable code is
-  imported or required and no call to the vulnerable symbol was found. It is
-  hardening, not a finding, unless the audit finds the call the scanner did
-  not — through reflection, a plugin, or a build variant the scan did not
-  cover.
+  imported or required and no call to the vulnerable symbol was found. Treat this as hardening unless the audit finds a call the scanner missed. Check
+  reflection, plugins, and build variants outside the scan.
 - The scan covers one build configuration. Tags, `GOOS`, and `GOARCH` in
   scope that it did not run under are a limitation.
 - A missing scanner, or one that could not reach its database, leaves the row
@@ -92,12 +90,11 @@ whose code is built:
 ## Verification switched off
 
 The `go` command checks every module against `go.sum` and the checksum
-database. Search the repository — Makefiles, scripts, CI files, Dockerfiles,
-`.envrc`, editor settings — for what turns that off or narrows it:
-`GOFLAGS` with `-mod=mod` or `-insecure`, `GONOSUMCHECK`, `GONOSUMDB`,
-`GOSUMDB=off`, `GOINSECURE`, `GOPROXY` pointing at an unauthenticated
-mirror, and `GOPRIVATE` or `GONOSUMDB` patterns broad enough to cover public
-modules. Each is a candidate when it applies to a build that ships, and
+database. Search Makefiles, scripts, CI files, Dockerfiles, `.envrc`, and editor settings
+for overrides that disable or narrow verification. Check `GOFLAGS` for `-mod=mod`
+or `-insecure`. Look for `GONOSUMCHECK`, `GONOSUMDB`, `GOSUMDB=off`, `GOINSECURE`,
+and `GOPROXY` pointing at an unauthenticated mirror. Check whether `GOPRIVATE` or
+`GONOSUMDB` patterns cover public modules. Each is a candidate when it applies to a build that ships, and
 hardening when it is confined to a developer convenience target. A `go.sum`
 missing entries for modules in the build list means some build fetched code
 nothing verified.
@@ -111,9 +108,8 @@ before any test.
   (`curl … | sh`, `go run module@latest`, an unpinned `npx`) executes
   whatever is at that address on the day it runs. The audit reads the
   directives; it never runs `go generate`.
-- **Generated files** that are committed: do they still match their
-  generator and its pinned version, or could a hand edit hide in a file
-  nobody reviews?
+- **Committed generated files**. Do they match the output of the pinned generator
+  version? Could manual changes escape review?
 - **Tool dependencies** (`tool` directives, a `tools.go`, binaries installed
   in a Makefile): pinned to a version and verified, or `@latest`?
 - **Build scripts and Makefile targets** that fetch binaries or archives:
@@ -124,12 +120,11 @@ before any test.
 ## cgo and linked code
 
 `import "C"` extends the trusted code to C sources, system libraries, and
-whatever the linker is told to pull in. Read the `#cgo` lines: `LDFLAGS`
-naming libraries by a path a build environment controls, `pkg-config` names
-resolved on the build host, and vendored C or assembly whose origin and
-version nobody recorded. Memory safety at the boundary is the `CONCURRENCY`
-family's `unsafe` and cgo row; this row asks where the linked code comes
-from and whether the release build and the tested build link the same thing.
+whatever the linker is told to pull in. Read the `#cgo` lines. Check for `LDFLAGS` paths the build environment controls
+and `pkg-config` names the build host resolves. Check for vendored C or assembly
+without a recorded origin and version. Memory safety at the boundary is the `CONCURRENCY` family's `unsafe` and cgo row.
+Here, trace the origin of linked code. Check that the release and test builds link
+the same code.
 
 ## CI configuration
 
@@ -140,9 +135,9 @@ The audit reads each job for who can make it run what, with which secrets:
 - **Third-party actions and images pinned by a tag** can change under the
   repository. Where a job holds a secret or write permission, that is a
   candidate; in a read-only job it is hardening.
-- **Jobs triggered by untrusted input** — `pull_request_target`, issue and
-  comment events, a workflow that checks out the pull request's head — that
-  also hold secrets or a writable token.
+- **Jobs triggered by untrusted input**. Check which jobs have secrets or a
+  writable token. Include `pull_request_target`, issue and comment events, and
+  workflows that check out the pull request's head.
 - **Expression injection**: `${{ github.event.… }}` or its equivalent
   interpolated into a `run:` script puts a title or branch name into a shell.
 - **Token scope**: no `permissions:` block means the repository default,
@@ -162,26 +157,23 @@ The audit reads each job for who can make it run what, with which secrets:
   layer, stay in the image history.
 - `COPY . .` without a `.dockerignore` brings `.git`, local environment
   files, and credentials into the build context.
-- The final stage: which user it runs as, and whether the binary in it was
-  built in a stage from the same sources the tests ran on.
+- **Final stage**. Which user runs the binary? Did the build stage use the same
+  sources as the tests?
 
 ## Provenance and SBOM
 
-Can a consumer of the release tell what it was built from? Look for
-reproducible-build settings (`-trimpath`, VCS stamping left on), a signature
-or attestation on the artifacts, and a bill of materials (`go version -m`
-output or a generated SBOM) published with them. Their absence is hardening,
-or a limitation when release tooling lives outside the scope. It becomes a
-candidate when the project claims a control — a verified-release badge, a
-signature check in an installer — that the release job does not perform.
+Can a consumer of the release tell what it was built from? Check reproducible-build settings (`-trimpath` and VCS stamping left on). Look for
+an artifact signature or attestation. Check for a published bill of materials (`go
+version -m` output or a generated SBOM). Their absence is hardening,
+or a limitation when release tooling lives outside the scope. If the project claims a control that the release job omits, record a candidate.
+Examples include a verified-release badge or an installer signature check.
 
 ## The candidate
 
 A `SUPPLY` candidate keeps the shape of every candidate. The caller is
 whoever controls the upstream thing: the owner of a fork, a pull-request
-author, a registry, a compromised action. The input is the code or artifact
-they supply; the sink is the build step or the binary that takes it; the
-missing control is the pin, checksum, review, or permission boundary; and
-the affected resource is what that step can reach — the pipeline's secrets,
-the release, production. A directive or setting with no path to a build that
+author, a registry, a compromised action. The input is the code or artifact they supply. The sink is the build step or the
+binary that takes it. The missing control is the pin, checksum, review, or
+permission boundary. The affected resource is what that step can reach — the
+pipeline's secrets, the release, production. A directive or setting with no path to a build that
 ships is hardening.

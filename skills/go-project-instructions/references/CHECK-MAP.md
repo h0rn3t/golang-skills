@@ -32,8 +32,8 @@ command and how to verify it. Reuse existing tooling. If both checks exist,
 point to their entry points and avoid adding a second setup.
 
 - **Lint missing.** Start from the [go-linting gate](../../go-linting/SKILL.md#verification-gate).
-  Suggest a compatible pinned golangci-lint version and a small rule set
-  justified by the code, for example `errcheck` for ignored errors and
+  Suggest a compatible pinned golangci-lint version and a small rule set justified
+  by the code. For example, suggest `errcheck` for ignored errors and
   `staticcheck` for incorrect API use. For a standalone module in
   `services/worker`, propose `services/worker/.golangci.yml`, then
   `golangci-lint config verify` and `golangci-lint run ./...` there.
@@ -98,15 +98,14 @@ Change enforcement only when the request explicitly covers conversion or the gat
 
 1. Add the check to the configuration CI already runs (`.golangci.yml`, the
    CI step, the Makefile or Taskfile target), in the scope the rule covers.
-2. Show it failing on a deliberate violation and passing without it, as in
-   [step 2.1 of INSTRUCTION-ABLATION.md](INSTRUCTION-ABLATION.md#2-convert-and-build-candidates),
-   then delete the violation.
-   golangci-lint reports one finding per line by default
-   (`issues.uniq-by-line`) and three of a kind (`issues.max-same-issues`):
-   put the violation on its own line, and read a missing finding against
-   those limits before calling the check dead. The gosec taint rules
-   (G7xx) follow a value through named functions; a violation inside a
-   closure handler can pass.
+2. Put a deliberate violation on its own line. Check that the tool reports it.
+   Delete the violation and check that the tool passes without it.
+   See [step 2.1 of INSTRUCTION-ABLATION.md](INSTRUCTION-ABLATION.md#2-convert-and-build-candidates).
+   If the tool misses the violation, check the output limits before you reject the check.
+   By default, golangci-lint reports one finding per line (`issues.uniq-by-line`)
+   and three of a kind (`issues.max-same-issues`).
+   The gosec taint rules (G7xx) follow values through named functions.
+   They can miss a violation in a closure handler.
 3. Run the check on the tree. Findings already there stop the conversion:
    keep the prose, leave the configuration unchanged, and report the count
    and the first findings. Never make the tree pass with
@@ -254,7 +253,6 @@ line per command.
 ## Rules No Tool Checks
 
 Authorization on every handler, tenant isolation, idempotent consumers,
-naming quality, and the size of a diff need judgment. Classify them by
-step 4 of [SKILL.md](../SKILL.md#workflow) without this map; when a
-security rule has no check, report that it lacks one instead of
-strengthening its wording.
+naming quality, and the size of a diff need judgment. Classify them by step 4 of [SKILL.md](../SKILL.md#workflow) without this map. When
+a security rule has no check, report that it lacks one instead of strengthening
+its wording.

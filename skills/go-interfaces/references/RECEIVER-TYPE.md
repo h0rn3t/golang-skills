@@ -31,6 +31,6 @@ receivers for all methods.
 
 The exception is a value type whose only pointer methods are decoders
 (`UnmarshalJSON`, `UnmarshalText`, `Scan`): its encoders and `String` stay on
-the value. On `*T` they are skipped for any value that is not addressable,
-and `encoding/json` v1 and `fmt` print the raw value without an error —
-[go-interfaces](../SKILL.md#receiver-type) shows the pair.
+the value. For values that are not addressable, `encoding/json` v1 and `fmt` skip these
+methods on `*T`. Both print the raw value without an error. See the pair in
+[go-interfaces](../SKILL.md#receiver-type).

@@ -135,9 +135,8 @@ inside the skill so these rules remain available in skill-only installations.
 
 ## Fallback policy
 
-None below the baseline. Do not write "on older Go, do X", "at a `go 1.NN`
-directive", or "(Go 1.NN+)" for anything in Go 1.27 or earlier: the reader
-cannot be on such a version, so the note is noise. An API newer than the
+None below the baseline. For features available in Go 1.27 or earlier, omit version qualifiers. Avoid "on
+older Go, do X", "at a `go 1.NN` directive", and "(Go 1.NN+)". An API newer than the
 baseline is the one exception: mark it `(Go 1.NN+)` inline and give the
 baseline form beside it until the baseline moves.
 

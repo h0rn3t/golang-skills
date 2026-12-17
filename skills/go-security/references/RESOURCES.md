@@ -47,11 +47,11 @@ record immediately. If rejection must leave storage unchanged, validate the
 bounded batch before any write. Test the exact limit and one extra row.
 Use a reader with a long tail and check that most of the tail stays unread.
 
-`bash <installed-skill-dir>/scripts/check-bounds.sh` reports the rows a
-syntax check can see: compressed input read whole (`readall-decompressed`),
-an outbound body read whole (`readall-response-body`), `csv-readall`,
-`xlsx-getrows` and `xlsx-unzip-limit`, and a size from `strconv.Atoi` with no
-range check before `make` (`make-unchecked-size`). The plugin's edit hook runs
+`bash <installed-skill-dir>/scripts/check-bounds.sh` reports the rows a syntax
+check can see. It detects compressed input read whole (`readall-decompressed`), an
+outbound body read whole (`readall-response-body`), `csv-readall`, `xlsx-getrows`
+and `xlsx-unzip-limit`. It also detects a size from `strconv.Atoi` with no range
+check before `make` (`make-unchecked-size`). The plugin's edit hook runs
 it on every edited file.
 
 ---
@@ -93,11 +93,10 @@ Identify the missing limit. Use the owner's rules to implement it.
 | A bounded cache | [go-performance](../../go-performance/SKILL.md#caching) |
 | A deadline on the call or query | [go-context](../../go-context/SKILL.md), [go-http](../../go-http/SKILL.md#clients) |
 
-A bound that is present closes the ledger row without a candidate: its value
-in code, or a decision beside the query that names the contract clause
-allowing the full read. A bound set where the size cannot reach it — a cap
-after the slice is built, a limit middleware after the telemetry that copied
-the body — is missing.
+If a bound exists, close the ledger row without a candidate. Record its value in
+code or cite the decision beside the query that identifies the contract clause
+allowing a full read. Treat a limit as missing if it runs too late. Examples include a cap after slice
+construction and limit middleware after telemetry copies the body.
 
 ## The candidate
 
@@ -115,10 +114,10 @@ the ledger row stays `partial`. Rank it by [REVIEW.md](REVIEW.md): what a
 caller with the rights the path requires can make the service spend, and
 whose service it degrades.
 
-The local test, where running code is permitted, sends the size at the bound
-and one past it and reads what scaled — rows the fake store returned,
-`testing.AllocsPerRun`, `runtime.NumGoroutine`, messages a counting fake
-sent — not only the status code.
+If you can run local tests, send inputs at the bound and one unit above it.
+Measure what grew. Examples include rows from a fake store,
+`testing.AllocsPerRun`, `runtime.NumGoroutine`, or messages from a counting fake.
+A status code alone is insufficient.
 
 ## What belongs to another family
 

@@ -72,7 +72,8 @@ The names `handlers`, `services`, `repositories`, and `models` are **not** the s
 
 A smell is a reason to investigate, not an automatic migration trigger. Propose a structural move only when a concrete consequence is established and a smaller repair is insufficient. Do not use a fixed number of smells, packages, files, or imports as a migration threshold.
 
-Deletion test, for a package that looks shallow: inline it into its callers on paper. If the exported surface shrinks and its lines land once, in one owner, the package was a pass-through and folding it into that owner is the candidate. If the same lines would be pasted into several callers, the package earns its keep and is not a candidate. A package whose job is to keep a driver behind the seam in [Modules own the tree](#modules-own-the-tree-layers-live-inside-the-module) stays; one implementation is enough there.
+Deletion test, for a package that looks shallow: inline it into its callers on paper. If the exported surface shrinks and all lines move to one owner without
+duplication, the package was a pass-through. Consider merging it into that owner. If the same lines would be pasted into several callers, the package earns its keep and is not a candidate. A package whose job is to keep a driver behind the seam in [Modules own the tree](#modules-own-the-tree-layers-live-inside-the-module) stays; one implementation is enough there.
 
 ## Measure the import graph
 
@@ -122,7 +123,9 @@ cmd/server   -> app
 
 A service declares the minimal behavior it consumes; a concrete repository satisfies that interface structurally. There is no required `repositories -> services` import. Constructor wiring in `app` is already a compile-time check of compatibility. A complete compilable example is in [the companion fixture](../testdata/architecture/README.md), rather than a partial method body in this reference.
 
-**When an interface is justified:** if separate `services` and `repositories` packages must obey the inversion rule, that architectural seam justifies a consumer-side interface even with one implementation. Do not wait for an artificial second implementation. Elsewhere, use concrete types while the dependency is permitted and no useful seam exists. Do not generate an interface for every struct or mirror an entire repository API. See [Google Go interface guidance](https://google.github.io/styleguide/go/decisions.html#interfaces).
+**When an interface is justified.** If separate `services` and `repositories`
+packages must obey the inversion rule, define a consumer-side interface. This
+applies even with one implementation. Do not wait for an artificial second implementation. Elsewhere, use concrete types while the dependency is permitted and no useful seam exists. Do not generate an interface for every struct or mirror an entire repository API. See [Google Go interface guidance](https://google.github.io/styleguide/go/decisions.html#interfaces).
 
 ## The preferred layer names
 
@@ -167,9 +170,9 @@ Import acyclicity does not establish semantic independence. Check synchronous ca
 
 A package move must not change what commits together, which errors a caller
 can match, or who decides that an actor may perform an operation.
-[ARCHITECTURE-BEHAVIOR.md](ARCHITECTURE-BEHAVIOR.md) carries those three
-contracts and the behavior checks each needs; read it before moving any code
-that a use case's atomicity, error identity, or authorization passes through.
+[ARCHITECTURE-BEHAVIOR.md](ARCHITECTURE-BEHAVIOR.md) carries those three contracts
+and the behavior checks each needs. Read it before moving any code that a use
+case's atomicity, error identity, or authorization passes through.
 
 ## Target shapes
 
@@ -284,7 +287,11 @@ Strength follows the evidence:
 - **Worth exploring** — hotspot paths recur across recent commits and one concept crosses those packages, with no forbidden edge yet.
 - **Speculative** — the only evidence is the shape of the tree, or a smell row whose evidence column is not yet collected.
 
-The card names the seam. It does not declare an interface; [Modules own the tree](#modules-own-the-tree-layers-live-inside-the-module) decides that once a candidate is chosen, and [Staging the move](#staging-the-move) gives that candidate its staged plan. End with the one candidate to apply first and why. If the user asked for the move, apply that candidate as far as authorized and leave the rest as cards; otherwise ask which candidate to apply.
+The card names the seam. It does not declare an interface. [Modules own the
+tree](#modules-own-the-tree-layers-live-inside-the-module) decides that once a
+candidate is chosen. [Staging the move](#staging-the-move) gives that candidate
+its staged plan. End with the one candidate to apply first and why. If the user asked for the move, apply that candidate as far as authorized and
+leave the rest as cards. Otherwise, ask which candidate to apply.
 
 A rejection a later review would need (a constraint, not "not now") is one line under Findings in [the refactor report](../assets/refactor-report.md), with the paths. The next proposal in the session does not offer that candidate again.
 

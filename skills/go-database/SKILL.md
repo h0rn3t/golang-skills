@@ -1,6 +1,6 @@
 ---
 name: go-database
-description: Use when writing or reviewing Go SQL queries, transactions, repositories, pools, migrations, or row mapping with database/sql, pgx, or an ORM; also for slow queries and queries in loops.
+description: Use when writing or reviewing Go SQL queries, transactions, repositories, pools, migrations, or row mapping with database/sql, pgx, or an ORM. Also use for slow queries and queries in loops.
 ---
 
 # Go Database Access

@@ -97,9 +97,9 @@ var err error = p
 err != nil // true — the interface holds a type
 ```
 
-Changing a return type from `*MyError` to `error` — a common "cleanup" — flips
-`err != nil` wherever the function returns a nil `*MyError` variable
-(`return p`); a literal `return nil` stays nil. Narrowing a concrete return to an interface
+If you change the return type from `*MyError` to `error`, check each return. For a
+nil `*MyError` variable, `return p` makes `err != nil` true. A literal `return
+nil` stays nil. Narrowing a concrete return to an interface
 removes methods callers may use; widening an interface parameter to a concrete
 type breaks callers passing other implementations.
 

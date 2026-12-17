@@ -1,6 +1,6 @@
 ---
 name: go-http
-description: Use when implementing or reviewing production Go HTTP or gRPC behavior — handlers, ServeMux routing, middleware, REST or JSON endpoints, request decoding, responses, timeouts, shutdown, and clients calling external services. Test-only stubs, recorders and fake clocks belong exclusively to go-testing. Load both only when the task also covers production behavior. Request logging belongs to go-logging.
+description: Use when implementing or reviewing production Go HTTP or gRPC behavior. This includes handlers, ServeMux routing, middleware, REST or JSON endpoints, request decoding, responses, timeouts, shutdown, and clients calling external services. Test-only stubs, recorders and fake clocks belong exclusively to go-testing. Load both only when the task also covers production behavior. Request logging belongs to go-logging.
 ---
 
 # Go HTTP Servers and Clients

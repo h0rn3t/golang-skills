@@ -148,10 +148,9 @@ Use `TestMain` only as a last resort (see [INTEGRATION.md](INTEGRATION.md)).
 ## Assertion Objects in Subtests
 
 An `assert.New(t)` or `require.New(t)` bound to the parent `t` and used inside `t.Run` fails the
-wrong test. Through `assert` the failure lands on the parent and the subtest
-stays green; the tell in `-v` output is a parent FAIL over subtests that all
-PASS. A `require` through it calls `FailNow` on the parent from the
-subtest's goroutine; the tell is `subtest may have called FailNow on a
-parent test`; under `t.Parallel` subtests the binary dies instead with
-`panic: test executed panic(nil) or runtime.Goexit`. Build it from the
+wrong test. Through `assert` the failure lands on the parent and the subtest stays green.
+Check `-v` output for a parent FAIL over subtests that all PASS. A `require` through it calls `FailNow` on the parent from the subtest's goroutine.
+Look for `subtest may have called FailNow on a parent test`. Under `t.Parallel`
+subtests the binary dies instead with `panic: test executed panic(nil) or
+runtime.Goexit`. Build it from the
 subtest's own `t`.

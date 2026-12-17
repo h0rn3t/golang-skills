@@ -62,16 +62,14 @@ message in the remediation report.
 | The check of the fix | `go-security-validator`, with the diff and the claim | a context that did not write the fix; else `self-review` |
 | The review of the audit and of this report | `go-security-judge` | the coordinator rereads the store |
 
-The session the user asked coordinates, as in an audit. The remediator and
-the test engineer write Go, so the plugin's routing gate and edit hook apply
-to them like to any session that edits Go.
+The session the user asked coordinates, as in an audit. The remediator and the test engineer write Go. The plugin's routing gate and edit
+hook apply to both.
 
 ## One finding, in order
 
-1. **Test before.** Write the test [REVIEW.md](REVIEW.md#validate-the-effect)
-   describes, on synthetic records: the allowed case and the denied case
-   through the entry point, checking the protected state or the returned
-   data, not only a status code. Run it against the unfixed code. It must
+1. **Test before.** Write the [validation test](REVIEW.md#validate-the-effect) with synthetic records.
+   Exercise both the allowed and denied cases through the entry point. Check the
+   protected state or returned data. A status code alone is insufficient. Run it against the unfixed code. It must
    fail on the denied case — that failure is the finding, shown.
 2. **If it passes, stop.** A test that does not reproduce the effect means
    the finding or the test is wrong. The finding is not fixed in this pass:
@@ -86,17 +84,15 @@ to them like to any session that edits Go.
 7. **State** the result, by [States](#states).
 
 Each run is stored as a `test-run` with its phase (`before` or `after`), the
-command, and what it showed. When the user has not permitted running code,
-both runs are `ran: false` with the reason, the tests are delivered as text
-with their intent, and no fix is called verified — a result that did not
-happen is never reported.
+command, and what it showed. If the user has not permitted execution, mark both runs `ran: false` and give the
+reason. Provide the tests as text and explain their intent. Never claim
+verification or report a result you did not observe.
 
 ## The isolated copy
 
-Security tests are written and run away from the user's tree: a temporary
-copy of the repository outside it, or a `git worktree` when the user asks
-for one (a worktree adds an entry to the repository's own metadata; a copy
-changes nothing). The copy holds synthetic data only — no production value,
+Write and run security tests in a temporary copy outside the user's tree. Use a
+`git worktree` only on request. A worktree adds repository metadata. A copy leaves
+the repository unchanged. The copy holds synthetic data only — no production value,
 credential, or personal record is ever copied into a test.
 
 A test moves into the target tree, beside the fix, only when the user
@@ -117,10 +113,9 @@ else of this workflow.
   the root cause cannot be removed without changing one — an exported
   function must take a tenant it did not take — stop and ask. That finding's
   state is `needs-decision` until the user answers.
-- **Through the Go workflow.** The remediator loads `go-code`,
-  `go-security`, and `go-testing` and follows them: owner skills before the
-  first edit, the security check on the changed boundary, the gate at the
-  end.
+- **Through the Go workflow.** The remediator loads and follows `go-code`, `go-security`, and `go-testing`. Load
+  owner skills before the first edit. Check security at the changed boundary. Run
+  the gate at the end.
 - **No commit, push, or pull request** unless the user asks for one.
 
 ## Re-validation
@@ -130,9 +125,8 @@ with the claim turned around: *the effect is still reachable*. The validator
 gets the original claim and the diff. It does not get the remediator's
 explanation of why the fix works — that is the thing being tested.
 
-It walks every door to the effect again, not only the one the diff touches:
-a fixed handler beside an open batch route leaves the finding open, and the
-report names the entry that is still open. A `confirm` on the turned claim,
+Recheck every route to the effect. If a batch route remains open after a handler
+fix, keep the finding open. Name the remaining entry in the report. A `confirm` on the turned claim,
 or an `unresolved`, keeps the finding open.
 
 ## States
@@ -183,19 +177,18 @@ the store and returns `review-request` records, each addressed to one thing:
 | `tool-run` | The report cites a tool result that has no `tool-run` record |
 | `remediation` | A fix is called `fixed` without a test before, a test after, a gate, or a re-validation |
 
-A judge changes nothing: no status, no rank, no record but its requests. The
-coordinator acts on each one — reopens the ledger row, runs the missing
-vote, withdraws the claim or repeats the tool run — and applies the decision
-rule again where a status is in question. A request is stored again with
+A judge changes nothing: no status, no rank, no record but its requests. The coordinator addresses each issue. Reopen the ledger row, run the missing vote,
+withdraw the claim, or repeat the tool run as appropriate. If a status is in
+question, apply the decision rule again. A request is stored again with
 `closed: true` once acted on, and the report lists the ones still open.
 Disagreeing with a `plausible` is a request with a reason, never a new
 status.
 
 ## One context
 
-A host without agents does the same steps in order in one context: the test
-before the fix, the fix, the test after, the gate, then a second read of
-every door to the effect with the diff in hand, marked `self-review`. The
+Without agents, use one context. Run the test before the fix. Apply the fix, rerun
+the test, then run the gate. With the diff in hand, review every route to the
+effect again. Mark this step `self-review`. The
 judge's questions become a final pass over the report against the store.
 Independence is weaker, and the report says so; the order and the proof are
 the same.

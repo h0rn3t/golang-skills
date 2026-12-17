@@ -34,17 +34,21 @@ One row per named transformation. Terse — the diff shows the detail.
 
 ## Architecture
 
-Only when the smell was package-scale. A proposal uses the candidate card in
-`references/ARCHITECTURE.md`: files, one-sentence problem, one-sentence
-change, why not smaller, and strength (`Strong`, `Worth exploring`, or
-`Speculative`). After a
-move, also use the report contract in `references/ARCHITECTURE-CHECKS.md`:
-observation with the measured edges, consequence, decision (keep the tree /
-repair a seam / propose a move), why not smaller, what is preserved
-(behavior, contracts, authorization, transaction boundaries), the changes
-with what each line of growth buys, verification (`check-architecture.sh`
-output, build scope, before/after findings), and exceptions or unexecuted
-checks.
+Include this section only for a package-level problem.
+
+For a proposal, use the candidate card in `references/ARCHITECTURE.md`.
+List the files. Give the problem and the proposed change one sentence each.
+Explain why a smaller change would fail. Rate the proposal `Strong`,
+`Worth exploring` or `Speculative`.
+
+After a move, also follow `references/ARCHITECTURE-CHECKS.md`. Report:
+
+- The observation, measured edges and consequence.
+- The decision (keep the tree, repair a seam or propose a move) and why a smaller change would fail.
+- How the change preserves behavior, contracts, authorization and transaction boundaries.
+- The changes and the reason for each added line.
+- The `check-architecture.sh` output, build scope and findings before and after the move.
+- Exceptions and checks you did not run.
 
 ## Modernization
 

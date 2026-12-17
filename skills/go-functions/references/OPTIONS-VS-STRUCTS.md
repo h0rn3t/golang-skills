@@ -80,8 +80,8 @@ func NewClient(addr string, cfg config) *Client { ... }
 
 ### When Zero Values Don't Work
 
-If zero is a valid non-default value (e.g., timeout of 0 means "no timeout"
-but the desired default is 30s), use a pointer field or a sentinel value:
+If zero is valid and differs from the default, use a pointer field or a sentinel
+value. For example, a timeout of 0 can mean "no timeout" when the default is 30s.
 
 ```go
 type Config struct {

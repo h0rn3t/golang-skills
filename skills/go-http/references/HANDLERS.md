@@ -118,25 +118,25 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 
 - Bound every decoded body with `http.MaxBytesReader`. `{}` and `null` still
   decode, leaving `req` zero, so required fields are validated before the
-  store call. The request type is declared in the handler that reads it; a second
-  handler decoding the same document is what moves it to package level
+  store call. Declare the request type in the handler that reads it. Move it to package level
+  when a second handler decodes the same document
   ([go-code](../../go-code/SKILL.md#declaration-budget)).
-- A package already decoding with `encoding/json` v1 keeps v1 and its two
-  decodes: `dec.DisallowUnknownFields()`, `dec.Decode(&req)`, then
-  `dec.Decode(new(any))` must return `io.EOF` — `DisallowUnknownFields`
-  alone accepts trailing data, and the second decode allows trailing
-  whitespace while the cap still holds.
-- v2 encodes a nil non-byte slice as `[]` (byte slices default to base64 strings) and a nil map as `{}`, so a filtered list
-  with no matches is written as it is, with no `make([]T, 0, n)`; that line
-  belongs to a package on v1, or under `FormatNilSliceAsNull(true)`
+- If the package uses `encoding/json` v1, keep v1 and both decodes. Call
+  `dec.DisallowUnknownFields()` before `dec.Decode(&req)`. Then require
+  `dec.Decode(new(any))` to return `io.EOF`. The second decode rejects trailing
+  data that `DisallowUnknownFields` alone accepts. It allows trailing whitespace
+  within the size limit.
+- v2 encodes a nil non-byte slice as `[]` and a nil map as `{}`. Byte slices
+  default to base64 strings. If a filter finds no matches, write the list as is.
+  Use `make([]T, 0, n)` only with v1 or `FormatNilSliceAsNull(true)`
   ([JSON-V2.md](JSON-V2.md#defaults-that-can-change-the-contract)).
 - A response body is marshalled with `json.Marshal` before the first header,
-  as above. v2 fails at encode time on a `time.Duration` field (no default
-  representation), invalid UTF-8 in stored text, or a `MarshalJSON` error;
-  `json.MarshalWrite(w, v)` after `WriteHeader` sends the status with a
-  truncated body and nowhere to report the error.
-- A write whose error has nowhere to go is discarded in the open with its
-  reason on the line, as the example's last line is, never bare. `errcheck`
+  as above. v2 fails at encode time on a `time.Duration` field (no default representation),
+  invalid UTF-8 in stored text, or a `MarshalJSON` error. If `json.MarshalWrite(w,
+  v)` fails after `WriteHeader`, the client receives the status with a truncated
+  body and nowhere to report the error.
+- If you cannot report a write error, discard it explicitly. Explain why on the
+  same line, as in the last line of the example. `errcheck`
   reads a bare `w.Write`, `io.WriteString(w, …)`, `json.MarshalWrite(w, v)`,
   or `json.NewEncoder(w).Encode(v)` as a finding, and `//nolint:errcheck` is
   not a way out: `gosec` G104 reports the same line.
@@ -158,8 +158,8 @@ row where that failure can occur:
 | Incoming deadline expired and the operation timed out | 500 under this endpoint contract | Generic |
 | Anything else | 500 | Generic — **never** `err.Error()` |
 
-The request ID reaches the 500 record only through the request-scoped
-logger [go-logging](../../go-logging/SKILL.md#request-scoped-logging) sets up;
-where the repository has one, the example's `slog` calls go through it. This is
+The request ID reaches the 500 record only through the request-scoped logger
+[go-logging](../../go-logging/SKILL.md#request-scoped-logging) sets up. If the
+repository has one, use it for the example's `slog` calls. This is
 the handle-once exception owned by
 [go-error-handling](../../go-error-handling/SKILL.md).

@@ -4,9 +4,8 @@
 > Authority: advisory
 > Last verified: 2026-09-29
 
-`Must` functions wrap a fallible function and panic on error. Use them **only**
-during program initialization, on a value fixed when the program is built, so
-a failure is a bug rather than a missing file or a bad environment.
+`Must` functions wrap a fallible function and panic on error. Use them **only** during initialization for values fixed at build time. A failure
+must indicate a bug. Missing files and invalid environments do not qualify.
 
 ## Standard Library Examples
 
@@ -35,8 +34,8 @@ from `main` and return its error. It reads the working directory at runtime.
 - **Test helpers**: `t.Fatal` is preferred in tests, but Must can be
   acceptable for test fixtures
 
-Required config is not on this list: `main` (or the `run` it calls) loads it
-and returns the error, so a missing file exits non-zero with a message.
+Load required config in `main` or the `run` function it calls. Return the error so
+a missing file causes a non-zero exit with a message.
 
 ### Never Use Must For
 

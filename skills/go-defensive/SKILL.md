@@ -1,6 +1,6 @@
 ---
 name: go-defensive
-description: Use when hardening Go API boundaries or checking slice/map copies, aliasing, typed nils, cleanup/defer, narrowing overflow, float equality, nil channels, time.Time and Duration values, globals, or filesystem/crypto safety. Error strategy belongs to go-error-handling.
+description: Use when hardening Go API boundaries. Also use when checking slice/map copies, aliasing, typed nils, cleanup/defer, narrowing overflow, float equality, nil channels, time.Time and Duration values, globals, or filesystem/crypto safety. Error strategy belongs to go-error-handling.
 ---
 
 # Go Defensive Programming Patterns

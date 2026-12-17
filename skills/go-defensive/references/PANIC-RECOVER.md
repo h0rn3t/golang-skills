@@ -122,9 +122,9 @@ wg.Wait() // the goroutine's owner waits for it
 ```
 
 A recovery middleware re-panics `http.ErrAbortHandler`.
-`httputil.ReverseProxy` panics with it when the backend body fails mid-copy;
-a middleware that swallows it and writes a 500 hands the client a truncated
-body that reads as a complete response:
+`httputil.ReverseProxy` panics with it when the backend body fails mid-copy.
+Middleware that swallows it and writes a 500 hands the client a truncated body
+that reads as a complete response:
 
 ```go
 func recoverer(next http.Handler) http.Handler {

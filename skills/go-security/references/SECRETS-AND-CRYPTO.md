@@ -56,8 +56,8 @@ the raw body to the replay window, is in
 
 ## Passwords
 
-A password hash must be **slow and memory-hard**; SHA-256 (with or without a
-salt) is neither and falls to GPU brute force at billions per second.
+A password hash must be **slow and memory-hard**. SHA-256 (with or without a salt)
+is neither and falls to GPU brute force at billions per second.
 
 | Option | Where | When |
 |---|---|---|
@@ -112,28 +112,26 @@ attempts is [go-resilience](../../go-resilience/SKILL.md)'s rate limiting.
 
 ### Messages a request sends
 
-A reset form, a login that issues a one-time code or places a call, a sign-in
-that mails a set-password link: each request makes the server send something
-that costs money and lands in a person's inbox or phone. Attempt throttling
-counts requests, not messages, so it does not bound these. Each send takes a
-cooldown per recipient and purpose, checked and reserved in one statement
-before the send: an insert keyed by recipient, purpose, and window whose
-unique constraint the second request loses, or `UPDATE … SET last_sent = ?
+Reset forms and logins can send one-time codes, place calls, or email set-password
+links. Each request costs money and reaches a person's inbox or phone. Attempt throttling
+counts requests, not messages, so it does not bound these. Before each send, check and reserve a cooldown per recipient and purpose in one
+statement. Use an insert with a unique constraint on recipient, purpose, and
+window. A second request then fails the constraint. Alternatively, use `UPDATE …
+SET last_sent = ?
 WHERE user_id = ? AND purpose = ? AND last_sent < ?` that must change one row
 ([go-database](../../go-database/SKILL.md#transactions) owns the form). A
 `COUNT` of recent sends followed by an `INSERT` lets two concurrent requests
-both count zero. Inside the cooldown the request sends nothing new and answers
-as it would outside it, so the response does not tell when the last message
-went out.
+both count zero. During the cooldown, send nothing new. Return the usual response so it does not
+reveal the last send time.
 
 ---
 
 ## Tokens, IDs, and nonces
 
-`crypto/rand` for anything an attacker must not predict; `math/rand/v2` for
-everything else (jitter, sampling, shuffles), where `gosec` G404 still fires:
-suppress it on that line with the reason, as
-[go-linting](../../go-linting/SKILL.md#nolint-directives) shows.
+Use `crypto/rand` for anything an attacker must not predict. Use `math/rand/v2`
+for other purposes such as jitter, sampling, and shuffles. If `gosec` G404 still
+fires there, suppress it on that line with the reason. See
+[go-linting](../../go-linting/SKILL.md#nolint-directives).
 [go-defensive](../../go-defensive/SKILL.md) owns the form; the choice table:
 
 | Need | Call |
@@ -144,15 +142,12 @@ suppress it on that line with the reason, as
 | Nonce for AES-GCM | `cipher.NewGCMWithRandomNonce` for new formats; explicit nonces only when the protocol requires them |
 
 A token that must expire carries its expiry server-side (a store lookup) or
-inside a signed payload (HMAC) — never trust a client-supplied expiry. When
-the payload is a signed token the client presents (JWT, PASETO, a cookie you
-signed), verification takes a fixed algorithm allowlist and keys you already
-hold. `kid` only chooses among those keys, each bound to one algorithm, and
-never names a file, URL, or query; `alg`, `jku`, and `x5u` in the token never
-select a key or turn verification off (`alg: none`). A token without `exp`
-is rejected — libraries accept one unless told to require it — `exp` is
-checked against the server clock, and `iss` and `aud` against fixed values,
-so a token minted for another service fails. A token that must be revocable
+inside a signed payload (HMAC) — never trust a client-supplied expiry. For client-supplied signed tokens, use a fixed algorithm allowlist and keys you
+already hold. This includes JWT, PASETO, and cookies you signed. Bind each key to one algorithm. Use `kid` only to select among those keys. Never
+treat it as a file, URL, or query. Never let `alg`, `jku`, or `x5u` select a key
+or disable verification (`alg: none`). Explicitly require `exp`. Libraries may accept tokens without it by default. Check
+`exp` against the server clock. Check `iss` and `aud` against fixed values to
+reject tokens for other services. A token that must be revocable
 before `exp` carries an ID looked up server-side.
 
 ---
@@ -202,20 +197,18 @@ included, is [go-http](../../go-http/SKILL.md#server-construction)'s.
 
 - `InsecureSkipVerify: true` outside a test with a local self-signed server is
   a finding, always. For a private CA, set `RootCAs`.
-- **`CurvePreferences`**: the default already negotiates the post-quantum
-  hybrids — `X25519MLKEM768`, `SecP256r1MLKEM768`, and `SecP384r1MLKEM1024`
-  — so an explicit list is needed only to add standalone `MLKEM1024`, which
-  is opt-in (`defaultCurveEnabled` in `crypto/tls` returns false for it).
+- **`CurvePreferences`**: the default already negotiates the post-quantum hybrids,
+  `X25519MLKEM768`, `SecP256r1MLKEM768`, and `SecP384r1MLKEM1024`. Use an explicit
+  list only to add standalone `MLKEM1024`. This requires opt-in
+  (`defaultCurveEnabled` in `crypto/tls` returns false for it).
   The review finding is a list that **omits** the hybrids: it downgrades
   every handshake to classical key exchange. A list that includes them is
   deliberate hardening; keep it.
 - `GODEBUG=tlsrsakex=1`-style knobs re-enable removed weak options; treat
-  their presence as a finding. `tlsrsakex`, `tls3des`, `tls10server`, and
-  `tlsunsafeekm` are removed: a `godebug` line in `go.mod` or a
-  `//go:debug` directive naming one fails the build, while an environment
-  pin (`GODEBUG=tlsrsakex=1` in a Dockerfile) makes the binary refuse to
-  start — neither weakens TLS quietly, but the second one is a crash loop
-  discovered at deploy.
+  their presence as a finding. Go removed `tlsrsakex`, `tls3des`, `tls10server`, and `tlsunsafeekm`. A `godebug`
+  line in `go.mod` or a `//go:debug` directive naming one fails the build. An
+  environment pin such as `GODEBUG=tlsrsakex=1` in a Dockerfile prevents startup
+  and can cause a crash loop at deployment. Neither case silently weakens TLS.
 - `x509.SystemCertPool` honors `SSL_CERT_FILE` and `SSL_CERT_DIR` on Windows
   and macOS as well as Linux: an environment variable can replace the platform trust store. Audit it wherever the environment is not
   yours; `GODEBUG=x509sslcertoverrideplatform=0` restores the platform store.
@@ -228,9 +221,9 @@ included, is [go-http](../../go-http/SKILL.md#server-construction)'s.
   requirements, and verify the binary with `go version -m`. See the
   [Go FIPS documentation](https://go.dev/blog/fips140).
 - Post-quantum *signatures*: `crypto/tls` advertises the `tls.MLDSA44`/`MLDSA65`/
-  `MLDSA87` schemes by default, but they are used only once a chain is issued
-  with `x509.MLDSA` keys (`crypto/mldsa`, FIPS 204) — the certificate, not
-  `tls.Config`, is the opt-in. Public CAs do not issue ML-DSA certificates
+  `MLDSA87` schemes by default. To use them, issue a chain with `x509.MLDSA` keys
+  (`crypto/mldsa`, FIPS 204). The certificate enables signatures independently of
+  `tls.Config`. Public CAs do not issue ML-DSA certificates
   yet, so this is a private-PKI and internal-mTLS option today.
   `crypto/mldsa` returns an error under FIPS 140-3 module v1.0.0 — v1.26.0 or
   later is required.
@@ -242,18 +235,16 @@ included, is [go-http](../../go-http/SKILL.md#server-construction)'s.
 - Regenerate the session ID on login and privilege change (fixation).
 - Invalidate server-side on logout; clearing the cookie is cosmetic.
 - A password change or reset, an MFA change, and an account disable revoke
-  every other session and refresh token of that account. A disable — by an
-  admin or by an inactivity job — also revokes the account's unused reset,
-  invite, and set-password tokens: a link mailed before the disable must not
-  work after a later re-enable.
-- A reset token is `rand.Text()`, stored hashed, bound to one user and one
-  purpose, valid for minutes, consumed by one conditional delete, and revoked
-  when a newer one is issued. Consuming it checks the account is still active
+  every other session and refresh token of that account. When an admin or inactivity job disables an account, revoke its unused reset,
+  invite, and set-password tokens. Links sent before the disable must still fail
+  after reactivation.
+- Generate a reset token with `rand.Text()`. Store its hash. Bind it to one user
+  and one purpose. Limit its lifetime to minutes. Consume it with one conditional
+  delete. Revoke it when you issue a newer token. Consuming it checks the account is still active
   in the same statement that writes the password.
-- CSRF for state-changing requests: `http.NewCrossOriginProtection` in [go-http](../../go-http/SKILL.md). Without `Sec-Fetch-Site` it compares
-  `Origin` with `Host`, and it allows a request that carries neither; add a
-  per-session token in a hidden field only when state-changing requests can
-  arrive with neither `Sec-Fetch-Site` nor `Origin`.
+- CSRF for state-changing requests: `http.NewCrossOriginProtection` in [go-http](../../go-http/SKILL.md). Without `Sec-Fetch-Site` it compares `Origin` with `Host`, and it allows a request
+  that carries neither. Add a per-session token in a hidden field only when
+  state-changing requests can arrive with neither `Sec-Fetch-Site` nor `Origin`.
 
 ---
 

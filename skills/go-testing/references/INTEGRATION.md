@@ -97,9 +97,9 @@ registers cleanup in both modes.
 
 ## Real Databases
 
-A test that needs a database runs against a real one — a container or a CI
-service — in a file behind the `integration` build tag, and skips when no
-database is configured:
+If a test needs a database, use a real one in a container or CI service. Put the
+file behind the `integration` build tag. Skip the test if no database is
+configured.
 
 ```go
 //go:build integration
@@ -138,13 +138,12 @@ func openTestDB(t *testing.T) *sql.DB {
 }
 ```
 
-Run it with `go test -tags integration -race ./...`. The packages' test
-binaries run in parallel (`-p` defaults to GOMAXPROCS) against the one
-`TEST_DATABASE_URL`: give each test its own schema or keys only it writes, or
-run the set with `-p 1`. A skip is not a pass:
-`go test -v` prints `--- SKIP` with the reason. Without `-v`, a package whose
-tests all skipped prints `ok` (and a package `"Action":"pass"`): report the run
-as skipped unless `-v` shows `--- PASS` for the database tests.
+Run it with `go test -tags integration -race ./...`. The packages' test binaries run in parallel (`-p` defaults to GOMAXPROCS) against
+the one `TEST_DATABASE_URL`. Give each test its own schema or keys only it writes,
+or run the set with `-p 1`. A skip is not a pass:
+`go test -v` prints `--- SKIP` with the reason. Without `-v`, a package whose tests all skipped prints `ok` (and a package
+`"Action":"pass"`). Report the run as skipped unless `-v` shows `--- PASS` for the
+database tests.
 
 ---
 

@@ -83,11 +83,11 @@ hand, `buf = fmt.Appendf(buf, ...)` skips the string as well.
 
 ## Read the Profile
 
-`go test -run '^$' -bench <name> -o .perf-snap/pkg.test -cpuprofile .perf-snap/cpu.prof ./path/to/pkg`
-(step 2's `.perf-snap/` keeps the test binary and the profile out of the
-packages, with paths resolved from the project root), then
-`go tool pprof -top -cum .perf-snap/cpu.prof`; the row decides the class of
-fix:
+`go test -run '^$' -bench <name> -o .perf-snap/pkg.test -cpuprofile
+.perf-snap/cpu.prof ./path/to/pkg`. Step 2's `.perf-snap/` keeps the test binary
+and the profile out of the packages, with paths resolved from the project root.
+Then run `go tool pprof -top -cum .perf-snap/cpu.prof`. The row decides the class
+of fix:
 
 | The profile shows | The time goes to | First move |
 |---|---|---|

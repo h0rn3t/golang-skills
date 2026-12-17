@@ -71,9 +71,8 @@ refactor the test exists to protect.
 Two kinds matter in Go:
 
 - An **object seam** — an interface, or a function-typed field or parameter,
-  injected at construction. This is the one that matters, because Go satisfies
-  interfaces implicitly: introducing one at the point of use touches only the
-  consumer, never the package it depends on.
+  injected at construction. Go satisfies interfaces implicitly. If you define an interface at the point of
+  use, only the consumer changes. Leave its dependency unchanged.
 - A **build-tag seam** — swapping a whole implementation at build time via
   `//go:build`. Rare, and mostly for platform-specific substitution.
 
@@ -110,11 +109,10 @@ is the seam instead, as
 [the architecture fixture](../testdata/architecture/internal/order/repositories/postgres_test.go)
 does.
 
-Two cautions before this becomes a habit. It is a seam for code that has no
-net — not a licence to split every struct into an interface plus an
-implementation; PLAYBOOK §8 and the ladder in
-[LADDER.md](LADDER.md) still apply, and
-[go-interfaces](../../go-interfaces/SKILL.md) owns where an interface belongs.
+Two cautions before this becomes a habit. Use this technique for code that lacks tests. Avoid splitting every struct into an
+interface and an implementation. PLAYBOOK section 8 and [LADDER.md](LADDER.md)
+still apply. See [go-interfaces](../../go-interfaces/SKILL.md) for interface
+placement.
 Changing an **exported** constructor's signature to accept the seam is an API
 change and stays outside a behavior-preserving refactor. Prefer an internal seam
 or an additive constructor when the public signature must remain available.

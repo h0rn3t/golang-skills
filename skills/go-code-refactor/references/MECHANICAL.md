@@ -60,17 +60,16 @@ eg -t template.go -w ./...
 ```
 
 Matching is semantic, so `func(x int)` in the template also matches `func(y int)`
-at the call site. Limits worth knowing before you plan a migration around it:
-expressions only, no statements or function-literal patterns; the rewrite cannot
-change the expression's type; imports are added but never removed; and
-duplicating a wildcard in the `after` template duplicates whatever side effect
-the matched expression had.
+at the call site. Match expressions only. You cannot match statements or function literals. The
+rewrite must preserve the expression's type. The tool adds imports but never
+removes them. If you repeat a wildcard in the `after` template, you also repeat
+the matched expression's side effects.
 
 ## `gopatch` — statements, import-aware
 
 `github.com/uber-go/gopatch` works at statement level and tracks imports as part
-of the patch, so it can operate on a tree that does not fully compile — the
-usual state in the middle of a large migration. Metavariables are declared
+of the patch. It can operate on a tree that does not fully compile during a large
+migration. Metavariables are declared
 between `@@` markers, then a diff-like body:
 
 ```

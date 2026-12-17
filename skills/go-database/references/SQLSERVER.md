@@ -28,9 +28,8 @@ with `github.com/microsoft/go-mssqldb` opened under the driver name
 appear in one statement. The `?` and numbered forms the `mssql` driver name
 rewrites are deprecated.
 
-- A Go `string` is sent as `nvarchar`. Against a `varchar` column the server
-  converts the column, not the parameter, and an index seek can become a scan
-  of the table — a query whose cost the input decides. Pass
+- A Go `string` is sent as `nvarchar`. Against a `varchar` column the server converts the column, not the parameter. An
+  index seek can become a scan of the table. The input then determines the cost. Pass
   `mssql.VarChar(s)` for a `varchar` column.
 - An `int` is sent as `bigint` from a 64-bit build; pass `int32` for an `int`
   column so the types match.
@@ -56,21 +55,21 @@ After an insert, you can also use `SELECT SCOPE_IDENTITY()`.
 
 ## Check, then write
 
-With `READ_COMMITTED_SNAPSHOT` on — the default in Azure SQL Database, an
-option on SQL Server — a plain `SELECT` reads the last committed version and
-takes no lock. Two transactions that both read "active", "pending", or "no
+If `READ_COMMITTED_SNAPSHOT` is on, a plain `SELECT` reads the last committed
+version without a lock. Azure SQL Database enables this by default. SQL Server
+offers it as an option. Two transactions that both read "active", "pending", or "no
 token in the last five minutes" both pass, and both write. In order of
 preference:
 
 1. Put the precondition in the write and require one changed row: `UPDATE
    users SET password_hash = @p1 WHERE id = @p2 AND is_active = 1`, then
    `RowsAffected() == 1`, or `OUTPUT INSERTED.id` and `sql.ErrNoRows`.
-2. Read the row inside the transaction with `WITH (UPDLOCK, ROWLOCK)`: the
-   update lock is taken under either isolation setting and held until the
-   transaction ends, so a second reader with the same hint waits.
-3. To check that a row is absent and then insert it, read the range with
-   `WITH (UPDLOCK, HOLDLOCK)`: `HOLDLOCK` is `SERIALIZABLE` for that table
-   and locks the key range, so a concurrent insert into it waits. A unique
+2. Read the row inside the transaction with `WITH (UPDLOCK, ROWLOCK)`. Under either
+   isolation setting, SQL Server holds the update lock until the transaction ends.
+   A second reader with the same hint waits.
+3. To check that a row is absent and then insert it, read the range with `WITH
+   (UPDLOCK, HOLDLOCK)`. `HOLDLOCK` is `SERIALIZABLE` for that table and locks the
+   key range. A concurrent insert into it waits. A unique
    constraint on the same key — recipient, purpose, window — is the
    backstop, mapped from 2627 or 2601.
 
@@ -119,14 +118,12 @@ parameter form removes the 2,100 ceiling, not the need for a bound.
 ## Numbers
 
 `CREATE SEQUENCE dbo.request_number AS bigint START WITH 1`, and
-`NEXT VALUE FOR dbo.request_number` in the `INSERT`. A sequence that does not
-cycle and is not restarted never hands out one value twice, but it leaves
-gaps: a number drawn in a transaction that
-rolls back is spent, and the cached range is lost on an unexpected shutdown.
-A number that must have no gaps, or that restarts each year, comes from a
-counter row read `WITH (UPDLOCK, ROWLOCK)` and incremented in the transaction
-that creates the record, with a unique constraint on `(year, number)` behind
-it.
+`NEXT VALUE FOR dbo.request_number` in the `INSERT`. A sequence that does not cycle and is not restarted never hands out one value
+twice. Gaps can still occur. A number drawn in a transaction that rolls back is
+spent. An unexpected shutdown discards the cached range.
+If numbers must have no gaps or restart each year, use a counter row. In the
+transaction that creates the record, read the counter `WITH (UPDLOCK, ROWLOCK)`
+and increment it. Add a unique constraint on `(year, number)`.
 
 ## Error numbers
 

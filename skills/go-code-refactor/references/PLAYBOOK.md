@@ -95,8 +95,8 @@ indent and let failures exit;
 
 Apply the [helper rule](../SKILL.md#delete-before-you-restructure): function
 length alone does not justify extraction; mixed abstraction levels can.
-Assembling SQL — clauses, placeholders, argument order — is string work beside
-the overdue rule, so it is the one step named here, even with one call site.
+SQL assembly handles clauses, placeholders, and argument order separately from the
+overdue rule. This distinction justifies a named step even with one call site.
 The cutoff, the scan, and the error wrapping stay inline. Request decoding is
 not such a step: [go-http](../../go-http/SKILL.md) keeps it in the handler.
 
@@ -143,10 +143,9 @@ Extraction notes:
   look for a struct that already groups them.
 - **Preserve the original order of side effects exactly.** Extraction is safe;
   reordering is not.
-- Multi-step business rules (intervals, history, reconciliation, mode or role
-  branches) take the chain shape in
-  [go-code Business Rules](../../go-code/SKILL.md#business-rules): steps as
-  named values, effects lifted to the entry point, untyped data parsed once.
+- For intervals, history, reconciliation, and mode or role branches, follow
+  [go-code Business Rules](../../go-code/SKILL.md#business-rules). Name each
+  step's result. Keep effects at the entry point. Parse untyped data once.
 - Extracted functions inherit the caller's context — pass `ctx`, never create
   a new one ([go-context](../../go-context/SKILL.md)).
 
@@ -160,9 +159,8 @@ list, not the diff.
 
 ## 4. Name the magic values
 
-Prefer standard-library constants where they exist. For enum-like sets use a
-defined type plus `iota` — **only if the numeric values stay identical**, since
-they may be persisted or sent over the wire.
+Prefer standard-library constants where they exist. For enum-like sets use a defined type plus `iota` **only if the numeric values
+stay identical**. Storage and wire formats may depend on those values.
 
 ## 5. Error handling in an existing codebase
 
@@ -193,9 +191,8 @@ shadowing. See [go-style-core](../../go-style-core/SKILL.md).
 ## 7. Comments that earn their place
 
 Delete comments that restate the code; keep and add comments that explain
-**why**. Adding a doc comment to an undocumented exported symbol is pure gain —
-nothing changes at runtime; `loc-diff` counts its lines as growth, and the
-comment is the reason the report gives. See [go-documentation](../../go-documentation/SKILL.md).
+**why**. A doc comment on an undocumented export leaves runtime behavior unchanged. If
+`loc-diff` counts those lines as growth, cite the comment in the report. See [go-documentation](../../go-documentation/SKILL.md).
 Leave `TODO`/`FIXME` in place; they are someone's open thread. Delete only
 those describing work that demonstrably shipped.
 
@@ -218,12 +215,11 @@ Things that feel like improvement and are not.
 
 ## 9. Test readability
 
-Test code has no production observers, so the bar is lower — but the constraint
-holds: improving how a test **reports** is fair game; changing what it
-**asserts** is not. Never edit a test to agree with refactored code.
+Test code has no production observers. You can improve how a test **reports** a
+failure. Preserve what it **asserts**. Never edit a test to agree with refactored code.
 
-Optional improvements to how a test reports: `t.Helper()` in test helpers,
-the function name and inputs in failure messages, and the `(-want +got)`
+Optional reporting improvements include `t.Helper()` in test helpers. You can also
+include the function name and inputs in failure messages and the `(-want +got)`
 label on `cmp.Diff` output.
 
 Replace field-by-field checks with one `cmp.Diff` only if `go.mod` already

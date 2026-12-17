@@ -44,20 +44,20 @@ Reject chains that meet any of these conditions.
 
 ## What the pass gets
 
-The fingerprint, trace, caller role, preconditions, and affected resource of
-every finding that survived validation and of every hardening item; the
-inventory's outbound clients and trust boundaries; and the graph's edges
-between the modules those parts sit in. It gets no rejected candidate and no
+For each validated finding and hardening item, collect the fingerprint, trace,
+caller role, preconditions, and affected resource. Include the inventory's
+outbound clients and trust boundaries. Include graph edges between the modules
+that contain these parts. It gets no rejected candidate and no
 vote: a path is built only from what the audit already stands behind.
 
 `quick` audits skip the pass, and the report says `not analyzed (quick mode)`.
 
 ## Method
 
-1. **Write each part as a gain and a need.** The gain is what the caller has
-   after the part: an identity or role, a value they control inside a stored
-   record, a message on a queue, a request from an internal address, a secret
-   or token, a file at a path. The need is the part's precondition: the role,
+1. **Write each part as a gain and a need.** The gain describes what the caller has after this part. Examples include an
+   identity or role, control of a stored value, or a queued message. Other gains
+   include a request from an internal address, a secret or token, or a file at a
+   path. The need is the part's precondition: the role,
    the knowledge, or the position it requires. A hardening item has no gain
    of its own — it is a need that something else may satisfy.
 2. **Join gains to needs.** For each gain, look for a part whose need it
@@ -90,9 +90,9 @@ who does the called service believe is asking?
 
 - **The service's own identity.** The call carries a service account token
   or a client certificate. The called service then authorizes the service,
-  not the end user. If the calling service skips a tenant or owner check, and
-  its account is allowed to act for every tenant, the first finding borrows
-  the second service's whole authority: a confused deputy.
+  not the end user. Check whether the calling service skips a tenant or owner check. If its account
+  can also act for every tenant, the first finding inherits the second service's
+  full authority. This is a confused deputy.
 - **The end user's identity, forwarded.** The call forwards the user's token
   or a header naming them. A header the calling service builds from request
   input is the user's claim, not their identity.
@@ -101,9 +101,8 @@ who does the called service believe is asking?
   reaches it.
 
 Excess privilege of a service account is rarely a finding alone — nothing
-crosses a boundary while every caller of that service is checked. Record it
-as hardening when you meet it, and bring it here: it is what turns a missing
-check in one service into an effect in another.
+crosses a boundary while every caller of that service is checked. Record it as hardening when you find it. Include it here because it can extend the
+effect of a missing check across services.
 
 When the called service is outside the audit scope, its side of the join is
 a precondition the code in scope cannot show. The path is at most
@@ -111,10 +110,10 @@ a precondition the code in scope cannot show. The path is at most
 
 ## Validating a path
 
-A path is a claim like any candidate, and the same rule decides it
-([VALIDATION.md](VALIDATION.md#decision-rule)): each vote gets the path's
-claim and its steps with anchors, without the verdicts on its parts beyond
-their being part of the audit, and tries to break the weakest join.
+Apply the [candidate decision rule](VALIDATION.md#decision-rule) to each path.
+Give each voter the claim and the steps with their anchors. Say only that the
+audit includes these parts. Withhold their verdicts. Ask each voter to challenge
+the weakest join.
 
 - A join the validator cannot establish leaves the path `plausible` with the
   unresolved fact named, or `rejected` when a control on the join refutes it.
@@ -127,15 +126,14 @@ their being part of the audit, and tries to break the weakest join.
 
 A path has its own rank, by [REVIEW.md](REVIEW.md)'s table, from the caller
 role at its first step and the boundary at its last. It can rank above every
-part: that is the reason to look for it. It never raises the rank of a part —
-a low finding stays low in its own block and is named as a step of a higher
-path.
+part: that is the reason to look for it. Keep each part's original rank. A low finding stays low in its own block even when
+a higher-ranked path lists it as a step.
 
 ## Record and report
 
-Each path is stored as an `attack-path` record (`$defs/attack-path` in
-`assets/audit-contracts.schema.json`): the fingerprints of its parts, the
-boundary, and one step per join with its anchor and effect. The report lists
+Store each path as an `attack-path` record (`$defs/attack-path` in
+`assets/audit-contracts.schema.json`). Include the parts' fingerprints, the
+boundary, and one step per join. Give each step an anchor and an effect. The report lists
 paths in their own section, after the findings, each with its votes and the
 fact that keeps it `plausible`, if any. A pass that found none says
 `none found`, and names what it joined.

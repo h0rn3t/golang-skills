@@ -19,8 +19,8 @@ Use the import path for package queries and the module path for version queries.
 | Does a symbol exist here? | Check `go doc <package>.<Symbol>` and the selected files. Use graft for indexed callers or gopls for semantic references and renames when available. |
 | What could an upgrade provide? | Use `go list -m -versions <module>` and the candidate version on pkg.go.dev for published APIs. |
 
-If public docs disagree with a workspace fork, follow the selected source and
-compile or test the consumer with the target flags before relying on the API.
+If public docs disagree with a workspace fork, follow the selected source. Compile
+or test the consumer with the target flags before relying on the API.
 
 ## Module changes
 
@@ -57,9 +57,9 @@ compile or test the consumer with the target flags before relying on the API.
   isolate it in a dedicated module or modfile to avoid dependency conflicts
   ([upstream guidance](https://golangci-lint.run/docs/welcome/install/local/)).
   This replaces the legacy `tools.go` blank-import file.
-- **Tidy before committing** dependency changes: check with `go mod tidy -diff`,
-  which prints what tidy would change and exits non-zero without touching the
-  module files or inspecting unrelated Git changes; then apply `go mod tidy`.
+- **Before you commit dependency changes**, run `go mod tidy -diff`. If tidy would
+  change files, the command prints the diff and exits non-zero. It leaves module
+  files untouched and ignores unrelated Git changes. Then run `go mod tidy`.
   Tidy also merges duplicate `require` blocks down to two — direct and
   indirect — so a first run can produce a large diff that changes no
   dependency.

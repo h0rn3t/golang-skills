@@ -138,10 +138,12 @@ func openTestDB(t *testing.T) *sql.DB {
 }
 ```
 
-Run it with `go test -tags integration -race ./...`. The packages' test binaries run in parallel (`-p` defaults to GOMAXPROCS) against
+Run it with `go test -tags integration -race ./...`. The packages' test binaries run
+in parallel (`-p` defaults to GOMAXPROCS) against
 the one `TEST_DATABASE_URL`. Give each test its own schema or keys only it writes,
 or run the set with `-p 1`. A skip is not a pass:
-`go test -v` prints `--- SKIP` with the reason. Without `-v`, a package whose tests all skipped prints `ok` (and a package
+`go test -v` prints `--- SKIP` with the reason. Without `-v`, a package whose tests
+all skipped prints `ok` (and a package
 `"Action":"pass"`). Report the run as skipped unless `-v` shows `--- PASS` for the
 database tests.
 

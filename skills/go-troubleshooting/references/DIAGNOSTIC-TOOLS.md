@@ -62,7 +62,8 @@ curl -fsS --max-time 10 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=1' # 
 
 In the `goroutineleak` profile, `debug=1` lists leaked stacks only. By contrast,
 `debug=2` falls back to dumping every goroutine, the leaked ones marked
-`(leaked)`. The plain endpoint returns a pprof profile for `go tool pprof`. Each read triggers a leak-detecting GC cycle. Capture the profile deliberately.
+`(leaked)`. The plain endpoint returns a pprof profile for `go tool pprof`. Each
+read triggers a leak-detecting GC cycle. Capture the profile deliberately.
 Avoid periodic scraping. `Profile.Count()` reports the last cycle's count and
 stays at zero until the first read. Take the total from the output.
 
@@ -155,7 +156,8 @@ Report anatomy: two stacks (`Write at` / `Previous read at`), each with the
 goroutine that did it and, below, where that goroutine was **created**. The
 creation stacks only identify the goroutines; the fix is a happens-before edge
 (mutex, channel, atomic) between the two racing accesses —
-[go-concurrency](../../go-concurrency/SKILL.md) owns it. The detector only sees executed paths. A race in an untested branch stays hidden
+[go-concurrency](../../go-concurrency/SKILL.md) owns it. The detector only sees
+executed paths. A race in an untested branch stays hidden
 until a test executes that branch. The flag `-count=N` repeats the same paths and
 only varies their interleaving.
 

@@ -104,7 +104,8 @@ are rejected so a typo cannot silently disable a rule.
 
 A layered module has a root contract package (`internal/order`) and layer
 packages (`internal/order/handlers`, `…/services`, `…/repositories`,
-`…/models`, nested subpackages included). A flat module is one package tree whose root is its public implementation. It may
+`…/models`, nested subpackages included). A flat module is one package tree whose
+root is its public implementation. It may
 contain I/O. Other modules' services use only its root.
 
 ## Rules
@@ -127,10 +128,11 @@ architecture decision.
 
 ## What the checker does not cover
 
-Test-only imports (unless `--include-tests`), packages outside `internal/`,
-other Go modules in a workspace, build configurations other than the one run,
-transitive library behavior, SQL table ownership, runtime call cycles hidden
-behind interfaces, atomicity, error identity, and authorization. Those last
+The checker skips test-only imports unless you pass `--include-tests`.
+It skips packages outside `internal/`, other workspace modules and other build configurations.
+It cannot check transitive library behavior, SQL table ownership or runtime call
+cycles behind interfaces.
+It also cannot prove atomicity, error identity or authorization. Those last
 three are behavior: [ARCHITECTURE-BEHAVIOR.md](ARCHITECTURE-BEHAVIOR.md) names
 the tests each needs, and an import graph never proves them. Exported
 signatures of a root contract that re-export an implementation type are a
@@ -139,7 +141,8 @@ review item; the checker sees imports, not signatures.
 ## Optional depguard duplicate
 
 `depguard` can restate the `driver` rule per file inside `golangci-lint`; it
-duplicates that one rule and none of the others. The configuration is schema version 2 and enables the linter explicitly. Both the
+duplicates that one rule and none of the others. The configuration is schema version
+2 and enables the linter explicitly. Both the
 global (`internal/services`) and module-first (`internal/<module>/services`)
 spellings are covered, nested packages included. A `handlers` rule is the same
 shape with only the database entries. Validate it with the repository's pinned `golangci-lint`

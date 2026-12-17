@@ -145,7 +145,8 @@ broad update, including deduplication. Use the same layout for a new pair.
   removing a copy**. Check for a reverse import, indirect cycles,
   broken or rebased links, shadowing overrides, exclusions and truncation.
   Recheck nested discovery when adding a root guide. Remove a redundant
-  reverse import only after transferring its unique obligations. If a move loses required coverage, exposes a disputed rule to another host or
+  reverse import only after transferring its unique obligations. If a move loses
+  required coverage, exposes a disputed rule to another host or
   requires editing an out-of-scope target, keep the current arrangement. Report
   why. Continue independent improvements.
 
@@ -158,8 +159,8 @@ Review each guide against these rules.
   procedure and say when to read it. Keep the required action in the guide.
   If the guide exceeds 200 lines, check what can load on demand before
   recommending a split. Count each `@path` import because it loads with the guide.
-- **Make each rule testable.** Replace “test your changes” with a verified
-  instruction such as “Before you commit, run `make check` from `services/api`.”
+- **Make each rule testable.** Replace vague advice such as “test your changes”.
+  Give a verified command. For example, “Before you commit, run `make check` from `services/api`.”
   If the agent cannot tell what to do or how to check the result, flag the ambiguity.
 - **Keep IDs that people or tools use.** Search for references to rule
   IDs (`CS-5`, `G-1`) in specs, code, tests, CI, history and available
@@ -173,7 +174,8 @@ Review each guide against these rules.
   preference for a recommendation, or “optional” for a choice. Preserve
   the original priority and exceptions. Aggressive tool prompts can
   make Claude invoke a tool too often. State exactly when to use it.
-- **Every line changes behavior.** Drop instructions the agent already follows or cannot act on. Remove legends for
+- **Every line changes behavior.** Drop instructions the agent already follows or
+  cannot act on. Remove legends for
   deleted labels and restatements of tool defaults. Omit CLI catalogs the host's
   skill already provides and CI or Dockerfile details the agent never uses. Keep what alters a
   decision: layout, gates with their working directory, prerequisites,
@@ -182,7 +184,8 @@ Review each guide against these rules.
   guide, tell agents to follow existing conventions when descriptive
   guidance is stale and report the discrepancy. Explicit policy and
   task acceptance criteria still apply.
-- **The agent verifies its own change.** List the build, lint, and test commands the agent must run before it reports
+- **The agent verifies its own change.** List the build, lint, and test commands the
+  agent must run before it reports
   completion. Use the same entry point as CI (`make check`, a Taskfile target, or
   a script). Include the tool versions CI pins. When that check is slow, also name the
   command for one package (`go test ./internal/billing/...`) to run
@@ -191,12 +194,15 @@ Review each guide against these rules.
   scope, trigger and obligation level. Fold repeated checks into it,
   including previously enforced clauses. Preserve cited IDs as compact
   references or retirement notes where required. Keep only the uncovered
-  policy in a mixed rule. Report missing checks. A guide alone cannot enforce a boundary on secrets, production hosts, or
+  policy in a mixed rule. Report missing checks. A guide alone cannot enforce a
+  boundary on secrets, production hosts, or
   destructive commands. Check for host permissions or a hook. Report which control
   is missing.
-- **New rules need evidence.** Base new rules on configuration, explicit policy, or recurring mistakes the user
+- **New rules need evidence.** Base new rules on configuration, explicit policy, or
+  recurring mistakes the user
   reports. Include review findings the agent could have anticipated from
-  repository evidence. Omit general Go advice the agent already follows. Project-independent agent behavior ("think before coding", "keep changes
+  repository evidence. Omit general Go advice the agent already follows.
+  Project-independent agent behavior ("think before coding", "keep changes
   surgical") stays out of the project guide. It belongs in user-level instructions
   such as `~/.claude/CLAUDE.md` or in a plugin.
 

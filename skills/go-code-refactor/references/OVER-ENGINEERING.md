@@ -25,12 +25,15 @@ Before writing a loop, helper, wrapper or type, check [ladder](LADDER.md)
 rungs 3 and 4. Find the matching row and use the right-hand column.
 For existing code, check `MODERNIZATION.md` for behavior changes first.
 
-The [idiom card](../../go-style-core/SKILL.md#current-go-idiom-card) already
-carries `for i := range n`, `iter.Seq`, `cmp.Or`, `slices.Sorted(maps.Keys(m))`,
-`slices.SortFunc`, the `slices` and `maps` loop helpers, `errors.Join`,
-`errors.AsType[T]`, `wg.Go`, `context.AfterFunc`, `omitzero`, the stdlib
-`uuid`, and `t.Context()`, each with its trap; read
-those rows there. This table lists only what the card does not.
+Read the [idiom card](../../go-style-core/SKILL.md#current-go-idiom-card) for these
+forms and their traps.
+
+- Loops and sorting: `for i := range n`, `iter.Seq`, `slices.Sorted(maps.Keys(m))`,
+  `slices.SortFunc` and the `slices` and `maps` loop helpers.
+- Errors and concurrency: `errors.Join`, `errors.AsType[T]`, `wg.Go` and `context.AfterFunc`.
+- Other forms: `cmp.Or`, `omitzero`, the stdlib `uuid` and `t.Context()`.
+
+This table lists only what the card does not.
 
 **Language**
 

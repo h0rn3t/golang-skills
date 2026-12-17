@@ -165,7 +165,8 @@ wrote the prompt.
 ## Service identity
 
 **mTLS.** With `ClientAuth: tls.RequireAndVerifyClientCert` and `ClientCAs`
-set, the caller is `r.TLS.VerifiedChains[0][0]`. Map it to a principal by an exact field (a URI SAN, a SPIFFE ID) through a fixed
+set, the caller is `r.TLS.VerifiedChains[0][0]`. Map it to a principal by an exact
+field (a URI SAN, a SPIFFE ID) through a fixed
 table. Never match a substring of the subject. Under `RequestClientCert` or `RequireAnyClientCert`,
 `PeerCertificates` is whatever the client sent, unverified. A tenant in the
 request body never overrides the certificate's.

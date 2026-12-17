@@ -108,7 +108,8 @@ A minimal Go pipeline runs test and lint on every PR:
   run, since a new advisory lands against code that did not change.
 - **Pinning**: pin each GitHub Action to a full commit SHA. A `@vN` tag moves,
   so it is a compatibility marker, not a supply-chain control — GitHub's
-  hardening guidance treats the SHA as the only immutable reference. Pin tool versions to the ones local runs use, `govulncheck` included. It fetches
+  hardening guidance treats the SHA as the only immutable reference. Pin tool
+  versions to the ones local runs use, `govulncheck` included. It fetches
   its vulnerability database at run time. A pinned binary still reports today's
   advisories.
 - **Permissions**: least-privilege `permissions:` on each job; only release

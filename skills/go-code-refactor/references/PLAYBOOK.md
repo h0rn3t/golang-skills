@@ -159,7 +159,8 @@ list, not the diff.
 
 ## 4. Name the magic values
 
-Prefer standard-library constants where they exist. For enum-like sets use a defined type plus `iota` **only if the numeric values
+Prefer standard-library constants where they exist. For enum-like sets use a defined
+type plus `iota` **only if the numeric values
 stay identical**. Storage and wire formats may depend on those values.
 
 ## 5. Error handling in an existing codebase
@@ -192,7 +193,8 @@ shadowing. See [go-style-core](../../go-style-core/SKILL.md).
 
 Delete comments that restate the code; keep and add comments that explain
 **why**. A doc comment on an undocumented export leaves runtime behavior unchanged. If
-`loc-diff` counts those lines as growth, cite the comment in the report. See [go-documentation](../../go-documentation/SKILL.md).
+`loc-diff` counts those lines as growth, cite the comment in the report. See
+[go-documentation](../../go-documentation/SKILL.md).
 Leave `TODO`/`FIXME` in place; they are someone's open thread. Delete only
 those describing work that demonstrably shipped.
 

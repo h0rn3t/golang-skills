@@ -207,9 +207,10 @@ releases that break green tests with no diff from you.
 
 Before calling a step behavior-preserving, confirm none of these moved:
 
-exported signatures · error text and `%w` chains · nil-vs-empty returns ·
-defer order and arguments · channel buffers and lock scopes · struct tags and
-field order · numeric types · receiver kinds · goroutine counts · timeout
-durations · JSON field presence · evaluation order and short-circuit (an
-operand hoisted above `&&`/`||`) · order and count of side effects · package
-init order (an `init()` or a `var` with a side effect moved to another file).
+- Exported signatures, receiver kinds, numeric types, struct tags and field order.
+- Error text, `%w` chains, nil versus empty returns and JSON field presence.
+- Defer order and arguments, channel buffers, lock scopes, goroutine counts and timeout durations.
+- Evaluation order and short-circuit behavior. Check for operands moved above `&&` or `||`.
+- Order and count of side effects.
+- Package initialization order. Check whether an `init()` or a `var` with a side
+  effect moved to another file.

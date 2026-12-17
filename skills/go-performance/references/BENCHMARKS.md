@@ -39,7 +39,8 @@ single-row parser with one worker, a summary might read
 ## Writing Benchmarks
 
 Go benchmarks use the `testing.B` type and live in `_test.go` files. Function
-names must start with `Benchmark`. Use `b.Loop()`. Unlike a `b.N` loop, it prevents the compiler from removing the
+names must start with `Benchmark`. Use `b.Loop()`. Unlike a `b.N` loop, it prevents
+the compiler from removing the
 loop body while allowing inlining. The compiler handles the body as it would in
 the caller.
 
@@ -183,7 +184,8 @@ bottleneck.
 In the exact `for b.Loop() { ... }` form, the compiler keeps arguments and
 results of calls, and variables assigned inside the loop, alive.
 
-That guarantee does not cover manual `b.N` loops or `RunParallel`. In a `b.N` loop assign the result to a package-level sink (`sink =
+That guarantee does not cover manual `b.N` loops or `RunParallel`. In a `b.N` loop
+assign the result to a package-level sink (`sink =
 expensiveFunc()`). In `RunParallel` keep the sink per goroutine and store it once
 after the loop. Concurrent writes to one plain variable cause a race.
 

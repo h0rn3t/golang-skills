@@ -75,7 +75,8 @@ Include the current ledger. List unstarted tasks as `pending`.
    the lint config; note which are missing.
 3. **Inventory.** Give each entry point an ID (`E1`, `E2`, …). Record HTTP and gRPC routes with
    their actual middleware registrations. Include CLI commands, queue consumers,
-   cron and background jobs, webhooks, callbacks, and async workers. Record assets (stores, caches, files, external clients), caller roles, and trust
+   cron and background jobs, webhooks, callbacks, and async workers. Record assets
+   (stores, caches, files, external clients), caller roles, and trust
    boundaries. Identify sensitive effects. Include writes, reads of another
    principal's data, process, file, and network operations, and privileged calls. A control outside the
    repository (proxy, ingress, IdP) is never assumed present or absent.
@@ -106,7 +107,8 @@ The unit is `(module, entry point or scope item, family, build variant)`.
 `reviewed` says the unit was examined, not that it is secure. Coverage is
 `reviewed / (reviewed + partial + blocked + pending)` over the identified
 applicable units; `not-applicable` rows are excluded, and an empty
-denominator is `null`, never 100%. List known surfaces outside the inventory separately. Examples include reflective
+denominator is `null`, never 100%. List known surfaces outside the inventory
+separately. Examples include reflective
 route registration, plugin loading, and unread generated handlers. Calculate the
 percentage only over the inventory. Report totals per module, family,
 and build variant.
@@ -130,7 +132,8 @@ table names where the checks live; this file does not repeat them.
 | `SUPPLY` | Dependency CVEs, module directives, build-time code, CI and container builds | [SUPPLY-CHAIN.md](SUPPLY-CHAIN.md), [go-linting](../../go-linting/SKILL.md), [go-packages](../../go-packages/SKILL.md) | 1104, 494, 829 |
 
 A CWE is a guide, not an assignment: choose it from the proven mechanism, and
-leave it empty when the mechanism is uncertain. Three categories lack a specific dangerous call to search for. For `LOGIC`, trace
+leave it empty when the mechanism is uncertain. Three categories lack a specific
+dangerous call to search for. For `LOGIC`, trace
 invariants and the sequences that break them. For `RESOURCES`, identify what grows
 and who controls its size. For `SUPPLY`, identify who else can add code to the
 build.
@@ -188,7 +191,8 @@ candidates share it and separate defects never do. `F1`, `F2`, … stay as label
 In `full` and `deep`, combine surviving findings and hardening items after
 deduplication. Look for combinations that cross a boundary no part crosses alone.
 Check within a service, between services, and through service accounts.
-[ATTACK-PATHS.md](ATTACK-PATHS.md) owns the method. List the fingerprints of each path's parts. Apply the candidate decision rule to
+[ATTACK-PATHS.md](ATTACK-PATHS.md) owns the method. List the fingerprints of each
+path's parts. Apply the candidate decision rule to
 the path. Rank the path separately. Never raise a part's rank because of the path.
 
 ## Report
@@ -198,12 +202,13 @@ the verdict:
 
 - `result`: `FINDINGS` when at least one finding survives validation as
   `verified` or `plausible`, else `NO_FINDINGS_IN_REVIEWED_SCOPE`.
-- `completion`. Mark `COMPLETE` only if all three conditions hold. No ledger row
-  is `pending`, `blocked`, or `partial`. Every material candidate has a
-  [decision](VALIDATION.md#decision-rule). The inventory's [coverage
-  review](ORCHESTRATION.md#coverage-review) is closed. Otherwise mark
-  `INCOMPLETE`. Name every open row, undecided candidate, and open review. With a run store, the value is the one its `status`
-  command computes.
+- `completion`: Mark `INCOMPLETE` if any condition below fails.
+  Name each open row, undecided candidate and open review.
+  If you use a run store, report the value its `status` command computes.
+  Mark `COMPLETE` only if all three conditions hold.
+  1. No ledger row is `pending`, `blocked`, or `partial`.
+  2. Every material candidate has a decision under [VALIDATION.md](VALIDATION.md#decision-rule).
+  3. The [coverage review](ORCHESTRATION.md#coverage-review) of the inventory is closed.
 
 `FINDINGS` with `INCOMPLETE` is normal. `NO_FINDINGS_IN_REVIEWED_SCOPE` never
 means the repository is secure, and neither field is a gate `PASS`. For a

@@ -28,7 +28,8 @@ with `github.com/microsoft/go-mssqldb` opened under the driver name
 appear in one statement. The `?` and numbered forms the `mssql` driver name
 rewrites are deprecated.
 
-- A Go `string` is sent as `nvarchar`. Against a `varchar` column the server converts the column, not the parameter. An
+- A Go `string` is sent as `nvarchar`. Against a `varchar` column the server
+  converts the column, not the parameter. An
   index seek can become a scan of the table. The input then determines the cost. Pass
   `mssql.VarChar(s)` for a `varchar` column.
 - An `int` is sent as `bigint` from a 64-bit build; pass `int32` for an `int`
@@ -118,7 +119,8 @@ parameter form removes the 2,100 ceiling, not the need for a bound.
 ## Numbers
 
 `CREATE SEQUENCE dbo.request_number AS bigint START WITH 1`, and
-`NEXT VALUE FOR dbo.request_number` in the `INSERT`. A sequence that does not cycle and is not restarted never hands out one value
+`NEXT VALUE FOR dbo.request_number` in the `INSERT`. A sequence that does not cycle
+and is not restarted never hands out one value
 twice. Gaps can still occur. A number drawn in a transaction that rolls back is
 spent. An unexpected shutdown discards the cached range.
 If numbers must have no gaps or restart each year, use a counter row. In the

@@ -90,6 +90,7 @@ copy experimental examples using removed `format`/`unknown` tag options,
 
 Compare decoded values when formatting and order are irrelevant. When exact
 bytes are the contract, compare bytes and explicitly preserve newlines,
-escaping, and nil/empty representation. `json.Deterministic(true)` sorts map keys . It cannot guarantee identical bytes
+escaping, and nil/empty representation. `json.Deterministic(true)` sorts map keys.
+It cannot guarantee identical bytes
 across toolchain versions, builds, or custom marshalers that ignore the option.
 The result is not canonical JSON.

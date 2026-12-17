@@ -58,10 +58,12 @@ Follow [Benchmarking and Profiling](../SKILL.md#benchmarking-and-profiling).
 The report is evidence of why, not a count. Two readings it gives wrong
 when taken alone:
 
-- **Escape is decided per call site after inlining.** A function returning `&d` reports `moved to heap: d`. A caller that inlines it and
+- **Escape is decided per call site after inlining.** A function returning `&d`
+  reports `moved to heap: d`. A caller that inlines it and
   only reads a field allocates nothing. A caller that stores the pointer in a
   global allocates once. Read the report at the caller's line, not the callee's.
-- **`does not escape` is not zero.** `make([]byte, n)` with a non-constant `n` reports `does not escape` . It still
+- **`does not escape` is not zero.** `make([]byte, n)` with a non-constant `n`
+  reports `does not escape`. It still
   allocates when `n` exceeds 32 bytes. Only a small backing array fits the stack
   slot the compiler reserves.
 
@@ -111,7 +113,8 @@ socket and the profile identifies the system call.
 ## Pooling
 
 Consider a pool only for short-lived request objects that are large or costly to
-build. First try moving the buffer to the caller or outside the loop. The pattern, the size cap on return, and the copy-out
+build. First try moving the buffer to the caller or outside the loop. The pattern,
+the size cap on return, and the copy-out
 before `Put` are owned by
 [BUFFER-POOLING.md](../../go-concurrency/references/BUFFER-POOLING.md#production-alternative).
 Two allocation-specific rules:
@@ -120,7 +123,8 @@ Two allocation-specific rules:
   slice header into `any`: 1 alloc/op on every `Put`, the cost the pool
   existed to remove (staticcheck SA6002). Store `*bytes.Buffer` or
   `*[]byte` and write back `*bp = buf[:0]` before `Put`.
-- **Nothing obtained from the pool is used after `Put`.** The next `Get` can expose live data. Check for a returned slice, a string made
+- **Nothing obtained from the pool is used after `Put`.** The next `Get` can expose
+  live data. Check for a returned slice, a string made
   with `unsafe.String` over the buffer, or a request body the transport still
   reads.
 

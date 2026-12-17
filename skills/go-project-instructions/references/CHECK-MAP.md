@@ -98,8 +98,9 @@ Change enforcement only when the request explicitly covers conversion or the gat
 
 1. Add the check to the configuration CI already runs (`.golangci.yml`, the
    CI step, the Makefile or Taskfile target), in the scope the rule covers.
-2. Put a deliberate violation on its own line. Check that the tool reports it.
-   Delete the violation and check that the tool passes without it.
+2. Put a deliberate violation on its own line. Run the check.
+   Delete the violation and run the check again.
+   Show the check failing on a deliberate violation and passing without it.
    See [step 2.1 of INSTRUCTION-ABLATION.md](INSTRUCTION-ABLATION.md#2-convert-and-build-candidates).
    If the tool misses the violation, check the output limits before you reject the check.
    By default, golangci-lint reports one finding per line (`issues.uniq-by-line`)
@@ -253,6 +254,7 @@ line per command.
 ## Rules No Tool Checks
 
 Authorization on every handler, tenant isolation, idempotent consumers,
-naming quality, and the size of a diff need judgment. Classify them by step 4 of [SKILL.md](../SKILL.md#workflow) without this map. When
+naming quality, and the size of a diff need judgment. Classify them by step 4 of
+[SKILL.md](../SKILL.md#workflow) without this map. When
 a security rule has no check, report that it lacks one instead of strengthening
 its wording.

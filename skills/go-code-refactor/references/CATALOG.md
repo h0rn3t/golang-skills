@@ -45,13 +45,14 @@ or layer in the report.
 
 - **Smell**: a parameter list that outgrew what the function needs, or one
   parameter that stopped being relevant to its job.
-- **In Go**: no single action changes a signature at every call site. Write the new function beside the old one. Replace the old body with a single call
-  to the new function. Mark the old function `//go:fix inline` so `go fix`
-  rewrites its callers. If the body cannot express the change, use the `eg`
-  template in [MECHANICAL.md](MECHANICAL.md). Verify the change. Delete the old
-  function only when no callers remain.
-  That keeps a wide signature change mechanical and reviewable rather than
-  scattered by hand.
+- **In Go**. No single action changes a signature at every call site.
+  1. Write the new function beside the old one.
+  2. Replace the old body with one call to the new function.
+  3. Mark the old function `//go:fix inline` so `go fix` rewrites its callers.
+     If the body cannot express the change, use the `eg` template in
+     [MECHANICAL.md](MECHANICAL.md).
+  4. Verify the change. Check for remaining calls to the old function.
+  5. Delete the old function only when no callers remain.
 - **Tool**:
 
 ```bash
@@ -87,7 +88,7 @@ eg -t template.go -w ./...   # a migration the old body cannot express
 - **In Go**: package boundaries encode API and ownership decisions that tools
   cannot infer. Move the declarations manually in either direction. If the move
   creates a cycle, first try to break it with a consumer-side interface
-  ([STRUCTURAL.md](STRUCTURAL.md))
+  ([STRUCTURAL.md](STRUCTURAL.md)).
 - **Risk**: high. Target layout belongs to
   [go-packages](../../go-packages/SKILL.md).
 
@@ -97,13 +98,15 @@ eg -t template.go -w ./...   # a migration the old body cannot express
   call sites. Each new case requires the same change at every site.
 - **In Go**: an interface with one method per varying behavior, one implementing
   type per case, and callers invoking the method instead of switching.
-- **Risk**: medium — and this is the entry most often reached for too early. One switch in one place is not this smell. PLAYBOOK §8 lists the interface added
+- **Risk**: medium — and this is the entry most often reached for too early. One
+  switch in one place is not this smell. PLAYBOOK §8 lists the interface added
   for a single implementation as an anti-pattern. The ladder in
   [LADDER.md](LADDER.md) outranks this entry. The honest
   form of the trigger is three or more existing sites, today, that must change
   together. Anticipated future cases are not sites.
 
-A table of data usually beats both shapes. If only values differ, use a map or slice of structs. Examples include a rate, a
+A table of data usually beats both shapes. If only values differ, use a map or slice
+of structs. Examples include a rate, a
 prefix, or a format string. This removes repeated switches without adding an
 interface or a named type.
 [Remove Duplication to the End](../SKILL.md#remove-duplication-to-the-end)

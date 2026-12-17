@@ -79,7 +79,8 @@ past adds no positive server delay; it does not remove local backoff/budgets.
 
 For a valid server delay, use at least that delay and the selected local delay;
 any added jitter must not move the attempt earlier. The local backoff cap caps
-local policy, not the server's valid instruction. If the delay leaves no useful attempt before the caller deadline, return the
+local policy, not the server's valid instruction. If the delay leaves no useful
+attempt before the caller deadline, return the
 current failure with relevant retry metadata. Alternatively, use a durable
 rescheduling path if already authorized.
 Do not sleep out the request just to return a timeout, or shorten a large valid

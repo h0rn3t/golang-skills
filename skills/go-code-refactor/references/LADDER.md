@@ -28,10 +28,11 @@ stop at the first rung that holds:
 3. **Does the standard library ship it?** `go doc <pkg>` before assuming it is
    missing; the table in
    [Reach For What Go Ships](OVER-ENGINEERING.md#reach-for-what-go-ships) is the checklist for 3 and 4.
-4. **Does a language or toolchain feature cover it?** `go:embed` over an asset
-   loader, struct tags over a hand-written marshaler, a DB constraint over an
-   app-side check, `t.Cleanup` over hand-rolled teardown, `testing/synctest`
-   over sleep-based waits, a build tag over a runtime switch.
+4. **Does a language or toolchain feature cover it?**
+   - Prefer `go:embed` to an asset loader and struct tags to a hand-written marshaler.
+   - Prefer a DB constraint to an app-side check.
+   - Use `t.Cleanup` for teardown and `testing/synctest` instead of sleep-based waits.
+   - Prefer a build tag to a runtime switch.
 5. **A module already in `go.mod`?** Use it. Never add a new one for what a few lines do.
    [go-packages](../../go-packages/SKILL.md) owns the module rungs (stdlib → a
    module already in `go.mod` → a new module, `golang.org/x/...` included).
@@ -56,11 +57,13 @@ intent is known. A guard for one path can reject valid input on another.
 [go-troubleshooting](../../go-troubleshooting/SKILL.md) owns the method while
 the cause is still unknown.
 
-**Always preserve** input validation at trust boundaries, error handling that
-prevents data loss, and security controls. Keep basic accessibility in user
-interfaces and clarity at the call site. Keep tests that catch broken logic and
-everything the user explicitly requested. Lazy, not negligent
-— a "simplification" that drops a bounds check is a bug.
+**Never on the chopping block**
+
+- Keep input validation at trust boundaries, error handling that prevents data loss,
+  and security controls. Removing a required bounds check introduces a bug.
+- Preserve basic accessibility in user interfaces and clarity at the call site.
+- Keep tests that fail when the logic breaks.
+- Keep everything the user explicitly requested.
 
 ## Ship, Then Question
 

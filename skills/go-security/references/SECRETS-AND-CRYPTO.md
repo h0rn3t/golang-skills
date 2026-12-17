@@ -114,7 +114,8 @@ attempts is [go-resilience](../../go-resilience/SKILL.md)'s rate limiting.
 
 Reset forms and logins can send one-time codes, place calls, or email set-password
 links. Each request costs money and reaches a person's inbox or phone. Attempt throttling
-counts requests, not messages, so it does not bound these. Before each send, check and reserve a cooldown per recipient and purpose in one
+counts requests, not messages, so it does not bound these. Before each send, check
+and reserve a cooldown per recipient and purpose in one
 statement. Use an insert with a unique constraint on recipient, purpose, and
 window. A second request then fails the constraint. Alternatively, use `UPDATE …
 SET last_sent = ?
@@ -142,10 +143,13 @@ fires there, suppress it on that line with the reason. See
 | Nonce for AES-GCM | `cipher.NewGCMWithRandomNonce` for new formats; explicit nonces only when the protocol requires them |
 
 A token that must expire carries its expiry server-side (a store lookup) or
-inside a signed payload (HMAC) — never trust a client-supplied expiry. For client-supplied signed tokens, use a fixed algorithm allowlist and keys you
-already hold. This includes JWT, PASETO, and cookies you signed. Bind each key to one algorithm. Use `kid` only to select among those keys. Never
+inside a signed payload (HMAC) — never trust a client-supplied expiry. For
+client-supplied signed tokens, use a fixed algorithm allowlist and keys you
+already hold. This includes JWT, PASETO, and cookies you signed. Bind each key to
+one algorithm. Use `kid` only to select among those keys. Never
 treat it as a file, URL, or query. Never let `alg`, `jku`, or `x5u` select a key
-or disable verification (`alg: none`). Explicitly require `exp`. Libraries may accept tokens without it by default. Check
+or disable verification (`alg: none`). Explicitly require `exp`. Libraries may
+accept tokens without it by default. Check
 `exp` against the server clock. Check `iss` and `aud` against fixed values to
 reject tokens for other services. A token that must be revocable
 before `exp` carries an ID looked up server-side.
@@ -205,7 +209,8 @@ included, is [go-http](../../go-http/SKILL.md#server-construction)'s.
   every handshake to classical key exchange. A list that includes them is
   deliberate hardening; keep it.
 - `GODEBUG=tlsrsakex=1`-style knobs re-enable removed weak options; treat
-  their presence as a finding. Go removed `tlsrsakex`, `tls3des`, `tls10server`, and `tlsunsafeekm`. A `godebug`
+  their presence as a finding. Go removed `tlsrsakex`, `tls3des`, `tls10server`, and
+  `tlsunsafeekm`. A `godebug`
   line in `go.mod` or a `//go:debug` directive naming one fails the build. An
   environment pin such as `GODEBUG=tlsrsakex=1` in a Dockerfile prevents startup
   and can cause a crash loop at deployment. Neither case silently weakens TLS.
@@ -235,14 +240,17 @@ included, is [go-http](../../go-http/SKILL.md#server-construction)'s.
 - Regenerate the session ID on login and privilege change (fixation).
 - Invalidate server-side on logout; clearing the cookie is cosmetic.
 - A password change or reset, an MFA change, and an account disable revoke
-  every other session and refresh token of that account. When an admin or inactivity job disables an account, revoke its unused reset,
+  every other session and refresh token of that account. When an admin or inactivity
+  job disables an account, revoke its unused reset,
   invite, and set-password tokens. Links sent before the disable must still fail
   after reactivation.
 - Generate a reset token with `rand.Text()`. Store its hash. Bind it to one user
   and one purpose. Limit its lifetime to minutes. Consume it with one conditional
   delete. Revoke it when you issue a newer token. Consuming it checks the account is still active
   in the same statement that writes the password.
-- CSRF for state-changing requests: `http.NewCrossOriginProtection` in [go-http](../../go-http/SKILL.md). Without `Sec-Fetch-Site` it compares `Origin` with `Host`, and it allows a request
+- CSRF for state-changing requests: `http.NewCrossOriginProtection` in
+  [go-http](../../go-http/SKILL.md). Without `Sec-Fetch-Site` it compares `Origin`
+  with `Host`, and it allows a request
   that carries neither. Add a per-session token in a hidden field only when
   state-changing requests can arrive with neither `Sec-Fetch-Site` nor `Origin`.
 

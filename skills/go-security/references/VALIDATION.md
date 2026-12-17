@@ -114,9 +114,11 @@ own reading of the case:
 
 1. **Check every `refute`.** The coordinator opens the cited anchor. A
    citation that does not hold there counts as `unresolved`.
-2. **A conflict goes to a `resolve` vote.** Check for a `refute` that held in step 1 and a `confirm` whose path bypasses the
+2. **A conflict goes to a `resolve` vote.** Check for a `refute` that held in step 1
+   and a `confirm` whose path bypasses the
    cited control. This conflict can involve another route, another build variant,
-   or a batch operation with the same effect. Keep the candidate `pending` until [the resolve vote](#resolving-a-conflict)
+   or a batch operation with the same effect. Keep the candidate `pending` until
+   [the resolve vote](#resolving-a-conflict)
    returns. If the control covers the path, mark the candidate `rejected`.
    Otherwise remove that `refute` from the count if the control lies off the path.
    For an `unresolved` vote, mark the candidate `plausible`, cap its rank at
@@ -125,7 +127,8 @@ own reading of the case:
    `rejected`, or `not-reachable` when what it cites is build or scope
    exclusion.
 4. **Enough confirmations** require one vote in `quick` and `full` or 2 of 3 in
-   `deep`. Keep the candidate `plausible`, or `verified` when a local test ran. Its rank is the lowest rank among the confirming votes.
+   `deep`. Keep the candidate `plausible`, or `verified` when a local test ran. Its
+   rank is the lowest rank among the confirming votes.
 5. **Otherwise**, with no refutation, the candidate stays `plausible`,
    ranked no higher than `medium`, with the unresolved facts named. An
    unresolved vote never becomes a rejection.
@@ -153,7 +156,8 @@ marks the decision `self-review`, and ranks the candidate no higher than
 Record the validation method. Use `independent-contexts` for a separate context
 that saw only the claim. Use `self-review` when the same context found the
 candidate. For self-review, step 4 requires only one vote. Record the agent and the model behind
-each vote, or `unknown`. Use `multi-model` only if different models voted on the same candidate. Multiple
+each vote, or `unknown`. Use `multi-model` only if different models voted on the
+same candidate. Multiple
 contexts with one model do not qualify. The label says nothing about providers.
 
 ## Fingerprint vocabulary

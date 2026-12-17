@@ -4,7 +4,8 @@
 > Authority: advisory
 > Last verified: 2026-09-29
 
-`Must` functions wrap a fallible function and panic on error. Use them **only** during initialization for values fixed at build time. A failure
+`Must` functions wrap a fallible function and panic on error. Use them **only**
+during initialization for values fixed at build time. A failure
 must indicate a bug. Missing files and invalid environments do not qualify.
 
 ## Standard Library Examples

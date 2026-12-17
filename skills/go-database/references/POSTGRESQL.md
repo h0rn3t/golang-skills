@@ -88,7 +88,8 @@ Sources: [Using EXPLAIN](https://www.postgresql.org/docs/17/using-explain.html),
 Source: [ALTER TABLE](https://www.postgresql.org/docs/17/sql-altertable.html).
 
 - On busy ordinary tables, `CREATE INDEX CONCURRENTLY` permits writes but must
-  run outside a transaction block. Use the runner's per-migration setting or a separately tracked step. Keep the
+  run outside a transaction block. Use the runner's per-migration setting or a
+  separately tracked step. Keep the
   statement alone in its migration file. Statements sent as one string run in one
   implicit transaction. In that transaction, the statement fails with `cannot run
   inside a transaction block`. Partitioned tables require a

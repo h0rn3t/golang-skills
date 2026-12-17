@@ -42,7 +42,8 @@ rows, err := db.QueryContext(ctx, q, orgID, limit) // col is ours; orgID and lim
 `gosec` G201/G202 flag `fmt.Sprintf` and `+` feeding a query function. A
 `//nolint:gosec` there needs the allowlist visible in the same function.
 
-Authorization sits on the same boundary. When you select a row by ID, include the caller's tenant in the `WHERE` clause. A
+Authorization sits on the same boundary. When you select a row by ID, include the
+caller's tenant in the `WHERE` clause. A
 foreign ID then returns `sql.ErrNoRows`. This avoids relying on a later `if`.
 
 ```go
@@ -90,7 +91,8 @@ injectable: normalize to `./`+`filepath.Base(name)`, allow-list the extension. A
 
 ## HTML and templates
 
-The template *source* is code. `template.New("").Parse(text)` on text a client wrote lets it call every exported
+The template *source* is code. `template.New("").Parse(text)` on text a client wrote
+lets it call every exported
 method reachable from the data (`{{.Store.DeleteAll}}`) and loop without bound.
 `html/template` escapes the output, not the template. A user-editable message keeps the template fixed
 and takes named placeholders:
@@ -115,7 +117,8 @@ bytes, and client text that starts with markup is served as `text/html`. Add
 `X-Content-Type-Options: nosniff` in middleware.
 
 Determine the file type from its bytes (`http.DetectContentType` or the format's
-signature) and an extension allowlist. Ignore the client's `Content-Type`. Treat uploaded files as untrusted even on download. The stored `Content-Type` can
+signature) and an extension allowlist. Ignore the client's `Content-Type`. Treat
+uploaded files as untrusted even on download. The stored `Content-Type` can
 come from the uploader. If you serve uploaded `text/html` inline from your origin,
 it runs with your cookies. Serve it as an
 attachment with a type you derived, or from a separate origin that holds no
@@ -141,7 +144,8 @@ symlink return an error instead of a file. Two more sinks:
 
 - **Archive extraction** (`archive/zip`, `archive/tar`). Attackers control entry
   names, types, and sizes. Check for `../`, absolute names, and symlinks that
-  later entries write through. A 1 KB zip can expand to gigabytes. go-defensive's archive loop checks all three.
+  later entries write through. A 1 KB zip can expand to gigabytes. go-defensive's
+  archive loop checks all three.
 - **Deletes**. If `{id}` resolves to the directory or its parent,
   `os.RemoveAll(filepath.Join(dir, id))` can delete either. Check `ws/..` from
   `ws%2F..`, `.` from `%2E`, and `..` from `%2E%2E`. Although `os.Root` rejects
@@ -158,7 +162,8 @@ internal services without authentication. `url.Parse` validates
 syntax, not intent.
 
 If you know the legitimate hosts, **allowlist** the scheme, host by whole label,
-and port. For a proxy, also require an exact path from a fixed set. Check the first request, every redirect, and any second URL from the same record.
+and port. For a proxy, also require an exact path from a fixed set. Check the first
+request, every redirect, and any second URL from the same record.
 Put the check in the client's transport to cover all three.
 
 ```go
@@ -187,7 +192,8 @@ func partnerClient(domain string) *http.Client {
 `strings.HasSuffix(host, domain)` without the dot accepts `evilpartner.example`
 for `partner.example`; `strings.Contains` accepts it anywhere in the name.
 The suffix trusts every subdomain, even one a partner gives its customers:
-use `host == domain` when one host is legitimate. A hostname does not guarantee a safe address. If you do not control DNS, use the
+use `host == domain` when one host is legitimate. A hostname does not guarantee a
+safe address. If you do not control DNS, use the
 `publicClient` transport below as `next`. It also checks the address at connect
 time.
 
@@ -271,8 +277,10 @@ fragments. See the [WHATWG URL parser](https://url.spec.whatwg.org/#relative-sla
 
 ## Decoding untrusted structures
 
-Decoder size bounds are in [RESOURCES.md](RESOURCES.md#decoder-bounds). Decode into a request type with only client-writable fields. Never decode into the
-storage model. Otherwise a client could set `Role`, `OrgID`, or `IsAdmin`. Writable fields depend on the action and record state. A shared upsert type can
+Decoder size bounds are in [RESOURCES.md](RESOURCES.md#decoder-bounds). Decode into
+a request type with only client-writable fields. Never decode into the
+storage model. Otherwise a client could set `Role`, `OrgID`, or `IsAdmin`. Writable
+fields depend on the action and record state. A shared upsert type can
 expose fields that only one action allows. Use a separate request type per action
 or check a per-state field allowlist before each write.
 

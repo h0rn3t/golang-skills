@@ -70,8 +70,10 @@ Do not patch already-correct local code to compensate for an unverified deploy.
 ## Compare a Working Case
 
 Keep the request, actor scope, fixture, and observation point equivalent.
-List differences before attributing causality. If both code and a feature flag differ, use an authorized test environment.
-Compare the same code under each flag or the same flag under each revision. Do not change both and claim to
+List differences before attributing causality. If both code and a feature flag
+differ, use an authorized test environment.
+Compare the same code under each flag or the same flag under each revision. Do not
+change both and claim to
 know which mattered.
 
 A successful request for a different ID can hide a collision or absent row.

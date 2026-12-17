@@ -54,7 +54,8 @@ vote: a path is built only from what the audit already stands behind.
 
 ## Method
 
-1. **Write each part as a gain and a need.** The gain describes what the caller has after this part. Examples include an
+1. **Write each part as a gain and a need.** The gain describes what the caller has
+   after this part. Examples include an
    identity or role, control of a stored value, or a queued message. Other gains
    include a request from an internal address, a secret or token, or a file at a
    path. The need is the part's precondition: the role,
@@ -101,7 +102,8 @@ who does the called service believe is asking?
   reaches it.
 
 Excess privilege of a service account is rarely a finding alone — nothing
-crosses a boundary while every caller of that service is checked. Record it as hardening when you find it. Include it here because it can extend the
+crosses a boundary while every caller of that service is checked. Record it as
+hardening when you find it. Include it here because it can extend the
 effect of a missing check across services.
 
 When the called service is outside the audit scope, its side of the join is
@@ -126,7 +128,8 @@ the weakest join.
 
 A path has its own rank, by [REVIEW.md](REVIEW.md)'s table, from the caller
 role at its first step and the boundary at its last. It can rank above every
-part: that is the reason to look for it. Keep each part's original rank. A low finding stays low in its own block even when
+part: that is the reason to look for it. Keep each part's original rank. A low
+finding stays low in its own block even when
 a higher-ranked path lists it as a step.
 
 ## Record and report

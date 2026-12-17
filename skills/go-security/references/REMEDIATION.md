@@ -62,14 +62,16 @@ message in the remediation report.
 | The check of the fix | `go-security-validator`, with the diff and the claim | a context that did not write the fix; else `self-review` |
 | The review of the audit and of this report | `go-security-judge` | the coordinator rereads the store |
 
-The session the user asked coordinates, as in an audit. The remediator and the test engineer write Go. The plugin's routing gate and edit
+The session the user asked coordinates, as in an audit. The remediator and the test
+engineer write Go. The plugin's routing gate and edit
 hook apply to both.
 
 ## One finding, in order
 
 1. **Test before.** Write the [validation test](REVIEW.md#validate-the-effect) with synthetic records.
    Exercise both the allowed and denied cases through the entry point. Check the
-   protected state or returned data. A status code alone is insufficient. Run it against the unfixed code. It must
+   protected state or returned data. A status code alone is insufficient. Run it
+   against the unfixed code. It must
    fail on the denied case — that failure is the finding, shown.
 2. **If it passes, stop.** A test that does not reproduce the effect means
    the finding or the test is wrong. The finding is not fixed in this pass:
@@ -84,7 +86,8 @@ hook apply to both.
 7. **State** the result, by [States](#states).
 
 Each run is stored as a `test-run` with its phase (`before` or `after`), the
-command, and what it showed. If the user has not permitted execution, mark both runs `ran: false` and give the
+command, and what it showed. If the user has not permitted execution, mark both runs
+`ran: false` and give the
 reason. Provide the tests as text and explain their intent. Never claim
 verification or report a result you did not observe.
 
@@ -113,7 +116,8 @@ else of this workflow.
   the root cause cannot be removed without changing one — an exported
   function must take a tenant it did not take — stop and ask. That finding's
   state is `needs-decision` until the user answers.
-- **Through the Go workflow.** The remediator loads and follows `go-code`, `go-security`, and `go-testing`. Load
+- **Through the Go workflow.** The remediator loads and follows `go-code`,
+  `go-security`, and `go-testing`. Load
   owner skills before the first edit. Check security at the changed boundary. Run
   the gate at the end.
 - **No commit, push, or pull request** unless the user asks for one.
@@ -177,7 +181,8 @@ the store and returns `review-request` records, each addressed to one thing:
 | `tool-run` | The report cites a tool result that has no `tool-run` record |
 | `remediation` | A fix is called `fixed` without a test before, a test after, a gate, or a re-validation |
 
-A judge changes nothing: no status, no rank, no record but its requests. The coordinator addresses each issue. Reopen the ledger row, run the missing vote,
+A judge changes nothing: no status, no rank, no record but its requests. The
+coordinator addresses each issue. Reopen the ledger row, run the missing vote,
 withdraw the claim, or repeat the tool run as appropriate. If a status is in
 question, apply the decision rule again. A request is stored again with
 `closed: true` once acted on, and the report lists the ones still open.

@@ -250,7 +250,7 @@ Start with [House Style Wins](../../go-style-core/SKILL.md#house-style-wins), th
 | One owned module has a specific adapter/testing problem | D for that module only |
 | Existing module boundaries plus concrete ownership/data/extraction pressure | E with an explicit consistency and migration decision |
 
-Not default proposals: global business `shared/common/pkg` packages, microservices to compensate for unpoliced package boundaries, DI containers when constructors suffice, generic repositories without a repeated need, or four packages and three DTOs for every CRUD operation.
+Avoid global business `shared/common/pkg` packages by default. Do not use microservices as a substitute for enforcing package boundaries. Avoid DI containers when constructors suffice. Avoid generic repositories without a repeated need. Do not assume every CRUD operation needs four packages and three DTOs.
 
 ## Staging the move
 
@@ -283,7 +283,7 @@ Strength: Strong | Worth exploring | Speculative.
 
 Strength follows the evidence:
 
-- **Strong** — a measured forbidden edge, a cycle by proxy whose third package is named, a god package whose unrelated consumers are named, or a shallow package that passes the deletion test.
+- **Strong** — a measured forbidden edge or a shallow package that passes the deletion test. A cycle by proxy qualifies if you name the third package. For a god package, name its unrelated consumers.
 - **Worth exploring** — hotspot paths recur across recent commits and one concept crosses those packages, with no forbidden edge yet.
 - **Speculative** — the only evidence is the shape of the tree, or a smell row whose evidence column is not yet collected.
 

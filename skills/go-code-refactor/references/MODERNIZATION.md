@@ -53,14 +53,18 @@ behavior. It also names the `go fix` analyzer where one exists.
 - **`new(expr)`**: a hand edit, only where the temp has no other use;
   `go fix -newexpr` rewrites only `func ptr(x T) *T { return &x }` helpers and
   their calls.
-- **`errors.AsType[T]`**: same matching semantics as `errors.As`,
-  not the same miss: `As` leaves the target as it was, `AsType` returns the
-  zero value. Replace the call directly only if the code declares the target for that call and
-  reads it only on success. If the code reads a prior value after a failed match,
-  preserve that value explicitly or keep `errors.As`.
-  `T` must implement `error`, so a behavior target (`interface{ Timeout() bool }`)
-  embeds `error` or stays on `errors.As`. `go fix -errorsastype`.
-- **`wg.Go`**: preserve goroutine count and `Add`-before-start. If the old code calls `Add` inside the goroutine, fixing that race is Tier 3. The
+- **`errors.AsType[T]`** matches the same errors as `errors.As`.
+  If the match fails, `errors.As` leaves the target unchanged.
+  `errors.AsType[T]` returns the zero value.
+  Replace the call directly only if both conditions hold.
+  1. The code declares the target for this call.
+  2. The code reads the target only after a match.
+
+  If the code reads a prior value after a failed match, preserve it explicitly or keep `errors.As`.
+  `T` must implement `error`. For a target such as `interface{ Timeout() bool }`,
+  embed `error` or keep `errors.As`. Analyzer: `go fix -errorsastype`.
+- **`wg.Go`**: preserve goroutine count and `Add`-before-start. If the old code
+  calls `Add` inside the goroutine, fixing that race is Tier 3. The
   same applies if an early `return` skips a trailing `wg.Done()`. The `go fix`
   tool rewrites it anyway. `go fix -waitgroupgo`.
 - **`strings.Cut`, `bytes.Cut`, and `CutLast`**: without the separator these
@@ -131,7 +135,8 @@ stable sort.
   error in the chain has an `Is` or `As` method. Otherwise the swap starts
   matching errors the old comparison missed, which is a bug fix: Tier 3, as
   [PLAYBOOK.md](PLAYBOOK.md#5-error-handling-in-an-existing-codebase) lists it.
-- **`net.JoinHostPort` over `fmt.Sprintf("%s:%d", host, port)`.** IPv4 addresses and hostnames give identical results. The old form produces an
+- **`net.JoinHostPort` over `fmt.Sprintf("%s:%d", host, port)`.** IPv4 addresses and
+  hostnames give identical results. The old form produces an
   unusable IPv6 address. If IPv6 can reach this code, classify the swap as a Tier
   3 **bug fix**. By default, `go vet` and `go fix` (`hostport`) check addresses in `net.Dial` and
   `(*net.Dialer).Dial`. For `net.DialTimeout`, they catch a variable but miss an
@@ -147,7 +152,8 @@ stable sort.
   time-based tests deterministic — but it virtualizes the clock inside the
   bubble, so a test that measured real durations behaves differently.
 - **`httptest.NewTestServer(t, h)` over `httptest.NewServer(h)`.**
-  The server is in memory and only `srv.Client()` reaches it. `srv.URL` is `""` until `Client()` runs and `http://example.com` afterward. Any
+  The server is in memory and only `srv.Client()` reaches it. `srv.URL` is `""`
+  until `Client()` runs and `http://example.com` afterward. Any
   other client sends the request to the real host. This includes clients that the
   code under test creates. Condition: every request goes through `srv.Client()`. Code that
   dials `srv.URL` with its own client calls `srv.Start()` first, which listens
@@ -217,7 +223,8 @@ If the refactor coincides with a toolchain bump, some failures are not yours.
 Attribute before rewriting. Verified against go1.27.0:
 
 - **`encoding/json` v1 runs on the v2 engine** (the `jsonv2` GOEXPERIMENT is
-  on), so JSON error text is v2's. To check whether the backend caused an error-string assertion to fail, try
+  on), so JSON error text is v2's. To check whether the backend caused an
+  error-string assertion to fail, try
   `GOEXPERIMENT=nojsonv2`. This switches backends and removes `encoding/json/v2`
   and `jsontext` from the build. Run it on packages that import only
   `encoding/json`.
@@ -228,8 +235,10 @@ Attribute before rewriting. Verified against go1.27.0:
   builds ELFv2 binaries (Linux 3.13+); `windows/arm` (32-bit) is not in
   `go tool dist list`. A CI or release matrix naming another target fails or
   ships binaries that do not run.
-- **Float results differ by architecture.** arm64 always fuses `a*b + c` into a single FMA, amd64 from `GOAMD64=v3`. An exact
-  float compare can pass on amd64 CI and fail on an arm64 laptop. `float64(a*b) + c` prevents fusing. Relevant
+- **Float results differ by architecture.** arm64 always fuses `a*b + c` into a
+  single FMA, amd64 from `GOAMD64=v3`. An exact
+  float compare can pass on amd64 CI and fail on an arm64 laptop. `float64(a*b) + c`
+  prevents fusing. Relevant
   wherever money or aggregates are compared exactly.
 
 Attribute suspected toolchain failures by rerunning the unchanged source

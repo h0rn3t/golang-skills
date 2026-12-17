@@ -17,9 +17,9 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 
 ## Accept Interfaces, Return Concrete Types
 
-Interfaces belong in the package that **consumes** values, not the package that
-**implements** them. Return concrete (usually pointer or struct) types from
-constructors so new methods can be added without refactoring.
+Define the interface in the package that consumes the values.
+Return a concrete type, usually a pointer or struct, from the constructor.
+This lets you add methods without changing the interface.
 
 ```go
 // Good: consumer defines the interface it needs
@@ -48,17 +48,18 @@ type defaultThinger struct{ ... }
 func NewThinger() Thinger { return defaultThinger{ ... } }
 ```
 
-**Do not define interfaces before they are used.** Identify the consumer and
-the substitution it needs, including a test double. One production
-implementation neither requires nor rules out an interface.
+Identify the consumer and the substitution it needs before defining an
+interface. A test double can be that substitution. A single production
+implementation alone does not decide whether you need an interface.
 
 ---
 
 ## Generality: Hide Implementation, Expose Interface
 
-Return an interface from a constructor only when it is a **pre-existing** one
-owned by the consumer or the standard library, and the type has no exported
-methods beyond it:
+Return an interface from a constructor only if both conditions hold.
+
+- The consumer or standard library already owns the interface.
+- The concrete type has no other exported methods.
 
 ```go
 func NewHash() hash.Hash32 {
@@ -66,22 +67,21 @@ func NewHash() hash.Hash32 {
 }
 ```
 
-An interface declared beside the constructor in order to be returned is the
-Bad case above, whatever the type's method set.
+Do not declare an interface beside the constructor to return it, whatever
+the type's method set.
 
 ---
 
 ## Type Assertions: Comma-Ok Idiom
 
-Without checking, a failed assertion panics. Use the comma-ok idiom whenever
-the dynamic type is data-dependent; a bare `x.(T)` is acceptable only where a
-mismatch is a programming error that should panic — a value the package
-itself stored under a key only it writes. A recover guard is not one: a bare
-assertion replaces a foreign panic value with a `*runtime.TypeAssertionError`,
-so it uses comma-ok and re-panics `p` unchanged
-([PANIC-RECOVER.md](../go-defensive/references/PANIC-RECOVER.md)).
-Reflection code uses `reflect.TypeAssert[T]` instead of
-`v.Interface().(T)`.
+Use comma-ok when data determines the dynamic type. A failed bare `x.(T)`
+panics. Use that form only if a mismatch is a programming error that should
+panic. One example is a value stored under a key only this package writes.
+
+- In a recover guard, use comma-ok. For an unrelated panic, re-panic with
+  `p` unchanged. A bare assertion can replace the original panic value with
+  `*runtime.TypeAssertionError`. See [PANIC-RECOVER.md](../go-defensive/references/PANIC-RECOVER.md).
+- In reflection code, use `reflect.TypeAssert[T]` in place of `v.Interface().(T)`.
 
 ---
 
@@ -98,11 +98,10 @@ point. See [go-generics](../go-generics/SKILL.md).
 
 ## Embedding
 
-Avoid embedding types in public structs — the inner type's full method set
-becomes part of your public API, so adding, removing, or replacing the embedded
-type is a breaking change. Use an unexported field and forward the methods you
-mean to export; [EMBEDDING.md](references/EMBEDDING.md#dont-embed-in-public-structs)
-has the before/after. This skill owns the rule; go-defensive routes here.
+Use an unexported field in a public struct. Forward only the methods you
+intend to export. Embedding exposes the inner type's method set.
+Adding, removing or replacing the embedded type can break the API.
+See [EMBEDDING.md](references/EMBEDDING.md#dont-embed-in-public-structs).
 
 ---
 
@@ -115,51 +114,50 @@ compile time:
 var _ json.Marshaler = (*RawMessage)(nil)
 ```
 
-This causes a compile error if `*RawMessage` doesn't implement `json.Marshaler`.
+This fails to compile if `*RawMessage` does not implement `json.Marshaler`.
 
-Use this pattern when:
-- There are no static conversions that would verify the interface automatically
-- The type must satisfy an interface for correct behavior (e.g., custom JSON
-  marshaling)
-- Interface changes should break compilation, not silently degrade
+Add this check only when correct behavior depends on the interface and
+no static conversion already enforces it. For example, a missing method can
+silently disable custom JSON marshaling.
 
-**Don't** add these checks for every interface — only when no other static
-conversion would catch the error.
+Before changing the method set, list all implementations.
+The compiler checks assignments and arguments. Check type assertions and
+type switches separately. An implementation can stop matching at run time
+without a compile error.
 
-Before changing an interface's method set, list its implementations: the
-build reports each one assigned or passed as the interface, but a type
-matched only through a type assertion or a type switch stops matching at run
-time, and nothing fails to compile.
+**Validation**
 
-> **Validation**: Run `bash <installed-skill-dir>/scripts/check-interface-compliance.sh`
-> from the project once, at the end of a task that added or changed an
-> exported interface or a constructor's return type. It lists an exported interface implemented in its own
-> package when nothing in the package converts a value to the interface (an
-> assignment, return, argument, composite-literal element, send, or
-> conversion), and one an exported function returns while no function or
-> method in the package takes it as a parameter (the Bad case above;
-> `returned_by` in `--json`). A generic interface is matched through the
-> instantiations the package names; generated files and what `go ./...` skips
-> (`testdata`, `vendor`, `_` and `.` names) are not scanned. Ask first whether
-> a consumer needs the interface, then review the conditions above. A finding
-> is not a requirement to add an assertion.
+If you add or change an exported interface or a constructor's return type,
+run `bash <installed-skill-dir>/scripts/check-interface-compliance.sh`
+once from the project at the end of the task. Review two types of findings.
+
+- The package implements its exported interface but never converts a value to it.
+  Conversions include assignments, returns, arguments, composite-literal
+  elements, sends and explicit conversions.
+- An exported function returns the interface, but no function or method in
+  the package accepts it as a parameter (`returned_by` in `--json`).
+
+For generic interfaces, the script checks instantiations named in the package.
+It skips generated files and paths that `go ./...` ignores (`testdata`,
+`vendor` and names starting with `_` or `.`). For each finding, identify
+the consumer first. Add an assertion only if the criteria above apply.
 
 ---
 
 ## Receiver Type
 
-Default to a pointer receiver. Don't mix receiver types on a single type
-(`recvcheck` in the gate reports it) — if any method needs a pointer, use
-pointers for all methods. Value
-receivers fit maps, funcs, channels, slices that are not resliced or
-reallocated, and small immutable structs or basic types;
-[RECEIVER-TYPE.md](references/RECEIVER-TYPE.md) has the full decision list.
+Default to a pointer receiver. If one method requires a pointer, use pointers
+consistently. The `recvcheck` linter flags mixed receivers.
+Consider value receivers for maps, functions, channels, small immutable
+structs and basic types. For slices, use values only when methods do not
+reslice or reallocate. See [RECEIVER-TYPE.md](references/RECEIVER-TYPE.md).
 
-One exception: a value type whose only pointer methods are decoders keeps its
-encoders and `String` on the value, as `time.Time` and `netip.Addr` do. Moved
-to `*T`, they are skipped for a value that is not addressable — a field of a
-struct passed by value, a map element — and `encoding/json` v1 and `fmt`
-print the raw value with no error and no `vet` finding:
+**Decoder exception.** If only decoders need pointers, keep encoders and
+`String` on the value, as in `time.Time` and `netip.Addr`. Pointer methods
+are skipped for any value that is not addressable, such as a map element or
+a field of a struct passed by value. For such a value `encoding/json` v1 and
+`fmt` print the raw value without an error
+or a `vet` finding.
 
 ```go
 func (c Celsius) MarshalJSON() ([]byte, error) { return json.Marshal(c.String()) } // value

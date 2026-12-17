@@ -9,9 +9,9 @@ description: Use when writing or reviewing Go SQL queries, transactions, reposit
 
 ## Resource Routing
 
-- `references/SQL-PATTERNS.md` - Read when writing the rows loop, a transaction helper, nullable columns, batch lookups, keyset pagination, or pool settings — the full code for each rule below.
-- `references/SQLSERVER.md` - Read for SQL Server (go-mssqldb): its parameters, the written row's ID, a check-then-write under `READ_COMMITTED_SNAPSHOT`, keyset pages, long ID lists, sequences, and the error numbers to match. The PostgreSQL spellings in this file do not run there.
-- [references/POSTGRESQL.md](references/POSTGRESQL.md) - Read for PostgreSQL schema design, constraints, indexes, upserts, or migrations on live tables. Check the target PostgreSQL version; these rules do not apply to other databases.
+- `references/SQL-PATTERNS.md` - Read for row iteration, transaction helpers, nullable columns, batch lookups, keyset pagination or pool settings.
+- `references/SQLSERVER.md` - Read for SQL Server (go-mssqldb). Use its syntax for parameters, returned IDs, `READ_COMMITTED_SNAPSHOT` writes, keyset pages, long ID lists, sequences and error codes. The PostgreSQL examples here do not run on SQL Server.
+- [references/POSTGRESQL.md](references/POSTGRESQL.md) - Read for PostgreSQL schema design, constraints, indexes, upserts or live migrations. Check the target version. Apply these rules only to PostgreSQL.
 
 ## Stdlib First
 
@@ -28,9 +28,9 @@ What does the repository already use?
                         Preload/Joins instead of a query per row
 ```
 
-pgx native means one `*pgxpool.Pool` per process from `pgxpool.New(ctx, dsn)`
-— a `*pgx.Conn` is not safe for concurrent use — and rows read with
-`pgx.CollectRows(rows, pgx.RowToStructByName[T])`, which closes them and
+For native pgx, create one `*pgxpool.Pool` per process with `pgxpool.New(ctx, dsn)`.
+Concurrent use of a `*pgx.Conn` is unsafe. Read rows with
+`pgx.CollectRows(rows, pgx.RowToStructByName[T])`. It closes the rows and
 returns their error.
 
 ---
@@ -44,11 +44,9 @@ returns their error.
 
 ## `*sql.DB` Is a Pool
 
-Open once in `run()`, `PingContext` to fail fast, inject it into repositories.
-Never open per request, never store it in a global.
-
-Configure the pool — the defaults are unlimited open connections and no
-lifetime:
+Open the pool once in `run()`. Call `PingContext` to fail fast.
+Inject the pool into repositories. Never use a global or open a pool per request.
+Configure these settings. By default, open connections and lifetime are unlimited.
 
 | Setting | Why |
 |---|---|
@@ -57,18 +55,19 @@ lifetime:
 | `SetConnMaxLifetime` | Rotate through load balancers and credential changes |
 | `SetConnMaxIdleTime` | Release idle connections back to the server |
 
-An exhausted pool shows `db.Stats().WaitCount` climbing and every endpoint slow
-at once. Fix it where connections are held: rows left open, or a transaction
-kept across a network call. Raising `SetMaxOpenConns` past that budget only
-moves the queue into the database. Instances that scale without a fixed count
-share the budget through a pooler such as PgBouncer. Behind PgBouncer in
-transaction pooling, pgx's default named prepared statements need PgBouncer
-1.21+ with `max_prepared_statements` > 0; otherwise set
-`default_query_exec_mode=exec` in the DSN.
+If all endpoints slow down and `db.Stats().WaitCount` rises, check for
+pool exhaustion. Look for unclosed rows or transactions that span network
+calls. Do not raise `SetMaxOpenConns` past the database budget to fix exhaustion.
+That only moves the queue into the database.
 
-A read that must see this request's own write — the response to a create, an
-idempotency-key or permission check — goes to the primary pool; a replica
-answers from before the write.
+For variable instance counts, share the budget through a pooler such as
+PgBouncer. In transaction pooling mode, pgx's default named prepared
+statements require PgBouncer 1.21+ with `max_prepared_statements` > 0.
+Otherwise set `default_query_exec_mode=exec` in the DSN.
+
+Use the primary pool for reads that must see this request's writes.
+Examples include create responses, idempotency-key checks and permission
+checks. Replicas can return stale data.
 
 ---
 
@@ -95,24 +94,22 @@ if err := rows.Err(); err != nil {
 return orders, nil
 ```
 
-- `rows.Err()` after the loop is not optional — a dropped connection ends the
-  loop silently and looks like an empty result. `rowserrcheck` flags it.
-- `defer rows.Close()` immediately after the error check; `sqlclosecheck`
-  flags a missing close.
-- Name the columns. `SELECT *` into a positional `Scan` returns
-  `sql: expected 6 destination arguments in Scan, not 5` on every row once a
-  migration adds a column — on each instance still on the old binary, the
-  expand step of expand-contract.
-- For lookups, match `sql.ErrNoRows` with `errors.Is` and map it to the domain
-  sentinel (`ErrNotFound`) at the repository boundary. For writes with
-  `RETURNING`, interpret a missing row according to the write contract. Keep
-  `sql.ErrNoRows` out of handlers — [go-error-handling](../go-error-handling/SKILL.md) owns wrapping.
-- A value that must be unique is decided by its constraint, not by a lookup
-  before the `INSERT`: two concurrent requests both pass the lookup. Insert,
-  then map the violation to the domain sentinel — with pgx,
-  `pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505"`
-  (`pgErr.ConstraintName` names the key) — or write `ON CONFLICT DO NOTHING`
-  and read zero rows affected as the conflict.
+- Call `defer rows.Close()` immediately after checking the query error.
+  `sqlclosecheck` flags a missing close.
+- Check `rows.Err()` after the loop. A dropped connection can end the loop
+  like an empty result. `rowserrcheck` flags a missing check.
+- Name the columns. Adding a column during an expand-contract migration
+  breaks `SELECT *` with positional `Scan` for every old binary.
+  Each row can yield `sql: expected 6 destination arguments in Scan, not 5`.
+- For lookups, match `sql.ErrNoRows` with `errors.Is`. Map it to the domain
+  sentinel (`ErrNotFound`) at the repository boundary. For `RETURNING`,
+  use the write contract to interpret a missing row. Keep `sql.ErrNoRows`
+  out of handlers. Follow [go-error-handling](../go-error-handling/SKILL.md) for wrapping.
+- Enforce uniqueness with a constraint. Concurrent requests can both pass
+  a lookup before `INSERT`. Map the violation to the domain sentinel.
+  With pgx, test `pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505"`.
+  Identify the key with `pgErr.ConstraintName`. Alternatively use
+  `ON CONFLICT DO NOTHING` and treat zero affected rows as a conflict.
 
 ---
 
@@ -133,108 +130,99 @@ if err := tx.Commit(); err != nil {
 return nil
 ```
 
-- Lock the rows the transaction writes in one fixed order —
-  `SELECT … WHERE id IN (…) ORDER BY id FOR UPDATE` — whichever way the money
-  moves: opposite transfers that lock from-then-to deadlock each other.
-- A write that must hit a row is `UPDATE … RETURNING id` read with `Scan`: a
-  missing row comes back as `sql.ErrNoRows`, mapped to `ErrNotFound`, and the
-  deferred rollback undoes the other side. A bare `ExecContext` succeeds on
-  zero rows and would commit the debit alone. The whole transfer is in
-  [SQL-PATTERNS.md](references/SQL-PATTERNS.md#transaction-helper).
-- A precondition of a write — the record's state, the actor's membership or
-  permission, an active account, a cooldown — is part of the write: the
-  `UPDATE` names it in its `WHERE` and the code requires one changed row, or
-  the transaction reads it with a row lock before writing. A check made before
-  `BeginTx`, or through `db` beside `tx`, is stale by the time the write lands,
-  and two concurrent requests both pass it.
-- A sequential number comes from the database: a sequence or identity column,
-  or an insert under the unique constraint that retries on its violation.
-  `SELECT MAX(number) + 1` then `INSERT` hands two concurrent requests the
-  same number.
-- Check the `Commit` error; under Repeatable Read or Serializable any statement
-  can also fail with 40001, so the retry reruns the whole transaction on
-  either ([SQL-PATTERNS.md](references/SQL-PATTERNS.md)).
-- Everything inside uses `tx`, never `db`: a `db` call inside a transaction
-  takes a second connection and deadlocks the pool at its limit.
-- Keep transactions short: no network calls, no user waits, no logging that
-  blocks. Lock order is part of the contract — same order everywhere.
+- Use `tx` for every statement. Calling `db` takes another connection and
+  can deadlock an exhausted pool. Keep network calls, user waits and
+  blocking logs outside the transaction.
+- Lock rows in one order everywhere, including opposite transfers.
+  Use `SELECT … WHERE id IN (…) ORDER BY id FOR UPDATE`.
+  Locking the source first can cause a deadlock.
+- For a required update, read `UPDATE … RETURNING id` with `Scan`.
+  If a transfer account is missing, map `sql.ErrNoRows` to `ErrNotFound`.
+  The deferred rollback undoes the other side. A bare `ExecContext`
+  succeeds on zero rows and could commit only the debit.
+  See [SQL-PATTERNS.md](references/SQL-PATTERNS.md#transaction-helper).
+- Enforce state, membership, permission, active account and cooldown
+  requirements in the write. Check them in the `WHERE`
+  clause and require one changed row. Alternatively lock the relevant row
+  inside the transaction before checking. A check before `BeginTx` or
+  through `db` can become stale. Concurrent requests can both pass it.
+- Use a database sequence or identity column for sequential numbers.
+  Alternatively enforce uniqueness and retry the insert on that violation.
+  Concurrent calls to `SELECT MAX(number) + 1` can return the same number.
+- Check the `Commit` error. Under Repeatable Read or Serializable, retry
+  the whole transaction if any statement or commit returns 40001
+  ([SQL-PATTERNS.md](references/SQL-PATTERNS.md)).
 
 ---
 
 ## Parameters, Never Concatenation
 
-> **Normative**: Every value goes through a placeholder (`$N`, `?`). A value
-> formatted into SQL with `fmt.Sprintf` or `+` is an injection, full stop.
+> **Normative**: Use a placeholder (`$N`, `?`) for every value.
+> Interpolating a value with `fmt.Sprintf` or `+` permits injection.
 
-Identifiers that vary — a sort column, a table suffix — come from an allow-list
-switch in Go, never from input. `gosec` in the lint gate flags string-built
-queries; [go-security](../go-security/SKILL.md) owns the threat model.
+Choose variable identifiers such as sort columns or table suffixes from
+a Go allowlist switch. Never copy identifiers from input. `gosec` flags
+string-built queries. See [go-security](../go-security/SKILL.md) for the threat model.
 
 ---
 
 ## Queries in Loops
 
-A query inside `for _, o := range orders` is the most common performance bug in
-a service. Fix it with one query — `= ANY` over the IDs as one array
-parameter (pgx), an expanded `IN (...)`, or a `JOIN` — then map in Go. The
-list it reads still takes a bound ([Bounded Reads](#bounded-reads)).
+Replace a query per order in `for _, o := range orders` with one query.
+Use `= ANY` with one array parameter (pgx), an expanded `IN (...)` or a
+`JOIN`. Map results in Go. Keep the [list bounded](#bounded-reads).
 
-Measure before restructuring: the plan on the real database decides whether
-an index or a rewrite is the fix. Plain `EXPLAIN` only plans; `EXPLAIN
-(ANALYZE, BUFFERS)` runs the statement, so an `INSERT`, `UPDATE`, or `DELETE`
-changes data and fires its triggers — analyze one on a copy, inside a
-transaction that ends in `ROLLBACK`.
-[go-performance](../go-performance/SKILL.md) owns the benchmark discipline.
+Before restructuring, inspect the real database plan. Use the plan to
+choose an index or a query rewrite. Plain `EXPLAIN` only plans.
+`EXPLAIN (ANALYZE, BUFFERS)` runs the statement. An `INSERT`, `UPDATE`
+or `DELETE` changes data and fires triggers. Analyze writes on a copy
+inside a transaction that ends in `ROLLBACK`.
+Follow [go-performance](../go-performance/SKILL.md) for benchmarks.
 
 ---
 
 ## Bounded Reads
 
-> **Normative**: A query whose result grows with use returns at most a page:
-> `LIMIT` and a keyset cursor. A list that is short today is still a list.
+> **Normative**: If results can grow, return at most one page.
+> Use `LIMIT` and a keyset cursor even if the list is small today.
 
-- The children of one record grow too: comments, history, versions, audit
-  events, the steps of a route. A read the contract allows in full — a fixed
-  reference table — says so beside the query, naming the clause that allows
-  it; silence is not that decision.
-- A shallow, bounded admin list can use OFFSET. For deep pages use keyset pagination: `WHERE (created_at, id) < (?, ?) ORDER BY
-  created_at DESC, id DESC LIMIT ?`, the cursor being the last row's sort key.
-  `OFFSET` reads every row it skips, so a page number from the client is a
-  cost the client picks. A limit or page from input is clamped to a server
-  maximum before the query.
-- An export streams: `rows.Next` feeds a streaming writer (`csv.Writer`, a
-  spreadsheet library's stream writer) under a row cap counted while reading.
-  Past the cap it fails with an error naming the cap, or becomes a background
-  job whose file is its own resource
-  ([go-security](../go-security/references/ACCESS-CONTROL.md#every-door-to-the-same-effect)).
-  A slice of every row, then the whole file in memory, holds both at once.
-- A list the client sends — IDs to check, rows to restore — has a maximum
-  length checked when the request is decoded, before SQL is built. Every
-  driver caps the parameters of one statement; a long list goes as one array
-  or table-valued parameter, not as expanded placeholders.
+- Page child collections too. Include comments, history, versions,
+  audit events and route steps. If the contract permits a full read
+  of a fixed table, cite the clause beside the query.
+- Clamp client limits and page numbers to server maxima before querying.
+  Use `OFFSET` only for shallow, bounded admin lists. It reads every skipped
+  row. For deep pages, use the last row's sort key as the cursor in
+  `WHERE (created_at, id) < (?, ?) ORDER BY created_at DESC, id DESC LIMIT ?`.
+- Stream exports from `rows.Next` to `csv.Writer` or a spreadsheet stream
+  writer. Count rows as you read. At overflow, return an error naming
+  the cap or use a background job. Authorize the resulting file as a
+  separate resource ([go-security](../go-security/references/ACCESS-CONTROL.md#every-door-to-the-same-effect)).
+  Avoid holding all rows and the entire file in memory.
+- Limit client list lengths at decode time, before building SQL.
+  Include IDs to check and rows to restore. Drivers limit statement
+  parameters. For long lists, use one array or table-valued parameter
+  instead of expanded placeholders.
 
 ---
 
 ## Nullable Columns and Migrations
 
-- Use `NOT NULL` when the domain requires a value, and defaults only when
-  they have domain meaning. Preserve absent versus empty/zero values. Scan
-  nullable columns into `sql.Null[T]` or a pointer; scanning `NULL`
-  into a `string` is a runtime error.
-- Migrations are versioned, forward-only files shipped with the binary via
-  `//go:embed` ([go-packages](../go-packages/SKILL.md)) and applied by a
-  migration step at deploy — never from `init()`. Each one states its rollback
-  or says it has none.
+- Use `NOT NULL` for required values. Use defaults only with domain meaning.
+  Distinguish absent values from empty or zero values. Scan nullable columns
+  into `sql.Null[T]` or a pointer. Scanning `NULL` into a `string` fails at runtime.
+- Ship versioned forward-only migrations with `//go:embed`
+  ([go-packages](../go-packages/SKILL.md)). Apply migrations at deploy time.
+  Never run them from `init()`. State each rollback procedure or its absence.
 
 ---
 
 ## Testing
 
-Integration tests run against a real database (a container or a CI service),
-not a mocked driver — a mock proves the code calls the mock. Unit-test only the
-row-to-struct mapping. [go-testing](../go-testing/SKILL.md) owns the
-integration harness — build tag, DSN from the environment, skip when unset —
-in [`go-testing/references/INTEGRATION.md`](../go-testing/references/INTEGRATION.md#real-databases).
+Run integration tests against a real database in a container or CI service.
+A mock driver only verifies mock calls. Unit-test only row-to-struct mapping.
+Follow [go-testing](../go-testing/SKILL.md) for the integration harness.
+Use the build tag and read the DSN from the environment. Skip if unset
+([`go-testing/references/INTEGRATION.md`](../go-testing/references/INTEGRATION.md#real-databases)).
 
 > **Validation**: `golangci-lint run` with `rowserrcheck`, `sqlclosecheck`,
 > `noctx`, and `gosec` from the [go-linting](../go-linting/SKILL.md) baseline,

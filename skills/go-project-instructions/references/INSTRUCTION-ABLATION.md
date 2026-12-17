@@ -133,12 +133,13 @@ Measure the rule with its peers before generalizing to these target models.
 
 ## 4. Report and cut
 
-For each model and condition, divide total cost of all valid attempts
-(including failures) by successful attempts on the same task mix. With
-zero successes report no viable result. Account for invalid runs,
-calibration and judging separately in total experiment spend. Use billed
-cost or documented rates with cache accounting. When rates or usage are
-missing, report available counts and leave cost unverified.
+Compute cost per success separately for each model and condition.
+
+1. Keep the task mix fixed. Sum the cost of all valid attempts, including failures.
+2. Divide by the number of successes. If no attempt succeeded, report no viable result.
+3. Account separately for invalid runs, calibration and judging in total spend.
+4. Use billed cost or documented rates with cache accounting. If rates or
+   usage are missing, report available counts and mark cost unverified.
 
 Track first-pass success, tool calls, time to first correct edit when
 observable, unnecessary edits and required checks actually run. Compare

@@ -4,9 +4,8 @@
 > Authority: advisory — the mechanics; target layout belongs to `go-packages`
 > Last verified: 2026-09-06
 
-The recipes below stage a cross-package move as a sequence where old and new
-names both work, so no commit has to be a flag day. Where a type *should* live
-is [go-packages](../../go-packages/SKILL.md)'s call.
+Move code in stages. Keep both old and new names usable while callers
+migrate. Use [go-packages](../../go-packages/SKILL.md) to choose the destination.
 
 ---
 
@@ -35,21 +34,18 @@ relationship first; it usually can.
 
 ## Moving a type: alias for gradual repair
 
-`type A = B` declares that `A` and `B` are the **same** type, not merely
-convertible. Code written against either name interoperates exactly, at zero
-runtime cost and with no wrapper anywhere. The feature exists for this: its
-design proposal names gradual code repair during large-scale refactoring, and
-specifically moving a type between packages, as the motivation.
+Use `type A = B` to preserve type identity while callers migrate.
+Code using either name works without a wrapper or runtime cost.
+Check the name separately. After a move, `%T`, `reflect.Type.String`,
+`PkgPath` and the default `gob.Register` name can reflect `newpkg.NewName`.
 
-The alias keeps type identity, not the type's name: `%T`,
-`reflect.Type.String`/`PkgPath`, and `gob.Register`'s default name now say
-`newpkg.NewName`. Grep for `%T`, `reflect.TypeOf`, and `gob.Register` before
-the move; a type in a persisted or peer-decoded gob stream is registered
-under its old name instead, which differs by form: a value as
-`gob.RegisterName("<old import path>.OldName", newpkg.NewName{})`, a pointer
-as `gob.RegisterName("*oldpkg.OldName", &newpkg.NewName{})` — for a pointer
-gob writes the package *name*, not the import path, and a stream registered
-the other way does not decode.
+Before moving the type, search for `%T`, `reflect.TypeOf` and `gob.Register`.
+If a persisted or peer-decoded gob stream depends on the old name, preserve
+its exact registration form.
+
+- For a value, use `gob.RegisterName("<old import path>.OldName", newpkg.NewName{})`.
+- For a pointer, use `gob.RegisterName("*oldpkg.OldName", &newpkg.NewName{})`.
+  Gob uses the package name for pointers. Using the import path breaks decoding.
 
 ```go
 // Step 1 — the new home carries the real definition.
@@ -92,15 +88,14 @@ and expose accessors, or treat the move as a breaking API migration.
   is recognized by tooling and editors and shows up at every call site. Deleting an
   exported identifier outright breaks every downstream module at its next build
   with no warning beforehand.
-- **Prefer additive, but audit compatibility.** A new top-level function or type
-  is usually additive; [go-functions](../../go-functions/SKILL.md#changing-an-exported-api)
-  lists the changes that look additive and break importers. A change that must
-  break callers is not a minor version after v1 — it needs a new major version,
-  and Go expresses that with a `/vN` suffix in the module path and in every
-  importer's import path, which is what lets v1 and v2 coexist in one build.
+- **Check compatibility before adding to an API.** A new top-level function
+  or type is usually compatible. Check [go-functions](../../go-functions/SKILL.md#changing-an-exported-api)
+  for additions that break importers. From v1 onward, release breaking
+  changes in a new major version. Add `/vN` to the module path and to each
+  caller's import path. This allows v1 and v2 in the same build.
 
-None of this is inside a refactor's promise of identical behavior. An exported
-change is a findings-list item (PLAYBOOK §3) unless the user asked for it.
+For a behavior-preserving refactor, list proposed export changes as findings
+(PLAYBOOK section 3). Apply them only if the user requested them.
 
 ## Common mistakes
 

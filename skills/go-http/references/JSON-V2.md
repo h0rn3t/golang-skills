@@ -4,11 +4,11 @@
 > Authority: advisory for API choice; package documentation for semantics
 > Last verified: 2026-10-01 against go1.27.1
 
-For a package choosing its first JSON API, use `encoding/json/v2` when the
-supported build configurations include the package and its defaults fit the
-wire contract. `GOEXPERIMENT=nojsonv2` excludes the package. Use `encoding/json` when v2 is
-unavailable or v1 semantics fit the contract. Keep the package's existing API
-until a migration is requested. Check the defaults below for any new wire contract.
+- Keep the package's current API unless the user requests a migration.
+- For a first API, use `encoding/json/v2` if supported builds include it
+  and its defaults fit the wire contract. `GOEXPERIMENT=nojsonv2` excludes it.
+- Use `encoding/json` if v2 is unavailable or v1 semantics fit the contract.
+- Check the defaults below for each new wire contract.
 
 ## Choose the I/O API
 

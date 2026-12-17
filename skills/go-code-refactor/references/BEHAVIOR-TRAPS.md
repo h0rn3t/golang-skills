@@ -4,8 +4,8 @@
 > Authority: normative
 > Last verified: 2026-08-29
 
-Rewrites that look like pure cleanup and quietly change what the program does.
-These are why a Go refactor needs verification rather than confidence.
+Check the affected cases below before accepting a cleanup.
+A smaller diff can still change observable behavior.
 
 ## Contents
 
@@ -36,18 +36,15 @@ json.Marshal(struct{ Items []string }{nil})        // v1 {"Items":null}; encodin
 json.Marshal(struct{ Items []string }{[]string{}}) // {"Items":[]}
 ```
 
-Clients parse those differently, and `s == nil` is a check some code makes
-deliberately. Never normalize one into the other in either direction, and
-preserve whether a function returns nil or empty on the error path.
+Preserve nil versus empty on success and error paths. Clients can distinguish
+the wire values. Go callers can also test `s == nil`.
 
-Same for maps: reading a nil map is fine, writing panics. Adding a defensive
-`make(map...)` where the original had nil turns a panic into silent success — a
-behavior change wearing a bug fix's clothes.
-
-`slices.Clone(nil)` and `maps.Clone(nil)` return nil, while `make` followed
-by `copy` or a map-copy loop creates a non-nil empty container for nil input:
-the swap can make a later map write panic. See
-[go-defensive](../../go-defensive/SKILL.md).
+- A nil map allows reads but panics on writes. Adding `make(map...)` can
+  silently turn that panic into a successful write.
+- `slices.Clone(nil)` and `maps.Clone(nil)` preserve nil. A `make` followed
+  by `copy` or a map-copy loop creates a non-nil empty collection for nil
+  input. Before replacing the loop with a clone, check whether a later map
+  write could panic. See [go-defensive](../../go-defensive/SKILL.md).
 
 ## defer
 

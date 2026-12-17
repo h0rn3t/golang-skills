@@ -10,8 +10,20 @@ All notable changes to this repository are documented here.
   hooks through `go-hook-helper.sh opencode`: routing note, ladder,
   skill-load gate, edit checks and receipts. `abrun -opencode-hooks`
   installs it in every arm home.
+- `abrun` reports OpenCode steps, shell calls, skills loaded before the first
+  Go edit attempt and whether it targeted a test file. It records
+  `-opencode-hooks` and shows total spend per valid run when all costs are known.
 
 ### Changed
+
+- The routing note and edit gate now recognize mail recipients, CSV readers,
+  upload parameters and HTTP request bodies. The Go workflow loads owners
+  before editing. It covers recipient visibility, early rejection of oversized
+  imports and omitted fields in partial updates.
+
+- Rewrote Go skill instructions in simplified technical English. The steps
+  distinguish new implementations, diagnosed fixes and refactors, and state
+  when to run checks and what evidence to report.
 
 - Refactors now revisit lint findings and `go fix` suggestions in rewritten
   logic before reporting. The idiom card covers literal errors and string

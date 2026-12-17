@@ -18,26 +18,28 @@ description: Use when writing, reviewing or explaining Go tests, including synct
 
 ## What Earns a Test
 
-Name a plausible change that would fail each new case. Omit cases without
-one. Preserve existing tests unless asked ([Holding the Bar](../go-linting/SKILL.md#holding-the-bar)).
+For each new case, name a plausible change that would make the case fail.
+Omit cases without one. Preserve existing tests unless asked
+([Holding the Bar](../go-linting/SKILL.md#holding-the-bar)).
 
-- Exercise the documented entry point. Observe writes through public reads.
-  Test a helper separately only for otherwise unreachable inputs.
-- Choose independent expected values from literals or hand-checked fixtures.
-  Never reuse the implementation or repeat its formula.
-- **One case per input class, plus each boundary**: separate absent,
-  explicit `null` or nil, and empty whenever the contract distinguishes them.
-  Merge only equivalent cases on the same path. Cover one and many, the
-  limit and one past it, each error path.
-- Skip trivial assignments, forwarding, generated code and compiler guarantees.
-  Check effects such as retry counts. Use a spy only for contractual calls.
-  Share contract cases between fake and real stores. Tag only real runs integration
-  ([test doubles](references/TEST-ORGANIZATION.md#test-double-types)).
-- Use uncovered lines to find missing bugs. Coverage alone earns no case.
+1. Exercise the documented entry point. Observe writes through public reads.
+   Test a helper separately only for otherwise unreachable inputs.
+2. Choose expected values from independent literals or hand-checked fixtures.
+   Never reuse the implementation or repeat its formula.
+3. Cover each input class and boundary. If the contract distinguishes absent,
+   explicit `null` or nil, and empty, test each separately.
+   Merge only equivalent cases on the same path. Test one and many, the limit
+   and one past it, and each error path.
+4. Check effects such as retry counts. Use spies only for contractual calls.
+   Run the same cases against fake and real stores. Apply the integration tag
+   only to real runs ([test doubles](references/TEST-ORGANIZATION.md#test-double-types)).
+5. Skip trivial assignments, forwarding, generated code and compiler guarantees.
+   Inspect uncovered lines for missing bugs. Coverage alone earns no case.
 
-Check sensitivity to wrong comparisons, constants, branches, dropped effects,
-zero returns and missing input or access checks. Add cases for plausible
-surviving defects ([review probes](../go-code-review/SKILL.md#testing)).
+Ask which cases would catch wrong comparisons, constants or branches,
+dropped effects, zero returns and missing input or access checks.
+Add cases for plausible defects that escape detection
+([review probes](../go-code-review/SKILL.md#testing)).
 
 ## Use the Toolchain's Test APIs
 
@@ -48,7 +50,7 @@ surviving defects ([review probes](../go-code-review/SKILL.md#testing)).
 |---|---|
 | `context.Background()` in a test | `t.Context()`; work inside `t.Cleanup` uses `context.WithoutCancel(t.Context())`, since `t.Context()` is cancelled before cleanups run |
 | `httptest.NewServer` + `defer srv.Close()` | `httptest.NewTestServer(t, h)` — registers cleanup; only `srv.Client()` reaches it until `srv.Start()` (below) |
-| Real waits for timeout paths | `synctest.Sleep` inside a bubble (fake clock), from the test goroutine only: it calls `synctest.Wait`, which panics with `wait already in progress` when two goroutines reach it at once, so a goroutine the code under test starts sleeps with `time.Sleep` |
+| Real waits for timeout paths | In a fake-clock bubble, call `synctest.Sleep` only from the test goroutine. Use `time.Sleep` in goroutines the code starts. `synctest.Sleep` calls `synctest.Wait`, which panics with `wait already in progress` on concurrent waits. |
 | A logger or command under test writing to `os.Stdout`/`os.Stderr` | `slog.New(slog.NewTextHandler(t.Output(), nil))` — printed with its test, on failure or `-v`; a `fmt.Println` in the test itself is `t.Log` |
 | Ad-hoc temp dir for output to keep | `t.ArtifactDir()` with `go test -artifacts -outputdir=DIR` — otherwise removed after the test |
 | An `io.Reader` parameter or a package variable added so a test can fix `crypto/rand` output | `cryptotest.SetGlobalRandom(t, seed)` (`testing/cryptotest`) — deterministic `crypto/rand` for that test; process-wide, so not in a parallel test |
@@ -92,26 +94,22 @@ t.Errorf("Add(2, 3) = %d, want %d", got, 5)
 
 ## Assertions: Match the Repository
 
-> **Project policy**: `testify/assert` and `testify/require` are allowed,
-> including in new projects. Follow the user's choice and existing repository
-> conventions; do not replace working assertions just to change style. With
-> no chosen convention, default to standard comparisons; for structured values
-> use `cmp.Diff` when the module already requires `github.com/google/go-cmp`,
-> otherwise `reflect.DeepEqual`, `slices.Equal`, or `maps.Equal`. A test never
-> adds a module dependency. Enable `testifylint` when using testify.
-> [go-style-core](../go-style-core/SKILL.md) owns the house-style rule.
+> **Project policy**: Follow the user's choice and
+> [repository conventions](../go-style-core/SKILL.md).
+> Keep working assertions. Allow `testify/assert` and `testify/require`
+> even in new projects. Never add a module dependency for a test.
 
-Use `assert` for independent checks that can continue after failure and
-`require` for prerequisites, only from the test goroutine; a wrapped error is
-`require.ErrorIs`, not a match on its text. `assert.New`/`require.New` are
-built from the subtest's own `t`
-([why](references/TEST-ORGANIZATION.md#assertion-objects-in-subtests)).
-
-For protocol buffers, add `protocmp.Transform()` as a cmp option. Include
-the direction key `(-want +got)` in diff messages. Compare serialized
-output semantically when formatting is irrelevant; compare bytes when exact
-serialization is the contract. For JSON v2 options and golden-test limits, see
-[JSON v2 at API boundaries](../go-http/references/JSON-V2.md#json-in-golden-tests).
+- If no convention applies, use standard comparisons. For structured values,
+  use `cmp.Diff` if the module already requires `github.com/google/go-cmp`.
+  Otherwise use `reflect.DeepEqual`, `slices.Equal` or `maps.Equal`.
+- With testify, enable `testifylint`. Use `assert` for independent checks.
+  Use `require` for prerequisites. Call it only from the test goroutine.
+  Match wrapped errors with `require.ErrorIs`. Build `assert.New` and
+  `require.New` with [each subtest's own `t`](references/TEST-ORGANIZATION.md#assertion-objects-in-subtests).
+- For protocol buffers, add `protocmp.Transform()` as a cmp option.
+  Include `(-want +got)` in diff messages.
+- Compare serialized values semantically unless the contract requires exact
+  bytes. Check [JSON v2 options and golden-test limits](../go-http/references/JSON-V2.md#json-in-golden-tests).
 
 ### Golden files
 
@@ -121,9 +119,9 @@ Compare ports against the old implementation with differential fuzzing.
 
 ## t.Error vs t.Fatal
 
-`t.Error` by default, so one run reports every failure; `t.Fatal` only when
-the next check cannot run — setup failed, or it reads what the previous one
-produced. Never `t.Fatal`/`t.FailNow` from a goroutine other than the test's.
+Use `t.Error` by default. Use `t.Fatal` only if setup failed or the next
+check depends on the failed check. Call `t.Fatal` and `t.FailNow` only
+from the test goroutine.
 
 ---
 
@@ -132,35 +130,32 @@ produced. Never `t.Fatal`/`t.FailNow` from a goroutine other than the test's.
 Share a table for uniform setup, execution and assertions (one error flag
 is fine). Split complex branches and conditional mocks into separate tests.
 
-- Use field names when cases span many lines or have same-type adjacent fields
-- Include inputs in failure messages — never identify rows by index
-- Subtest names are short and carry no `/`, which splits a `-run` pattern; no
-  subtest depends on another's state or order
-- `t.Parallel()` on each subtest is the default for a pure function; leave
-  it off when the table touches globals, `t.Setenv`, `t.Chdir`, or a shared
-  fixture. No `tt := tt` capture line (`go fix -forvar` removes one in
-  touched lines).
+- Name fields in multiline cases or when adjacent fields have the same type.
+- Identify failures by input. Do not use the row index.
+- Keep subtest names short. Avoid `/` because it splits the `-run` pattern.
+- Keep subtests independent of state and order.
+- For pure functions, default to `t.Parallel()` in each subtest.
+  Omit it for globals, `t.Setenv`, `t.Chdir` or shared fixtures.
+  Omit `tt := tt` (`go fix -forvar` removes it on touched lines).
 
-A table holds the cases someone thought of. A parser, decoder, or encoder
-also gets a `FuzzX` seeded with the table's inputs and a property that needs
-no `want`: a round trip (`Decode(Encode(x))` equals `x`), or an error instead
-of a panic or a partial value. Plain `go test` runs the seeds; `-fuzz`
-explores. The time-capped fuzz run for a parser at a trust boundary is
-[go-security](../go-security/SKILL.md)'s.
+For each parser, decoder or encoder, seed a `FuzzX` with the table inputs.
+Check a property without a `want`, such as `Decode(Encode(x))` equals `x`.
+For invalid inputs, check for an error without panic or partial values.
+Use `go test` to run the seeds and `-fuzz` to explore.
+Follow [go-security](../go-security/SKILL.md) for time-capped parser fuzzing at trust boundaries.
 
-> **Validation**: The full run, with `-race` and the pipeline's flags, belongs
-> to the [go-linting](../go-linting/SKILL.md) gate, once, at the end of the
-> task. Rerunning the cases in hand between steps is the router's workflow
-> ([go-code](../go-code/SKILL.md#incremental-implementation)), not a second gate.
+> **Validation**: Rerun focused cases between steps per
+> [go-code](../go-code/SKILL.md#incremental-implementation).
+> Run the full suite with `-race` and pipeline flags once at the end in the
+> [go-linting](../go-linting/SKILL.md) gate.
 
 ---
 
 ## Test Helpers
 
-> **Normative**: Test helpers must call `t.Helper()` first and use `t.Cleanup()`
-> for teardown: a `defer` in the helper runs when the helper returns, before
-> the test has used what it built. A helper that opens a real database is in
-> [INTEGRATION.md](references/INTEGRATION.md#real-databases).
+> **Normative**: Call `t.Helper()` first. Use `t.Cleanup()` for teardown.
+> A helper's `defer` runs before the test can use the resource.
+> For real databases see [INTEGRATION.md](references/INTEGRATION.md#real-databases).
 
 ```go
 func newStore(t *testing.T) *Store {
@@ -183,14 +178,11 @@ func newStore(t *testing.T) *Store {
 
 ## Test Error Semantics
 
-> **Advisory**: Test the error a Go caller receives by its semantics
-> (`errors.Is`, `errors.AsType`), not its message string. Text the
-> documentation promises on the wire (a response body, a CLI message) is the
-> contract and is compared as text.
+> **Advisory**: Match Go errors with `errors.Is` or `errors.AsType`.
+> Compare text when the contract promises a response body or CLI message.
 
-A case that expects an error names which one, as `wantErr error`; a bare
-`err != nil` stays green when an earlier step fails first. A nil `wantErr`
-makes the same check require success:
+Name the expected error in `wantErr error`. A bare `err != nil` can pass
+when an earlier step fails. Set `wantErr` to nil to require success.
 
 ```go
 if !errors.Is(err, tt.wantErr) {

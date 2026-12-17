@@ -59,24 +59,22 @@ func BenchmarkFmtSprint(b *testing.B) {
 }
 ```
 
-Key rules:
-- Use `b.Loop()`. You will still meet `for i := 0; i < b.N; i++` in existing
-  benchmarks — read it, but do not write it in new code
-- Inside `for b.Loop()` results stay live without a sink. A `b.N` loop or
-  `RunParallel` needs a package-level sink (`var sink T`), not `_ = f(x)`,
-  which lets the compiler delete an inlined call (see Compiler Elision below)
-- Live is not heap-allocated: a result that never leaves the loop can stay on
-  the stack, so store it where the real caller would (`sink = data`), and when
-  B/op is 0 check `go test -gcflags=-m` for `does not escape`
-- `b.Loop()` resets the timer on its first call, so setup before the loop is
-  excluded automatically; `b.ResetTimer()` is for `b.N` loops, and a
-  `b.StopTimer()` carried over before the loop fails the benchmark with
-  `B.Loop called with timer stopped`
-- `b.N` is 0 inside the loop and the iteration count only after `b.Loop()` has
-  returned false, so a benchmark that sizes a fixture by `b.N` is restructured
-  — a constant size, or a fixture built per iteration — not translated line by
-  line
-- Use `b.ReportAllocs()` or the `-benchmem` flag for allocation tracking
+- Write `b.Loop()` for new benchmarks. Recognize `for i := 0; i < b.N; i++`
+  in existing benchmarks.
+- Inside `for b.Loop()`, results stay live without a sink. In `b.N` loops,
+  use a package-level sink (`var sink T`). In `RunParallel`, keep results
+  local to each worker before publishing safely. With `_ = f(x)`, the
+  compiler can remove an inlined call.
+- Match the caller's storage (`sink = data` when required). Live results can
+  stay on the stack. For zero B/op, check `go test -gcflags=-m` for
+  `does not escape`.
+- Put setup before the loop. The first `b.Loop()` call resets the timer.
+  Reserve `b.ResetTimer()` for `b.N` loops. Remove any `b.StopTimer()` before
+  `b.Loop()` to avoid `B.Loop called with timer stopped`.
+- If a benchmark sizes a fixture by `b.N`, restructure it: use a fixed
+  size or build the fixture per iteration. During the loop
+  `b.N` is zero. It gives the iteration count only after `b.Loop()` returns false.
+- Use `b.ReportAllocs()` or `-benchmem` to track allocations.
 
 ### Sub-benchmarks
 
@@ -152,14 +150,13 @@ go tool pprof -top -cum "$out/cpu.prof"   # or: -sample_index=alloc_space "$out/
 go test -run '^$' -bench=BenchmarkHotPath -o "$out/pkg.test" -mutexprofile="$out/mutex.prof" -blockprofile="$out/block.prof" ./path/to/pkg
 ```
 
-The mutex profile records the holder's stack at `sync.(*Mutex).Unlock`; the
-waiters' `sync.(*Mutex).Lock` appears only in the block profile.
-
-The CPU profile's header gives `Duration` and `Total samples`. Samples well
-below the duration on a single-goroutine benchmark mean the time is spent
-off the CPU — I/O, a round trip, a lock — and the block profile, not the CPU
-profile, says where. Contention shows only in a `RunParallel` benchmark, and
-`-cpu=1,4,8` shows whether a fix holds as the CPUs grow.
+- For the lock holder, inspect `sync.(*Mutex).Unlock` in the mutex profile.
+  For waiters, inspect `sync.(*Mutex).Lock` in the block profile.
+- Compare `Duration` with `Total samples` in a single-goroutine CPU profile.
+  If samples cover little of the duration, check the block profile for I/O,
+  round trips or lock waits.
+- Use `RunParallel` for contention. With `-cpu=1,4,8`, check how the fix
+  scales across CPU counts.
 
 Profiling a running service, `pprof` endpoints, execution traces, and reading
 the output belong to

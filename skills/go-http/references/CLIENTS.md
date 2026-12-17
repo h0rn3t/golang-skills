@@ -6,22 +6,24 @@
 
 ## Clients
 
-- Never `http.Get`, `http.Post`, or `http.DefaultClient` — no timeout. One
-  tuned `*http.Transport` and one `*http.Client{Timeout: d, Transport: t}` per
-  dependency, built once and reused. The Transport owns the connection pool: a
-  `Client` with a nil `Transport` shares `http.DefaultTransport`, which keeps
-  two idle connections per host (`http.DefaultMaxIdleConnsPerHost`). Tune a
-  clone of it; a `&http.Transport{...}` literal drops `ProxyFromEnvironment`
-  and the dial, TLS-handshake, and idle-connection timeouts (the SSRF dialer in
-  [go-security](../../go-security/SKILL.md) drops the proxy on purpose), and with
-  `DialContext` or `TLSClientConfig` set it speaks HTTP/1.1 only unless
-  `ForceAttemptHTTP2` is true — an `HTTP2` config on it is ignored. A client
-  that keeps HTTP/2 connections open — watch streams, many multiplexed
-  requests to one host — sets `SendPingTimeout`: at zero no health
-  check runs, and every stream on a connection a NAT dropped silently hangs
-  until its own deadline. `Client.Timeout` covers reading the whole body, so
-  it ends a healthy stream too: streams get their own client without it, each
-  call bounded by its context, while ordinary requests keep theirs:
+- Build one tuned `*http.Transport` and one ordinary
+  `*http.Client{Timeout: d, Transport: t}` per dependency. Reuse both.
+  Avoid `http.Get`, `http.Post` and `http.DefaultClient`. They have no timeout.
+- Clone `http.DefaultTransport` and tune its connection pool. Clients
+  with nil `Transport` share that pool, which keeps two idle connections
+  per host (`http.DefaultMaxIdleConnsPerHost`).
+- A `&http.Transport{...}` literal loses `ProxyFromEnvironment` and the
+  dial, TLS-handshake and idle-connection timeouts. The SSRF dialer in
+  [go-security](../../go-security/SKILL.md) intentionally omits the proxy.
+  With `DialContext` or `TLSClientConfig` set on that literal, enable
+  `ForceAttemptHTTP2` for HTTP/2. Otherwise it uses HTTP/1.1 and ignores
+  the `HTTP2` config.
+- For persistent HTTP/2 connections, set `SendPingTimeout`. Zero disables
+  health checks. If a NAT silently drops a connection, every multiplexed
+  request or watch stream can hang until its deadline.
+- Keep `Client.Timeout` for ordinary requests. It covers the entire body.
+  Give streams a separate client without that timeout. Bound each stream
+  with its request context.
 
   ```go
   t := http.DefaultTransport.(*http.Transport).Clone()
@@ -30,26 +32,23 @@
   client := &http.Client{Timeout: 10 * time.Second, Transport: t}
   streams := &http.Client{Transport: t} // no Timeout: a watch lives until its ctx ends
   ```
-- `http.NewRequestWithContext(ctx, ...)` — the ctx-less form is unbounded;
-  `noctx` in the lint gate flags it.
-- The Transport reads the request body on its own goroutine, and that read
-  can outlive `Do`: a 4xx/5xx answered from the headers, a timeout, or a
-  cancel returns mid-upload, and on HTTP/2 the Transport's own `Close` of the
-  body can overlap a `Read`. Each request, retry included, gets its own
-  `bytes.NewReader` over bytes nobody writes again — never the previous
-  attempt's reader rewound, never a shared or pooled buffer refilled; `-race`
-  reports that write against the Transport's body writer.
-- `defer resp.Body.Close()` right after the `err != nil` return, on every
-  status (`bodyclose` flags a miss); on error `Do` returns no body to close.
-  Bound untrusted bodies and close them on every path. `Close` drains an
-  unread HTTP/1 body — up to 256 KiB and 50 ms — to keep the connection
-  reusable, so closing is the whole obligation; a manual read to
-  EOF only buys reuse for responses past those bounds.
-- Check `resp.StatusCode` before decoding; a 5xx body is not your struct.
-- For retry eligibility, `Retry-After`, replay safety, and coordinated budgets,
-  use [go-resilience](../../go-resilience/SKILL.md). HTTP status alone does not
-  establish whether repeating an operation is safe.
-
+- Use `http.NewRequestWithContext(ctx, ...)`. The `noctx` linter flags
+  the unbounded form.
+- Give each attempt a fresh `bytes.NewReader` over immutable bytes.
+  Never rewind the previous reader or refill a shared or pooled buffer.
+  The Transport can read after `Do` returns on a 4xx/5xx from headers,
+  timeout or cancellation. On HTTP/2, `Close` can overlap `Read`.
+  Rewriting the bytes races with the Transport's body writer (`-race`).
+- After the `err != nil` return, call `defer resp.Body.Close()` for
+  every status. `bodyclose` flags omissions. On error, `Do` leaves no
+  body to close.
+- Bound untrusted bodies. Close on every path. `Close` drains up to
+  256 KiB and 50 ms of unread HTTP/1 data for connection reuse.
+  Manual reads to EOF only improve reuse beyond those bounds.
+- Check `resp.StatusCode` before decoding. A 5xx body can have another format.
+- Use [go-resilience](../../go-resilience/SKILL.md) for retry eligibility,
+  `Retry-After`, replay safety and coordinated budgets. Status alone
+  cannot establish replay safety.
 
 ### Bounded Response Bodies
 

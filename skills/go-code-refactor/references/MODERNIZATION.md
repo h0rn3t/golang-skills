@@ -21,19 +21,15 @@ and the required contract rather than refactor equivalence.
 
 ## Start with `go fix`
 
-`go fix` hosts modernizers that rewrite code to current idioms.
-A default run includes `hostport` and `omitzero`, whose hunks are Tier 2: keep
-`hostport` hunks only where IPv6 cannot reach the code and `omitzero` hunks only
-where every marshaler of the type is `encoding/json` v1, or leave them out with
-`-hostport=false` and `-omitzero=false`. Two more default hunks change behavior
-on inputs the old code got wrong — review them as Tier 3: `waitgroupgo` on a
-goroutine whose trailing `wg.Done()` a `return`, a recovered panic, or
-`runtime.Goexit` skips (the old `Wait` hung, the new one returns), and
-`slicessort` on a float slice that can hold NaN (`slices.Sort` puts NaN first;
-`sort.Slice` with `<` left the slice unsorted). Scope
-follows [Scope mechanical modernization](../SKILL.md#3-scope-mechanical-modernization).
-`go tool fix help` is authoritative; the analyzers the
-[idiom card](../../go-style-core/SKILL.md#current-go-idiom-card) does not show:
+Check the [scope](../SKILL.md#3-scope-mechanical-modernization) before applying default `go fix` hunks.
+
+- Tier 2 — Keep `hostport` only if IPv6 cannot reach the code. Otherwise use `-hostport=false`.
+- Tier 2 — Keep `omitzero` only if every marshaler for the type uses `encoding/json` v1. Otherwise use `-omitzero=false`.
+- Tier 3 — Flag `waitgroupgo` if a `return`, recovered panic or `runtime.Goexit` can skip a trailing `wg.Done()`. The old `Wait` hung. The new one returns.
+- Tier 3 — Flag `slicessort` for floats that can include NaN. `slices.Sort` puts NaN first. `sort.Slice` with `<` could leave the slice unsorted.
+
+Use `go tool fix help` as the authority. The table supplements the
+[idiom card](../../go-style-core/SKILL.md#current-go-idiom-card).
 
 | Analyzer | Rewrites to |
 |---|---|

@@ -15,15 +15,17 @@ CPU-bound parallelization.
 
 ## Bounded Work with errgroup
 
-When `go.mod` already requires `golang.org/x/sync`, use its `errgroup` for
-related operations when one failure should cancel the remaining work; without
-it, `wg.Go` with a buffered-channel semaphore and `context.WithCancelCause`
-can cancel peers, but parent cancellation may win. Preserve the first worker
-error separately with sync.Once, wait for workers and return that error
-([error ownership](../../go-error-handling/SKILL.md)). Adding the module goes through
-[go-packages](../../go-packages/SKILL.md). For finite input, `SetLimit` bounds active tasks
-without a separate worker pool. Keep a worker pool when queue ownership or
-long-lived workers are part of the contract.
+If a failure must cancel related work, check `go.mod`.
+
+- If it requires `golang.org/x/sync`, use `errgroup`. For finite input, limit
+  active tasks with `SetLimit`.
+- Otherwise, use `wg.Go`, a buffered-channel semaphore and
+  `context.WithCancelCause`. The parent may cancel first. Save the first
+  worker error separately with `sync.Once`. Wait for all workers before
+  you return that error ([error ownership](../../go-error-handling/SKILL.md)).
+  For new dependencies, follow [go-packages](../../go-packages/SKILL.md).
+
+Keep a worker pool when the contract requires queue ownership or long-lived workers.
 
 ```go
 func processAll(ctx context.Context, items []Item, limit int) error {
@@ -36,22 +38,19 @@ func processAll(ctx context.Context, items []Item, limit int) error {
 }
 ```
 
-`process` must honor its context, including blocking I/O and channel operations.
-After the first failure the loop still submits the remaining items; each
-starts, sees the cancelled context, and returns at once, so a `process` that
-ignores its context turns one failure into a full run.
+Make `process` check cancellation, including during blocking I/O and channel
+operations. The loop submits all remaining items after a failure. Each task
+must return promptly when it sees the cancelled context.
 
-- `Wait` waits for **all started tasks** and returns their first non-nil error;
-  it does not return immediately on the first failure or aggregate failures.
-- `WithContext` cancels the derived context on the first task error **or when
-  `Wait` returns**, even on success. Use the parent context for subsequent work.
-  Cancellation is cooperative; it cannot stop a task that ignores it.
-- `SetLimit(0)` blocks every `Go` call forever (an unset config field is enough);
-  a negative limit means unbounded concurrency.
-  Set the limit before starting tasks and do not change it while tasks run.
-- `Go` blocks while the limit is full; that wait is not context-selectable.
-  Avoid nested submissions to the same saturated group. If admission itself
-  must cancel promptly, use a context-aware semaphore or worker queue.
+- Set the limit before starting tasks. Never change it while tasks run.
+  `SetLimit(0)` blocks every `Go` call forever, and an unset config field
+  gives 0. A negative limit means no bound.
+- When the group is full, `Go` blocks even if the context cancels.
+  Avoid nested submissions to the same saturated group.
+  For cancellable admission, use a context-aware semaphore or worker queue.
+- `Wait` waits for **all started tasks**. It returns the first non-nil error.
+- `WithContext` cancels the derived context on the first task error or when
+  `Wait` returns, even on success. Use the parent context after `Wait`.
 
 For independent failures that must all be collected, see
 [go-error-handling](../../go-error-handling/SKILL.md#error-flow).
@@ -61,8 +60,7 @@ Source: [errgroup API](https://pkg.go.dev/golang.org/x/sync/errgroup).
 
 ## Channels of Channels
 
-A powerful pattern is embedding a **reply channel** inside a request
-struct, letting each client provide its own path for the answer:
+Give each client a separate reply channel. Put the channel in the request struct.
 
 ```go
 type Request struct {
@@ -81,9 +79,8 @@ clientRequests <- request
 fmt.Printf("answer: %d\n", <-request.resultChan)
 ```
 
-Because each reply channel has one slot, the server's send completes even when
-the client has stopped waiting; an unbuffered reply channel would park the
-handler forever on the first abandoned request.
+Give the reply channel one slot. The server can then send a reply even if
+the client stops waiting. An unbuffered send would block the handler forever.
 
 ---
 
@@ -114,9 +111,7 @@ func (v Vector) DoAll(u Vector) {
 }
 ```
 
-Size the fan-out with `runtime.GOMAXPROCS(0)`, not `runtime.NumCPU()`:
-`NumCPU` counts the logical CPUs the process may run on (its affinity mask)
-and ignores the cgroup CPU limit, so a
-container capped at 2 CPUs on a 64-core host spawns 64 workers that thrash.
-How `GOMAXPROCS` itself follows the cgroup limit is
-[go-performance](../../go-performance/SKILL.md#runtime-settings)'s.
+Use `runtime.GOMAXPROCS(0)` to size the worker group. `runtime.NumCPU()`
+uses the process affinity mask and ignores the cgroup CPU limit.
+It can start 64 workers on a 64-core host even with a two-CPU quota.
+See [go-performance](../../go-performance/SKILL.md#runtime-settings).

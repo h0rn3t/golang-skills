@@ -33,10 +33,10 @@ close(stop)  // signal the goroutine to stop
 <-done       // and wait for it to exit
 ```
 
-A spawned goroutine keeps this form — `time.NewTicker` plus `select` on
-its stop channel or `ctx.Done()` — even when it is meant to run until exit: a
-`for range time.Tick(d)` goroutine has no stop and nothing to wait on
-([Core Rules](../SKILL.md#core-rules) 1-2).
+Use `time.NewTicker` and `select` on the stop channel or `ctx.Done()`.
+Do this even for goroutines that run until process exit.
+A `for range time.Tick(d)` loop provides no way to stop or join the goroutine.
+See [Core Rules](../SKILL.md#core-rules) 1–2.
 
 ---
 

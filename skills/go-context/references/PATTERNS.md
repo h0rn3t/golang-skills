@@ -64,19 +64,17 @@ func run() error {
 }
 ```
 
-Two exceptions where a fresh root is correct rather than lazy:
+Two exceptions where a fresh root is correct:
 
-- **In tests**: use `t.Context()`, which is cancelled at test end.
-  `context.Background()` in a test leaks work past the test.
-- **Cleanup that must outlive cancellation**: shutdown, flush, and audit writes
-  need their own timeout, since the incoming context is already cancelled. Use
-  `context.WithoutCancel(ctx)` to keep the values while dropping the
-  cancellation, or a fresh `context.WithTimeout(context.Background(), ...)`.
+- In tests, use `t.Context()`. Cancellation at test end prevents work
+  from outliving the test.
+- For shutdown, flush or audit writes that must outlive cancellation,
+  set a separate timeout. Keep values with `context.WithoutCancel(ctx)`
+  or use `context.WithTimeout(context.Background(), ...)`.
 
-**A function that does I/O, or calls one that does, takes `ctx` and passes it
-on**; one that only computes takes none. A `ctx` accepted "for later" and
-never used is a parameter `unparam` in the gate reports. Never replace the
-context a caller passed with `context.Background()`:
+Accept and forward `ctx` for direct or indirect I/O. Never replace a
+caller's context with `context.Background()`. Omit `ctx` for pure computation.
+The gate's `unparam` check reports unused context parameters.
 
 ```go
 func LoadConfig(ctx context.Context, store Store) (*Config, error) {
@@ -100,12 +98,10 @@ func derive(parent context.Context) (time.Time, bool) {
 }
 ```
 
-`defer cancel()` immediately after creating a derived context. This ensures
-resources are released even if the function returns early. A context derived
-inside a loop is the exception: call `cancel()` at the end of each iteration
-(the [loop form](../SKILL.md#deriving-contexts)) or move the iteration into its
-own function with the `defer`, since a deferred call waits for the function to
-return.
+Use `defer cancel()` immediately after derivation to release resources on
+early returns. A deferred call waits for the function to return.
+In a loop, [cancel each iteration](../SKILL.md#deriving-contexts)
+or defer cancellation in a separate function for that iteration.
 
 ### Nested Derivation
 
@@ -210,12 +206,11 @@ func handler(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
-An operation's `context.Canceled` may come from a child context while the
-incoming request is still alive. Check `r.Context().Err()` before omitting a
-response; otherwise an unwritten response becomes an implicit 200. Keep
-internal error details out of the response and use the
-[HTTP error mapping](../../go-http/references/HANDLERS.md#mapping-errors-to-status-codes)
-for status selection and sanitized server-side diagnostics.
+Check `r.Context().Err()` before omitting a response. A child operation
+can return `context.Canceled` while the request remains active.
+Sending no response then implies HTTP 200. Keep internal details private.
+Use [HTTP error mapping](../../go-http/references/HANDLERS.md#mapping-errors-to-status-codes)
+for status codes and sanitized server diagnostics.
 
 The `r.Context()` is cancelled when:
 - The client closes the connection
@@ -241,11 +236,11 @@ func UserIDFromContext(ctx context.Context) (string, bool) {
 }
 ```
 
-An unexported key type prevents collisions with keys from other packages —
-even if they use the same string or int value. Inside the package, a second
-key gets its own type (`type tenantIDKey struct{}`): a second
-`var tenantIDKey contextKey` of a shared empty type equals the first, and the
-tenant ID overwrites the user ID.
+Give each context key a distinct unexported type, such as
+`type tenantIDKey struct{}`. This prevents collisions across packages
+even when the string or integer values match. In the same package, two
+keys of one empty struct type compare equal. Storing a tenant ID with the
+second key would overwrite the user ID.
 
 ### Provide Accessor Functions
 

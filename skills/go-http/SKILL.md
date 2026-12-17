@@ -27,53 +27,55 @@ See [registrations](references/HANDLERS.md#routing).
 
 ## Handler Shape
 
-Use [the handler procedure](references/HANDLERS.md#handler-shape) before
-changing request or response behavior. Keep state local, bound bodies with
-`http.MaxBytesReader`, decode one complete document into writable fields,
-validate required values, pass `r.Context()` downstream, map errors and write
-once. Preserve the project's JSON version and wire semantics. Marshal before
-committing headers. Distinguish incoming cancellation from downstream errors.
-Keep internal errors out of responses.
+Follow [the handler procedure](references/HANDLERS.md#handler-shape).
+Preserve the project's JSON version and wire semantics. Keep state local.
+
+1. Limit the body with `http.MaxBytesReader`.
+2. Decode one complete document into writable fields.
+3. Validate required values before calling the domain with `r.Context()`.
+4. Map errors. Distinguish incoming cancellation from downstream errors.
+   Keep internal errors out of responses.
+5. Marshal before committing headers. Write once.
 
 ## Middleware
 
-`func(next http.Handler) http.Handler`. Outside in: recover → request ID +
-logging → auth → mux. Wrap `http.ResponseWriter` only to capture status and
-keep it transparent; use `http.NewResponseController(w)` for deadlines and
-flushing instead of asserting optional interfaces.
+Use `func(next http.Handler) http.Handler`. Order layers from the outside
+inward. Recover first, then request ID and logging, then auth and the mux.
+Wrap `http.ResponseWriter` only to capture status. Preserve its behavior.
+Use `http.NewResponseController(w)` for deadlines and flushing.
+Avoid assertions on optional interfaces.
 
-The body cap comes before every layer that reads the body. Telemetry that
-copies the body into a trace — or only reads it to build a request for the
-agent, as fasthttp's `PostBody()` does — request logging, and audit sit
-inside the cap, and so does any layer registered with
-`app.Use` before the route groups. A group that exempts a `Content-Type`
-(multipart, a file upload) from the API's cap gets a cap of its own, not none.
-[go-logging](../go-logging/references/OBSERVABILITY.md) keeps bodies out of
-traces.
+Apply the body cap **before every body reader**. Include request logging,
+audit, telemetry and any reader registered with `app.Use` before route
+groups. Even a call to fasthttp's `PostBody()` to build an agent request
+reads the body. Keep bodies out of traces
+([go-logging](../go-logging/references/OBSERVABILITY.md)).
+If a group exempts a `Content-Type` such as multipart uploads from the
+API cap, give that group its own cap.
 
 ## Server Construction
 
-Construct an `http.Server`; bare `http.ListenAndServe` sets no timeouts.
+Construct an `http.Server`. Bare `http.ListenAndServe` sets no timeouts.
 
-| Field | Why |
+| Field | Action |
 |---|---|
-| `ReadHeaderTimeout` | Slowloris defense; must never be zero |
-| `ReadTimeout`, `WriteTimeout` | Bound slow clients; `WriteTimeout` exceeds the slowest handler |
-| `IdleTimeout` | Reclaim keep-alive connections |
-| `MaxHeaderBytes`, `MaxHeaderValueCount` | Only to change the defaults, 1 MiB and 500 values: `MaxHeaderBytes: 1 << 20` restates zero |
-| `Handler: http.NewCrossOriginProtection().Handler(mux)` | CSRF for state-changing requests. One per server: with CORS it is the instance go-security's `withCORS` builds with the trusted origins; a second, empty one around it answers every cross-origin POST with 403 |
-| `BaseContext` | Never the `signal.NotifyContext` context when in-flight requests should drain: it cancels every request at the signal, before `Shutdown` waits for them. Handlers that must see shutdown get a separate context, cancelled once `Shutdown`'s timeout expires |
+| `ReadHeaderTimeout` | Set a nonzero timeout to limit Slowloris attacks. |
+| `ReadTimeout`, `WriteTimeout` | Bound slow clients. Allow the slowest ordinary handler to finish. |
+| `IdleTimeout` | Reclaim keep-alive connections. |
+| `MaxHeaderBytes`, `MaxHeaderValueCount` | Set only to change the defaults of 1 MiB and 500 values. `MaxHeaderBytes: 1 << 20` restates zero. |
+| `Handler: http.NewCrossOriginProtection().Handler(mux)` | Use one CSRF guard per server. For CORS, use the instance that go-security's `withCORS` configures with trusted origins. A second empty guard rejects every cross-origin POST with 403. |
+| `BaseContext` | To drain requests, keep `signal.NotifyContext` out of this field. It cancels requests before `Shutdown` waits. If handlers need a shutdown signal, cancel a separate context when the shutdown timeout expires. |
 
-One slow route does not raise `WriteTimeout` for all: that route extends its
-own deadline with `http.NewResponseController(w).SetWriteDeadline(t)`, as a
-streaming route does. `http.TimeoutHandler(h, d, msg)` only shortens: it
-cancels `r.Context()` at `d` and answers 503, and with `d` above
-`WriteTimeout` the connection is cut first, with no response at all. It
-buffers the response and has no `Flusher`.
+For a slow or streaming route, extend only its deadline with
+`http.NewResponseController(w).SetWriteDeadline(t)`.
+`http.TimeoutHandler(h, d, msg)` can only shorten a deadline. At `d` it
+cancels `r.Context()` and returns 503. If `d` exceeds `WriteTimeout`, the
+connection closes first without a response. It buffers the response
+and provides no `Flusher`.
 
-For graceful shutdown, `signal.NotifyContext` owns the lifetime;
-`ListenAndServe` runs in one goroutine feeding a buffered error channel;
-`srv.Shutdown(ctx)` gets its own timeout.
+For graceful shutdown, use `signal.NotifyContext` for server lifetime.
+Run `ListenAndServe` in one goroutine with a buffered error channel.
+Give `srv.Shutdown(ctx)` its own timeout.
 
 ## Clients
 
@@ -85,26 +87,27 @@ response, check status and bound the entire body before decoding.
 
 ## Partial Updates
 
-A PATCH body names only the members it changes, and a Go struct cannot tell a
-missing member from a zero one: decoding into a fresh struct and saving it
-zeroes every field the client left out. Load the record, copy its
-client-writable fields into the request value, and unmarshal the body onto
-that value. v2 leaves an absent member as loaded and sets one sent as `null`
-to its zero value (v1 leaves it unchanged). `RejectUnknownMembers(true)`
-refuses `password_hash` and any member the request type does not hold, and a
-top-level `null` leaves the pointer nil. v2 decodes into what the request
-value already holds — it writes a non-nil slice's array, merges into a
-non-nil map, decodes through a non-nil pointer — at every depth the request
-type reaches. Each slice, map, or pointer it shares with the record is copied
-(`slices.Clone`, `maps.Clone`, a new value), including those inside a struct
-or slice element: a struct field copied by value still shares its map, and
-the record changes before the body is rejected. A type too deep to copy
-decodes into a fresh request value whose members are applied after
-validation.
+For PATCH, distinguish a required stored value from a required request field.
+If the contract allows partial changes, keep omitted values. Test a change
+to one field while another required value stays unchanged. Test explicit
+`null` and empty values separately. For JSON v2, follow these steps.
 
-Here stored tags are always non-nil. Omission keeps them, `[]` clears them,
-and `null` is forbidden for tags. If stored tags can be nil, track presence
-separately before applying the update.
+1. Load the record. Copy only client-writable fields into the request.
+2. Copy every shared slice, map and pointer with `slices.Clone`,
+   `maps.Clone` or a new value. Check nested structs and slice elements.
+   A struct copy still shares its maps. v2 can write into an existing
+   array, merge into a map or follow a pointer before validation fails.
+   If a deep copy is impractical, decode into a fresh value and apply
+   only the supplied fields after validation.
+3. Decode over the copy. Use `RejectUnknownMembers(true)` to reject
+   fields such as `password_hash` outside the request type. Reject a
+   top-level `null`, which leaves the pointer nil.
+4. Validate before saving. Missing members keep their values. In v2,
+   `null` sets a member to its zero value. In v1, `null` leaves a
+   scalar unchanged and sets a slice, map or pointer to nil.
+
+Here stored tags are non-nil. Omission keeps the tags, `[]` clears them
+and `null` is invalid. If stored tags can be nil, track presence separately.
 
 ```go
 r.Body = http.MaxBytesReader(w, r.Body, 1<<20)

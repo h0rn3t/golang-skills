@@ -4,15 +4,11 @@
 > Authority: advisory — the transform inventory; behavior rules stay in SKILL.md
 > Last verified: 2026-10-01
 
-[PLAYBOOK.md](PLAYBOOK.md) owns the transforms that carry most refactors —
-delete first, flatten, extract, rename, name the magic values. This file is the
-long tail: moves that cross a function, a type, or a package boundary. Each
-entry names what the transform is in Go, the tool that performs it where one
-exists, and its row in the risk table ([SKILL.md](../SKILL.md#risk-tiers)).
-
-A transform in this file is a candidate, not a plan. The restraint ladder in
-[LADDER.md](LADDER.md) runs first: several entries here add
-a type or a layer, and adding one needs a reason the report can carry.
+Use [PLAYBOOK.md](PLAYBOOK.md) to delete, flatten, extract, rename or name
+magic values. Use this catalog for changes across functions, types or packages.
+Apply the [restraint ladder](LADDER.md) first. Check the
+[risk tier](../SKILL.md#risk-tiers) before each move. Justify any new type
+or layer in the report.
 
 ---
 
@@ -31,21 +27,19 @@ a type or a layer, and adding one needs a reason the report can carry.
 
 ## Inline function
 
-- **Smell**: a one-line forwarding function, or an indirection that has accreted
-  no behavior of its own since it was introduced. Both are pure navigation cost.
-- **In Go**: mark the function `//go:fix inline` and `go fix` substitutes its
-  body at every call site, in this package and others. It keeps argument
-  evaluation order by leaving a call alone rather than duplicating or
-  reordering an argument: a call that would need a `var params = args`
-  binding (off by default) or a function literal (a callee body containing
-  `defer`), a call through an interface method or a function value, and a call
-  from the function's own test (`TestF` keeps calling `F`). Inline what it left
-  by hand, binding each argument with a side effect (`Old(next(), 2)`) to a
-  local first, then delete the function once nothing calls it.
-- **Tool**: `go fix -inline -diff ./...` previews, `go fix -inline ./...`
-  applies.
-- **Risk**: low for what `go fix` inlines, which keeps behavior or leaves the
-  call alone; medium for a call inlined by hand.
+- **Candidate** — A one-line forwarding function or an indirection with
+  no behavior of its own.
+- **Preview** — Mark the function `//go:fix inline`. Run
+  `go fix -inline -diff ./...`. Apply with `go fix -inline ./...`.
+- **Inspect** — Check remaining calls in this package and other packages.
+  To preserve evaluation order, `go fix` can skip calls that require
+  `var params = args` (off by default) or a function literal (a body with
+  `defer`). It also skips interface methods, function values and calls from
+  the function's own test (`TestF` keeps calling `F`).
+- **Finish** — Inline remaining calls manually. First bind each argument
+  with side effects to a local, as for `next()` in `Old(next(), 2)`.
+  Delete the function only when no calls remain.
+- **Risk** — Low for automatic inlining. Medium for manual inlining.
 
 ## Change function declaration
 

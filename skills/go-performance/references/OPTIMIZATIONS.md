@@ -44,7 +44,8 @@ for b.Loop() {
 
 ## Prefer Specifying Container Capacity
 
-Preallocate when the final size is known at the call site (`len(files)`, a fixed loop bound); otherwise measure before guessing a capacity — an oversized estimate retains memory the workload never uses.
+Preallocate when the caller knows the final size (`len(files)`, fixed loop
+bound). Otherwise measure first. Excess capacity retains unused memory.
 
 ---
 
@@ -69,11 +70,10 @@ shows this retention, copy just the part that must survive the operation:
 id := strings.Clone(record[:cut])
 ```
 
-Keep a plain substring for short-lived use; cloning every parsed string adds
-allocations and can make memory use worse. Copy at the retention boundary,
-not at every intermediate step. `strings.Clone` returns equal text in its own
-allocation (except the empty string), so the small retained value no longer
-keeps the large input alive. See [strings.Clone](https://pkg.go.dev/strings#Clone).
+Use a plain substring for short-lived values. Copy only at the retention boundary.
+Cloning intermediate strings adds allocations. `strings.Clone` gives nonempty
+text its own storage and allows the large input to become unreachable.
+See [strings.Clone](https://pkg.go.dev/strings#Clone).
 
 ### Writing to an existing destination
 
@@ -101,30 +101,35 @@ fix:
 
 ## Runtime Settings
 
-`GOMAXPROCS` follows the cgroup CPU limit, so `go.uber.org/automaxprocs` is a
-dependency to remove, as its own change
-([MODERNIZATION.md](../../go-code-refactor/references/MODERNIZATION.md)). The
-removal changes the value under a small or fractional limit: the runtime
-rounds the limit up and stays at 2 or more on a machine with two CPUs or
-more, where `automaxprocs` rounded down to at least 1 — a 1.5-CPU container
-goes from 1 to 2. The runtime reads the CPU limit, not the request, and a
-`GOMAXPROCS` variable or call turns its automatic updates off
-(`go doc runtime.GOMAXPROCS`).
+**CPU limits**
 
-The garbage collector's settings belong to the process, not to a package:
-library code never calls `debug.SetGCPercent`, `debug.SetMemoryLimit`,
-`runtime.GOMAXPROCS`, or `runtime.GC`. A `GOGC` value is a deployment
-recommendation, measured against the unchanged snapshot with
-`--verdict DIR --new-env GOGC=200`. `GOMEMLIMIT` goes where the process owns
-its container's memory, 5–10% under the limit, and never to avoid an
-out-of-memory kill in a process already close to that limit: it trades the
-kill for a severe slowdown, where a higher limit or a lower `GOGC` does not
-([gc-guide](https://go.dev/doc/gc-guide)). Inherited tuning is re-measured
-against the current collector, not carried over.
+Remove `go.uber.org/automaxprocs` as a separate change
+([MODERNIZATION.md](../../go-code-refactor/references/MODERNIZATION.md)).
+`GOMAXPROCS` follows the cgroup CPU limit. Check small or fractional quotas.
 
-Profile-guided optimization is a build input, not a code change: a merged
-CPU profile from production saved as `default.pgo` in the main package's
-directory is used by `go build` (`-pgo=auto`, the default),
-typically for 2–14%. A microbenchmark's profile is a poor source: it
-exercises one small part of the program
-([go.dev/doc/pgo](https://go.dev/doc/pgo)).
+- The runtime rounds up and stays at 2 or more on machines with at least two
+  CPUs. `automaxprocs` rounded down to at least 1. A 1.5-CPU quota moves
+  from 1 to 2.
+- The runtime reads the CPU limit, independently of the CPU request.
+  Setting `GOMAXPROCS` by environment or function disables automatic updates.
+  See `go doc runtime.GOMAXPROCS`.
+
+**Garbage collection**
+
+- Keep tuning in the process. Never call `debug.SetGCPercent`,
+  `debug.SetMemoryLimit`, `runtime.GOMAXPROCS` or `runtime.GC` from a library.
+- Remeasure inherited settings with the current collector. To recommend a
+  deployment value for `GOGC`, compare against the unchanged snapshot with
+  `--verdict DIR --new-env GOGC=200`.
+- If the process owns its container memory, allow 5–10% headroom when
+  setting `GOMEMLIMIT`. Never set `GOMEMLIMIT` to avoid an out-of-memory kill
+  when memory use already approaches the container limit. It replaces the
+  kill with a severe slowdown. Raise the container limit or lower `GOGC`
+  instead ([gc-guide](https://go.dev/doc/gc-guide)).
+
+**Profile-guided optimization**
+
+Merge production CPU profiles into `default.pgo` in the main package directory.
+The default `go build` option `-pgo=auto` uses this build input.
+Typical gains are 2–14%. Avoid a microbenchmark profile because it covers
+only a small part of the program ([go.dev/doc/pgo](https://go.dev/doc/pgo)).

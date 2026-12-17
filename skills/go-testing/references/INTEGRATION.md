@@ -20,9 +20,8 @@ TestMain, acceptance testing, real transports, and a real database in tests.
 
 > **Source**: Google Go Style Guide (best-practices)
 
-Use `func TestMain(m *testing.M)` when **all tests in the package** require
-common setup that needs teardown (e.g., a shared database). This should **not be
-your first choice**---prefer scoped test helpers or `t.Cleanup` when possible.
+Prefer scoped helpers or `t.Cleanup`. Use `func TestMain(m *testing.M)`
+only if all package tests need the same setup and teardown, such as a shared database.
 
 ```go
 var db *sql.DB
@@ -45,12 +44,10 @@ func TestMain(m *testing.M) {
 }
 ```
 
-Key points:
-- `TestMain` returns rather than calling `os.Exit`: the test wrapper passes
-  the result of `m.Run` to `os.Exit` itself (`go doc testing`), after the
-  deferred `Close` has run.
-- Write failure messages to stderr via `log.Fatal`
-- Ensure individual test cases remain hermetic---reset any global state they modify
+- Return from `TestMain`. Let deferred `Close` run. The test wrapper then
+  passes the result of `m.Run` to `os.Exit` (`go doc testing`).
+- Write setup failures to stderr with `log.Fatal`.
+- Reset global state after each test that changes it.
 
 ---
 
@@ -84,16 +81,17 @@ func TestAPIIntegration(t *testing.T) {
 }
 ```
 
-The production client with a test server exercises as much real code as
-possible. `httptest.NewTestServer` registers its own cleanup and
-serves over an in-memory network, usable inside a `synctest` bubble and
-reachable only through `srv.Client()`: its URL is `http://example.com`, so a
-constructor that builds its own client from the URL alone reaches the real
-example.com. Take an `*http.Client` as a parameter, or, when the code under
-test dials `srv.URL` itself, call `srv.Start()` right after `NewTestServer`,
-before any `srv.Client()`: once `Client()` has started the in-memory server,
-`Start` panics `Server already started`. The started server listens on
-loopback, `srv.URL` names `127.0.0.1`, and its cleanup stays registered.
+Use the production client with a test server. `httptest.NewTestServer`
+registers cleanup in both modes.
+
+- Prefer a constructor that accepts an `*http.Client`. Pass `srv.Client()`.
+  Only that client reaches the in-memory network inside or outside a
+  `synctest` bubble. The URL alone can send another client to the real
+  `http://example.com`.
+- If the code creates its own client, call `srv.Start()` immediately after
+  `NewTestServer`. Pass the loopback URL (`127.0.0.1`).
+  Do this before any `srv.Client()` call. Once `Client()` starts the
+  in-memory server, `Start` panics with `Server already started`.
 
 ---
 

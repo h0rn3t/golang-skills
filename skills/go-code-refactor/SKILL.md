@@ -8,24 +8,27 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 
 ## Choose the mode
 
-Select by requested outcome. Invoking this skill grants no edit permission.
-Analysis and Proposal are read-only. Use existing code and evidence only.
-No scripts, edits, output directories, report files, baselines, LOC counts
-or benchmarks in either mode, including when a reference describes them.
+Choose the mode from the requested outcome. Invoking this skill grants no edit permission.
 
-- **Analysis** — Trace dependencies and consequences, recommend a change
-  or keeping the current shape. For a cut list use the ranked format in
+- **Analysis** — Trace dependencies and consequences, for example for
+  "Is this worth splitting?". Then recommend a change or keeping the
+  current structure. For a cut list use the ranked format in
   [OVER-ENGINEERING.md](references/OVER-ENGINEERING.md). Reply and stop.
-- **Proposal** — Compare alternatives using one [candidate card](references/ARCHITECTURE.md#report-contract)
-  each. Give tradeoffs, unverified assumptions and migration order. Reply and stop.
-- **Apply** — Only on authorization to change code. Preserve observable
-  behavior within scope. Start fresh even after a proposal.
+- **Proposal** — Compare alternatives. Use one [candidate card](references/ARCHITECTURE.md#report-contract)
+  per alternative. Give tradeoffs, unverified assumptions and migration order.
+  Reply and stop.
+- **Apply** — Only on authorization to change code. Start fresh even after a
+  proposal. Preserve observable behavior within scope.
+
+Keep Analysis and Proposal read-only. Use existing code and evidence only.
+No scripts, edits, output directories, report files, baselines, LOC counts
+or benchmarks in either mode, even when a reference describes them.
 
 ## Resource Routing
 
-Only Apply continues into execution and the Workflow below. An Apply inside
-one package with no exported change needs this file and go-style-core; open
-a file below only when its trigger matches a step you are about to take.
+Only Apply runs the Workflow. Within one package without exported changes,
+this file and go-style-core are enough. Open a file below only when its
+trigger matches your next step.
 
 - `references/BEHAVIOR-TRAPS.md` — Before a step that moves a `defer`, nil versus empty, a goroutine, channel or lock, struct layout, or a numeric conversion.
 - `references/PLAYBOOK.md` — When the audit names no transformation, and for Kept markers.
@@ -55,46 +58,46 @@ Run scripts from the target project. Substitute the full directory containing
 this SKILL.md for `<installed-skill-dir>` in each call. On exit 127 check
 stderr for a missing script, interpreter or nested command.
 
-Where the plugin hook runs, reuse only the
-[current matching receipts](../go-linting/SKILL.md#verification-gate).
-With no shell tool, skip all commands and measurements. Read no scripts. Treat observed
-[edit hook receipts](../go-style-core/SKILL.md#the-edit-hook-record) as
-observations only. Unconfirmed required checks remain unavailable.
+- With no shell tool, skip commands and measurements. Leave scripts unread.
+  Treat [edit hook receipts](../go-style-core/SKILL.md#the-edit-hook-record)
+  as observations only. Report unconfirmed required checks as unavailable.
+- With the plugin hook, reuse only [current matching receipts](../go-linting/SKILL.md#verification-gate).
 
-Before the first edit load [go-style-core](../go-style-core/SKILL.md) via
-Skill or its file, plus the [owner](../go-code/SKILL.md#route-before-the-first-edit)
-of each decision the diff changes: a refactor that keeps error text and
-wrapping needs no go-error-handling. Load [go-testing](../go-testing/SKILL.md)
-before a test that needs helpers, fakes, fixtures, golden files, fuzzing or
-concurrency; a table test pinning outputs needs none. Wait for successful
-loads. Batch independent reads and loads into one message. Skip incidental generated
-files. For other platforms use `GOOS=<os> GOARCH=<arch> go vet -tags=<tags> ./...`
-with a shell. Report unexecuted tests.
+Before the first edit, load [go-style-core](../go-style-core/SKILL.md) via
+Skill or its file. Load the [owner](../go-code/SKILL.md#route-before-the-first-edit)
+for each decision the diff changes. Skip go-error-handling if error text and
+wrapping stay unchanged. Load [go-testing](../go-testing/SKILL.md) for tests
+with helpers, fakes, fixtures, golden files, fuzzing or concurrency.
+A table test that only checks outputs needs no extra load.
+Batch independent reads and loads in one message. Wait for successful loads.
+Skip incidental generated files. With a shell, check other platforms with
+`GOOS=<os> GOARCH=<arch> go vet -tags=<tags> ./...`. Report unexecuted tests.
 
-Before editing, capture tests and production LOC together with a shell.
-Run both commands even if the baseline fails. `<pattern>` is one package pattern covering the refactor
-(`./internal/cache/...`), the same in step 5:
+Before editing, use the shell to capture tests and production LOC together.
+Run both commands even if the baseline run fails. Use one `<pattern>` for the refactor
+(e.g. `./internal/cache/...`). Reuse it in step 5.
 
 ```bash
 bash "<installed-skill-dir>/scripts/verify-refactor.sh" baseline <pattern>
 bash "<installed-skill-dir>/scripts/verify-refactor.sh" loc-baseline <pattern>
 ```
 
-When a `Benchmark*` covers a function the refactor touches, save its baseline
-now and compare at step 5; a slowdown `benchstat` calls significant goes in
-the findings list with its row:
+When a `Benchmark*` covers a function you will change, save its baseline now.
+Compare it in step 5. If `benchstat` reports a significant slowdown, include
+the row in the findings list.
 
 ```bash
 bash "<installed-skill-dir>/../go-performance/scripts/bench-compare.sh" --save .refactor-verify/bench.txt ./path/to/pkg
 ```
 
-If tests are missing, add characterization within scope unless prohibited:
-one table test per exported entry point that pins its full output and error
-text ([SAFETY-NET.md](references/SAFETY-NET.md) for its triggers). Run against unchanged code,
-retain previous failures and recapture the baseline. Report limitations.
-Isolate baseline or environment failures. Continue independent work without
-assuming equivalence. Regenerate generated targets through authorized inputs.
-Ask only when the generator, contract or scope remains unclear.
+If tests are missing, add characterization tests within scope unless prohibited.
+Write one table test per exported entry point. Check full output and error
+text ([SAFETY-NET.md](references/SAFETY-NET.md)). Run on unchanged code.
+Keep earlier failures and recapture the baseline. Report limitations.
+
+Isolate environment and baseline failures. Continue independent work.
+Leave equivalence unconfirmed where evidence is missing. Regenerate targets
+through authorized inputs. Ask only if the generator, contract or scope is unclear.
 
 ### 2. Audit before rewriting
 
@@ -166,38 +169,38 @@ Use `assets/refactor-report.md`; report skipped checks as skipped.
 
 ## What "Identical Behavior" Means
 
-> **Normative**: Anything an outside observer could notice must not move.
+> **Normative**: Preserve everything an outside observer can detect.
 
-Exported names and signatures; struct tags and serialization order; error
-text, `%w` chains, sentinels, exit and HTTP codes; the order and count of side
-effects (I/O, logs, queries, locks, sends, `defer`); concurrency shape; numeric
-types and overflow points; nil versus empty collections on the wire;
-`defer` order and arguments, receiver kinds, timeouts, evaluation order and
-`&&`/`||` short-circuit, package init order.
-[BEHAVIOR-TRAPS.md](references/BEHAVIOR-TRAPS.md) has the mechanism behind each.
-Internal names, function boundaries, control-flow shape, and comments are fair
-game — that is where the readability gain lives.
+Check each affected path for changes to these properties.
+
+- Exported names and signatures, struct tags, serialization order and receiver kinds.
+- Error text, `%w` chains, sentinels, exit codes and HTTP status codes.
+- Order and count of I/O, logs, queries, locks, sends and `defer` calls.
+- Concurrency, timeouts, numeric types, overflow points and nil versus empty collections on the wire.
+- `defer` arguments, evaluation order, `&&`/`||` short-circuiting and package initialization order.
+
+See [BEHAVIOR-TRAPS.md](references/BEHAVIOR-TRAPS.md) for examples.
+Improve readability through internal names, function boundaries, control flow and comments.
 
 ## Delete Before You Restructure
 
 > **Normative**: Line count is the instrument; readability is the goal. The win
 > comes from code that stops existing, not code that gets rearranged.
 
-Work in that order — delete, then shorten, then restructure — and read the net
-line count after each step. Growth is a new declaration, layer, indirection,
-file, or dependency, and it needs a reason in the report; a guard clause or a
-named constant is a name, not growth.
+Use this order — delete, then shorten, then restructure. Check net lines
+after each step. Justify each new declaration, layer, indirection, file or
+dependency in the report. Exclude guard clauses and named constants from growth.
 
-Trace the affected scenarios across files before and after. Compare state, assumptions,
-handoffs and next-change sites. Identify new responsibilities even for small
-diffs. File length alone proves nothing.
+Trace affected scenarios across files before and after each change.
+Compare state, assumptions, handoffs and the sites a future change would touch.
+Identify new responsibilities even in small diffs. File length alone proves nothing.
 
-Climb the restraint ladder before writing. Stop at the first sufficient rung.
-For each helper count call sites and identify its [Declaration Budget](../go-code/SKILL.md#declaration-budget)
+Before writing, climb the restraint ladder. Stop at the first sufficient rung.
+For each helper, count call sites and identify the [Declaration Budget](../go-code/SKILL.md#declaration-budget)
 reason (two calls, outside caller, distinct algorithm or different abstraction).
-Keep qualifying existing helpers. Inline trivial wrappers. A few-line
-`writeHeader`, `writeRow` and `writeTotal` that `Render` calls once each are
-not added: they only rename its steps at its own level.
+Keep qualifying existing helpers. Inline trivial wrappers. If `Render` calls
+`writeHeader`, `writeRow` and `writeTotal` once each and they only rename its
+steps, keep those few lines in `Render`.
 
 Prove unreachability before deletion. For apparently redundant live checks,
 copies, locks or waits inspect `git log -S'<line>' --oneline -- <file>`.
@@ -207,9 +210,10 @@ Keep validation, data-loss handling and security controls.
 
 ## Risk Tiers
 
-The tier sets what has to be true *before* the step, and pairs with the coverage
-tiers in [SAFETY-NET.md](references/SAFETY-NET.md): low coverage on the blast
-radius pushes every transform up a tier except those its Low / zero row allows.
+The tier sets what must be true before each step. Check coverage across the
+blast radius (changed lines and the callers they affect) in
+[SAFETY-NET.md](references/SAFETY-NET.md). For low coverage raise the risk
+one tier unless the Low / zero row permits the transformation.
 
 | Tier | Transforms | Required before the step |
 |---|---|---|
@@ -252,22 +256,23 @@ benefit. Report any significant duplication that remains.
 
 ## Architecture at Package Scale
 
-When the smell is the import graph (a god package, shared global layers,
-drivers in services, a cycle), [ARCHITECTURE.md](references/ARCHITECTURE.md#package-scale-rule)
-owns the call: the layering rule, candidate cards, and the High-tier move.
+For a god package, shared global layers, drivers in services or an import
+cycle, follow [ARCHITECTURE.md](references/ARCHITECTURE.md#package-scale-rule)
+for layering, candidate cards and High-tier moves.
 
 ## Concision Gate
 
-Keep behavior and make decisions, errors and effects traceable from entry.
-Use [Workflow](#workflow) steps 1 and 5 on the same path before editing
-and after gofmt. Report both production counts (physical and code) from
-`loc-diff` or explain why unavailable. Exit 0 means no growth, 1 requires
-justification for each increase and 2 signals path mismatch. Check records
-alone cannot measure size. Flag unjustified growth. Preserve useful comments
-and formatting. An empty diff is valid.
+Preserve behavior. Make decisions, errors and effects traceable from the entry point.
+Use [Workflow](#workflow) steps 1 and 5 on the same path before editing and
+after gofmt. Report both production counts (physical and code) from
+`loc-diff` or explain why unavailable. Check records alone cannot show size.
 
-Something ugly kept because changing it would change behavior gets a
-`Kept:` / `Ceiling:` / `Fix:` marker in the code
+- Exit 0 indicates no growth. An empty diff is valid.
+- On exit 1 justify each increase. Flag unjustified growth.
+- On exit 2 check for a path mismatch.
+
+Preserve useful comments and formatting. If an improvement would change
+behavior, mark the retained code with `Kept:` / `Ceiling:` / `Fix:`
 ([PLAYBOOK.md](references/PLAYBOOK.md#10-mark-what-you-deliberately-left-alone)).
 
 ## Related Skills

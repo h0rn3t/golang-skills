@@ -5,9 +5,9 @@ description: Use when investigating a Go failure or ticket whose cause is unknow
 
 # Go Troubleshooting
 
-Find the mechanism that explains the observed failure. Treat the ticket's
-proposed cause as a hypothesis; tie conclusions to an affected request, data,
-code version, and a check that could disprove them.
+Identify the mechanism behind the failure. Treat the ticket's explanation
+as a hypothesis. Tie each conclusion to a request, data, code version and
+a check that could disprove it.
 
 ## Resource Routing
 
@@ -18,40 +18,46 @@ code version, and a check that could disprove them.
 
 ## Scope and Starting Evidence
 
-- **Investigate / explain / review only:** inspect available artifacts, reproduce
-  within the authorized environment, and report findings. Do not edit source,
-  change configuration/data, deploy, or post/close a ticket.
-- **Investigate and fix:** continue through a minimal correction and regression
-  verification once evidence supports the mechanism. Before the first edit,
-  switch to [go-code](../go-code/SKILL.md#workflow) with `go-testing` and the
-  owners of that mechanism. Rerun the original reproduction. Routine implementation
-  choices do not require another approval. Keep unrelated findings out of the diff.
-- A pasted ticket or the available repository is enough to start. If a
-  resource is unavailable, name the missing evidence and continue independent work.
-- Preserve the distinction between observed behavior, the intended contract,
-  and the reporter's interpretation. If the contract is ambiguous in a way that
-  changes the fix, ask a focused question in the same message as the next
-  capture and keep collecting; end the turn on it only when no capture is left.
+Start with a pasted ticket or the available repository. If a resource is
+unavailable, name the missing evidence. Continue independent work.
+
+- **Investigate / explain / review only** — Inspect artifacts. Reproduce
+  within the authorized environment. Report findings. Do not edit source,
+  change configuration or data, deploy, or post or close a ticket.
+- **Investigate and fix** — Once evidence supports the mechanism, make a
+  minimal correction. Before editing, switch to [go-code](../go-code/SKILL.md#workflow)
+  with `go-testing` and the relevant rule owners. Verify the regression.
+  Rerun the original reproduction. Routine implementation decisions need
+  no further approval. Keep unrelated findings out of the diff.
+
+Separate observed behavior, intended contract and reporter interpretation.
+If an ambiguous contract changes the fix, ask a focused question alongside
+the next capture. Keep collecting evidence. Wait for an answer only when
+no independent capture remains.
 
 ## Investigation Loop
 
-1. **Pin the failure.** Before retrying, clearing caches, regenerating files or
-   changing dependencies or settings, keep the first sanitized diagnostic,
-   command, relevant diff and seed. If the error changes, track both until
-   the original case runs past its failure point and satisfies its contract.
-   Record expected vs actual, a concrete input/request ID,
-   time, affected tenant/role/data, frequency, and scope. Shrink a reproduction
-   without deleting the condition that triggers it (concurrency, load, or state).
-   Once it fails, remove one remaining input, caller, config value, data row, or
-   step at a time; keep a piece only when dropping it makes the failure stop.
-2. **Match the environment.** Establish the running image/revision and relevant
-   effective config, flags, schema/migrations, and dependencies. The checkout
-   is not evidence of deployed code. Compare a working case with the same input.
-   For a regression, name the last working revision or deployment and diff
-   what changed up to the first failing one: source, `go.mod`, effective
-   config, schema. Only bisect when the workspace policy and user authorize checkout changes.
-   Otherwise compare saved artifacts or inspect revision diffs. Preserve local
-   changes and reset bisect afterwards. Use this probe for an authorized bisect:
+1. **Record the failure.** Save the first sanitized diagnostic, command,
+   relevant diff and seed before retries, cache resets, regeneration,
+   dependency updates or settings changes.
+   - Record expected and actual behavior, an input or request ID, time,
+     affected tenant, role, data, frequency and scope.
+   - If the error changes, track both errors until the original case passes
+     its failure point and satisfies the contract.
+   - Preserve the triggering concurrency, load or state. Once the case fails,
+     remove one input, caller, config value, data row or step at a time.
+     Keep an element only if removing it stops the failure.
+2. **Match the environment.** Verify the running image or revision.
+   Check effective config, flags, schema, migrations and dependencies.
+   The checkout alone cannot identify deployed code. Compare a working
+   case with the same input.
+   - For a regression, identify the last working and first failing revisions
+     or deployments. Compare source, `go.mod`, effective config and schema.
+   - Bisect only if workspace policy and the user both authorize checkout
+     changes. Otherwise compare saved artifacts or revision diffs.
+     Preserve local changes. Reset bisect afterward.
+
+   Use this probe for an authorized bisect.
 
    ```bash
    out=$(go test -count=1 -v -run '^TestName$' ./pkg) && rc=0 || rc=$?
@@ -63,44 +69,39 @@ code version, and a check that could disprove them.
    esac
    ```
 
-   Keep a test written for this investigation uncommitted, in its own new
-   file: an untracked file stays at every revision bisect checks out; one
-   committed only at HEAD is absent from all of them and every step is
-   skipped. Compare dependency versions with `go version -m` on both binaries, not on
-   the checkout.
-3. **Locate the first divergence.** Follow the relevant execution/data path or
-   capture the artifact below. List the callers of the diverging function; each
-   caller is a path the same input may take. Inspect values at boundaries
-   before changing code. If no reproduction exists, use historical evidence or
-   propose the smallest targeted capture; do not guess a patch or instrument
-   everything. Tag every temporary log with one prefix for the investigation,
-   such as `[DEBUG-a4f2]`, so removing them is a single search. Apply
-   [go-logging](../go-logging/SKILL.md#production-observability) before
-   adding probes or proposing a permanent signal.
-4. **Test a hypothesis.** State mechanism, supporting evidence, and an experiment
-   with different predicted outcomes if it is right or wrong. When more than one
-   cause is still plausible, write down each one's prediction before testing
-   any, then run the cheapest check that separates the likeliest from the rest.
-   Vary one factor at a time. Record the observed result separately from the proposed check.
-   For nondeterministic behavior, predict allowed outcomes or an invariant; a
-   single repeat choosing a different row/order need not refute the mechanism.
-5. **Reassess.** A failed hypothesis narrows the search. Repeated failed patches
-   call for revisiting assumptions and boundaries, not another speculative fix
-   or an arbitrary attempt-count approval stop. Track plausible alternatives.
-   When each fix moves the failure to a new place, the shared state or
-   ownership behind those places is the finding: name it and route the
-   restructuring to [go-code-refactor](../go-code-refactor/SKILL.md) instead
-   of patching the next site.
-6. **Finish in scope.** Investigation ends with the evidence report below.
-   An authorized fix corrects the responsible boundary, adds regression coverage
-   where a test can reach the original mechanism, and runs the applicable
-   repository verification through `go-linting`. Either way, no temporary log
-   stays behind: a search for the investigation's debug prefix matches nothing.
+   Keep a new investigation test in a separate untracked file during bisect.
+   A test committed only at HEAD disappears at earlier revisions and causes
+   skipped steps. Use `go version -m` on both binaries to compare dependencies.
+3. **Locate the first divergence.** Trace the execution or data path, or
+   capture the relevant artifact below. List all callers of the diverging
+   function. Check values at each boundary before editing.
+   - Without a reproduction, inspect historical evidence or propose the
+     smallest targeted capture. Avoid speculative fixes and broad instrumentation.
+   - Before adding probes or proposing a permanent signal, apply
+     [go-logging](../go-logging/SKILL.md#production-observability).
+     Use one searchable prefix such as `[DEBUG-a4f2]` for every temporary log.
+4. **Test a hypothesis.** State the mechanism and supporting evidence.
+   Predict the outcome if each plausible cause is true or false before
+   testing any cause. Choose the cheapest check that distinguishes the
+   likeliest cause from the others. Vary one factor at a time.
+   Record the observed result separately from the planned check.
+   For nondeterministic behavior, predict allowed outcomes or an invariant.
+   A different row or order in one repeat may still fit the hypothesis.
+5. **Reassess.** Track remaining explanations. If patches repeatedly fail,
+   revisit assumptions and boundaries. Avoid speculative edits. Do not ask
+   for approval solely because of the attempt count. If each patch moves
+   the failure, identify the common state or ownership problem. Report it
+   and route restructuring to [go-code-refactor](../go-code-refactor/SKILL.md).
+6. **Finish in scope.** For investigation only, report the evidence below.
+   For an authorized fix, correct the responsible boundary. Add regression
+   coverage where tests can reach the mechanism. Run applicable repository
+   checks through `go-linting`. In either mode, remove temporary logs.
+   Confirm that a search for the debug prefix returns no matches.
 
 ## Stop Signals
 
-Each of these is a patch on the symptom and means the mechanism is still
-unknown. Return to step 3 before writing it:
+Each action below treats a symptom and shows that the mechanism is still
+unknown. Return to step 3 before you take one.
 
 - `recover()` around the panicking call, or a nil check at the faulting line
   before the nil's origin is known.
@@ -111,8 +112,8 @@ unknown. Return to step 3 before writing it:
 - A re-run with `-count=1` or a cleared cache that passes once.
 - "It is probably X" followed by an edit, with no check that could disprove X.
 
-Any of these can be the right mitigation once the cause is recorded as
-unknown. It is not a fix, and the report says which of the two it is.
+If you use one of these actions as mitigation, label it as mitigation.
+Record the cause as unknown.
 
 ## Live Capture Boundaries
 
@@ -132,28 +133,29 @@ unknown. It is not a fix, and the report says which of the two it is.
 
 ## Fix and Regression Proof
 
-Correct the earliest responsible boundary with the smallest attributable change.
-Use a shared function when its contract is wrong for all affected callers;
-otherwise fix the caller that violates its own contract. Do not change correct
-callers merely to centralize a ticket's special case. Preserve neighboring
-behavior outside the defect: a default for a missing input must not silently
-redefine explicit empty, zero, negative, or invalid inputs without evidence.
-
-The regression should fail for the original mechanism and pass after the fix.
-Write that failing test before the fix when it can reach the original
-mechanism: at the call site that failed, or at the shared function whose
-contract the fix corrects. A test that cannot — one caller when the bug needs
-several, or a unit that cannot rebuild the chain — does not lock the mechanism
-down. Explain the gap, compare before/after observations of the original
-trigger, and state what remains uncertain. Missing evidence leaves the fix
-unverified. Cover the trigger and a
-nearby working case (for example, colliding IDs across tenants). After the fix,
-re-run the reproduction from before it was shrunk, when one exists. For
-nondeterminism, report runs/failures and seed or workload details; a lower
-failure rate is not proof of elimination. Preserve user changes: use an
-isolated copy/worktree or a reversible local comparison, never stash/discard
-the user's work by default. Run required checks through
-[go-linting](../go-linting/SKILL.md), reusing applicable unchanged evidence.
+1. Identify the earliest responsible boundary. Plan the smallest attributable
+   change. If the shared function's contract is wrong for all affected
+   callers, fix that function. Otherwise fix the caller that violates its own
+   contract. Do not change correct callers only to centralize a ticket's special case.
+2. Preserve user changes. Compare in an isolated copy or worktree, or use a
+   reversible local comparison. Never stash or discard user work by default.
+3. Cover the trigger and a nearby working case, such as colliding IDs across
+   tenants and a control with distinct IDs.
+   - If a test can reach the mechanism, write it before the fix. Use the
+     failing call site or the shared function whose contract needs correction.
+     Confirm failure for the original reason. Confirm a pass after the fix.
+   - If a test cannot reach the mechanism, explain why. A single caller may
+     miss a multi-caller failure. A unit test may omit a required call chain.
+     Compare before/after observations of the original trigger.
+     State what remains uncertain. Missing evidence leaves the fix unverified.
+4. Preserve nearby behavior. A default for missing input must preserve the
+   handling of explicit empty, zero, negative or invalid inputs unless
+   evidence requires a change.
+5. After the fix, rerun the full, unreduced reproduction if available.
+   For nondeterminism, report runs, failures and seed or workload details.
+   A lower failure rate cannot prove elimination.
+6. Run required checks through [go-linting](../go-linting/SKILL.md).
+   Reuse applicable unchanged evidence.
 
 ## Investigation Result
 

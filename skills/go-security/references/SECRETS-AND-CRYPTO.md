@@ -4,9 +4,8 @@
 > Authority: normative for stdlib API choices; project policy for the argon2 default
 > Last verified: 2026-10-26
 
-Rule zero: **do not invent cryptography**. Every primitive below is a stdlib
-or Go-team-maintained call. The job is choosing the right one and handling the
-key material around it.
+**Do not invent cryptography.** Select a primitive listed in this file.
+Each one is in the standard library or a Go-team-maintained package. Protect the key material.
 
 ## Contents
 
@@ -24,18 +23,18 @@ key material around it.
 
 ## Where secrets live
 
-Environment variables or a mounted file, read once at startup, absent from
-the binary and the repository. A flag *default* is a literal in the binary.
-
-- Prefer a file (`/run/secrets/...`) to an env var where the platform offers
-  one: env vars leak through `/proc/<pid>/environ`, crash dumps, and child
-  processes (`exec.Command` inherits `os.Environ()` unless `cmd.Env` is set).
-- Rotate without redeploy: hold the secret behind a small accessor that
-  re-reads on `SIGHUP` or a timer only if the service actually needs it —
-  otherwise the restart *is* the rotation.
-- A key written to disk goes to `os.CreateTemp` in the target directory
-  (mode 0o600), then `os.Rename`: `os.WriteFile(p, key, 0o600)` keeps the mode
-  of a file that already exists.
+- Load secrets at startup from a mounted file or environment variables.
+  Keep secrets out of the repository and binary. Flag defaults are
+  literals in the binary.
+- Prefer a mounted file such as `/run/secrets/...` when available.
+  Environment variables can leak through `/proc/<pid>/environ`, crash
+  dumps and child processes. `exec.Command` inherits `os.Environ()`
+  unless you set `cmd.Env`.
+- For rotation on restart, read once. Only if the service must rotate
+  without redeploying, use a small accessor to reload on `SIGHUP` or a timer.
+- To save a key, create a temporary file with `os.CreateTemp` in the
+  target directory (mode 0o600). Then use `os.Rename`.
+  `os.WriteFile(p, key, 0o600)` preserves an existing file's mode.
 
 ---
 
@@ -263,8 +262,14 @@ included, is [go-http](../../go-http/SKILL.md#server-construction)'s.
 | Sink | Defense |
 |---|---|
 | Logs, `fmt`, JSON — including a struct field holding the secret | The secret type in [go-logging](../../go-logging/SKILL.md#what-not-to-log) |
-| Mail recipients and headers | Bcc addresses go only into `smtp.SendMail`'s recipient list, the envelope; never into a header, where a list joined into `To` shows every Bcc address to everyone. `net/smtp` writes headers as given: reject CR and LF in a value from input, and encode non-ASCII with `mime.QEncoding` |
+| Mail recipients and headers | Keep blind recipients in the `smtp.SendMail` envelope only. Never write their addresses into message headers. Reject CR and LF in input header values. Encode non-ASCII text with `mime.QEncoding`. |
 | Panics and crash dumps | Keep secrets out of panic values and errors that reach one: the report goes to stderr, and `debug.SetCrashOutput` only adds a file beside it. Whatever collects stderr is a log sink, governed like the logs |
+
+When combining messages for unrelated recipients, use the provider's `Bcc`
+field or separate deliveries. Keep private addresses out of `To` and `Cc`.
+Preserve direct addressing for a single recipient when the caller expects it.
+Test delivery and visibility separately. Check who receives each message
+and which addresses each recipient can see.
 
 ---
 

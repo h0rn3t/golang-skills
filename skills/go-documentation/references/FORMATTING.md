@@ -6,9 +6,8 @@
 
 ## Godoc Formatting
 
-Doc comments use the syntax `go doc` and pkg.go.dev render
-([go.dev/doc/comment](https://go.dev/doc/comment)); `gofmt` reformats
-comments into it, so an old-style heading is rewritten on the next save.
+Use the [doc comment syntax](https://go.dev/doc/comment) that `go doc`
+and pkg.go.dev render. Run `gofmt` to normalize the comments.
 
 **Paragraphs** — separate with a blank `//` line:
 
@@ -26,9 +25,9 @@ comments into it, so an old-style heading is rewritten on the next save.
 // A heading gets an anchor on pkg.go.dev; keep it short, no trailing period.
 ```
 
-**Lists** — lines indented and starting with `-`, `*`, or `1.`; text after the
-list starts after a blank `//` line, which gofmt inserts along with the
-normalized marker and indentation:
+**Lists** — Indent each item. Start it with `-`, `*` or `1.`.
+Separate the next paragraph with a blank `//` line. The formatter normalizes
+markers and indentation and inserts the blank line.
 
 ```go
 // LoadConfig treats these keys specially:
@@ -57,10 +56,10 @@ Bare URLs are linked automatically:
 // [design note]: https://example.com/design
 ```
 
-An old-style heading — a lone capitalized line with no final punctuation,
-between blank `//` lines — still renders as a heading, and gofmt rewrites it to
-`// # Heading`. An old-style list written as an indented block without `-`,
-`*`, or `1.` markers renders as code, not as a list.
+Check old comments after formatting. A single capitalized line without
+final punctuation between blank `//` lines still renders as a heading.
+`gofmt` rewrites it to `// # Heading`. Add markers to indented lists.
+Without markers, Godoc displays the list as code.
 
 ---
 

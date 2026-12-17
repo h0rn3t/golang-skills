@@ -4,12 +4,9 @@
 > Authority: advisory; project policy for this plugin's remediation agents
 > Last verified: 2026-12-10
 
-An audit changes nothing, and asking for one is not asking for changes.
-Fixing what it found is a second piece of work with its own permission, its
-own proof, and its own check by someone who did not write the fix — because
-a security fix written in a hurry is where the next finding comes from. This
-file is that workflow, and the review of the audit's own quality that a
-judge runs.
+Keep the audit read-only. Fix findings only with separate authorization.
+Prove each fix and have someone independent of the author check it.
+Use this workflow for remediation and for judging audit quality.
 
 ## Contents
 
@@ -29,23 +26,22 @@ judge runs.
 
 ## A separate request
 
-Remediation starts only when the user, after reading the audit report, asks
-for fixes and says which findings. An audit never continues into it:
-"audit this and tell me what to fix" ends with the report and its
-remediation intent, and no file changed.
+Begin remediation only after the user reads the report, requests fixes
+and identifies the findings. An audit request never starts remediation.
+For "audit this and tell me what to fix," stop after reporting the findings and remediation intent. Leave files
+unchanged.
 
-The permission is recorded before the first edit, as a `remediation` record
-with `state: permitted`, the fingerprints the user named, who granted it,
-and the date:
+Before the first edit, add a `remediation` record with `state: permitted`.
+Include the authorized fingerprints, who granted permission and the date.
 
 ```bash
 bash <installed-skill-dir>/scripts/audit-store.sh add --store "$STORE" --kind remediation permission.json
 ```
 
-A fingerprint that is not in a permission record is not fixed. A permission
-for two findings of five changes code for those two; the other three stay in
-the report as they were. Without a run store, the user's message that names
-the findings is the permission, and the remediation report quotes it.
+Fix only authorized fingerprints. If the user selects two of five findings,
+keep the other three unchanged in the report. If there is no run store,
+use the user's message naming the findings as permission. Quote that
+message in the remediation report.
 
 ## What may be fixed
 

@@ -23,14 +23,15 @@
 | Fake   | Working but simplified implementation | Yes | No |
 | Spy    | Records calls for later inspection | Yes | Yes |
 
-**Prefer fakes over mocks.** Fakes are more readable and don't require mock
-frameworks. Reserve spies for verifying side effects (e.g., an analytics event).
+Prefer fakes over mocks for readability and to avoid mock frameworks.
+Use spies only for side effects such as an analytics event.
 
-A fake keeps the real contract: the same sentinel errors (`ErrNotFound`
-below, never `nil, nil`), the fields the real store fills (an ID, a
-`CreatedAt`) even when this test reads none of them, and the same copy and
-ordering semantics. A fake looser than the implementation it stands in for
-passes tests that the integration fails.
+Match the real store's contract in each fake. A weaker fake can hide an
+integration failure.
+
+- Return the same sentinel errors (`ErrNotFound` below, never `nil, nil`).
+- Populate fields such as ID and `CreatedAt` even if this test ignores them.
+- Preserve copy and ordering semantics.
 
 ```go
 // Fake: Working in-memory implementation
@@ -103,9 +104,11 @@ db := &dbtest.Stub{Balance: 100}
 
 ## Standalone Test Helper Packages
 
-Create a standalone test helper package when multiple packages need the same
-double, the helper has enough logic to warrant its own tests, or you want to
-provide an acceptance test suite for interface implementers.
+Create a standalone test helper package if any condition applies.
+
+- Several packages use the same double.
+- The helper contains enough logic to need its own tests.
+- Interface implementers need a shared acceptance suite.
 
 | Pattern | When to use | Example |
 |---------|-------------|---------|

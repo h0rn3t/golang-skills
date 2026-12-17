@@ -328,7 +328,8 @@ PreToolUse)
         if (( attempt == 1 )) && [[ -n "$fresh" ]]; then
             cat <<'EOF'
 The gate reads the edited text and recognizes some owners only: tests, error
-wrapping, goroutines, context creation, SQL, slog, exec and templates,
+wrapping, goroutines, context creation, SQL, slog, exec, templates,
+mail recipients, CSV readers, uploads, HTTP request bodies,
 deferred closures, type parameters, interfaces, main, retries, HTTP. The routing table in
 go-code/SKILL.md decides, including the owners the gate cannot see, and the
 gate's silence is not a passing result.

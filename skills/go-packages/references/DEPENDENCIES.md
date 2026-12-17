@@ -24,27 +24,33 @@ compile or test the consumer with the target flags before relying on the API.
 
 ## Module changes
 
-- **After `go mod init`**, inspect the generated `go` directive against the
-  local and CI toolchains: a toolchain writes its own patch level — 1.27.1
-  writes `go 1.27.1`, which makes a 1.27.0 CI toolchain download 1.27.1.
-  For a new module, set `go mod edit -go=1.27.0`; do not infer the directive
-  from the installed version or bump an existing module as an incidental
-  cleanup. `go test ./...` includes `stdversion` and rejects standard-library
-  APIs newer than the effective file version. `go fix` also gates replacements
-  by supported version, so an empty preview alone does not prove a 1.27 target.
-- **Before adding a module**, check the [Dependency Ladder](../SKILL.md#dependency-ladder), license compatibility,
-  and maintenance status. Approval policy:
-  [go-style-core](../../go-style-core/SKILL.md#house-style-wins).
-- **Only main modules supply `go.mod` replacements and exclusions.**
-  An active `go.work` can override module replacements. A library's
-  directives are ignored by every module that imports it, and a `replace` to
-  a local path never reaches a tag: a library ships its fix as a version
-  bump of the dependency. In an application, a committed `replace` to a
-  directory outside the repository breaks the build on every other machine
-  and in CI. `go mod edit -json` lists each one as a `Replace` entry whose
-  `New` has no `Version`; a path there that leaves the repository is a
-  finding before commit, and local development across modules belongs in an
-  uncommitted `go.work`.
+**New modules**
+
+- After `go mod init`, check the generated `go` directive against local and
+  CI toolchains. Go 1.27.1 writes `go 1.27.1`, which can trigger a toolchain
+  download on CI running 1.27.0.
+- Set `go mod edit -go=1.27.0` for a new module. Avoid incidental changes to
+  existing modules. Do not infer the directive from the installed version.
+- Check the effective file version. `go test ./...` runs `stdversion` and
+  rejects standard library APIs newer than the effective file version. `go fix` also filters by version.
+  An empty preview cannot establish a 1.27 target.
+- Before adding a module, check the [Dependency Ladder](../SKILL.md#dependency-ladder),
+  license compatibility and maintenance status.
+  Follow [go-style-core](../../go-style-core/SKILL.md#house-style-wins) for approval.
+
+**Replacements and exclusions**
+
+- Only main modules supply replacements and exclusions from `go.mod`.
+  An active `go.work` can override replacements.
+- For a library, publish a dependency version bump. Importers ignore the
+  library's directives and cannot use a local replacement path from a tag.
+- Before committing application changes, inspect `go mod edit -json`.
+  For each `Replace` entry where `New` lacks a `Version`, check the path.
+  Flag paths outside the repository. They break other machines and CI.
+  Keep local cross-module development in an uncommitted `go.work`.
+
+**Tools and release checks**
+
 - **Pin executable tools with `go get -tool <package>@<version>`**,
   then run them via `go tool <name>`. Tool dependencies share the module graph.
   For golangci-lint, prefer a version-pinned release binary; if using `go tool`,

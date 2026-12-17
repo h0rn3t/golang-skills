@@ -16,30 +16,26 @@ Continue [the workflow](../SKILL.md#workflow) after scope and discovery.
 
 ## Step 3 Trace each checkable claim
 
-Inventory the relevant `go.mod` files and
-tracked `go.work` membership. Record each module's directory and `go`
-directive separately from a `toolchain` directive and CI's tested Go
-versions. Inspect workflow steps, their working directories, and the
-Makefile, Taskfile, or scripts those steps call. Capture actual build and
-test commands, tags, service prerequisites, integration opt-ins, and
-linter or generator configuration where relevant. Verify architecture
-and package paths against the source tree and durable design docs.
-Look for local constraints that change a decision, such as a required
-compatibility check, a latency budget for a hot path or restrictions
-on production access. Include only supported requirements.
-**Check sparse guides even when there are no rules to convert.** On
-creation, audit or update, if the effective instructions omit lint or
-pre-commit guidance, inspect the actual setup using
-[Sparse Guides](CHECK-MAP.md#sparse-guides). Include concrete
-recommendations for missing checks in the response. Only document
-verified commands as available. A short guide pointing to a working
-gate may already be sufficient.
-For efficiency work, use available review feedback or supplied task
-traces to identify repeated mistakes. For each proposed change name
-the mistaken action, the desired action and how to observe it. Verify
-the fix against current project evidence. Keep transient failures,
-session details and raw logs out of guides. Treat savings as hypotheses
-until measured.
+1. List relevant `go.mod` files and tracked `go.work` membership.
+   Record each module directory and `go` directive. Record `toolchain`
+   directives and CI versions separately.
+2. Trace CI steps from their working directories into Makefile targets,
+   Taskfiles and scripts. Record build and test commands, tags, services,
+   integration opt-ins, and applicable linter and generator settings.
+3. Verify package paths and architecture against the tree and durable design
+   documents. Keep supported local constraints such as compatibility checks,
+   latency budgets and production access restrictions.
+4. **Check sparse guides even when there are no rules to convert.** During
+   creation, audit or update, follow [Sparse Guides](CHECK-MAP.md#sparse-guides)
+   if lint or pre-commit guidance is missing. Recommend specific missing checks
+   in the response. Document only verified commands as available. A short
+   guide that points to a working gate can suffice.
+5. For efficiency work, use review feedback or supplied traces to find
+   repeated mistakes. For each proposal, identify the mistake, the intended
+   action and how to observe it. Verify the fix against current project evidence.
+   Keep transient failures, session details and raw logs out of guides. Treat savings as
+   hypotheses until measured.
+
 ## Step 4 Classify every obligation
 
 Split each bullet, table row and
@@ -93,33 +89,31 @@ A rule is generic only if dropping it would not change what an agent
 does in this repository; when unsure, classify it as project.
 ## Step 5 Resolve drift with evidence
 
-For each stale claim, missing instruction,
-or conflict, record the guide path and the supporting repository path
-and line or target. Use executable configuration for factual claims
-about how the project builds and tests. Preserve explicit project policy
-unless the user authorizes changing it. A keyword like MUST alone
-cannot establish owner policy. Remove a protected rule only with an
-authorized equivalent check or a retained copy in every affected
-scope, keeping required actions visible. Never drop a
-conflicting rule without the user's choice. When asked to replace prose with tools,
-implement every eligible conversion within scope, including the lint
-configuration, CI step or build target needed to run it. A guide update alone, even after an audit,
-does not authorize gate changes. Respect explicit file limits and read-only requests. Follow
-[Converting a Rule](CHECK-MAP.md#converting-a-rule): the rule
-leaves the guide only after its check fails on a deliberate violation
-and passes on the tree. Existing findings block only that check.
-Keep its prose and configuration unchanged, report the count and
-continue with independent checks.
-Guide-only updates still consolidate existing
-enforcement and remove unprotected generic advice and duplicates.
-For missing checks, retain the requirement and report the exact change
-needed to enable each check. If policy and CI disagree or the
-evidence is incomplete, report the gap and keep the disputed policy
-intact. Keep mandatory checks, optional checks, and CI-only steps distinct.
-Record a duplicate rule (step 4) as drift, and record a guide
-that leaves the agent no command to check its own change. A guide whose
-`git log` stops at its creation commit while `go.mod`, CI, or the build
-recipes changed after it is stale until each claim is re-traced.
+For each stale claim, missing instruction or conflict, record the guide path
+and the repository path with a line number or target. Verify build and test
+claims against executable configuration.
+
+- **Policy.** Preserve explicit policy unless the user authorizes a change.
+  A keyword such as MUST alone cannot establish owner policy. Remove a protected
+  rule only with an authorized equivalent check or a retained copy in every
+  affected scope. Keep required actions visible. If evidence is incomplete or
+  CI conflicts with policy, report the gap. Keep conflicting rules until the
+  user resolves them.
+- **Guide edits.** A guide update alone, even after an audit, does not authorize gate changes.
+  Respect file limits and read-only requests. Consolidate existing enforcement.
+  Remove unprotected generic advice and duplicates. For missing checks, keep
+  the requirement and report the exact change needed. Distinguish mandatory,
+  optional and CI-only checks.
+- **Authorized conversion.** Implement each eligible conversion within scope,
+  including the lint configuration, CI step or build target needed to run it.
+  Follow [Converting a Rule](CHECK-MAP.md#converting-a-rule).
+  Remove the rule only after the check fails on a deliberate violation and
+  passes on the tree. If the tree has findings, leave that check's configuration
+  and prose unchanged. Report the count. Continue with independent checks.
+- **Drift.** Record duplicate rules and missing verification commands.
+  If `git log` shows only the guide's creation and `go.mod`, CI or build
+  recipes changed later, treat the guide as stale until you verify each claim.
+
 ## Step 6 Write for the project
 
 Keep the project's language unless asked
@@ -222,39 +216,33 @@ Hold every guide to these rules:
   as `~/.claude/CLAUDE.md` or in a plugin.
 ## Step 7 Verify and report
 
-Check the resulting Markdown, relative links and
-imports, command targets, and working directories. Inspect the diff and
-newly created guides for scope and preservation of local edits. Run
-documented commands only when required by the repository or requested
-by the user, with their prerequisites and side effects understood.
-Report inspected commands separately from observed execution results.
-For each changed route, trace one relevant and one unrelated task.
-From each intended Codex launch directory, check that the trigger is
-visible before the decision, including launches above nested guides.
-In Claude Code, distinguish always-expanded imports from ordinary
-links and check when path rules activate. A rule loaded after the
-decision cannot guide it. Report static predictions separately from
-observed document reads, actions and costs.
-Before finishing an audit or update, reconcile the original clauses
-against the result. Map each original location to its surviving rule,
-check, justified removal or unresolved conflict. Group equivalent rows.
-Verify each host gets the intended rules once at decision time. Report
-any exceptions and count expanded lines per host and scope separately.
-A second pass on unchanged evidence should produce no edits.
-For every remaining checkable clause report its ID
-or location, candidate tool, what it misses or why conversion stopped,
-and the next concrete step. Group identical outcomes. Keep this inventory
-in the response, outside the guides.
-For an audit, give findings and suggested wording with evidence
-locations, and list every rule classified generic, enforced, false,
-conflicting, or duplicate in a table with its class, location, and
-evidence, plus the always-loaded line count after proposed removals.
-Exclude unresolved conflicts and protected obligations from cuts. List
-convertible rules in a second table with location, check and rule ID,
-the configuration line to add, and the findings it reports on the tree
-when measured, plus the always-loaded line count after converting them. An
-update request that follows the audit covers these removals unless the
-user narrows it. For an update, give the changed files, the line count of the
-always-loaded text before and after, verification results, and
-unresolved conflicts. If the guides already match the evidence,
-leave them as they are.
+1. Check Markdown, relative links, imports, command targets and working directories.
+   Inspect the diff and new guides for scope and preservation of local edits.
+   Run commands only when required by the repository or requested by the user.
+   Check prerequisites and side effects first. Report inspection and execution separately.
+2. For each changed route, trace one relevant and one unrelated task.
+   From each intended Codex launch directory, verify that the trigger appears
+   before the decision. Include launches above nested guides. For Claude Code,
+   distinguish expanded imports from ordinary links. Check when path rules activate.
+   Separate predictions from observed reads, actions and costs.
+3. Map each original clause and location to a surviving rule, check, justified
+   removal or unresolved conflict. Group equivalent rows. Verify that each host
+   gets the intended rules once at decision time. Report exceptions and expanded
+   line counts by host and scope. A second pass on unchanged evidence should
+   produce no edits.
+4. In the response, list each remaining checkable clause by ID or location.
+   Include the candidate tool, coverage gap or blocker, and next step.
+   Group identical outcomes. Keep this inventory outside the guides.
+
+**For an audit**, give findings, suggested wording and evidence locations.
+Exclude unresolved conflicts and protected obligations from cuts. Include two tables.
+
+- List every generic, enforced, false, conflicting or duplicate rule with its
+  class, location and evidence. Give the always-loaded line count after proposed removals.
+- List each convertible rule with location, check, rule ID, configuration line
+  and findings on the tree if measured. Give the always-loaded line count after conversion.
+
+**For an update request that follows the audit**, apply the audited removals
+unless the user narrows the request.
+Report changed files, always-loaded line counts before and after, verification
+results and unresolved conflicts. Leave guides unchanged if they match the evidence.

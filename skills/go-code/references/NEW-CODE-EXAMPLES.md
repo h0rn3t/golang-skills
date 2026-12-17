@@ -16,8 +16,8 @@ Use these examples alongside the [parent skill](../SKILL.md).
 
 ## A Contract Table
 
-One case per observable clause, the class clause taken from the member a
-library default treats unlike the rest and from an ordinary member:
+Test each observable clause. For a class of inputs, include an ordinary
+member and one that the library treats differently.
 
 | Clause | Case | Expected |
 |---|---|---|
@@ -28,42 +28,35 @@ library default treats unlike the rest and from an ordinary member:
 | "any method other than `GET` is a 405" | `POST /healthz` | 405 |
 | "largest names the largest listed file" | one file `empty.txt` of size 0 | `largest: "empty.txt"`, `total: 0` |
 
-For the method clause, a `GET /healthz` pattern on `ServeMux` answers `HEAD`
-with 200: through `httptest.Server` the body arrives empty, while
-`httptest.ResponseRecorder` still records the `GET` body, so the case checks
-the status, not the body. `HEAD` alone would pass a handler that rejects only
-`HEAD`, so the class "any other method" is tested at `HEAD` and at an ordinary
-method such as `POST`. The same reasoning picks `t` and
-`1` under `strconv.ParseBool` and the bare path under a subtree pattern.
+For the method clause, check the status code. A `GET /healthz` pattern on
+`ServeMux` answers `HEAD` with 200. With `httptest.Server` the body arrives
+empty. With `httptest.ResponseRecorder` the recorder keeps the `GET` body.
+Test `POST` too. A handler that rejects only `HEAD` would pass a `HEAD`-only case.
+Apply the same reasoning to `t` and `1` with `strconv.ParseBool` and the
+bare path with a subtree pattern.
 
-For the array clause, decode the body into a fresh nil `[]T`:
-`json.Unmarshal` leaves it nil for `null` and sets an empty non-nil slice for
-`[]` and `[ ]`. A length check alone passes on `null`, the one body the
-contract forbids; comparing the trimmed text with `[]` rejects the valid
-`[ ]`. Compare bytes only when the contract fixes the representation
-([JSON in golden tests](../../go-http/references/JSON-V2.md#json-in-golden-tests)).
+For the array clause, decode into a fresh nil `[]T`. Check both length and
+nil status. `json.Unmarshal` leaves the slice nil for `null`. For `[]` and
+`[ ]` it produces a non-nil empty slice. A length check alone accepts `null`.
+Comparing trimmed text with `[]` rejects `[ ]`. Compare bytes only for a
+fixed representation ([JSON in golden tests](../../go-http/references/JSON-V2.md#json-in-golden-tests)).
 
-As a test file the table is one case struct, one table, one `t.Run` loop, and
-a failure message in the `Func(input) = got, want` form;
-[go-testing](../../go-testing/SKILL.md) owns the table-test form.
+Use one case struct, one table and one `t.Run` loop. Format failures as
+`Func(input) = got, want`. See [go-testing](../../go-testing/SKILL.md).
 
 ## A Plain Code Body
 
-The function below is the whole implementation of a documented JSON document,
-with `import json "encoding/json/v2"`: a function-local type projects the
-wire fields from `File` into an anonymous document. The empty-input rule and
-the one tracked fact (`largest`, the size
-behind `doc.Largest`) are visible in the code. v2 writes the nil
-`Files` of a build with no files as `[]`, so that clause is a case in the
-contract test rather than a line in the body. Under `encoding/json` v1 the
-same clause costs `Files: []entry{}` in the literal plus the one comment that
-marks the overridden default. The same document as two package-level types, a
-constructor for the entry, and a `writeJSON` helper is the growth the
-[Declaration Budget](../SKILL.md#declaration-budget) counts.
+Use `import json "encoding/json/v2"` for this example.
+Define the wire fields locally. Track the size of `doc.Largest` in `largest`.
+Use one loop to collect entries, total sizes and find the largest file.
 
-Its loop collects entries, totals sizes, and tracks the largest file in one
-pass. Replacing it with several collection calls would make those related
-state changes harder to follow.
+Test the empty-input rule. With v2, a nil `Files` encodes as `[]`, so the rule
+needs a case in the contract test, not a line in the body.
+With `encoding/json` v1, set `Files: []entry{}` in the literal.
+Explain the default you override in one comment.
+Two package-level types, an entry constructor and a `writeJSON` helper for
+the same document are the growth that the
+[Declaration Budget](../SKILL.md#declaration-budget) counts. Avoid them.
 
 ```go
 func Manifest(build string, files []File) ([]byte, error) {
@@ -117,20 +110,15 @@ the diff and the report names both:
 added package-level declarations: 1 — writeJSON: handleList, handleGet
 ```
 
-Written as `writeJSON := func(w http.ResponseWriter, v any) {...}` inside the
-constructor it captures nothing, serves the same two call sites, and is one
-more thing a reader has to scroll past to find the routes. It is the same
-declaration; the budget counts it in either position, and the package-level
-form is the one a reviewer accepts.
+Keep `writeJSON` at package level. A named function literal in the
+constructor captures nothing here. It counts against the same budget.
 
-A single caller can also justify a helper when it separates substantial work
-at another level of abstraction. A repository method may call
-`listQuery(filter)` once when that function assembles the SQL text, the
-allow-listed sort column, and the placeholder arguments, and the method keeps
-the domain rule. Request decoding is not such a step: bound, decode, and
-validate stay in the handler, as [go-http](../../go-http/SKILL.md#handler-shape)
-writes them. A helper that only forwards one call adds a name to follow
-without hiding meaningful detail.
+For a single caller, check whether the helper separates substantial work.
+For example, let `listQuery(filter)` build SQL text, select an allowed sort
+column and assemble placeholder arguments. Keep the domain rule in the
+repository method. In a request handler, keep the size limit, decoding and
+validation together as [go-http](../../go-http/SKILL.md#handler-shape) shows.
+Inline helpers that only forward a call.
 
 ## A Business Rule Chain
 

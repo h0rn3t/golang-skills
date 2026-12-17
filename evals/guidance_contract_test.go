@@ -416,3 +416,14 @@ func TestHTTPRoleRoutes(t *testing.T) {
 	requireGuidance(t, guidanceSection(t, "go-http/references/HANDLERS.md", "## Handler Shape", "### Mapping"), "MaxBytesReader", "r.Context()")
 	requireGuidance(t, guidanceSection(t, "go-http/references/CLIENTS.md", "## Clients", "### Bounded"), "Transport", "Client.Timeout", "Body.Close()")
 }
+
+func TestImplementationBoundaries(t *testing.T) {
+	before := guidanceSection(t, "go-code/SKILL.md", "## Workflow", "4. **New functions")
+	requireGuidance(t, before, "first edit", "mail recipients", "file imports", "go-security")
+	patch := guidanceSection(t, "go-http/SKILL.md", "## Partial Updates", "1. Load the record")
+	requireGuidance(t, patch, "required", "omitted", "`null`", "one field")
+	mail := guidanceSection(t, "go-security/references/SECRETS-AND-CRYPTO.md", "## Keeping secrets out of output", "## Deprecated")
+	requireGuidance(t, mail, "unrelated recipients", "`Bcc`", "single recipient", "visibility")
+	csv := guidanceSection(t, "go-security/references/RESOURCES.md", "## Decoder bounds", "## What grows")
+	requireGuidance(t, csv, "first extra", "`io.EOF`", "unread", "before any write")
+}

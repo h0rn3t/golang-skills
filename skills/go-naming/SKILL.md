@@ -16,53 +16,56 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 
 ## Core Principle
 
-A name is read where it is used, never where it is declared: it does not
-repeat the package, the receiver, or the surrounding context, and its length
-grows with the distance between declaration and use. Go names are shorter
-than in most languages. The reader knows the conventions — MixedCaps,
-lowercase packages, `-er` interfaces, short consistent receivers, no `Get`
-prefix, initialisms in one case — so this skill carries the decisions and
-`references/` the rules. A package name is short, lowercase, and a single
-word. Prefer singular package names. Preserve established layer directory
-conventions where repository policy requires them.
+Read a name at the call site. Omit information the package, receiver or
+surrounding code already provides. Use longer names as the distance from
+declaration to use increases.
+
+- Use MixedCaps. Keep each initialism in one case.
+- Use short, consistent receiver names. Follow the `-er` convention for
+  one-method interfaces. Omit `Get` on getters.
+- Use one short lowercase word for a package. Prefer singular names.
+  Keep established layer directory names when repository policy requires them.
 
 ---
 
 ## Error Names
 
-> **Normative**: Sentinel errors are `ErrNotFound` when exported and
-> `errNotFound` when not; error types end in `Error` (`NotFoundError`), never
-> `ErrNotFoundError`. `errname` in the lint baseline enforces the `Err`/`err`
-> prefix and the `Error` suffix; it accepts `ErrNotFoundError`, so a name with
-> both is a review item.
+- Prefix exported sentinels with `Err` (`ErrNotFound`). Use `err` for unexported ones (`errNotFound`).
+- End error type names in `Error`, as in `NotFoundError`.
+- Never combine both, as in `ErrNotFoundError`. Report such a name in review. The `errname`
+  linter checks prefixes and suffixes but accepts that combination.
 
 ---
 
 ## Where Review Sends Names Back
 
-- **Repetition against context.** `widget.New()` not `widget.NewWidget()`;
-  `p.Name()` not `p.ProjectName()`; in package `sqldb`, `Connection` not
-  `DBConnection`. A generic package name — `util`, `common`, `helper`, and the
-  rest of [the list](references/IDENTIFIERS.md#avoid-uninformative-names) — is
-  a finding; name the package for what it provides (`httpauth`, `stringutil`).
-  [REPETITION.md](references/REPETITION.md) has the cases.
-- **`_` prefix on unexported globals** (Uber only; Google style does not use
-  it): new code writes `defaultPort`, not `_defaultPort`, including new code
-  with no neighbor to match. Only a package that already prefixes its globals
-  keeps doing so ([VARIABLES.md](references/VARIABLES.md#unexported-globals)).
-- **Type in the name.** `users` not `userSlice`, `name` not `nameString`;
-  when functions differ only by type, the type goes at the end (`ParseInt`,
-  `ParseInt64`).
-- **A predeclared identifier as a name.** `error`, `string`, `len`, `cap`,
-  `append`, `copy`, `new`, `make` as a variable, parameter, or type name
-  compiles and hides the built-in for the rest of the scope (`predeclared` in
-  the gate reports it); [SHADOWING.md](../go-style-core/references/SHADOWING.md) owns detection.
+- **Repeated context.** Shorten `widget.NewWidget()` to `widget.New()`,
+  `p.ProjectName()` to `p.Name()` and `sqldb.DBConnection` to `sqldb.Connection`.
+  See [REPETITION.md](references/REPETITION.md).
+- **Generic packages.** Flag `util`, `common`, `helper` and other
+  [uninformative names](references/IDENTIFIERS.md#avoid-uninformative-names).
+  Name the package for what it provides, such as `httpauth` or `stringutil`.
+- **Unexported globals.** Use `defaultPort` in new code. Use Uber's
+  `_defaultPort` convention only in a package that already uses it.
+  See [VARIABLES.md](references/VARIABLES.md#unexported-globals).
+- **Redundant types.** Shorten `userSlice` to `users` and `nameString` to
+  `name`. If functions differ only by type, put the type last (`ParseInt`, `ParseInt64`).
+- **Hidden built-ins.** Check variable, parameter and type names for `error`,
+  `string`, `len`, `cap`, `append`, `copy`, `new` and `make`. These names
+  hide the built-in for the rest of the scope. The gate uses `predeclared`.
+  See [SHADOWING.md](../go-style-core/references/SHADOWING.md).
 
 ---
 
 ## Validation
 
-> **Validation**: `bash <installed-skill-dir>/scripts/check-naming.sh`, run from the project, reports the four patterns its Resource Routing line names. Error names are `errname`'s, and revive `exported` reports a type or function whose name starts with the package's (`widget.WidgetThing`), both in the [go-linting](../go-linting/SKILL.md) gate; `widget.NewWidget` and the rest of the repetition above have no check. Run the script once at the end of the task, beside that gate, which does not run it.
+Run `bash <installed-skill-dir>/scripts/check-naming.sh` once from the project
+at the end of the task. It checks the four patterns in Resource Routing.
+Run it separately from the [go-linting](../go-linting/SKILL.md) gate.
+
+The gate uses `errname` for errors and revive `exported` for names prefixed
+with the package name (`widget.WidgetThing`). Check other repetition such
+as `widget.NewWidget` manually.
 
 ## Related Skills
 

@@ -4,21 +4,23 @@
 > Authority: normative — how hard the restraint ladder pushes at each level
 > Last verified: 2026-09-30
 
-A level word right after the command — `/go-code lite <task>`,
-`/go-code ultra <task>` — or `lite mode` / `ultra mode` in the prompt sets how
-hard the [restraint ladder](../../go-code-refactor/references/LADDER.md#the-restraint-ladder)
-pushes. The word is never part of the task. The level holds for the rest of
-the session, until another level word; `full` is the default and returns to
-it. A behavior-preserving refactor runs at `full` whatever the word: the
-[delete-first order](../../go-code-refactor/SKILL.md#delete-before-you-restructure)
-already fixes its shape.
+Read the level immediately after the command, as in `/go-code lite <task>`
+or `/go-code ultra <task>`. Also recognize `lite mode` and `ultra mode` in
+the prompt. Exclude the level from the task.
+
+Apply the selected [restraint ladder](../../go-code-refactor/references/LADDER.md#the-restraint-ladder)
+level until the session ends or another level replaces it. Use `full` by
+default. To restore the default, select `full`. For behavior-preserving
+refactors, always use `full` and the
+[delete-first order](../../go-code-refactor/SKILL.md#delete-before-you-restructure).
 
 | Level | What changes |
 |---|---|
-| `lite` | Rungs 1–6 advise on what the request implies: build the shape the request suggests, and where a higher rung would hold, name it in one report line — `lazier: <X>` — for the user to pick. |
-| `full` | The ladder and the [Declaration Budget](../SKILL.md#declaration-budget) as written. The default. |
-| `ultra` | Rung 1 for every part the request does not state in words — an option, a config field, a hook, an export, a cache, a goroutine: skip it and report `skipped: <X>, add when <Y>`. Before adding a line, delete what the change leaves dead. A stated requirement a higher rung would cover still ships, with one line: `Need <X>? <Y> covers it.` |
+| `lite` | Treat rungs 1–6 as advice for implied requirements. Implement the requested design. If a higher rung also works, offer it in one line (`lazier: <X>`). |
+| `full` | Apply the ladder and the [Declaration Budget](../SKILL.md#declaration-budget) as written. The default. |
+| `ultra` | Apply rung 1 to each unstated option, config field, hook, export, cache or goroutine. Skip each unstated addition. Report `skipped: <X>, add when <Y>`. Delete code the change makes obsolete before adding a line. Implement every explicit requirement. If a higher rung covers it, add `Need <X>? <Y> covers it.` |
 
-No level changes the gate, the [Contract Table](../SKILL.md#contract-table),
-an explicit requirement, or what the ladder never cuts: validation at trust
-boundaries, error handling that prevents data loss, and security controls.
+At every level, meet all explicit requirements. Keep the gate and
+[Contract Table](../SKILL.md#contract-table) rules unchanged.
+Preserve trust-boundary validation, error handling that prevents data loss
+and security controls.

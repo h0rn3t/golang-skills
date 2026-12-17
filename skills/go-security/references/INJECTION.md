@@ -18,11 +18,11 @@
 
 ## SQL
 
-[go-database](../../go-database/SKILL.md) owns the query form. The security
-half: placeholders cover **values** only. Anything that is part of the SQL
-grammar — table/column identifiers and sort direction — cannot be a value
-placeholder and must come from a closed set. The numeric value of `LIMIT`
-is a parameter (`LIMIT $2` in PostgreSQL); range-check it before the query:
+Follow [go-database](../../go-database/SKILL.md) for query syntax.
+Use placeholders only for **values**. Select every part of the SQL grammar
+from a closed set: table names, column names, sort directions, operators
+and keywords. Check the range of a numeric
+`LIMIT` before the query. Pass it as a parameter (`LIMIT $2` in PostgreSQL).
 
 ```go
 var sortCols = map[string]string{"created": "created_at", "name": "name"}

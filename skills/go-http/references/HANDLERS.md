@@ -12,8 +12,8 @@
 
 ## Routing
 
-A package already on a framework keeps it, and the rules below still apply;
-[go-packages](../../go-packages/SKILL.md) owns adding a router module.
+Keep the existing framework. Apply these rules with that framework.
+Consult [go-packages](../../go-packages/SKILL.md) before adding a router module.
 
 ```go
 mux := http.NewServeMux()
@@ -25,26 +25,24 @@ mux.HandleFunc("GET /{$}", s.handleIndex) // exact "/", not a subtree
 id := r.PathValue("id")
 ```
 
-- **A `GET` pattern also serves `HEAD`.** A method pattern answers every other
-  method on its path with 405 and an `Allow` header that lists `HEAD`; `HEAD`
-  is the one it lets through, with the `GET` handler's status. Under a
-  contract that makes every method but `GET` a 405, every `GET` path gets a
-  `HEAD` pattern and a pattern without a method, both answered with the
-  methods that path serves — the health check and the index as much as the
-  resource routes, so the file registers as many `HEAD` patterns as `GET`
-  patterns — or a `GET`-only path registers its handler without a method and
-  opens it with an `r.Method != http.MethodGet` check that answers 405 with
-  `Allow: GET`; the test file sends
-  `HEAD` and `POST` to each `GET` path and reads `Allow`. A pattern without a
-  method matches every method.
-- Conflicting patterns panic at registration; overlapping patterns are valid
-  when one is more specific, which is why `HEAD /users/{id}` registers beside
-  `GET /users/{id}`.
-- Trailing `/` is a subtree; `{$}` pins the exact path.
+- **A `GET` pattern also serves `HEAD`.** Both use the GET handler's
+  status. Other unsupported methods receive 405 with `HEAD` in `Allow`.
+- A pattern without a method matches every method.
+- Conflicting patterns panic at registration. Overlap is valid when one
+  pattern is more specific, as with `HEAD /users/{id}` and `GET /users/{id}`.
+- A trailing `/` matches a subtree. Use `{$}` for an exact path.
 
-Only when the contract makes `HEAD` a 405, one package function builds the
-answer, registered twice per `GET` path — as `HEAD` and without a method, so
-`POST` and `DELETE` get the same `Allow` — the index included:
+Only when the contract makes `HEAD` a 405, apply one of these options to
+each `GET` path. Include the health check and the index.
+
+1. Register one package function twice per path, once for `HEAD` and once
+   without a method. Return 405 with the same `Allow` for all unsupported
+   methods. List only the methods this path serves.
+2. For a GET-only path, register the handler without a method. Check
+   `r.Method != http.MethodGet` first. Return 405 with `Allow: GET` on mismatch.
+
+Test each `GET` path with `HEAD` and `POST`. Check `Allow` for each 405.
+The example uses the first option.
 
 ```go
 // methodNotAllowed answers every method its path does not serve, HEAD among
@@ -66,14 +64,14 @@ mux.HandleFunc("/{$}", methodNotAllowed("GET"))
 
 ## Handler Shape
 
-Preserve the existing handler structure. No package-level state.
+Keep the existing handler structure. Avoid package-level state.
+Limit the body before decoding. Validate input before calling the
+domain with `r.Context()`. Map errors and write the response once.
 
-Bound and decode → validate → call the domain with `r.Context()` → map the
-error → write once. `Server` below stands for the type the repository already
-has; in new code without one, the handler is a function literal in the
-constructor that builds the mux, capturing the store
-([go-code](../../go-code/SKILL.md#declaration-budget)). With
-`import json "encoding/json/v2"`:
+The example uses the existing `Server` type and
+`import json "encoding/json/v2"`. If new code has no such type, define
+the handler as a function literal in the mux constructor. Capture the
+store there ([go-code](../../go-code/SKILL.md#declaration-budget)).
 
 ```go
 func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {

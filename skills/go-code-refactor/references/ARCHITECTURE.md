@@ -4,13 +4,13 @@
 > Authority: target shapes are advisory. The dependency rules below are project policy, not requirements of the Go language. Do not change a repository's `go.mod`, toolchain, or pinned linters as a side effect of an architecture refactor.
 > Last verified: 2026-09-13.
 
-The compiler restricts access to `internal/` packages and rejects import cycles. It does not enforce service boundaries, data ownership, or transaction semantics. Those need executable checks and behavior tests.
+Use executable checks and behavior tests for service boundaries, data ownership and transactions. The compiler restricts `internal/` access and rejects import cycles but cannot enforce these contracts.
 
-Read repository conventions and measure the existing graph before choosing a target. **Keeping the current structure and repairing one boundary is a valid, often preferable result.**
+Read repository conventions and inspect the existing graph before choosing a target. **Keeping the current structure and repairing one boundary is a valid, often preferable result.**
 
-Permission to refactor a function or improve readability is not permission to reorganize the application. [go-packages](../../go-packages/SKILL.md#package-organization) owns placement of new packages.
+Require authorization for application reorganization even if a user requested local cleanup. Follow [go-packages](../../go-packages/SKILL.md#package-organization) for new package placement.
 
-Here, **business module** means an owned feature/domain package tree, not a Go module with a separate `go.mod`. Do not introduce multiple `go.mod` files merely to obtain business boundaries.
+A **business module** is an owned feature or domain package tree. Keep the existing Go module unless a separate requirement justifies another `go.mod`.
 
 ## Contents
 
@@ -39,14 +39,11 @@ use existing evidence only. Measurement, commands and moves apply only in Apply.
 > no transport or database driver; cross-module code stops at a module's root
 > contract; keeping the tree and repairing one boundary is a valid result.
 
-When the smell is the import graph, this file owns the
-call: start at the named target or at recurring paths in `git log`, measure
-the graph, and propose the smallest repair as graded candidate cards; the
-chosen candidate gets a target and a staged plan, applied only as far as
-authorized. A move is High
-tier and a proposal unless the user asked for it; its first commit
-encodes the rule in `architecture.json` and runs
-`bash "<installed-skill-dir>/scripts/check-architecture.sh"`, whose `known` list a refactor never extends to make its own run pass.
+For import graph problems, start at the named target or recurring paths in `git log`. Use existing evidence in consultations. Measure the graph in Apply.
+
+1. Propose the smallest repair with graded candidate cards.
+2. Give the chosen candidate a target and staged plan. Treat a move as High tier. Keep it a proposal unless the user requests the move.
+3. For an authorized move, encode the rule in `architecture.json` in the first commit. Run `bash "<installed-skill-dir>/scripts/check-architecture.sh"`. Never extend `known` to make the refactor pass.
 
 ## When the smell is architectural
 

@@ -4,15 +4,15 @@
 > Authority: normative for flags and env vars; advisory for the workflows
 > Last verified: 2026-10-01
 
-Commands to run, grouped by what they capture. Every example assumes
-an existing, access-controlled `net/http/pprof` listener on `127.0.0.1:6060`
-for the HTTP forms. Enabling a listener is a configuration/code change, not a
-read-only diagnostic step. Capture one profile at a time with bounded duration;
-[profiling overhead](https://go.dev/doc/diagnostics) depends on the workload.
-The commands leave files in the working directory — `*.out`, `*.pb.gz`,
-`dlv.init`, and the `pkg.test` binary `go test` keeps beside a profile or
-trace: run them from a scratch directory, or delete the files before the
-report; none belongs in the diff.
+For HTTP examples, use an existing access-controlled `net/http/pprof`
+listener on `127.0.0.1:6060`. Enabling a listener changes code or configuration. It is not a read-only
+diagnostic step.
+Capture one profile at a time. Limit each capture because
+[profiling overhead](https://go.dev/doc/diagnostics) varies by workload.
+
+Keep outputs out of the diff. Run from a scratch directory or remove the
+generated files before reporting. Check for `*.out`, `*.pb.gz`, `dlv.init`
+and the `pkg.test` binary that `go test` keeps beside a profile or trace.
 
 ## Contents
 
@@ -45,12 +45,12 @@ report; none belongs in the diff.
 | `GOMEMLIMIT=500MiB` | Soft limit on Go runtime-managed memory | Tuning memory/GC tradeoffs; excludes native allocations and is not an RSS cap or leak diagnosis |
 | `GOFLAGS=-race` | Race detector on for every build in the shell | CI parity locally |
 
-`GODEBUG` accepts a comma-separated list. The Go-version-compat settings
-(`GODEBUG=panicnil=1`, `httpmuxgo121=1`, ...) and the release that changed
-each default are in `$(go env GOROOT)/doc/godebug.md`; the defaults a build
-carries show in `go version -m <binary>` (`build DefaultGODEBUG=…`) or
-`go list -f '{{.DefaultGODEBUG}}' ./cmd/app`. A stale one in a Dockerfile is a
-finding for [go-security](../../go-security/SKILL.md).
+Separate `GODEBUG` settings with commas. Check `$(go env GOROOT)/doc/godebug.md`
+for compatibility settings such as `GODEBUG=panicnil=1` or `httpmuxgo121=1`
+and the release that changed each default. Inspect binary defaults with
+`go version -m <binary>` (`build DefaultGODEBUG=…`) or
+`go list -f '{{.DefaultGODEBUG}}' ./cmd/app`. Report stale settings in a
+Dockerfile to [go-security](../../go-security/SKILL.md).
 
 ---
 

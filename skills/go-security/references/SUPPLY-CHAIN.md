@@ -4,11 +4,10 @@
 > Authority: advisory; the dependency rules and the gate are owned by the linked skills
 > Last verified: 2026-12-10
 
-The code in the repository is not all the code in the binary, and the binary
-is not built only from the repository. The `SUPPLY` family of a deep audit
-asks who else can put code into what ships: a dependency, a fork, a
-generator, a C library, a CI job, a base image. A scanner answers one of
-those questions. This file is the discovery method for the rest.
+For the `SUPPLY` family, identify who can add code to the shipped
+artifact. Include dependencies, forks, generators, C libraries, CI
+jobs and base images. A vulnerability scanner covers only one part
+of this review.
 
 ## Contents
 
@@ -27,9 +26,9 @@ those questions. This file is the discovery method for the rest.
 
 ## Rows of the SUPPLY family
 
-The family's ledger units are scope items, not entry points. Open one row per
-module for each line below that exists in scope, and close each on its own
-evidence:
+For each module, create one ledger row for each applicable scope item.
+Group by scope item rather than entry point. Close each row using its
+own evidence.
 
 | Scope item | Exists when | Closed by |
 |---|---|---|
@@ -42,9 +41,10 @@ evidence:
 | `container-build` | A Dockerfile or image definition is in scope | Reading each stage |
 | `provenance` | The repository releases artifacts | Reading the release job |
 
-A clean scanner run closes `vulnerable-symbols` and nothing else. The other
-rows stay `pending` until they are read, and a row whose files are outside
-the audit scope is `not-applicable` with that reason, never `reviewed`.
+A clean scan closes only `vulnerable-symbols`. Keep other applicable
+rows `pending` until you read the evidence. If the required files are
+outside the audit scope, mark the row `not-applicable` and record why.
+Never mark an excluded row `reviewed`.
 
 ## Known vulnerabilities
 

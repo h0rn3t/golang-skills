@@ -4,9 +4,9 @@
 > Authority: project policy for the ladder and the write rules
 > Last verified: 2026-10-23 against go1.27.1
 
-Normative whenever Go code is written, on any task. The session-start hook
-prints this file from the ladder to its end; the stdlib table it points to and the audit lane
-live in [OVER-ENGINEERING.md](OVER-ENGINEERING.md).
+Apply these rules whenever you write Go code. The session-start hook prints
+the text from the ladder to the end. For standard library replacements or
+an audit, read [OVER-ENGINEERING.md](OVER-ENGINEERING.md).
 
 ## The Restraint Ladder
 

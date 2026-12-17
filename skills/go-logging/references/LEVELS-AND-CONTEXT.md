@@ -53,9 +53,8 @@ logger.Log(ctx, LevelTrace, "detailed trace", "span_id", spanID)
 
 ### Pattern 1: Logger in Context
 
-Use this when HTTP middleware needs to add request-scoped fields as the request
-moves through a handler chain. The canonical context-key and middleware
-implementation lives in `LOGGING-PATTERNS.md`.
+Use a logger in context when HTTP middleware adds fields along a handler chain.
+See `LOGGING-PATTERNS.md` for the context key and middleware.
 
 ### Pattern 2: Explicit Logger Parameter
 
@@ -74,7 +73,8 @@ Pass `*slog.Logger` as a function parameter alongside context.
 
 ## What NOT to Log
 
-A secret's redacting type is in [What NOT to Log](../SKILL.md#what-not-to-log); [go-security](../../go-security/SKILL.md#secrets) decides what counts as a secret.
+Identify secrets with [go-security](../../go-security/SKILL.md#secrets).
+Use the redaction type in [What NOT to Log](../SKILL.md#what-not-to-log).
 
 ### Personally Identifiable Information (PII)
 

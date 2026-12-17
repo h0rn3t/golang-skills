@@ -17,11 +17,11 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 - `references/ZERO-ALLOCATION.md` - Read when the profile shows allocation and GC, or a hot path must reach 0 allocs/op: reading `-gcflags=-m`, escape causes, append-style APIs, pooling traps.
 
 Apply performance-specific guidance to measured bottlenecks, including retained
-memory. Don't add allocations or complexity without evidence that it helps.
+memory. Do not add allocations or complexity without evidence that it helps.
 
 ---
 
-Use strconv for primitive conversions. Preallocate for known final sizes.
+Use `strconv` for primitive conversions. Preallocate for known final sizes.
 Consult [measured optimizations](references/OPTIMIZATIONS.md) for loop costs,
 retained strings and output buffers. Keep short-lived substrings unless
 retention is demonstrated. [go-functions](../go-functions/SKILL.md#pointers-to-interfaces)
@@ -33,25 +33,24 @@ Measure cost and tolerance for stale data first. Check [keys, expiry, invalidati
 
 ## Benchmarking and Profiling
 
-A request to make Go code faster runs these steps in order, from the project.
-The defaults above (`strconv` for a lone value, a capacity known at the call
-site, `strings.Builder` in a loop) need none of them.
+For an optimization request, follow these steps from the project directory.
+Routine choices such as `strconv` for a single value, known capacity or
+`strings.Builder` in a loop do not require this process.
 
-Before measuring, name the target metric and check prior attempts in the
-issue or PR. Repeat a rejected idea only if the workload, implementation or
-evidence changed. [Match the workload](references/BENCHMARKS.md#match-the-workload)
-on both sides and establish which behavior tests pass before editing.
+Name the target metric. Check the issue or PR for previous attempts. Repeat
+a rejected idea only if the workload, implementation or evidence changed.
+[Match the workload](references/BENCHMARKS.md#match-the-workload) across runs.
+Record passing behavior tests before editing.
 
-1. **A benchmark of the path the caller runs**, before any production edit:
-   an existing `Benchmark*` that covers it, or a new one in
-   `*_bench_test.go`. Its inputs have production's size and variety — a cache
-   benchmark with one key measures only hits — and it uses `b.RunParallel`
-   when requests run concurrently. The benchmark is a sample of the workload,
-   not the specification: nothing the change adds is keyed to its inputs or
-   kept between its iterations.
-2. **Freeze the baseline** after step 1 and before the first production edit,
-   one package at a time; the snapshot keeps the test binary and the test
-   files as they are now. `--filter` names the step 1 benchmark:
+1. **Benchmark the caller's path before production edits.** Use an existing
+   `Benchmark*` or add one in `*_bench_test.go`. Match production input size
+   and variety. A one-key cache benchmark measures only hits.
+   Use `b.RunParallel` for concurrent requests. Never key production
+   code to benchmark inputs. Never let production code keep state between
+   benchmark iterations.
+2. **Freeze the baseline** before the first production edit. Snapshot one
+   package at a time to preserve the current test files and test binary.
+   Set `--filter` to the benchmark from step 1.
 
    ```bash
    bash "<installed-skill-dir>/scripts/bench-compare.sh" --snapshot .perf-snap/1 --filter '^BenchmarkX$' ./path/to/pkg
@@ -60,16 +59,16 @@ on both sides and establish which behavior tests pass before editing.
    Use the same project root for both runs. Keep the snapshot through the
    verdict and remove it after reporting.
 
-3. **Profile the benchmark and name where the time is**, as
-   [Read the Profile](#read-the-profile) says. The function a request names
-   ("X looks slow", "speed up X") is a guess this step checks, not the
-   target. For CPU-bound work, under 5% of representative CPU samples is a
-   prioritization heuristic only. Check indirect effects and measure the result.
-   For tail latency use request traces and percentiles, for blocking use a
-   block or mutex profile, for memory compare live heap and allocation profiles.
-   A small CPU share does not exclude a bottleneck on those paths.
-4. **One change, from the cheapest class** in [Fix Order](#fix-order).
-5. **The verdict decides the measured gain.** Run serially, never beside another benchmark.
+3. **Profile the benchmark.** [Read the Profile](#read-the-profile) to check
+   whether the suspected function causes the delay.
+   - For CPU-bound work, use a share below 5% of representative CPU samples
+     only as a prioritization heuristic. Check indirect effects and measure.
+   - For tail latency, use request traces and percentiles.
+   - For blocking, use a block or mutex profile.
+   - For memory, compare live heap and allocation profiles.
+   - A small share of CPU samples cannot rule out these bottlenecks.
+4. **Make one change.** Start with the cheapest option in [Fix Order](#fix-order).
+5. **Run the verdict.** Never run another benchmark at the same time.
 
    ```bash
    bash "<installed-skill-dir>/scripts/bench-compare.sh" --verdict .perf-snap/1 --filter '^BenchmarkX$' ./path/to/pkg
@@ -78,48 +77,43 @@ on both sides and establish which behavior tests pass before editing.
    Keep the filter and environment fixed. Allow time for all matched
    sub-benchmarks and verify that the intended benchmark ran.
 
-   **Check correctness before accepting `keep` (exit 0).** The verdict runs
-   benchmarks with ordinary tests disabled. Run the affected behavior tests
-   separately and retain the project's verification gate. Reject a new
-   regression even on `keep`. Preserve validation, errors, required writes
-   and freshness. Never weaken or skip a test to retain a gain. If checks
-   cannot run, report the measurement with correctness unverified and leave
-   acceptance pending.
+   - **`keep` (exit 0).** The verdict disables ordinary tests. Run affected
+     behavior tests separately and keep the project verification gate.
+     Reject a new regression, even on `keep`. Preserve validation, errors, required writes and freshness.
+     Never weaken or skip tests to retain a gain. If checks cannot run,
+     report correctness as unverified and leave acceptance pending.
+     For `allocs/op` or `B/op` alone, report only fewer allocations or bytes.
+   - **`revert`.** Drop the experiment.
+   - **`noisy`.** Never keep this result. Increase `--count` or `--benchtime`.
+     Retry once. On a second `noisy`, report no measurable change.
 
-   `revert` drops the experiment. On `noisy`, raise `--count` or
-   `--benchtime` and retry once. Never keep a change on `noisy`. After a second
-   `noisy`, report no measurable change. Report a `keep` on `allocs/op` or
-   `B/op` alone as fewer allocations or bytes per operation.
+   After each accepted change, profile again. Name the next hotspot.
+   Continue only within scope. Snapshot the accepted code in a new directory
+   (`.perf-snap/2`) before the next edit. Earlier gains can hide a later
+   slowdown. Use the first snapshot for the final combined verdict.
 
-   After a kept change, profile again and name the next
-   hotspot; chase it only within the request, and snapshot the kept code into
-   a new directory (`.perf-snap/2`) before that next change: against the first snapshot, a
-   second change that is slower still reads `keep` on the first one's gain.
-   A last verdict against the first snapshot gives the total.
-6. **Guard the original metric.** Use an [allocation test](#allocation-guard)
-   for allocations. For time per operation retain the benchmark and compare repeated
-   samples in CI where available. For fewer round trips assert query or
-   upstream call counts as input grows. For coalescing synchronize overlapping
-   misses and assert one load per key. For streaming verify the first chunk
-   arrives while the source is still open. Avoid elapsed-time assertions in
-   unit tests. For a service SLO also check
-   [production latency](../go-logging/references/OBSERVABILITY.md#verify-a-service-optimization).
-7. **Report** [each attempt](references/BENCHMARKS.md#experiment-record), with its
-   verdict line. Include production lines added for each kept change and
-   the reason for each rejection. "Faster" needs a `keep` on `sec/op`;
-   without a verdict the comparison is reported as skipped. Limit the claim
-   to the measured path. A serializer's `sec/op` or a `RunParallel` result
-   cannot establish endpoint p95 or production throughput. Mark production
-   impact unverified when comparable service measurements are unavailable.
+6. **Guard the original metric.** Avoid elapsed-time assertions in unit tests.
+   - Allocations — add an [allocation test](#allocation-guard).
+   - Time per operation — retain the benchmark. Compare repeated samples in CI where available.
+   - Round trips — assert query or upstream call counts as input grows.
+   - Coalescing — synchronize overlapping misses. Assert one load per key.
+   - Streaming — verify that the first chunk arrives while the source remains open.
+   - Service SLO — also check [production latency](../go-logging/references/OBSERVABILITY.md#verify-a-service-optimization).
+7. **Report [each attempt](references/BENCHMARKS.md#experiment-record).**
+   Include the verdict line, production lines added per accepted change and
+   reasons for rejections. Without a verdict, report the comparison as skipped.
+   Claim "faster" only for a `keep` on `sec/op` and only on the measured path.
+   Serializer timing and `RunParallel` cannot establish endpoint p95 or
+   production throughput. Without comparable service data, mark production
+   impact unverified.
 
-A behavior-preserving refactor asks a different question — did anything get
-slower — and keeps `--save`/`--baseline` with `benchstat`
+For a behavior-preserving refactor, check for slowdowns with
+`--save`/`--baseline` and `benchstat`
 ([go-code-refactor](../go-code-refactor/SKILL.md)).
-[BENCHMARKS.md](references/BENCHMARKS.md) reads benchstat output and profiles.
+See [BENCHMARKS.md](references/BENCHMARKS.md) for benchstat and profiles.
 
-State Go version, workload, platform and measurement conditions with every
-numeric claim. Service timing needs representative request telemetry. Keep
-instrumentation changes within the requested scope.
+Include Go version, workload, platform and conditions with each numeric claim.
+Use representative telemetry for service timing. Keep instrumentation in scope.
 
 ### Read the Profile
 
@@ -129,21 +123,21 @@ changes when the profile shows only irreducible work.
 
 ### Fix Order
 
-Take the first class that reaches the speedup asked for, and stop:
+Stop at the first option that meets the target.
 
-1. Do less: work repeated per call moved to where its input changes, a
-   quadratic scan replaced by a set, one round trip per batch.
-2. Allocate less with what ships: a struct in place of `map[string]any`, one
-   reused `Encoder` or buffer, `strconv.Append*`, a capacity known at the
-   call site; [Allocation Traps](#allocation-traps) before the change.
-3. Contend less: a shorter critical section, atomics for independent counters.
-4. More CPUs per request, only where CPUs sit idle under the real load — a
-   batch job, not a server where every CPU already serves a request: there a
-   fan-out is faster in a one-call benchmark and no faster in `RunParallel`.
-5. Hand-written replacements for the standard library (an encoder, an
-   escaper, a hash table), shards, cache-line padding, `unsafe`: each takes its
-   own verdict against the best change from the classes above, and the report
-   names the lines it added.
+1. Reduce work. Compute when inputs change, replace quadratic scans with
+   sets or use one round trip per batch.
+2. Reduce allocations. Check [Allocation Traps](#allocation-traps) first.
+   Try a struct for `map[string]any`, a reused `Encoder` or buffer,
+   `strconv.Append*` or known capacity.
+3. Reduce contention. Shorten critical sections or use atomic counters for
+   independent values.
+4. Use more CPUs per request only if CPUs sit idle under real load.
+   On a saturated server, fan-out can improve an isolated call without
+   improving `RunParallel`.
+5. Test each custom encoder, escaper, hash table, sharding scheme,
+   cache-line padding or `unsafe` change separately. Compare each against
+   the best earlier option. Report its verdict and added lines.
 
 ### Allocation Traps
 
@@ -155,23 +149,22 @@ Use a [measured guard](references/ALLOCATIONS.md#allocation-guard) for stable al
 
 ### Benchmark discipline
 
-- Keep benchmarks in a file of their own beside the source, ordered to mirror
-  the functions they measure. Go only requires some `_test.go` file; the
-  `*_bench_test.go` suffix is this pack's convention, and an existing project
-  layout outranks it.
-- Implement competing variants in isolation, so each run measures one of them.
-- A comparison that straddles a toolchain bump measures the toolchain, not the
-  code — re-run the baseline on the new toolchain first.
+- Follow project layout. Otherwise, put benchmarks in a separate
+  `*_bench_test.go` file beside the source, in function order.
+  Go itself requires only the `_test.go` suffix.
+- Isolate variants so each run measures one.
+- After a toolchain upgrade, rerun the baseline before comparing code.
 
 ### Before reaching for a faster library
 
-Check the standard library first — the iterator variants (`strings.SplitSeq`,
-`maps.Keys`) skip the intermediate slice without a new dependency. Benchmark JSON changes on representative payloads under the same toolchain.
-Verify wire compatibility first. At the call site consider passing
-a pointer (`json.Marshal(&v)`, `enc.Encode(&v)`) — a struct passed by value
-costs one more allocation — one reused
-`Encoder` or buffer, a struct in place of `map[string]any`. See [go-packages](../go-packages/SKILL.md) for the
-dependency ladder.
+Check the standard library first. Iterators such as `strings.SplitSeq` and
+`maps.Keys` avoid an intermediate slice. For JSON, verify wire compatibility.
+Benchmark representative payloads on the same toolchain.
+
+Consider `json.Marshal(&v)` or `enc.Encode(&v)`. Passing a struct by value can
+cost an extra allocation. Also try reusing an `Encoder` or buffer or replacing
+`map[string]any` with a struct. Follow the
+[go-packages](../go-packages/SKILL.md) dependency ladder.
 
 ---
 

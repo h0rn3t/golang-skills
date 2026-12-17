@@ -4,11 +4,10 @@
 > Authority: advisory; ranks stay normative in [REVIEW.md](REVIEW.md)
 > Last verified: 2026-12-10
 
-A deep audit validates each candidate alone. Two weaknesses that are each
-ranked low — or one finding and one hardening item that crossed no boundary —
-can still combine into a breach neither is: the first hands the caller
-exactly what the second required them not to have. This file is the pass that
-looks for those combinations, after dedup, in `full` and `deep` audits.
+In `full` and `deep` audits, validate each candidate independently.
+After deduplication, check whether one weakness supplies the prerequisite
+for another. Two low-ranked findings can combine to cross a boundary.
+A finding and a hardening item can do the same.
 
 ## Contents
 
@@ -24,10 +23,11 @@ looks for those combinations, after dedup, in `full` and `deep` audits.
 
 ## What a path is
 
-An attack path is a chain of two or more parts, each a surviving finding or a
-hardening item, in which the effect of one part is the precondition of the
-next, and the chain as a whole crosses a boundary none of its parts crosses
-alone.
+Classify a chain as an attack path only if all three conditions hold.
+
+1. It contains at least two surviving findings or hardening items in total.
+2. Each effect supplies the next step's precondition.
+3. The complete chain crosses a boundary that no single part crosses.
 
 | Boundary | The chain ends with |
 |---|---|
@@ -35,13 +35,12 @@ alone.
 | `between-services` | An effect in another service, reached through the call the first service makes to it |
 | `service-account` | An effect authorized by a service's own identity on behalf of a caller that identity never checked |
 
-These are not paths:
+Reject chains that meet any of these conditions.
 
-- two findings on one entry that do not feed each other — they are two
-  findings;
-- one finding retold with more steps — its trace already has them;
-- a chain whose middle step is "an attacker who already has X", when no part
-  gives them X.
+- Two independent findings share an entry point but no effect feeds the next.
+- The chain only restates the trace of one finding.
+- A middle step assumes access or capability that no earlier part of the
+  chain provides. The first step starts from the caller's own rights.
 
 ## What the pass gets
 

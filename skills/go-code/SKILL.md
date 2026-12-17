@@ -5,7 +5,7 @@ description: Use when writing or fixing Go code (a behavior-preserving refactor 
 
 # Go Code Profile
 
-Route Go work to the relevant owners, then close with their verification gate.
+Load the skills that own each Go decision. Verify the change before reporting.
 
 ## Resource Routing
 
@@ -20,57 +20,67 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
 
 ## Workflow
 
-1. **Resolve invocation.** `$go-code <task>` or `/go-code <task>` selects Go
-   work. Leading `lite`, `full` or `ultra` sets [restraint](references/INTENSITY.md).
-   Only this file loads automatically. In OpenSpec, `/opsx:apply /go-code` or
-   `/opsx:apply add-auth /go-code` selects Go rules. The modifier never names
-   a change or path. The host owns state, checkpoints and delegation.
-2. **Orient.** Load `go-style-core` (idiom card) and, with a shell, `go-linting`
-   together. Inspect repository instructions, `go.mod`, neighbors and tests.
-   Before changing shared code, trace every caller and check affected
-   exports, tests, fixtures and configuration. Separate what must change
-   from what must stay unchanged for each caller. Identify a check for
-   each distinct contract. Choose the smallest change that satisfies all.
-   Without a shell leave go-linting unread, skip commands and trace cases manually.
-3. **Load owners before editing.** Use [routing](#route-before-the-first-edit),
-   including applicable companions. Load matched skills together. Wait for
-   successful results before editing. Add owners as evidence changes.
-   New bodies and fixes require `go-testing`. New or changed handlers, RPCs
-   and consumers reading client data require `go-security`.
-4. **New functions, packages or stubs** — Run the [Security Check](#security-check)
-   first. Write [Contract Table](#contract-table) tests in the package before
-   production edits. A diagnosed fix skips the table. Write a case failing
-   before and passing after. If unreachable explain why, compare alternative evidence
-   and state residual uncertainty ([proof](../go-troubleshooting/SKILL.md#fix-and-regression-proof)).
-   Restructuring skips both.
+1. **Resolve invocation.** Treat `$go-code <task>` and `/go-code <task>` as Go work.
+   Use a leading `lite`, `full` or `ultra` to set [restraint](references/INTENSITY.md).
+   Only this file loads automatically. In `/opsx:apply /go-code` or
+   `/opsx:apply add-auth /go-code`, the modifier selects Go rules.
+   It never names a change or path. Leave state, checkpoints and delegation to the host.
+2. **Load owners before editing.** Use the [routing table](#route-before-the-first-edit).
+   Load `go-style-core`, all matching owners and their companions in one batch.
+   - With a shell, include `go-linting`. Without a shell leave go-linting unread,
+     skip commands and trace cases manually.
+   - New bodies and fixes require `go-testing`.
+   - Include `go-security` for file imports, changes to mail recipients and
+     new or changed handlers, RPCs or consumers that read client data.
+   Wait for successful loads. Send the first edit in a separate message.
+3. **Check the scope.** Load additional owners as soon as the scope changes.
+   - Read repository instructions, `go.mod`, neighboring code and tests.
+   - Before changing shared code, trace every caller. Check affected exports,
+     tests, fixtures and configuration.
+   - For each caller, identify what must change and what must stay unchanged.
+     Select a check for each distinct contract. Plan the smallest change
+     that satisfies all contracts.
+4. **New functions, packages or stubs.** Run the [Security Check](#security-check) first.
+   Write [Contract Table](#contract-table) tests in the package before editing production code.
+   For other tasks, use the applicable rule below.
+   - **Bug fix.** A diagnosed fix skips the table.
+     - If a regression test can reach the original failure, write it before
+       the fix. Confirm the same test is failing before and passing after the fix.
+     - If no test can reach the failure, explain why. Compare
+       [alternative evidence](../go-troubleshooting/SKILL.md#fix-and-regression-proof).
+       State what remains uncertain.
+   - **Behavior-preserving refactor.** Skip the Contract Table and the new bug
+     regression test. Follow the [refactor workflow](../go-code-refactor/SKILL.md#workflow).
 5. **Implement within scope.** Follow [Incremental Implementation](#incremental-implementation).
-   Every task — new code, a fix, a restructuring — climbs the restraint ladder in [LADDER.md](../go-code-refactor/references/LADDER.md#the-restraint-ladder)
-   for every new helper, type, layer, interface, option or import. Fix the root
-   cause. For new code apply [Plain Code](#plain-code), count surviving
-   [declarations](#declaration-budget) and run the [Delete Pass](#delete-pass)
-   after green tests. Restructure [delete-first](../go-code-refactor/SKILL.md#delete-before-you-restructure).
-   Preserve behavior, controls, tests and [assertions](../go-testing/SKILL.md#assertions-match-the-repository).
-   Add dependencies only on request ([ladder](../go-packages/SKILL.md#dependency-ladder)).
-   Ask only about unresolved correctness, scope or permission.
-   Expected red tests allow implementation. On unexpected failure preserve
-   diagnostics and [investigate](../go-troubleshooting/SKILL.md#investigation-loop).
-   Pause dependent work until cleared. Continue independent work and report gaps.
-6. **Reader Pass, then verify and report.** Trace the current task's diff
-   from entry through callers, decisions, errors and effects in order.
-   Keep one-use names for domain boundaries or state and helpers that
-   clarify decisions. Inline other wrappers within scope. Rerun cases for
-   changed and preserved paths. Change an expected result only when the contract changes
-   or independent evidence shows the old expectation was wrong.
-   Recheck security on new code and changed trust boundaries. With a shell
-   load go-linting if missing and [close](#close-with-the-gate) including
-   the contract tests. Credit only verified matching hook receipts.
+   Every task — new code, a fix, a restructuring — climbs the restraint ladder
+   in [LADDER.md](../go-code-refactor/references/LADDER.md#the-restraint-ladder).
+   Apply it to each new helper, type, layer, interface, option or import.
+   - Fix the root cause. Preserve behavior outside the change. Preserve controls,
+     tests and [assertions](../go-testing/SKILL.md#assertions-match-the-repository).
+     Add dependencies only on request ([ladder](../go-packages/SKILL.md#dependency-ladder)).
+     Ask only about unresolved correctness, scope or permission.
+   - For new code, apply [Plain Code](#plain-code). Count surviving
+     [declarations](#declaration-budget). After tests pass, run the [Delete Pass](#delete-pass).
+   - For restructuring, [delete first](../go-code-refactor/SKILL.md#delete-before-you-restructure).
+   - If a test fails because the planned behavior is missing, continue implementation.
+     On unexpected failure, preserve diagnostics and [investigate](../go-troubleshooting/SKILL.md#investigation-loop).
+     Pause dependent work until you resolve the failure. Continue independent work. Report gaps.
+6. **Reader Pass, then verify and report.** Trace the task's diff from the entry
+   point through callers, decisions, errors and effects in execution order.
+   - Keep one-use names for domain boundaries or state. Keep helpers that clarify
+     decisions. Inline other wrappers within scope.
+   - Rerun cases for changed and preserved paths. Change an expected result only
+     if the contract changed or independent evidence disproves the old expectation.
+   - Recheck security for new code and changed trust boundaries.
+   - With a shell, load go-linting if missing. Run the [gate](#close-with-the-gate)
+     including contract tests. Credit only verified matching hook receipts.
 
 ## Incremental Implementation
 
-Test risky assumptions first. Complete one observable path across layers,
-keep it buildable and run focused cases and callers before depending on it.
-Only expected pending cases may remain red. A local fix needs no split.
-Leave commits to the host.
+Test risky assumptions first. Implement one observable path across layers.
+Keep the code buildable. Run focused tests for the path and its callers before
+you rely on it. Only tests for pending behavior may still fail as expected.
+Keep a local fix in one step. Leave commits to the host.
 
 ## Route Before The First Edit
 
@@ -98,7 +108,7 @@ A local or unexported name alone needs neither `go-naming` nor `go-documentation
 | linter config, CI checks | [go-linting](../go-linting/SKILL.md) | — |
 | Production HTTP handlers, routing, middleware, servers and clients, or gRPC services and clients (exclude test scaffolding) | [go-http](../go-http/SKILL.md) ([GRPC.md](../go-http/references/GRPC.md) for gRPC) | [go-security](../go-security/SKILL.md) for new or changed entry points or when input reaches a file, shell, URL, or template |
 | SQL queries, transactions, repositories, migrations | [go-database](../go-database/SKILL.md) | [go-security](../go-security/SKILL.md) if a request value picks a row by ID or names a column, table, or sort order |
-| untrusted input crossing a trust boundary, authentication, authorization, tenant or owner scoping, sensitive data, secrets, tokens, TLS, cookies | [go-security](../go-security/SKILL.md) | [go-defensive](../go-defensive/SKILL.md) |
+| untrusted input crossing a trust boundary, file imports, mail recipient visibility, authentication, authorization, tenant or owner scoping, sensitive data, secrets, tokens, TLS, cookies | [go-security](../go-security/SKILL.md) | [go-defensive](../go-defensive/SKILL.md) |
 | retries, idempotency, circuit breakers, overload, backpressure, fallback | [go-resilience](../go-resilience/SKILL.md) | [go-error-handling](../go-error-handling/SKILL.md) if error classification or wrapping changes, plus the HTTP, SQL, context, or concurrency owner when its mechanics change |
 | ticket, wrong result, environment regression, panic, hang, leak, flaky test; cause unknown | [go-troubleshooting](../go-troubleshooting/SKILL.md) | the owner of the mechanism once found |
 | JSON and other wire formats, struct tags | [go-http](../go-http/SKILL.md) ([JSON-V2.md](../go-http/references/JSON-V2.md)) | [go-defensive](../go-defensive/SKILL.md) (tags) |
@@ -106,11 +116,10 @@ A local or unexported name alone needs neither `go-naming` nor `go-documentation
 
 ## Security Check
 
-Trace changed entry points reading client data or returning stored data,
-or code that sends or shows one person's data to others: mail,
-notifications, exports, shared caches. Include those behind changed
-controls or operations. Before editing,
-cover allowed and denied cases through each affected path.
+Trace each changed entry point that reads client data or returns stored data.
+Include paths behind changed controls or operations. Check where one person's
+data can reach others through mail, notifications, exports or shared caches.
+Before editing, cover allowed and denied cases through each affected path.
 
 - Bind principal and tenant to checked identities. Decode only fields writable
   for this action and state. Exclude IDs, roles and ownership set by the server.
@@ -124,33 +133,34 @@ before editing and on the final diff; report on step 6's `security:` line.
 
 ## Close With The Gate
 
-Select scope with [go-linting](../go-linting/SKILL.md#verification-gate). A repository gate
-replaces the defaults. Bundled scripts add evidence the gate lacks.
+Use [go-linting](../go-linting/SKILL.md#verification-gate) to select the scope.
+Use the repository gate when available. Otherwise, use the defaults.
+Run the applicable scripts for evidence the gate lacks.
 
 - Error handling: `bash <installed-skill-dir>/../go-error-handling/scripts/check-errors.sh ./...`.
-- Work a request sizes: `bash <installed-skill-dir>/../go-security/scripts/check-bounds.sh ./...`.
+- Work whose size depends on a request: `bash <installed-skill-dir>/../go-security/scripts/check-bounds.sh ./...`.
 - Exported API documentation: `bash <installed-skill-dir>/../go-documentation/scripts/check-docs.sh --limit 30 <path the task touched>`.
 - Before submitting: [go-code-review](../go-code-review/SKILL.md).
 
 Run from the project. Substitute this file’s directory for `<installed-skill-dir>`
 and use `bash` since installation can drop the executable bit.
 
-Run routine checks inline. The report carries only results observed for the
-current diff and scope, each as `pass`, `fail`, `unavailable (reason)`, or
-`skipped (reason)` per go-linting.
-Name the test file and result, not each case. New code always carries the
-`security:` line: the control and its case, or `no trust boundary changed`.
+Run routine checks inline. Report only results you observed for the current
+diff and scope. Use `pass`, `fail`, `unavailable (reason)` or `skipped (reason)`
+per go-linting.
 
-Report surviving package-level declarations with their callers and reasons.
-State remaining gaps briefly.
+- Name the test file and result. Omit individual cases.
+- For new code, include a `security:` line. Give the control and its test
+  case, or write `no trust boundary changed`.
+- List surviving package-level declarations, their callers and reasons.
+- State remaining gaps briefly.
 
 ## Writing New Code
 
 Start at the required entry point and its callers. Implement the documented
-success and failure paths within the existing API; design a new API only when
-the task calls for one. A stub's `panic("not implemented")` is missing
-behavior, not a refactor contract: replace it and satisfy the acceptance
-tests.
+success and failure paths within the existing API. Design a new API only when
+the task requires one. A stub's `panic("not implemented")` is missing behavior,
+not a refactor contract. Replace it. Make the acceptance tests pass.
 
 ### Contract Table
 

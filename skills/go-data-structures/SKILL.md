@@ -13,12 +13,10 @@ description: Use when creating or manipulating Go slices, maps, arrays, or sets,
 
 ### Reach for `slices` and `maps` First
 
-The `slices` and `maps` packages cover most hand-written loops.
-Writing the loop instead is a reviewable defect, not a style choice.
-`go fix -diff` on the edited package previews the loops a fixer exists for
-(`slicescontains`, `slicesbackward`, `slicessort`, `mapsloop`, `minmax`);
-`Equal`, `Concat`, `Insert`, and `Delete` have none: replace those loops
-yourself.
+Use `slices` and `maps` when they match the loop's contract. Flag equivalent
+hand-written loops in review. Run `go fix -diff` on the edited package to
+preview fixes (`slicescontains`, `slicesbackward`, `slicessort`, `mapsloop`,
+`minmax`). Replace loops for `Equal`, `Concat`, `Insert` and `Delete` manually.
 
 | Loop you were about to write | Use |
 |---|---|
@@ -27,20 +25,20 @@ yourself.
 | Insert/delete in the middle | `slices.Insert`, `slices.Delete` |
 | Iterate in reverse | `slices.Backward` |
 
-Arrays include their length in the type. Assignment copies the elements,
-including any references they hold. Slicing an array shares storage.
-`new(T)` returns a pointer to a zero value. Use `make` to initialize a slice,
-map or channel. A map obtained via `new(map[string]int)` still needs
-initialization before writes.
+Array length is part of the type. Assignment copies elements, including
+references. Slicing an array shares storage. Use `make` to initialize a
+slice, map or channel. `new(T)` points to a zero value. If you use `new(map[string]int)`,
+initialize the map before the first write.
 
-`slices.Clone` and `maps.Clone` preserve nilness: nil input yields nil, while
-an initialized empty container stays non-nil. `slices.Collect`,
-`slices.Sorted`, and `slices.Concat` return nil for an empty result —
-`Concat` even when every input is a non-nil empty slice. An unconditional
-`make` plus copy produces a non-nil container even for nil input. Preserve
-that allocation when JSON, a later map write, or observable capacity requires
-it — see [Declaring Empty Slices](#declaring-empty-slices). Check the contract
-before replacing a loop:
+Check the contract before replacing a loop.
+
+- `slices.Clone` and `maps.Clone` preserve nilness. Initialized empty
+  containers stay non-nil.
+- `slices.Collect`, `slices.Sorted` and `slices.Concat` return nil for empty
+  results, even if all inputs to `Concat` are non-nil empty slices.
+- An unconditional `make` and copy returns a non-nil container even for nil
+  input. Keep it if JSON, a later map write or observable capacity requires
+  it. See [Declaring Empty Slices](#declaring-empty-slices).
 
 ```go
 all := slices.Concat(a, b)
@@ -77,18 +75,14 @@ var t []string
 t := []string{}
 ```
 
-Both have `len` and `cap` of zero, but the nil slice is the preferred style.
+Both slices have zero length and capacity. Avoid APIs that distinguish them.
+Require non-nil values only if a caller or encoder needs them.
 
-**JSON depends on the encoder**: `encoding/json` v1 encodes a nil slice or
-nil map as `null`, and `[]string{}` as `[]`, `map[string]int{}` as `{}`. JSON
-v2 defaults encode nil non-byte slices as `[]` and nil maps as `{}`;
-`FormatNilSliceAsNull(true)` and `FormatNilMapAsNull(true)` restore null.
-Require non-nil only when the selected encoder/options or another caller
-contract needs it. See
-[JSON v2 defaults](../go-http/references/JSON-V2.md#defaults-that-can-change-the-contract).
-
-When designing interfaces, avoid distinguishing between nil and non-nil
-zero-length slices.
+- `encoding/json` v1 writes nil slices and maps as `null`. It writes
+  `[]string{}` as `[]` and `map[string]int{}` as `{}`.
+- JSON v2 defaults to `[]` for nil non-byte slices and `{}` for nil maps.
+  Use `FormatNilSliceAsNull(true)` or `FormatNilMapAsNull(true)` for null.
+  See [JSON v2 defaults](../go-http/references/JSON-V2.md#defaults-that-can-change-the-contract).
 
 ---
 
@@ -113,10 +107,10 @@ if aliases no longer need the original and measurement justifies the cost.
 
 ## Copying
 
-A struct whose methods have pointer receivers or that holds a lock
-(`bytes.Buffer`, `sync.Mutex`) is passed by pointer, never copied — except a
-value type whose only pointer methods are decoders, such as `time.Time`;
-[go-functions](../go-functions/SKILL.md#pointers-to-interfaces) owns the rule.
+Pass structs with pointer receivers or locks by pointer (`bytes.Buffer`,
+`sync.Mutex`). Do not copy them. A value type such as `time.Time` is an
+exception if its only pointer methods are decoders.
+See [go-functions](../go-functions/SKILL.md#pointers-to-interfaces).
 
 ---
 

@@ -36,9 +36,9 @@ must be extracted dynamically from each call's context.
 
 ### Context Attributes
 
-A handler that reads a trace or request ID out of the context wraps the real
-one and re-wraps in `WithAttrs` and `WithGroup`: the promoted methods return
-the inner handler, so every logger built with `With` would drop the field:
+Wrap the handler to read trace or request IDs from context.
+Wrap the results of `WithAttrs` and `WithGroup` too. Promoted methods return
+the inner handler. A logger built with `With` would then lose the field.
 
 ```go
 type traceIDKey struct{}
@@ -196,12 +196,12 @@ func (rw *responseWriter) FlushError() error {
 }
 ```
 
-Use `http.NewResponseController(w)` downstream for flush, hijack, and deadline
-operations: `Unwrap` lets it reach the underlying writer. `FlushError` also
-records the implicit 200 when flushing commits the response. Intermediate 1xx
-responses leave the final status open, except 101, which switches protocols.
-Libraries that assert `http.Flusher` or `http.Hijacker` directly need an adapter
-that preserves those interfaces; `Unwrap` alone does not satisfy them.
+- Use `http.NewResponseController(w)` downstream for flush, hijack and
+  deadline operations. `Unwrap` exposes the underlying writer.
+- Record the implicit 200 when `FlushError` commits a response. Keep final
+  status open for intermediate 1xx responses except 101, which switches protocols.
+- If a library asserts `http.Flusher` or `http.Hijacker` directly, supply
+  an adapter that implements those interfaces. `Unwrap` alone is insufficient.
 
 ### Retrieving the Logger from Context
 

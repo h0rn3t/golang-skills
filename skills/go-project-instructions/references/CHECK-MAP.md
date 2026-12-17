@@ -51,21 +51,20 @@ installing hooks, modifying Git settings or changing the gate.
 
 ## Reading a Row
 
-- **full**: the check fails on every form of the violation the rule names,
-  within the rule's scope. The rule is `enforced` when the project runs the
-  check over that scope, and `convertible` when it does not.
-- **partial**: the check sees one form and misses the one named after the
-  colon. The rule keeps the class it would have without the check; the
-  report names the check as a signal and the form it misses.
-- A check disabled for part of the scope (an ID in `gosec.excludes`, a path
-  in `exclusions.rules`, a threshold above the rule's) is not running there.
-  Cite the line that disables it.
-- An ID exists only from some gosec version on. Read the version the
-  project's golangci-lint bundles with `go version -m` on its binary (CI's
-  pinned install, else the one on PATH), then look the ID up in that
-  version's `RULES.md`. If it is missing, do not propose it: report that
-  golangci-lint v2.15.0 (gosec v2.29.0) has it. IDs were reused: G113 and
-  G307 mean something else in older releases.
+- **full** — The check detects every named violation within the rule's scope.
+  If the project runs it across that scope, classify the rule as `enforced`.
+  Otherwise, classify it as `convertible`.
+- **partial** — A row identifies the missed form after the colon.
+  Classify the rule independently of the check. Report the check as a
+  signal and identify the form it misses.
+- **Exclusions** — Treat the check as inactive in excluded paths or cases.
+  Cite the disabling line, such as an ID in `gosec.excludes`, a path in
+  `exclusions.rules` or a threshold above the rule's limit.
+- **Rule versions** — Run `go version -m` on the golangci-lint binary pinned
+  in CI, or the one on PATH if CI has no pin. Check the ID in the bundled
+  gosec version's `RULES.md`. If absent, omit the proposal and report that
+  golangci-lint v2.15.0 (gosec v2.29.0) has it. Check reused IDs carefully.
+  G113 and G307 had different meanings in older releases.
 
 ### Mixed rules and overlapping gates
 

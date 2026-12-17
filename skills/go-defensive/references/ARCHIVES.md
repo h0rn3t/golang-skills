@@ -4,9 +4,9 @@
 > Authority: normative for the extraction checks
 > Last verified: 2026-10-30
 
-An entry's name, type, and size are all input. Create parents with
-`root.MkdirAll`, never `os.MkdirAll(filepath.Join(dest, dir))`, which runs
-outside the root; create no link an entry names; and cap the total size:
+Check every entry's name, type and size. Create parents with `root.MkdirAll`.
+Avoid `os.MkdirAll(filepath.Join(dest, dir))` because it bypasses the root.
+Reject links. Enforce a total size cap.
 
 ```go
 func extract(root *os.Root, tr *tar.Reader, limit int64) error {
@@ -43,5 +43,5 @@ func extract(root *os.Root, tr *tar.Reader, limit int64) error {
 }
 ```
 
-An `archive/zip` entry takes the same three checks: `f.Mode().IsRegular()`,
-`f.UncompressedSize64` against the cap, and the name through the root.
+For `archive/zip`, check `f.Mode().IsRegular()`. Check `f.UncompressedSize64`
+against the cap. Resolve each name through the root.

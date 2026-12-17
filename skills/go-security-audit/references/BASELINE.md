@@ -4,14 +4,19 @@
 > Authority: Project convention for supplied Go compliance evidence
 > Last verified: 2026-12-12
 
-Decide each current status first. A prior verdict alone proves nothing about
-this revision. Compare the same project, scope, ID and criterion. If a policy
-changed, verify that the obligation still means the same thing. Ambiguous
-matches, duplicate prior IDs and changed criteria are incomparable. A missing
-row in an incomplete baseline does not prove a new requirement.
+Assess each current obligation before you read the prior verdict.
+A prior verdict is not evidence for this revision.
+Match the project, scope, ID and criterion. If the policy changed,
+check that the obligation still has the same meaning.
 
-Set previous to the old status for a match, absent for a proven addition,
-or incomparable when no reliable comparison exists (including no baseline).
+Set `previous` for each obligation.
+
+- For a reliable match, use the old status.
+- For a proven addition, use `absent`. A missing row in an incomplete
+  baseline cannot establish an addition.
+- For ambiguous matches, duplicate prior IDs, changed criteria or no
+  reliable baseline, use `incomparable`.
+
 Apply the first matching rule below.
 
 | Current evidence and previous status | Change |

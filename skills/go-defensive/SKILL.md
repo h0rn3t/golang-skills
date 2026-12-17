@@ -19,24 +19,36 @@ description: Use when hardening Go API boundaries or checking slice/map copies, 
 
 | Pitfall | Rule |
 |---|---|
-| Typed nil in an interface | A `*T(nil)` stored in an interface — an `error` result, a field of interface type — is non-nil: `err != nil` is true, and a method that dereferences its receiver panics. Return a literal `nil`, and declare the result as `error`, not `*MyErr` ([go-error-handling](../go-error-handling/SKILL.md#error-types) owns the API rule) |
-| Bare `x.(T)` assertion | Comma-ok unless a mismatch is a programming error that should panic ([go-interfaces](../go-interfaces/SKILL.md#type-assertions-comma-ok-idiom)); reflection code prefers `reflect.TypeAssert[T]` |
-| `append` aliasing | Both slices share the backing array while capacity allows. `s[:len(s):len(s)]` only caps capacity so the next `append` reallocates — existing elements still alias; `slices.Clone(s)` is the copy (see [go-data-structures](../go-data-structures/SKILL.md)) |
-| `int64` to `int32` without a bounds check | Values wrap silently; compare against `math.MaxInt32`/`math.MinInt32` first |
-| Float `==` | `math.Abs(a-b) <= max(absTol, relTol*max(math.Abs(a), math.Abs(b)))` — the relative term alone is never true against `0` (`0.1+0.2-0.3` vs `0`), a fixed epsilon alone is wrong at large magnitudes; `absTol` is the size below which the domain treats a value as zero; the formula is for finite values — with `relTol > 0` it calls `1` equal to `+Inf` and `+Inf` unequal to itself, so reject `math.IsNaN`/`math.IsInf` first or state the rule for infinities; money in integer minor units or `big.Rat`, never `float64` or `big.Float` (binary: ten `0.1`s do not sum to `1`) |
-| `time.Time` `==`, or as a map key | `==` also compares the `Location` and the monotonic reading, so it fails after a JSON or database round trip or `t.In(loc)`: compare with `t.Equal(u)`; a key stores `t.UTC()`, on write and on lookup (it drops the monotonic reading too); `t.UnixNano()` only for a checked date range — outside 1678–2262, `time.Time{}` included, it is undefined and two times can collide |
-| `defer` in a loop | Calls fire at function exit, not per iteration — extract the body (behavior note in [go-code-refactor](../go-code-refactor/references/BEHAVIOR-TRAPS.md)) |
-| Nil channel | Send and receive block forever, so an unmade channel field is a hang, not an error — a deliberate `nil` in a `select` is the idiom for disabling that case (channel ownership: [go-concurrency](../go-concurrency/SKILL.md)) |
-| Integer division by zero | Panics; guard the divisor. Float division by zero does not panic under gc (the spec leaves that to the implementation): `0/0` is `NaN`, for which every comparison but `!=` is false, so `x/y >= limit` silently answers no, and any other `x/0` is `±Inf`, which passes or fails every limit: guard a float divisor too |
-| Elapsed time from a converted start | `time.Now().UTC()`, `.In`, `.Local`, and `.Round(0)` drop the monotonic reading, so `end.Sub(start)` jumps with a wall-clock step: take `start := time.Now()` and `time.Since(start)` |
+| Typed nil in an interface | An interface holding `*T(nil)` is non-nil. For an error, `err != nil` is true. Dereferencing the receiver panics. Declare the result as `error` and return literal `nil` on success ([go-error-handling](../go-error-handling/SKILL.md#error-types)). |
+| Bare `x.(T)` assertion | Use [comma-ok](../go-interfaces/SKILL.md#type-assertions-comma-ok-idiom) unless a mismatch is a programming error that should panic. For reflection, prefer `reflect.TypeAssert[T]`. |
+| `append` aliasing | Within capacity, both slices share the array. `s[:len(s):len(s)]` forces the next growing append to allocate. Existing elements still alias. Use `slices.Clone(s)` to copy ([go-data-structures](../go-data-structures/SKILL.md)). |
+| Narrowing `int64` to `int32` | Check `math.MinInt32` and `math.MaxInt32` first. Out-of-range values wrap silently. |
+| Float `==` | Check for nonfinite values first. Combine absolute and relative tolerances as shown below. |
+| `time.Time` equality | Use `t.Equal(u)`. The `==` operator also compares the location and monotonic reading. These can differ after a JSON or database round trip or `t.In(loc)`. |
+| Time as a map key | Use `t.UTC()` for insertion and lookup. It also drops the monotonic reading. Check the range before using `t.UnixNano()`. Outside 1678–2262, including `time.Time{}`, the result can be undefined and keys can collide. |
+| `defer` in a loop | Extract the [loop body](../go-code-refactor/references/BEHAVIOR-TRAPS.md) for per-iteration cleanup. Deferred calls run at function exit. |
+| Nil channel | Initialize channels before use. Sends and receives block forever on nil. In a `select`, use nil to disable a case deliberately ([go-concurrency](../go-concurrency/SKILL.md)). |
+| Division by zero | Guard integer and float divisors. Integer division panics. Float behavior depends on the implementation. Under gc, nonzero finite values yield `±Inf` and `0/0` yields `NaN`. Comparisons with NaN except `!=` return false, so a limit check can fail silently. |
+| Elapsed time | Use `start := time.Now()` and `time.Since(start)`. Calling `.UTC()`, `.In`, `.Local` or `.Round(0)` drops the monotonic reading. Wall-clock changes can then affect `end.Sub(start)`. |
+
+**Float comparisons.** Reject `math.IsNaN` and `math.IsInf` first, or define
+an infinity policy. With positive relative tolerance the formula below
+accepts `1` as equal to `+Inf` and rejects `+Inf` against itself.
+
+For finite values use
+`math.Abs(a-b) <= max(absTol, relTol*max(math.Abs(a), math.Abs(b)))`.
+Set `absTol` to the domain's threshold for zero. Relative tolerance alone
+misses rounding near zero (`0.1+0.2-0.3`). Fixed epsilon alone fails at scale.
+
+For money use integer minor units or `big.Rat`. Never use `float64` or
+`big.Float`. In binary arithmetic ten `0.1` values can fail to sum to `1`.
 
 ---
 
 ## Copy Slices and Maps at Boundaries
 
-Slices and maps contain pointers to underlying data. Copy at API boundaries to
-prevent unintended modifications. Prefer stdlib clones when their nil and
-capacity behavior fits the contract (conditions in the reference below):
+Copy slices and maps at API boundaries to prevent unintended changes.
+Use standard clones if their nil and capacity behavior fits the contract.
 
 ```go
 d.trips = slices.Clone(trips)        // receiving; a nil argument stays nil
@@ -46,18 +58,18 @@ return u.Clone()                     // *url.URL
 return params.Clone()                // url.Values (deep-copies values)
 ```
 
-`slices.Clone` and `maps.Clone` are **shallow**: `[]*T` and `map[K][]V` copies
-still alias their elements. A type-specific `Clone` has only the copy depth in
-its documented contract; do not substitute shallow and deep copies as a style
-change. `slices.Clone` and `maps.Clone` also preserve nil, which
-`encoding/json` v1 writes as `null`; for a required `[]` or `{}` output, keep
-the non-nil `append` or `make` copy above. See
-[BOUNDARY-COPYING.md](references/BOUNDARY-COPYING.md#copy-depth-is-part-of-the-contract).
+- **Check depth.** `slices.Clone` and `maps.Clone` are shallow. Copies of
+  `[]*T` and `map[K][]V` still share data. Check the documented depth of
+  each type's `Clone`. Preserve that depth during style changes.
+- **Check nil.** Both standard clones preserve nil. JSON v1 encodes nil as
+  `null`. Keep a non-nil `append` or `make` copy for required `[]` or `{}`.
+
+See [BOUNDARY-COPYING.md](references/BOUNDARY-COPYING.md#copy-depth-is-part-of-the-contract).
 
 ## Defer to Clean Up
 
-`Close` on a written file can report a write that failed late, so its error
-joins the function's result through a named `err`:
+Join a written file's `Close` error into a named result. It can report a
+late write failure.
 
 ```go
 func save(name string, r io.Reader) (err error) {
@@ -71,9 +83,8 @@ func save(name string, r io.Reader) (err error) {
 }
 ```
 
-A file that is only read takes `os.ReadFile` or `root.ReadFile` when its whole
-content fits in memory, and the same deferred `errors.Join` when it is
-streamed.
+For read-only files that fit in memory, use `os.ReadFile` or `root.ReadFile`.
+For streams, defer the same `errors.Join`.
 
 ## Struct Field Tags
 
@@ -91,18 +102,18 @@ JSON v2 tag options (`embed`, not the experimental `inline`) are in
 
 ## Time
 
-Use `time.Time` and `time.Duration` for instants and spans in process, never
-raw integers. On the wire, `encoding/json/v2` has no default representation
-for `time.Duration` and fails to marshal it, so a wire field is an integer
-with the unit in its name or a string parsed with
-`time.ParseDuration` ([TIME-ON-THE-WIRE.md](references/TIME-ON-THE-WIRE.md#json-fields)).
+Use `time.Time` for instants and `time.Duration` for spans in process.
+Do not use raw integers in process. On the wire, use an integer with a unit in the field
+name or a string parsed with `time.ParseDuration`. By default,
+`encoding/json/v2` cannot marshal a duration.
+See [TIME-ON-THE-WIRE.md](references/TIME-ON-THE-WIRE.md#json-fields).
 
 ## Avoid Mutable Globals
 
-Inject dependencies instead of mutating package-level variables. This makes
-code testable without global save/restore. The smallest injection is an
-argument: the caller passes `time.Now()` and a test passes a fixed instant;
-code that sleeps is tested inside `synctest.Test`, whose clock is fake
+Inject dependencies instead of mutating globals, so tests need no global
+save and restore. Prefer an argument as the smallest injection.
+Pass `time.Now()` in production and a fixed instant in tests. For code that
+sleeps, use the fake clock in `synctest.Test`
 ([GLOBAL-STATE.md](references/GLOBAL-STATE.md#injecting-time)).
 
 ## Crypto Rand
@@ -113,17 +124,15 @@ Do not use `math/rand` or `math/rand/v2` to generate keys.
 token := rand.Text() // crypto/rand: at least 128 bits, base32
 ```
 
-For raw key material, `rand.Read(buf)` has no error to check: it never
-returns one, and it crashes the program if the OS source fails.
+Use `rand.Read(buf)` for raw key material. It never returns an error.
+It crashes the program if the OS source fails.
 
 ## Confine Filesystem Access
 
-When a path comes from a caller, request, config file, or archive entry,
-open it through `os.Root` instead of `filepath.Join` + `os.Open`.
-`Root` resolves every component inside the directory, so `../../etc/passwd`
-and a symlink pointing out of the tree both fail instead of escaping. A
-server opens the root once at startup and keeps it on the struct that serves
-requests:
+Open paths from callers, requests, configuration or archives through
+`os.Root`. Avoid `filepath.Join` plus `os.Open`. The root confines resolution
+of each component. It rejects `../../etc/passwd` and escaping symlinks.
+On a server, open the root once at startup. Store it on the server struct.
 
 ```go
 type server struct {
@@ -149,33 +158,28 @@ func (s *server) Close() error {
 }
 ```
 
-`Root` confines how a name resolves, not what it reaches: mount points, bind
-mounts, `/proc` files, and device files inside the tree stay reachable, so a
-tree that can hold them needs its own check or OS isolation.
-
-`filepath.Clean` is **not** a substitute: it keeps a leading `..`, so
-`filepath.Join(dir, filepath.Clean("../../etc/passwd"))` is `/etc/passwd`. A
-name that is stored or compared but never opened — an object-store key, a
-manifest entry — is checked with `filepath.IsLocal(name)`, which is lexical:
-a name that is opened still goes through the root.
-
-A subprocess is outside the root, because it resolves a name itself. Open the
-file through the root and hand the child the open file (`cmd.Stdin`,
-`cmd.ExtraFiles`), kept open until the child exits; a program that needs a
-path needs a trusted staging directory or OS isolation, and `cmd.Dir`
-confines nothing.
+- Check mount points, bind mounts, `/proc` and devices if the tree can contain
+  them. They remain reachable inside the root. Use OS isolation if needed.
+- For names you only store or compare (object keys, manifest entries), use
+  `filepath.IsLocal(name)`. This check is lexical. Open files through the root.
+  `filepath.Clean` keeps leading `..` components. For example,
+  `filepath.Join(dir, filepath.Clean("../../etc/passwd"))` can escape `dir`.
+- A child process resolves paths itself. Pass a file opened through the root
+  via `cmd.Stdin` or `cmd.ExtraFiles`. Keep it open until the child exits.
+  If the child needs a path, use trusted staging or OS isolation.
+  `cmd.Dir` provides no confinement.
 
 ### Deletes Name What They Remove
 
-`os.RemoveAll(filepath.Join(dir, name))` deletes `dir` itself when the name
-cleans to `.`: `filepath.Join(dir, "")` and `filepath.Join(dir, "a/..")` are
-both `dir`, and `filepath.IsLocal("a/..")` is true. `root.RemoveAll` refuses
-`.` and `..`, but a name that reaches the root through an existing entry
-does not: `root.RemoveAll("ws/..")`, with `ws` present, deletes everything
-under the root before it returns `invalid argument` (see [compatibility notes](../go-style-core/references/COMPATIBILITY.md#patch-observations)). A `{id}`
-wildcard receives `ws/..` from `ws%2F..`, `.` from `%2E`, and `..` from
-`%2E%2E`. Rebuild the
-name from a parsed value, so it names exactly one entry:
+Parse the identifier. Rebuild the name so it selects exactly one entry.
+
+- `os.RemoveAll(filepath.Join(dir, name))` deletes `dir` for `""` or `"a/.."`.
+  Even `filepath.IsLocal("a/..")` returns true.
+- `root.RemoveAll` rejects `.` and `..`. If `ws` exists,
+  `root.RemoveAll("ws/..")` deletes the root's contents before returning
+  `invalid argument` ([compatibility notes](../go-style-core/references/COMPATIBILITY.md#patch-observations)).
+- A `{id}` wildcard decodes `ws%2F..`, `%2E` and `%2E%2E` to
+  `ws/..`, `.` and `..` respectively.
 
 ```go
 id, err := uuid.Parse(r.PathValue("id"))
@@ -188,31 +192,30 @@ err = s.workspaces.RemoveAll(id.String()) // a canonical UUID is one entry
 
 ### Archive Entries
 
-An archive entry's name, type, and size are all input: parents through
-`root.MkdirAll`, no link an entry names, and a cap on the total size
-([ARCHIVES.md](references/ARCHIVES.md) has the `archive/tar` loop and the
-`archive/zip` checks).
+Check each entry's name, type and size. Create parents with `root.MkdirAll`.
+Reject links from the archive. Cap the total size.
+See [ARCHIVES.md](references/ARCHIVES.md) for the `archive/tar` loop and `archive/zip` checks.
 
 ## Panic and Recover
 
-An error caused by input or the environment — a malformed request, a missing
-file, a refused connection — never crosses a package boundary as a panic:
-return it. A programming error may cross as one: an argument the API's
-documentation forbids, a `MustX` call at initialization, the unreachable
-`default` of a switch over a closed enum. A panic a package raises for its own
-control flow is recovered at its boundary and returned as an error.
-`net/http` recovers only the goroutine running the handler, so a goroutine you
-start recovers in its own deferred function or its panic ends the process.
-The patterns and their traps are in
-[PANIC-RECOVER.md](references/PANIC-RECOVER.md).
+- Return errors for bad input and environmental failures, including malformed
+  requests, missing files and refused connections.
+- Only programming errors may panic across a package boundary. Examples
+  include a forbidden argument, initialization with `MustX` or an unreachable
+  `default` in a closed enum switch.
+- Recover internal control-flow panics at the package boundary. Return an error.
+- `net/http` only recovers in the handler goroutine. Recover in a deferred
+  function in each new goroutine if its panic must not end the process.
+
+See [PANIC-RECOVER.md](references/PANIC-RECOVER.md).
 
 ## Must Functions
 
-`Must` functions panic on error — use them **only** at program
-initialization on a value fixed when the program is built (`regexp.MustCompile`
-on a pattern literal, `template.Must` on an embedded template), so a failure is
-a bug; never on a file read at run time, the environment, or request-time input.
-[MUST-FUNCTIONS.md](references/MUST-FUNCTIONS.md) has the shape and the exceptions.
+Use panic-on-error `Must` functions **only** at initialization with values
+fixed at build time. Examples include `regexp.MustCompile` on a literal and
+`template.Must` on an embedded template. Never call a `Must` function on runtime
+files, environment values or request data. See [MUST-FUNCTIONS.md](references/MUST-FUNCTIONS.md)
+for examples and exceptions.
 
 ---
 

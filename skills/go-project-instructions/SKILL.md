@@ -5,17 +5,21 @@ description: Use when asked to audit, create, update, reconcile, or optimize AGE
 
 # Go Project Instructions
 
-Keep the instructions agents load tied to durable project rules and the
-commands developers and CI actually use.
+Limit the instructions agents load to durable project rules and the commands
+developers and CI actually use.
 
 ## Single correction
 
-For one command or rule, keep audits and dry runs read-only. Verify the target and working directory against
-the repository. Trace scope, overrides, relative and reverse imports from
-the affected launch directories. Preserve structure and local changes.
-Edit only authorized text. Recheck links, discovery and diff. Distinguish
-inspection from execution and report conflicts outside scope. Stop here
-without loading the full audit or changing checks.
+For one command or rule, complete these steps. Keep audits and dry runs read-only.
+
+1. Verify the target and working directory against the repository.
+2. From each affected launch directory, trace scope, overrides, relative
+   imports and reverse imports.
+3. Edit only authorized text. Preserve the structure and local changes.
+4. Recheck links, discovery and the diff. Report conflicts outside scope.
+   Distinguish commands you inspected from commands you ran.
+
+Stop here. Skip the full audit. Leave checks unchanged.
 
 ## Resource Routing
 
@@ -27,44 +31,41 @@ without loading the full audit or changing checks.
 
 ## Workflow
 
-1. **Set the scope and mode.** Start at the target repository root or the
-   directory the user names. Audit, review, and dry-run requests are
-   read-only. Update or create requests authorize the requested files and
-   scopes. For a measured comparison, inventory the relevant evidence in
-   steps 2–5, then evaluate candidates with
-   [INSTRUCTION-ABLATION.md](references/INSTRUCTION-ABLATION.md) before
-   publishing edits. Keep audits read-only and respect the run budget.
-   Use existing locations. When both files are requested, create a missing
-   counterpart where its host will discover it (step 2). If one guide
-   already serves both hosts, keep it alone unless the user requests a pair
-   or separate host rules require one within scope. When updating one guide,
-   read the other for context and report conflicts outside scope.
-2. **Find the instructions in effect.** Read existing root guides and the
-   nested guides for the requested modules or directories. Check for
-   `AGENTS.override.md`, `.claude/CLAUDE.md`, path-scoped rules, local
-   overrides, and imports where they affect that scope. Resolve relative
-   imports from the file containing them. For Codex, check instruction
-   discovery from the task's launch directory, including configured fallback
-   names and the combined byte limit. For Claude Code, check the configured
-   choice of instruction files, expanded imports, and rules loaded on path
-   access. List other agent rule files in the scope (`.cursor/rules/`,
-   `.github/copilot-instructions.md`, `GEMINI.md`) and report rules that
-   diverge from the guides; edit them only when named in the request.
-   Map imports and symlinks, including reverse imports and cycles. Before
-   editing through a shared arrangement,
-   check that its target and affected guides are within the authorized
-   scope. Inspect local changes before applying a patch.
+1. **Set the scope and mode.** Start at the repository root or the named directory.
+   - For an audit, review or dry run, keep all files unchanged.
+   - For creation or updates, edit only the requested files and scopes.
+     Keep existing locations. If the user requests both guides, create a
+     missing guide where its host can discover it.
+   - If one guide serves both hosts, keep it unless the user requests a pair
+     or separate host rules require one within scope. When updating one guide,
+     read the other for context. Report out-of-scope conflicts.
+   - For measured comparisons, collect evidence in steps 2–5. Evaluate
+     variants with [INSTRUCTION-ABLATION.md](references/INSTRUCTION-ABLATION.md)
+     before publishing edits. Respect the run budget and read-only scope.
+2. **Find the instructions in effect.** Read root guides and nested guides
+   for the requested modules or directories. Check `AGENTS.override.md`,
+   `.claude/CLAUDE.md`, path rules, local overrides and imports.
+   - **Codex.** Check discovery from the task's launch directory.
+     Include configured fallback names and the combined byte limit.
+   - **Claude Code.** Check the configured instruction files, expanded
+     imports and rules that activate on path access.
+   - **Other agents.** List applicable files such as `.cursor/rules/`,
+     `.github/copilot-instructions.md` and `GEMINI.md`. Report divergent rules.
+     Edit those files only if the request names them.
+   - Resolve relative imports from the importing file. Map symlinks, reverse
+     imports and cycles. Before editing shared content, verify authorization
+     for the target and all affected guides. Inspect local changes.
 3. **Continue with [full audit steps 3–7](references/FULL-AUDIT.md).**
-   Record the actual host model from run metadata. Verify each host's
-   discovery, classify each obligation and preserve scope, force and
-   exceptions. Keep disputed policy until resolved. Check effective imports
-   for each host before removing copies. Report evidence, gaps and line
-   counts separately per host. Separate predicted effects from observations.
+   Record the actual host model from run metadata. Verify discovery per host.
+   Classify each obligation. Preserve its scope, force and exceptions.
+   Keep disputed policy until resolved. Check effective imports for each
+   host before removing copies. Report evidence, gaps and line counts by host.
+   Distinguish predictions from observations.
 
-A guide update alone does not authorize gate changes. Only an explicit
-enforcement request permits editing CI or lint configuration within scope.
-Replace a rule with enforcement only after an equivalent check fails on a deliberate violation
-and passes on the tree, subject to the policy protections in step 5.
+A guide update alone does not authorize gate changes. Edit CI or lint
+configuration only for explicit enforcement requests within scope.
+Before replacing a rule, verify that an equivalent check fails on a
+deliberate violation and passes on the tree. Apply the protections in step 5.
 
 ## Example
 

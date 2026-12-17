@@ -235,3 +235,26 @@ func TestStatusForBounds(t *testing.T) {
 		}
 	}
 }
+
+func TestSecurityBoundaryHints(t *testing.T) {
+	for _, tc := range []struct {
+		edit string
+		want bool
+	}{
+		{"To, Cc, Bcc []string", true},
+		{"provider.Send(Message{From: sender, To: recipients})", true},
+		{"smtp.SendMail(addr, auth, from, recipients, body)", true},
+		{"func Import(upload io.Reader) error", true},
+		{"rows := csv.NewReader(src)", true},
+		{"func serve(w http.ResponseWriter, r *http.Request) { decode(r.Body) }", true},
+		{"func serve(w http.ResponseWriter, r *http.Request) { read(resp.Body) }", false},
+		{"func serve(req *http.Request) { /* log(req.Body) */ }", false},
+		{"rangeSpec{To: limit}", false},
+		{"func Decode(src io.Reader) error", false},
+		{"// Message{To: recipients}\nvar sample = \"csv.NewReader(src)\"", false},
+	} {
+		if got := slices.Contains(hints("send.go", tc.edit), "go-security"); got != tc.want {
+			t.Errorf("security hint for %q = %v, want %v", tc.edit, got, tc.want)
+		}
+	}
+}

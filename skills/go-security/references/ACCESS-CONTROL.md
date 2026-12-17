@@ -4,9 +4,8 @@
 > Authority: normative for the stdlib forms; advisory for the gRPC and OAuth module forms
 > Last verified: 2026-10-30
 
-Authentication says who is calling; everything here is the second question:
-may **this** principal do **this** action to **this** resource, on every path
-that reaches the effect.
+Authenticate the caller. On each path to the operation, check whether
+**this principal** can perform **this action** on **this resource**.
 
 ## Contents
 
@@ -23,12 +22,12 @@ that reaches the effect.
 
 ## Authenticate the whole mux
 
-`ServeMux` has no route groups, so wrapping each handler leaves public the
-next route someone registers. Wrap the mux once and list the public patterns
-in the wrapper. `mux.Handler(r)` reports the pattern the request will match,
-so the list names exact registered patterns, not path prefixes. The fragment
-below takes `SessionStore`, `ErrNoSession`, and `withPrincipal` from the
-service:
+Wrap the whole mux once. `ServeMux` lacks route groups. Wrapping each
+handler separately can expose the next route by default.
+
+List public patterns in the wrapper. Compare exact registered patterns
+from `mux.Handler(r)`. Avoid path prefix checks. The service provides
+`SessionStore`, `ErrNoSession` and `withPrincipal` in this example.
 
 ```go
 func requireAuth(mux *http.ServeMux, sessions SessionStore, public ...string) http.Handler {
@@ -81,49 +80,47 @@ handler with a principal. The shapes that fail open:
 
 ## The tenant the check saw
 
-[INJECTION.md](INJECTION.md#sql) has the query form (`AND org_id = $2`). The
-value in that parameter comes from the principal the auth wrapper put in the
-context, never from anything the client sends:
+Use the principal from the auth wrapper's context to scope the query
+(`AND org_id = $2` in [INJECTION.md](INJECTION.md#sql)).
+A client ID can select a row within the tenant. Never let it select
+the tenant.
 
-- The request type holds no `OrgID`, `UserID`, or `Role`
+- Exclude `OrgID`, `UserID` and `Role` from the request type
   ([decoding row](INJECTION.md#decoding-untrusted-structures)).
-- When the path names the tenant (`/orgs/{org}/…`), membership in
-  `r.PathValue("org")` is checked inside the registered route, and the query
-  uses that same value. A wrapper outside the mux, like `requireAuth` above,
-  sees an empty `PathValue`: `mux.Handler` reports the pattern without filling
-  wildcards. It authenticates; the membership check wraps the handler at
-  `mux.Handle`, or opens the handler. A handler that reads `body.OrgID`, a query parameter, or a
-  second path segment acts in a tenant nobody checked.
-- An ID from the client picks a row inside the tenant; it never picks the
-  tenant.
-- A foreign ID answers exactly like a missing one: a `403` for a row that
-  exists elsewhere confirms it exists.
+- If the route names a tenant (`/orgs/{org}/…`), verify membership in
+  `r.PathValue("org")` inside the registered route. Wrap the handler at
+  `mux.Handle` or start the handler with this check. An outer wrapper
+  such as `requireAuth` can authenticate but sees an empty `PathValue`.
+  `mux.Handler` reports the pattern without filling wildcards.
+- Use the exact checked value in the query. Never substitute `body.OrgID`,
+  a query parameter or a second path segment.
+- Give foreign and missing IDs identical responses. A distinct `403`
+  for a foreign row confirms its existence.
 
 ---
 
 ## Every door to the same effect
 
-The effective control is the weakest route to the effect. For each sensitive
-operation, list:
+List every route to each sensitive operation. Compare all controls.
+The weakest route determines the effective protection.
 
-- **Batch, bulk, export, import**: authorize every item after selection, not
-  the request once. The finished export is a separate resource: its download
-  link is a bearer token with an expiry and one owner.
-- **The legacy route, the admin route, the method-override form**: the same
-  check, not a weaker one written earlier.
-- **Background jobs and queue consumers** run without a request principal.
-  The tenant comes from the job record an authorized request wrote, and the
-  job re-checks a membership that can be revoked between enqueue and run.
-- **Restore, undelete, re-import**: authorize against today's ACLs, not the
-  ones in the snapshot.
-- **Check-then-act** on a quota, balance, coupon, or one-time invite, and on
-  any precondition of a write: the record's state, the actor's membership in
-  the group that decides, an account still active when its password is set.
-  Two concurrent requests both pass the read, and a group decision recorded
-  after the member was removed still counts. One conditional
-  `UPDATE … WHERE remaining >= $1` that reports the rows it changed, or a
-  locked row ([go-database](../../go-database/SKILL.md#transactions) owns the
-  form). `go test -race` sees no race between two transactions.
+- **Batch, bulk, export and import.** Authorize each item after selection.
+  Protect the finished export separately. Treat its download link as
+  a bearer token with one owner and an expiry.
+- **Legacy, admin and method-override routes.** Require the same check
+  on every route.
+- **Background jobs and queue consumers.** Read the tenant from the job
+  record created by an authorized request. Recheck revocable membership
+  at execution time. The job has no request principal.
+- **Restore, undelete and re-import.** Apply current ACLs. Ignore old ACLs
+  in the snapshot.
+- **Write preconditions.** Check quotas, balances, coupons, one-time
+  invites, state, group membership and active accounts at the write.
+  Concurrent requests can both pass an earlier check. A removed member's
+  decision could still count. Use a conditional `UPDATE … WHERE remaining >= $1`
+  and check affected rows, or lock the row
+  ([go-database](../../go-database/SKILL.md#transactions)).
+  `go test -race` cannot detect a race between transactions.
 
 ---
 

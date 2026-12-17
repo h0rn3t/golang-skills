@@ -14,56 +14,59 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 
 ## Review Procedure
 
-1. **Settle the scope.** Use the supplied diff, PR/MR, files or inline patch.
-   Read the request, PR/MR description, linked tickets and specs first.
-   Name missing context. Check changed tests before implementation. Compare
-   both against acceptance criteria and invariants, including changed
+1. **Set the scope.** Read the request, PR/MR description, linked tickets
+   and specs. Name missing context. Check changed tests before implementation.
+   Compare both against acceptance criteria and invariants. Look for changed
    expectations and missing cases.
-   For a whole repository, inventory every module, all entry points (including
-   programs outside `cmd/`), shared packages and libraries without main.
-   Review by risk across that inventory, never by directory order. Within
-   each file follow the categories below. For a named program, diff or snippet,
-   limit scope to that target and links needed for evidence. List reviewed
-   areas in Summary and each gap with its reason under Not Reviewed. Limit conclusions
-   to inspected code. Report defects even on untouched lines in scope.
-   Use `pre-existing` when a repro or code trace shows the defect on the
-   full change's base and the change did not worsen it. For inconclusive
-   comparisons use `origin undetermined` and name the missing evidence.
-   On a **repeat review**, look for new findings in the diff since the
-   reviewed revision, or the full change if that revision is unknown.
-   Recheck prior blockers in the current code, including unchanged lines.
-   Record status and evidence by ID or location in the template and carry
-   open or unverified blockers into the verdict. Relist a prior finding only
-   when new evidence changes it. From the third review on, group new
-   instances of a recurring class by severity, retain their locations,
-   and ask whether the approach should change.
+   - For a repository, inventory every module, all entry points (including
+     programs outside `cmd/`), shared packages and libraries without main.
+     Review by risk across the inventory. Ignore directory order.
+   - For a named program, diff or snippet, inspect only that target and
+     links needed for evidence.
+   - List reviewed areas in Summary. List each gap with its reason under
+     Not Reviewed. Limit conclusions to inspected code.
+   - Report defects on all in-scope lines, even untouched lines.
+     Use `pre-existing` only if a repro or code trace proves the defect on
+     the full change's base and the change did not worsen it.
+     Otherwise, if origin is unclear, use `origin undetermined` and name the gap.
+   - On a repeat review, check the diff since the reviewed revision.
+     If that revision is unknown, check the full change. Recheck prior blockers
+     in current code, including unchanged lines. Record status and evidence by
+     ID or location. Include open or unverified blockers in the verdict.
+     Relist a finding only if new evidence changes it.
+   - From the third review on, group new instances of recurring issues by
+     severity. Keep their locations. Ask whether the approach should change.
 2. **Load the owners before the first finding** via Skill or sibling SKILL.md.
-   Always read [house style](../go-style-core/SKILL.md#house-style-wins)
-   and its convention files for language, errors and tests.
-   [Current idioms](../go-style-core/SKILL.md#write-current-go) outrank old neighbors.
-   Load owners for applicable rows, including go-security for HTTP, sensitive
-   data, permissions or external input reaching operations. Read [security review](../go-security/references/REVIEW.md)
-   for related findings. Route explicit deep audits to [AUDIT.md](../go-security/references/AUDIT.md).
-3. **Collect checks first.** Without a matching checkout use supplied evidence,
-   mark local checks unavailable and cite hunk or symbol. Otherwise map packages
-   to the nearest `go.mod`. Verify clean PR head SHA or label results local.
-   From each module run `bash <installed-skill-dir>/scripts/pre-review.sh ./...`
-   (narrow to scope). Use `--new-from-rev <target branch>` for merge-base
-   formatting, lint and bar changes plus `go fix -diff <changed packages>`.
-   Without a diff use `--limit 50`. Report by module before manual checks.
-   Stay read-only. If asked to fix, complete review first, then follow
-   [go-code](../go-code/SKILL.md#workflow) or [refactor](../go-code-refactor/SKILL.md).
-   Run its gate and recheck findings on the final diff.
-4. **Subtract first**: before any style row, ask of each added block what could
-   stop existing — the Less Code section below. Unneeded growth is a Should Fix.
-5. Read the scope file-by-file; for each file, check the categories below in order
+   Read [house style](../go-style-core/SKILL.md#house-style-wins) and its
+   convention files for language, errors and tests. Prefer
+   [current idioms](../go-style-core/SKILL.md#write-current-go) over older local forms.
+   Load the owners for applicable rows. Include go-security for HTTP, sensitive
+   data, permissions or external input reaching operations.
+   Read [security review](../go-security/references/REVIEW.md) for related findings.
+   For explicit deep audits use [AUDIT.md](../go-security/references/AUDIT.md).
+3. **Collect checks before manual review.** Stay read-only.
+   - Without a matching checkout, use supplied evidence. Cite a hunk or symbol.
+     Mark local checks unavailable.
+   - With a checkout, map packages to the nearest `go.mod`. Verify a clean
+     PR head SHA or label results local. From each module run
+     `bash <installed-skill-dir>/scripts/pre-review.sh ./...` within scope.
+     Report by module.
+   - For a diff, use `--new-from-rev <target branch>` for merge-base formatting,
+     lint and bar changes plus `go fix -diff <changed packages>`.
+     Without a diff use `--limit 50`.
+4. **Check for unnecessary code first.** For each added block, apply Less Code
+   before style checks. Unneeded growth is a Should Fix.
+5. Review each file against the categories below in order.
 6. **Try to disprove each candidate.** Trace callers, guards, contracts
-   and tests. Drop a claim ruled out on every applicable path. One guarded
-   caller cannot clear another. Keep unresolved findings as `plausible`
-   with the missing evidence. Report all severities unless filtered by the
-   request, then count the others. Zero findings is valid.
-7. Report through `assets/review-template.md`, grouped by severity; findings
-   carry the information, prose stays short ([go-style-core](../go-style-core/SKILL.md#how-much-to-say))
+   and tests. Drop a claim only if every applicable path rules it out.
+   A guard on one caller cannot protect another. Mark unresolved findings
+   `plausible` and name the missing evidence.
+7. Group findings by severity in `assets/review-template.md`.
+   Report all severities unless the request filters them. Count excluded findings.
+   Zero findings is valid. [Keep prose short](../go-style-core/SKILL.md#how-much-to-say).
+8. **Only if fixes were requested**, finish the review before editing.
+   Follow [go-code](../go-code/SKILL.md#workflow) or [refactor](../go-code-refactor/SKILL.md).
+   Run its gate. Recheck findings on the final diff.
 
 ### Check Proposed Fixes
 
@@ -106,33 +109,32 @@ promises against code and tests → [go-documentation](../go-documentation/SKILL
 
 ## Concurrency
 
-- [ ] **Goroutine lifetimes**: Clear when/whether goroutines exit; document if not obvious → [go-concurrency](../go-concurrency/SKILL.md)
-- [ ] **Contexts**: the first parameter, passed through every call that can block or be cancelled; a `ctx` field in a struct (`containedctx`) or a custom Context type is a finding → [go-context](../go-context/SKILL.md)
+- [ ] Trace each [goroutine](../go-concurrency/SKILL.md) to its exit. Require documentation for unclear lifetimes.
+- [ ] Check that [context](../go-context/SKILL.md) comes first and reaches every blocking or cancellable call. Report a `ctx` field (`containedctx`) or custom Context type.
 
 ## Resilience
 
-- [ ] **Retries** Is replay safe within a shared deadline and total attempt budget? → [go-resilience](../go-resilience/SKILL.md#retry-invariants)
-- [ ] **Idempotency**: one key per logical operation, enforced by the receiver; a new attempt reuses the key already sent → [go-resilience](../go-resilience/SKILL.md#idempotency-and-delivery)
+- [ ] Check [replay safety](../go-resilience/SKILL.md#retry-invariants) under the shared deadline and total attempt budget.
+- [ ] Verify that the receiver enforces [one key per logical operation](../go-resilience/SKILL.md#idempotency-and-delivery). Each retry must reuse the original key.
 
 ## Testing
 
-- [ ] **Would a test fail?** Prioritize mutation probes by consequence and likelihood. Report untested branches and why. Check which error each assertion reaches → [go-testing](../go-testing/SKILL.md#test-error-semantics)
-- [ ] **Regression proof** Follow [go-troubleshooting](../go-troubleshooting/SKILL.md#fix-and-regression-proof).
-  For a reachable mechanism, a missing test is a Should Fix. Name the condition
-  that fails before and passes after. If a test stays green with the original
-  defect demonstrably restored, cite that run as a Should Fix. An environment
-  failure proves no insensitivity. For an unreachable mechanism evaluate
-  alternative evidence for the same trigger, state uncertainty and leave gaps
-  unverified without an automatic finding ([Check details](#check-details)).
-- [ ] **The bar held** Did a changed exclusion, skip or assertion weaken the gate? → [go-linting](../go-linting/SKILL.md#holding-the-bar)
+- [ ] Prioritize mutation probes by consequence and likelihood. Report untested branches and why. Check [which error each assertion reaches](../go-testing/SKILL.md#test-error-semantics).
+- [ ] Check [regression proof](../go-troubleshooting/SKILL.md#fix-and-regression-proof).
+  - For a reachable mechanism, a missing test is a Should Fix. Name the condition
+    that fails before and passes after.
+  - If the test still passes with the original defect demonstrably restored,
+    cite that run as a Should Fix. An environment failure proves no insensitivity.
+  - For an unreachable mechanism, check alternative evidence for the same trigger.
+    State uncertainty. Leave gaps unverified without an automatic finding
+    ([Check details](#check-details)).
+- [ ] Check whether changed exclusions, skips or assertions [weaken the gate](../go-linting/SKILL.md#holding-the-bar).
 - [ ] Check runnable [examples](../go-documentation/SKILL.md), failure inputs and got/want, real transports and internally built clients. Check t.Context and cleanup cancellation.
 - [ ] Is time guessing readiness? Only the test goroutine calls synctest.Sleep. Workers may use time.Sleep → [go-testing](../go-testing/SKILL.md).
 
-Run the probe on a copy when local execution is permitted,
-once per selected condition. It counts only when the unmutated run passes and the
-mutated run fails in a test that reaches the inverted line: a test already
-red before the mutation, or one that fails for another reason, says nothing
-about the condition.
+If local execution is permitted, run each selected probe once on a copy.
+Require a passing baseline. Count a probe only if the test reaches the
+inverted condition and fails because of the mutation. Ignore unrelated failures.
 
 ```bash
 m=$(mktemp -d); f=$PWD/internal/pay/check.go       # the changed file
@@ -145,10 +147,10 @@ go test -count=1 -overlay="$m/overlay.json" ./internal/pay/   # which test fails
 
 ## Data Structures
 
-- [ ] **Empty list on a v1 wire**: in a package on `encoding/json` v1, a list the contract writes as `[]` keeps `out := make([]T, 0, n)`, since v1 writes nil as `null`; a change to `var out []T` there is a finding → [go-data-structures](../go-data-structures/SKILL.md#declaring-empty-slices)
-- [ ] **A map reset after a burst** Does measured retention after a burst justify replacing the map? → [go-data-structures](../go-data-structures/SKILL.md#map-capacity-after-a-burst)
-- [ ] **Copy depth** Does the copy isolate nested mutable state to the promised depth? → [go-defensive](../go-defensive/references/BOUNDARY-COPYING.md#copy-depth-is-part-of-the-contract)
-- [ ] **Copying values**: Does a copy duplicate a used lock or other synchronization state? Check copylocks → [go-functions](../go-functions/SKILL.md#pointers-to-interfaces)
+- [ ] If an `encoding/json` v1 contract requires `[]`, keep `out := make([]T, 0, n)`. Report a change to `var out []T` because v1 writes [nil as `null`](../go-data-structures/SKILL.md#declaring-empty-slices).
+- [ ] If the change replaces a map after a burst, require measured retention that justifies the [map reset](../go-data-structures/SKILL.md#map-capacity-after-a-burst).
+- [ ] Check whether the copy isolates nested mutable state to the [promised depth](../go-defensive/references/BOUNDARY-COPYING.md#copy-depth-is-part-of-the-contract).
+- [ ] Check copylocks for [copies](../go-functions/SKILL.md#pointers-to-interfaces) of a used lock or other synchronization state.
 
 ## Error Handling
 
@@ -172,13 +174,13 @@ go test -count=1 -overlay="$m/overlay.json" ./internal/pay/   # which test fails
 
 ## Interfaces
 
-- [ ] **Interfaces where they are consumed**: an interface appears when a consumer substitutes implementations, declared in the consumer's package; one declared beside its only implementation "for mocking" is a finding → [go-interfaces](../go-interfaces/SKILL.md)
-- [ ] **Receiver type**: Check method sets and mutation. Value encoders or String beside pointer decoders can be intentional → [go-interfaces](../go-interfaces/SKILL.md#receiver-type)
+- [ ] Report an [interface](../go-interfaces/SKILL.md) unless a consumer substitutes implementations. Require it in the consumer's package. Report an interface declared beside its only implementation for mocking.
+- [ ] Check [receiver method sets](../go-interfaces/SKILL.md#receiver-type) and mutation. Value encoders or String beside pointer decoders can be intentional.
 
 ## Dependencies
 
-- [ ] **One module per bump**: justify each changed `require`. Check release notes against used APIs even for patches. Review indirect changes in `go.mod` and `go.sum` and split bulk `go get -u` updates → [go-packages](../go-packages/SKILL.md#adding-and-auditing-dependencies)
-- [ ] **The `go` line**: raising the `go` directive changes language semantics and `GODEBUG` defaults at once; it is its own change, never a rider on a feature → [MODERNIZATION.md](../go-code-refactor/references/MODERNIZATION.md#tier-3--report-dont-apply)
+- [ ] Require [one module per bump](../go-packages/SKILL.md#adding-and-auditing-dependencies). Require a justification for each changed `require`. Check indirect changes in `go.mod` and `go.sum`. Compare release notes with used APIs even for patches. Flag bulk `go get -u` updates for splitting.
+- [ ] Require a separate change for a [higher `go` directive](../go-code-refactor/references/MODERNIZATION.md#tier-3--report-dont-apply). It changes both language semantics and `GODEBUG` defaults.
 
 ## Style
 
@@ -221,14 +223,16 @@ the project has none, the installed go-linting baseline applies if available.
 Avoid repeating tool findings. Check categories with unavailable or disabled
 linters by hand or list them under Not Reviewed.
 
-Check the author's claims against the reviewed revision. For fixes apply
-[Testing](#testing). If tests cannot reach the mechanism, require the reason.
-Check comparable before/after observations for the same trigger and outcome.
-State residual uncertainty without an automatic Should Fix. If the trigger
-is missing, keep the claim unverified and request the missing comparison. For speedups, compare
-workloads and baseline measurements. For deployment claims, look for evidence
-after rollout. A skipped test or a successful build cannot prove behavior.
-Separate reported results from your own checks in the template.
+Check each claim against the reviewed revision. Separate supplied results
+from your own checks in the template. Neither skipped tests nor a successful
+build can prove behavior.
+
+- For fixes apply [Testing](#testing). If tests cannot reach the mechanism,
+  require the reason. Compare before/after observations for the same trigger
+  and outcome. State residual uncertainty without an automatic Should Fix.
+  If the trigger is missing, keep the claim unverified and request the missing comparison.
+- For speedups, compare workloads and baseline measurements.
+- For deployment claims, look for evidence after rollout.
 
 ## Related Skills
 

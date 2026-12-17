@@ -566,14 +566,15 @@ type result struct {
 }
 
 type report struct {
-	Prompt string    `json:"prompt"`
-	Corpus string    `json:"corpus"`
-	Runner string    `json:"runner"`
-	Model  string    `json:"model,omitempty"`
-	Effort string    `json:"effort,omitempty"`
-	Gopls  string    `json:"gopls,omitempty"`
-	Shell  string    `json:"shell,omitempty"`
-	Audit  auditMode `json:"audit,omitempty"`
+	Prompt        string    `json:"prompt"`
+	Corpus        string    `json:"corpus"`
+	Runner        string    `json:"runner"`
+	OpencodeHooks bool      `json:"opencode_hooks,omitempty"`
+	Model         string    `json:"model,omitempty"`
+	Effort        string    `json:"effort,omitempty"`
+	Gopls         string    `json:"gopls,omitempty"`
+	Shell         string    `json:"shell,omitempty"`
+	Audit         auditMode `json:"audit,omitempty"`
 	// Remediate позначає звіт режиму -remediate; RemediationRates — його
 	// частки за arm.
 	Remediate        bool                        `json:"remediate,omitempty"`
@@ -715,7 +716,7 @@ func run(o options) error {
 		fmt.Printf("scratch trees kept under %s\n\n", o.keepRoot)
 	}
 
-	rep := report{Prompt: o.prompt, Corpus: o.corpus, Runner: o.runner, Model: o.model, Effort: o.effort, Gopls: o.gopls, Shell: o.shell, Audit: o.auditMode(), Remediate: o.remediate, Reps: o.reps, Seed: o.seed, Arms: arms, Results: make([]result, len(jobs))}
+	rep := report{Prompt: o.prompt, Corpus: o.corpus, Runner: o.runner, OpencodeHooks: o.opencodeHooks, Model: o.model, Effort: o.effort, Gopls: o.gopls, Shell: o.shell, Audit: o.auditMode(), Remediate: o.remediate, Reps: o.reps, Seed: o.seed, Arms: arms, Results: make([]result, len(jobs))}
 	var mu sync.Mutex
 	forEach(o.parallel, len(jobs), func(i int) {
 		res := runOne(o, abDir, jobs[i].arm, jobs[i].task, jobs[i].rep)
@@ -1371,9 +1372,9 @@ func runSession(o options, a arm, work, prompt string) sessionTurn {
 	var t sessionTurn
 	switch o.runner {
 	case runnerOpencode:
-		t.out, t.err = opencodeSession(o, a.home, work, prompt)
-		t.skills, t.final, t.cost = parseOpencodeStream(t.out)
-		t.commands = opencodeCommands(t.out)
+		out, err := opencodeSession(o, a.home, work, prompt)
+		t = parseOpencodeStream(out)
+		t.err = err
 	case runnerCopilot:
 		t.out, t.err = copilotSession(o, a, work, prompt)
 		t.skills, t.final, t.cost = parseCopilotStream(t.out)
@@ -2900,6 +2901,9 @@ func printSummary(rep report) {
 			mean(summary.Lines), mean(summary.Types), mean(summary.Interfaces), mean(summary.Funcs), mean(summary.Closures), mean(summary.BodyComments), mean(summary.Pattern),
 			mean(summary.Exported), mean(summary.Branches),
 			percent(summary.Build), percent(summary.Golden), percent(summary.SkillFired), cost)
+		if summary.Costed == summary.Runs && summary.Valid > 0 {
+			fmt.Printf("%-24s   $%.4f/valid run (total spend over %d runs)\n", "", summary.Cost/float64(summary.Valid), summary.Runs)
+		}
 		// Neither of these belongs in a column: they are not a worse score, they
 		// are a reason to distrust the row above them and go read the report.
 		if summary.NoEdit > 0 {
@@ -2918,7 +2922,7 @@ func printSummary(rep report) {
 		}
 		printRoutingSummary(rep, a.Name)
 		if first, measured := contractFirst(rep, a.Name); measured > 0 {
-			fmt.Printf("%-24s   contract first: test file edited before production code in %d/%d runs\n", "", first, measured)
+			fmt.Printf("%-24s   contract first: first attempted Go edit targeted a test file in %d/%d runs\n", "", first, measured)
 		}
 		fmt.Printf("%-24s   %s\n", "", summary.Readability.line(summary.Valid))
 		fmt.Printf("%-24s   %s\n", "", summary.Tests.line(summary.Valid))

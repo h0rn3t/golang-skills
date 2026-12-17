@@ -4,12 +4,10 @@
 > Authority: advisory; the controls named here are owned by the linked skills
 > Last verified: 2026-12-10
 
-A logic defect has no dangerous function to search for. The code does what
-each line says; the service still pays twice, sells stock it does not have,
-or moves an order to a state nobody may reach from where it was. The only
-way to find one is to know what must stay true, and then look for the path
-that makes it false. This file is the discovery method for the `LOGIC`
-family of a deep audit.
+For the `LOGIC` family, identify what must stay true. Then trace paths
+that can violate that rule. Ordinary operations can combine to cause
+duplicate payments, oversold stock or forbidden state transitions.
+Searching for a particular function cannot detect these defects.
 
 ## Contents
 
@@ -25,9 +23,9 @@ family of a deep audit.
 
 ## Deriving invariants
 
-An invariant is a sentence about state that every entry point must leave
-true. Derive each one from evidence in the repository, and keep the anchor:
-an invariant you cannot anchor is a guess about the business.
+Write each invariant as a statement about state that every entry point
+must preserve. Cite the repository evidence. Treat an unsupported
+business rule as an assumption.
 
 | Kind | Reads like | Where the code states it |
 |---|---|---|
@@ -38,11 +36,12 @@ an invariant you cannot anchor is a guess about the business.
 | Monotonic | A version, sequence, or timestamp only grows; an older event never overwrites a newer one | `version` columns, `updated_at`, sequence fields in messages |
 | Bound | A quota, a rate, a maximum per period | Limit constants, counters, a check before an expensive or paid action |
 
-Three places state invariants more reliably than comments do: the schema
-(constraints, unique indexes, `NOT NULL`), the tests (what they assert after
-an operation), and the *strictest* entry point — when one handler checks a
-condition before an effect and another reaches the same effect without it,
-the first handler is evidence of the rule.
+Prefer three sources of evidence to comments.
+
+1. Inspect schema constraints, unique indexes and `NOT NULL` declarations.
+2. Read the state assertions that tests make after the operation.
+3. Compare entry points that reach the same effect. If only one handler
+   checks a condition, the strictest handler supplies evidence for the rule.
 
 ## Paths that break an invariant
 

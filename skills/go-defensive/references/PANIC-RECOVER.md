@@ -14,17 +14,15 @@
 
 ## Panic Guidelines
 
-`panic` creates a run-time error that stops the program. An error caused by
-input or the environment is returned, never panicked; a panic marks a
-programming error.
+Return errors for input or environment failures. Reserve panics for
+programming errors. An unrecovered panic terminates the process.
 
 ### When to Panic
 
-Real library functions should **avoid panic**. If the problem can be masked or
-worked around, let things continue rather than taking down the whole program.
-A case no input can reach is the exception. This fragment switches over an
-unexported enum whose every value is a constant of the same package, so the
-`default` is a bug here, never caller input:
+Avoid panic in library functions. Continue if you can safely handle the problem.
+
+A branch no input can reach is an exception. In this example the package
+defines every value of an unexported enum. Reaching `default` indicates a bug.
 
 ```go
 func eval(c opcode, a, b int) int {
@@ -105,11 +103,10 @@ Unexpected panics (nil pointer, etc.) propagate normally.
 
 ## Recover in Goroutines and Middleware
 
-`net/http` recovers a handler's panic, logs it, and closes the connection; a
-goroutine you start is outside that, and its panic ends the process unless its
-own deferred function recovers. `recover` returns nil unless the deferred
-function calls it directly: `defer handlePanic()` works, a closure that calls
-`handlePanic()` does not.
+`net/http` recovers a handler panic, logs it and closes the connection.
+A new goroutine must recover its own panic or the process exits.
+Call `recover` directly from the deferred function. Use `defer handlePanic()`.
+A deferred closure that calls `handlePanic()` makes `recover` return nil.
 
 ```go
 var wg sync.WaitGroup

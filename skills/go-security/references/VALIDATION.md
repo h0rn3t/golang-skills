@@ -4,11 +4,10 @@
 > Authority: advisory; the evidence markers and ranks stay normative in [REVIEW.md](REVIEW.md)
 > Last verified: 2026-12-10
 
-Validation is the phase of a deep audit ([AUDIT.md](AUDIT.md)) that decides
-what a candidate becomes. A vote is cast by a context that did not find the
-candidate and starts from the position that the claim is wrong. This file
-owns the vote, the candidate statuses, the rule that turns votes into a
-status, and the vocabulary a finding's fingerprint is built from.
+During validation in a deep audit ([AUDIT.md](AUDIT.md)), assign each
+vote to a context independent of discovery. Start by trying to disprove
+the claim. Use this file for votes, candidate statuses, the decision rule
+and fingerprint vocabulary.
 
 ## Contents
 
@@ -26,21 +25,21 @@ status, and the vocabulary a finding's fingerprint is built from.
 
 ## The task a validator gets
 
-For each material candidate, a validator gets the claim and its location, the
-audit scope and snapshot, and any assigned [focus](#focus). The discoverer's
-status and severity and every other vote stay out of the task; a validator
-that finds one in its prompt ignores it and says so.
+For each material candidate, give the validator the claim and location,
+audit scope, snapshot and assigned [focus](#focus). Exclude the
+discoverer's status and severity. Exclude other votes. As validator,
+ignore and report any such information in the prompt.
 
-It answers with one vote:
+Return exactly one vote for the assigned claim.
 
-- `confirm` with a rank ([REVIEW.md](REVIEW.md)'s critical to low) and the
-  path it rebuilt;
-- `refute` with the decisive control or wrong premise and its anchor
-  (file:line and symbol) — a refutation without an anchor is not a vote;
-- `unresolved` with the fact it could not settle.
+- `confirm` — Include the reconstructed path and a critical-to-low rank
+  from [REVIEW.md](REVIEW.md).
+- `refute` — Identify the decisive control or false premise. Supply
+  file:line and symbol. Without this anchor the vote is invalid.
+- `unresolved` — Name the fact you could not settle.
 
-A validator judges the claim it was given. A different defect noticed on the
-way goes back as a note for the coordinator, never as a vote or a candidate.
+Report a different defect only as a note to the coordinator.
+Never turn it into a vote or candidate.
 
 ## Procedure
 

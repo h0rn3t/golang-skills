@@ -10,16 +10,14 @@ All Go source files **must** conform to `gofmt` output. No exceptions.
 
 ## Line Length
 
-There is **no rigid line length limit** in Go, but avoid uncomfortably long
-lines. Uber suggests a soft limit of 99 characters.
+Apply repository limits first. Go has no fixed line length limit.
+Uber suggests a soft limit of 99 characters.
 
-Guidelines:
-- If a line feels too long, **refactor** rather than just wrap
-- Don't split before indentation changes (function declarations, conditionals)
-- Don't split long strings (URLs) into multiple lines
-- Wrapping a signature or its arguments is
-  [go-functions](../../go-functions/SKILL.md#function-signatures)'s rule
-- If it's already as short as practical, let it remain long
+- Try to simplify a long expression before wrapping it.
+- Avoid breaks just before indentation changes in declarations and conditions.
+- Keep long strings such as URLs intact.
+- Follow [go-functions](../../go-functions/SKILL.md#function-signatures) for signatures and arguments.
+- Leave the line long if you cannot shorten it further without losing clarity.
 
 ## Semicolons and Local Consistency
 

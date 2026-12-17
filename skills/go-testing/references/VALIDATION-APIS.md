@@ -8,9 +8,8 @@
 
 ## The `*test` Package Export Pattern
 
-When you own an interface that others implement, export a validation function in
-a companion `*test` package. This lets implementers verify correctness without
-duplicating your test logic.
+If others implement your interface, export a validation function in a
+companion `*test` package. Let implementers reuse the same contract tests.
 
 ```go
 // Package storagetest provides acceptance tests for storage.Backend.
@@ -44,9 +43,8 @@ func TestMyBackend(t *testing.T) {
 
 ## Designing Extensible Validation Functions
 
-**Return errors, not `*testing.T` failures.** This keeps validation functions
-usable as plain Go functions — callers decide whether a violation is `t.Error`
-or `t.Fatal`.
+Return errors from the validation function. Keep the function usable outside
+tests. Let each caller decide between `t.Error` and `t.Fatal`.
 
 ```go
 // Good: Returns error — caller controls test flow

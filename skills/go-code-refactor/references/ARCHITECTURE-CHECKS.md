@@ -29,25 +29,32 @@ and the [fixture](../testdata/architecture/README.md) is the module it passes.
 bash "<installed-skill-dir>/scripts/check-architecture.sh" [--json] [--limit N] [--include-tests] [--config FILE] [module-root]
 ```
 
-The wrapper builds the checker once into the skills cache and runs it from the
-module root (default `.`). Exit 0 is a clean graph, 1 is at least one
-violation or a stale, duplicate, or unexplained `known` entry, 2 is an error:
-no `go.mod`, a module-root whose `go.mod` is in a parent directory, a package that does not load, a missing or invalid
-`architecture.json`, an unknown flag, or `--limit` without a non-negative
-integer. `--json` prints one object:
+The wrapper caches the checker after the first build. Run it from the
+module root (default `.`). Interpret the exit code before reading the report.
+
+- Exit 0 means a clean graph.
+- Exit 1 means a violation or a stale, duplicate or unexplained `known` entry.
+- Exit 2 means a tool error. Check for a missing `go.mod`, a module root
+  whose `go.mod` is in a parent directory, a package load failure, missing
+  or invalid `architecture.json`, an unknown flag or an invalid `--limit`.
+  Supply a non-negative integer for `--limit`.
+
+Use `--json` for one result object.
 
 ```json
 {"module":"example.com/shop","layout":"modules","checked":["Imports"],"violations":[{"rule":"ownership","from":"internal/billing/services","to":"internal/order/repositories","message":"..."}],"total":1,"suppressed":0,"truncated":false}
 ```
 
-`status: "no_internal_packages"` marks a module with nothing under
-`internal/`; that is a successful empty check, exit 0. Package paths in output
-are module-relative, so the same `known` list survives a module rename. The
-checker runs `go list` with `GOWORK=off` and `-mod=readonly` (`-mod=vendor`
-when `vendor/modules.txt` exists): one module, one build configuration,
-production imports only unless `--include-tests` adds `TestImports` and
-`XTestImports`; a package with only `_test.go` files is checked only then. Record the build tags, `GOOS`, and `GOARCH`
-you ran under; a second configuration is a second run.
+Treat `status: "no_internal_packages"` as a successful empty check (exit 0).
+The module has no packages under `internal/`. The report uses module-relative
+paths, so a module rename preserves the `known` list.
+
+- Check one module and build configuration per run. Record build tags, `GOOS`
+  and `GOARCH`. Repeat for each additional configuration.
+- The checker runs `go list` with `GOWORK=off` and `-mod=readonly`.
+  If `vendor/modules.txt` exists, it uses `-mod=vendor`.
+- The default checks production imports. Add `--include-tests` for
+  `TestImports`, `XTestImports` and packages with only `_test.go` files.
 
 ## Measuring the graph by hand
 

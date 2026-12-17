@@ -4,9 +4,8 @@
 > Authority: advisory, except the readability hierarchy (normative in the Google guide)
 > Last verified: 2026-08-29
 
-Transformations ordered roughly by payoff. Rules another skill owns are routed
-there rather than restated — this file covers only how to *apply* them to code
-that already exists.
+Apply these transformations to existing code. Start with the changes
+most likely to improve readability. Follow each linked skill for its rules.
 
 ## Contents
 
@@ -31,16 +30,13 @@ maintainability, consistency — is the tie-breaker for every judgment call belo
 
 ### Signal-boost the unusual variant
 
-Common idioms are read by pattern recognition. When code is *almost* a common
-idiom but differs in a load-bearing way, boost the difference —
-`if err := doSomething(); err == nil { // if NO error` — so the reader does not
-glide past it. One of the few places a "what" comment earns its place.
+If code resembles a common idiom but has a critical difference, draw
+attention to it. A short comment can prevent a reader from overlooking a
+reversed condition, as in `if err := doSomething(); err == nil { // if NO error`.
 
 ## 0. Delete first
 
-Nothing you write reads as well as code that is not there. Do this pass before
-any restructuring: it shrinks the problem, and none of it needs a design
-decision from you.
+Before restructuring, identify code that can be removed without changing behavior.
 
 ```go
 // Dead branch — range over nil runs zero times, and nothing follows the loop
@@ -64,24 +60,29 @@ if err != nil {
 func doWork(x int) int { return compute(x) }
 ```
 
-Also usually deletable: unused parameters of an unexported function not passed
-as a func value; unexported fields no encoder, `binary.Write`, `%v`, or `==`
-reads (never `_` padding or `noCopy`); code after a panic or after a `switch`
-whose every case, `default` included, returns (vet's `unreachable` names it);
-commented-out code; an `err != nil` branch on a call documented never to fail
-(`(*bytes.Buffer).Write`, `(*strings.Builder).WriteString`,
-`hash.Hash.Write`); `len(s) > 0` around a `range` that nothing follows;
-`if b == true`; string conversions of strings. An exported field no Go code
-reads is still on the wire: a finding, not a deletion.
+Check these candidates before deletion.
 
-The line to hold: **provably** unreachable. "Nothing calls this" needs
-`deadcode -test ./...` (`golang.org/x/tools/cmd/deadcode`, where installed),
-a linter with `unused` (unexported names only), or a repo-wide grep including
-tests, generated code, and reflection-based dispatch; `go vet` has no
-analyzer for an unused function — an exported symbol may have callers outside the
-module. When you cannot prove it, it is a finding, not a deletion. Deletions
-belong at the top of the report; reviewers approve them at a glance. Duplication
-that differs only in values folds instead: [POLICY-TABLES.md](POLICY-TABLES.md).
+- Unused parameters of an unexported function that no one passes as a func value.
+- Unexported fields that no encoder, `binary.Write`, `%v` or `==` reads.
+  Keep `_` padding and `noCopy`.
+- Code after a panic or a `switch` whose cases all return, including `default`.
+  Check vet's `unreachable` findings.
+- Commented-out code.
+- `err != nil` branches after calls documented never to fail, such as
+  `(*bytes.Buffer).Write`, `(*strings.Builder).WriteString` and `hash.Hash.Write`.
+- `len(s) > 0` around a `range` with nothing after it, `if b == true` and
+  string conversions of strings.
+
+Prove unreachability before removing unused code. Use `deadcode -test ./...`
+(`golang.org/x/tools/cmd/deadcode`, where installed), a linter with `unused`
+(unexported names only) or a repository search. Include tests, generated code
+and reflection-based dispatch. `go vet` cannot identify unused functions.
+Check exported symbols for external callers. Keep exported fields that appear
+unused in Go because they can still affect the wire format.
+
+If proof is missing, report the candidate and keep the code. List deletions
+first in the report. For duplication that differs only in values, follow
+[POLICY-TABLES.md](POLICY-TABLES.md).
 
 ## 1. Flatten with early returns
 
@@ -221,16 +222,17 @@ Test code has no production observers, so the bar is lower — but the constrain
 holds: improving how a test **reports** is fair game; changing what it
 **asserts** is not. Never edit a test to agree with refactored code.
 
-Free improvements: `t.Helper()` in a helper, the function name and inputs in a
-failure message, the `(-want +got)` direction key on a `cmp.Diff` message, one
-`cmp.Diff` replacing a field-by-field ladder of `if`s — only when `go.mod`
-already requires go-cmp, the ladder already compares every field, and the type
-has no unexported fields (`cmp.Diff` panics on them); otherwise the ladder
-stays. See
-[go-testing](../../go-testing/SKILL.md).
+Optional improvements to how a test reports: `t.Helper()` in test helpers,
+the function name and inputs in failure messages, and the `(-want +got)`
+label on `cmp.Diff` output.
 
-Converting repetitive test functions to table-driven form is worth *proposing*
-— but it is its own diff, not a rider on a production refactor.
+Replace field-by-field checks with one `cmp.Diff` only if `go.mod` already
+requires go-cmp, the checks cover every field and the type has no unexported
+fields. Otherwise keep the checks. Unexported fields can make `cmp.Diff`
+panic. See [go-testing](../../go-testing/SKILL.md).
+
+Propose table tests for repetitive cases as a separate change.
+Keep that conversion out of a production refactor.
 
 ## 10. Mark what you deliberately left alone
 

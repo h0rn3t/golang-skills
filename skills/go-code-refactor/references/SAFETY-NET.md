@@ -4,11 +4,10 @@
 > Authority: project policy for the tiers; advisory for the seam mechanics
 > Last verified: 2026-09-06
 
-How much caution a refactor needs is set by how well tested **the code you are
-about to touch** already is — not by the project's overall coverage number.
-Measure the blast radius, then pick a tier. The gate that decides *done* is
-[go-linting](../../go-linting/SKILL.md)'s; this file decides only how much net
-has to exist *before* the first edit.
+Measure coverage across the blast radius: the lines you plan to change and
+the callers they affect. Choose a tier before the first edit. The tier sets
+only how much test coverage must exist before that edit. Overall project coverage cannot establish which paths run.
+Follow [go-linting](../../go-linting/SKILL.md) for final verification.
 
 ---
 
@@ -27,34 +26,23 @@ has to exist *before* the first edit.
 | **Medium** | ~40–80% | Harden the touched paths first, confirm green, then refactor | Same as high, once targeted tests provably reach the touched lines |
 | **Low / zero** | <40%, or the touched lines specifically | Characterize first, then refactor | `go fix` inline; unexported rename with no dynamic-name contract; sprout or wrap for new behavior; no extract and no cross-package move until a net exists |
 
-With no shell there is no coverage number: the tier is Low unless a test in
-the package visibly reaches the touched lines, and the report says the
-coverage was read, not measured.
+Without a shell, default to Low unless a package test visibly reaches the
+affected lines. Report that you inspected tests without measuring coverage.
 
-**High** — the net catches many regressions within one test run. Keep steps
-small enough to attribute a failure and review the behavior claim; coverage
-reduces feedback cost, not transformation risk to zero.
+- **High** — Keep each step small enough to identify the cause of a failure.
+  Verify behavior after each change. High coverage can still miss regressions.
+- **Medium** — Add tests for the affected paths. Run them on unchanged code.
+  After they pass, rerun with `-coverprofile`. Confirm that the new tests
+  execute the lines you plan to change. Importing a package is insufficient.
+- **Low / zero** — Before writing tests, run `deadcode -test ./...`.
+  Treat each result as a candidate for investigation, never proof of safe
+  deletion. Exported APIs can have external consumers. Even for unexported
+  symbols check build tags, generated code, `go:linkname` and dynamic uses.
+  Write characterization tests that record current behavior, including defects.
 
-**Medium** — add targeted tests over the paths the change touches, confirm they
-pass against the *current* code, and only then edit. The step that is easy to
-skip: re-run with `-coverprofile` afterwards and check the new tests actually
-execute the lines you are about to change. A test that imports the right package
-but never reaches the branch looks like a net from the outside and catches
-nothing.
-
-**Low / zero** — write characterization tests first, recording what the code
-does today, warts included. This is deliberately not a correctness test; you are
-not asserting the behavior is right, only pinning it so the refactor can be
-checked against it. Before writing any of them, run `deadcode -test ./...`:
-some apparently untested code may be unreachable from the programs and tests in
-the current module. Its output is a candidate for investigation, never proof
-that deletion is safe. Exported API may have consumers the analysis cannot see,
-and even unexported results still need the build-tag, generated-code,
-`go:linkname`, and dynamic-use checks from the main deletion rule.
-
-> **Normative**: A characterization test written after the edit proves nothing.
-> It has to be green against the unchanged code first, or it is pinning the bug
-> you just introduced.
+> **Normative**: Run each characterization test on unchanged code first.
+> Require a pass before editing. A test written afterward can preserve a
+> newly introduced bug.
 
 ## Measuring the blast radius
 
@@ -89,10 +77,9 @@ Two kinds matter in Go:
 - A **build-tag seam** — swapping a whole implementation at build time via
   `//go:build`. Rare, and mostly for platform-specific substitution.
 
-The enabling move for untested code with no seam: extract the smallest possible
-seam, one method or one function field whose results a fake can build, at the
-exact point where the code reaches for something external — a database handle,
-the filesystem, a clock — and bind the real one in the constructor.
+If untested code cannot accept a fake, find where it accesses the database,
+filesystem or clock. Extract one method or function field at that point.
+Choose a result the fake can construct. Supply the real dependency in the constructor.
 
 ```go
 // Before — the concrete field gives a test nowhere to substitute a small fake.

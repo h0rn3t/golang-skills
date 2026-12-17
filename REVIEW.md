@@ -4,6 +4,8 @@
 
 **Главная проблема — количество инструкций, которые агент должен одновременно удерживать и согласовывать при выполнении одной задачи.** Сами инженерные рекомендации в целом качественные.
 
+Номера строк и цитаты относятся к версии на момент ревью. Ссылки ведут к соответствующим разделам текущей версии.
+
 ## 1. Общая оценка
 
 | Критерий | Оценка |
@@ -22,7 +24,7 @@
 
 ### P1. Слишком большой объём обязательного контекста
 
-[go-code/SKILL.md:30–46](skills/go-code/SKILL.md#L30-L46) требует загрузить основные и профильные скиллы перед редактированием.
+[go-code/SKILL.md:30–46](skills/go-code/SKILL.md#workflow) требует загрузить основные и профильные скиллы перед редактированием.
 
 Объём основных файлов без дополнительных материалов рассчитан по числу слов, разделённых пробельными символами.
 
@@ -42,7 +44,7 @@
 
 ### P1. Ревью может пропустить целые части проекта
 
-[go-code-review/SKILL.md:22–25](skills/go-code-review/SKILL.md#L22-L25)
+[go-code-review/SKILL.md:22–25](skills/go-code-review/SKILL.md#review-procedure)
 
 ```text
 A module with more than one binary: review the one the
@@ -63,11 +65,11 @@ limited, report the remaining scope and the reason.
 
 ### P1. Противоречие в требованиях к regression tests
 
-[go-code-review/SKILL.md:150](skills/go-code-review/SKILL.md#L150) требует считать отсутствие регрессионного теста замечанием уровня `Should Fix`.
+[go-code-review/SKILL.md:150](skills/go-code-review/SKILL.md#testing) требует считать отсутствие регрессионного теста замечанием уровня `Should Fix`.
 
-При этом [go-troubleshooting/SKILL.md:142–147](skills/go-troubleshooting/SKILL.md#L142-L147) предписывает отказаться от теста, если он не способен воспроизвести механизм ошибки, и сообщить об ограничении.
+При этом [go-troubleshooting/SKILL.md:142–147](skills/go-troubleshooting/SKILL.md#fix-and-regression-proof) предписывает отказаться от теста, если он не способен воспроизвести механизм ошибки, и сообщить об ограничении.
 
-[go-code/SKILL.md:35–38](skills/go-code/SKILL.md#L35-L38) также разрешает альтернативные доказательства.
+[go-code/SKILL.md:35–38](skills/go-code/SKILL.md#workflow) также разрешает альтернативные доказательства.
 
 В результате один агент может правильно выполнить задачу по `go-code`, а другой выставить замечание за соблюдение этой же инструкции.
 
@@ -79,14 +81,14 @@ limited, report the remaining scope and the reason.
 
 ### P1. Слишком широкое правило для nil и empty
 
-[NEW-CODE.md:24–28](skills/go-code/references/NEW-CODE.md#L24-L28)
+[NEW-CODE.md:24–28](skills/go-code/references/NEW-CODE.md#contract-table)
 
 ```text
 The empty case is built from nil — a nil slice, a nil map,
 a request with no body — not from an empty literal.
 ```
 
-[go-testing/SKILL.md:34](skills/go-testing/SKILL.md#L34) одновременно требует проверять `nil` и empty.
+[go-testing/SKILL.md:34](skills/go-testing/SKILL.md#what-earns-a-test) одновременно требует проверять `nil` и empty.
 
 Это разные входные состояния. Различие особенно важно для PATCH, JSON, обновления коллекций и сохранения существующих значений.
 
@@ -102,7 +104,7 @@ response, decode into a fresh nil slice to detect null.
 
 ### P2. Описание go-code-refactor объединяет разные режимы работы
 
-[go-code-refactor/SKILL.md:3](skills/go-code-refactor/SKILL.md#L3) охватывает и непосредственный рефакторинг, и разработку архитектурного предложения.
+[go-code-refactor/SKILL.md:3](skills/go-code-refactor/SKILL.md#go-refactoring) охватывает и непосредственный рефакторинг, и разработку архитектурного предложения.
 
 При этом основной workflow требует запускать baseline, проверять количество строк и собирать результаты бенчмарков при наличии соответствующих тестов.
 
@@ -118,9 +120,9 @@ response, decode into a fresh nil slice to detect null.
 
 ### P2. Различаются правила классификации результатов проверок
 
-[go-code-review/SKILL.md:90–93](skills/go-code-review/SKILL.md#L90-L93) предлагает отмечать незапущенные тесты как `unavailable`.
+[go-code-review/SKILL.md:90–93](skills/go-code-review/SKILL.md#check-proposed-fixes) предлагает отмечать незапущенные тесты как `unavailable`.
 
-[go-linting/SKILL.md:104–109](skills/go-linting/SKILL.md#L104-L109) различает `unavailable` и `skipped`.
+[go-linting/SKILL.md:104–109](skills/go-linting/SKILL.md#verification-gate) различает `unavailable` и `skipped`.
 
 Из-за этого одинаковое состояние проверки может получить разные статусы в отчётах.
 

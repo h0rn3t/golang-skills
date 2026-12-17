@@ -6,32 +6,31 @@
 
 ### Allocation Traps
 
-Each looks like an allocation fix and adds one (`testing.AllocsPerRun`):
+Measure with `testing.AllocsPerRun`. Check these common causes of allocations.
 
-- `sync.Pool` of `[]byte`: every `Put` boxes the slice header, 1 alloc/op
-  (staticcheck SA6002). Pool `*bytes.Buffer` or `*[]byte`.
-- `strings.Builder` for two or three pieces, then `[]byte(b.String())`:
-  2 allocs where `+` costs 1 and two `io.WriteString` calls cost 0.
-- `-gcflags=-m` gives the reason, not the count: `does not escape` still
-  allocates a `make([]byte, n)` over 32 bytes, and `moved to heap` in a callee
-  is free in a caller that inlines it. `allocs/op` decides.
-- The shape that allocates nothing is append-style,
-  `AppendX(dst []byte, ...) []byte`, with the caller reusing `buf[:0]`. It
-  removes allocations, not writes: on an `io.Writer` the caller passed in,
-  the sequence of `Write` calls is behavior (a writer that fails on its third
-  call gets the error at the third unit). Code that wrote the header, each
-  row, and the trailer separately keeps those writes and reuses one buffer
-  per write: `buf = appendRow(buf[:0], r)`, then `w.Write(buf)`.
+- Pool `*bytes.Buffer` or `*[]byte`. With `sync.Pool` of `[]byte`, every
+  `Put` boxes the slice header (1 alloc/op, staticcheck SA6002).
+- For two or three pieces, `strings.Builder` followed by `[]byte(b.String())`
+  costs 2 allocations. In this comparison `+` costs 1 and two
+  `io.WriteString` calls cost 0.
+- Use `-gcflags=-m` to explain the cost. Check `allocs/op` for the count.
+  Even with `does not escape`, `make([]byte, n)` can allocate above 32 bytes.
+  Inlining can eliminate a callee's `moved to heap` allocation.
+
+Use `AppendX(dst []byte, ...) []byte` to reuse the caller's `buf[:0]`.
+Preserve the number and order of calls to a caller's `io.Writer`.
+A writer may fail on the third call. Keep separate writes for the header,
+each row and the trailer. Reuse the buffer with `buf = appendRow(buf[:0], r)`
+followed by `w.Write(buf)`.
 
 [ZERO-ALLOCATION.md](ZERO-ALLOCATION.md) has the escape causes,
 how to read `-m`, and the allocation loop.
 
 ### Allocation Guard
 
-A kept allocation win stays won through a test of the count, not of time.
-`AllocsPerRun` counts every goroutine's allocations, panics under parallel
-tests, and the race detector drops pooled objects, so the test runs alone and
-outside `-race`:
+Test the allocation count after an accepted improvement. Run the test alone
+without `-race`. `AllocsPerRun` counts allocations across goroutines and
+panics in parallel tests. The race detector can drop pooled objects.
 
 ```go
 //go:build !race

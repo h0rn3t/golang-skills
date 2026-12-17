@@ -45,13 +45,14 @@ UPDATE requests SET status = @p1 OUTPUT INSERTED.id
 WHERE id = @p2 AND status = @p3;
 ```
 
-Read either with `QueryRowContext(…).Scan(&id)`: an `UPDATE` that matched no
-row returns no row, `sql.ErrNoRows` — the contract SKILL.md gives
-`RETURNING`. A plain `OUTPUT` fails on a table with an enabled trigger for
-that action; there, write `OUTPUT … INTO @t` into a table variable and select
-from it, or `SELECT SCOPE_IDENTITY()` after an insert. The rows `OUTPUT`
-returns reach the client even when the statement then fails and rolls back:
-use them only when the statement returned no error.
+Read either statement with `QueryRowContext(…).Scan(&id)`. An unmatched
+`UPDATE` yields `sql.ErrNoRows`, as with `RETURNING` in SKILL.md.
+Use returned rows only after checking the statement error. `OUTPUT` can
+send rows before the statement fails and rolls back.
+
+If a trigger is enabled for this action, plain `OUTPUT` fails.
+Use `OUTPUT … INTO @t` and select from the table variable.
+After an insert, you can also use `SELECT SCOPE_IDENTITY()`.
 
 ## Check, then write
 

@@ -27,10 +27,11 @@ it with `=`.
 
 ### Detection
 
-Avoid hiding predeclared identifiers such as `error`, `string`, `len`, `new`,
-`make`, or `any`; choose a name for the value's role instead. Plain `go vet`
-does not generally diagnose shadowing. For outer-variable checks, use the
-optional shadow analyzer or the repository's configured lint checks.
+Name each variable for its role. Avoid hiding predeclared names such as
+`error`, `string`, `len`, `new`, `make` and `any`.
+
+Check outer variables with the optional shadow analyzer or the repository's
+lint checks. Plain `go vet` does not generally detect shadowing.
 
 With the `shadow` analyzer installed, invoke it via `go vet`:
 

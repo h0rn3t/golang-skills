@@ -4,14 +4,12 @@
 > Authority: project policy for the audit lane; version claims checked against the api files
 > Last verified: 2026-10-01 against go1.27.1
 
-**Reach For What Go Ships** is the replacement catalog for rungs 3 and 4 of
-the [restraint ladder](LADDER.md): read it when one of those rungs needs a
-concrete standard-library or toolchain replacement.
+For rungs 3 and 4 of the [restraint ladder](LADDER.md), use **Reach For
+What Go Ships** to find a standard library or toolchain replacement.
 
-**The audit lane** (from Tags on) applies when the wanted output is a ranked
-cut list, not a diff. Its scope is complexity only — correctness bugs, races,
-and security holes found along the way are handed back to
-[go-code-review](../../go-code-review/SKILL.md), never fixed in the same pass.
+If the user requests a ranked cut list, start the complexity audit at Tags.
+Refer correctness bugs, races and security issues to
+[go-code-review](../../go-code-review/SKILL.md). Leave fixes out of the audit.
 
 ## Contents
 
@@ -23,9 +21,10 @@ and security holes found along the way are handed back to
 
 ## Reach For What Go Ships
 
-[Ladder](LADDER.md) rungs 3 and 4, made concrete: before writing a loop, helper, wrapper, or type,
-find its row and write the right-hand column. On existing code a swap may be
-observable; `MODERNIZATION.md` says what each can change.
+Before writing a loop, helper, wrapper or type, check [ladder](LADDER.md)
+rungs 3 and 4. Find the matching row and use the right-hand column.
+For existing code, check `MODERNIZATION.md` for behavior changes first.
+
 The [idiom card](../../go-style-core/SKILL.md#current-go-idiom-card) already
 carries `for i := range n`, `iter.Seq`, `cmp.Or`, `slices.Sorted(maps.Keys(m))`,
 `slices.SortFunc`, the `slices` and `maps` loop helpers, `errors.Join`,
@@ -125,21 +124,22 @@ Treat these as leads. Check caller contracts before recommending a change.
 - If a constructor returns a provider-defined interface with one implementation,
   check whether consumers need it and whether a concrete return would break
   compatibility → [go-interfaces](../../go-interfaces/SKILL.md).
-- Wrapper struct whose every method calls the same field with the same
-  arguments. Call the inner type.
-- `Manager`, `Service`, `Handler` layer with one caller and no state.
-- Functional options constructor with one option, or options nobody passes →
-  [go-functions](../../go-functions/SKILL.md).
-- Generic function instantiated at exactly one type →
+- If every wrapper method forwards the same arguments to one field,
+  consider calling the inner type directly.
+- Check each `Manager`, `Service` or `Handler` layer with one caller and no state.
+- Check constructors with a single functional option or with unused options
+  against [go-functions](../../go-functions/SKILL.md).
+- For a generic function instantiated at only one type, check
   [go-generics](../../go-generics/SKILL.md).
-- `util`, `common`, `helpers`, `base` packages: move each function next to its
-  single caller and the package disappears →
+- In `util`, `common`, `helpers` or `base` packages, check whether each
+  function can move beside its only caller. Propose removing the empty package per
   [go-naming](../../go-naming/references/IDENTIFIERS.md#avoid-uninformative-names).
 
-**Hand-rolled standard library** — every row of
-[Reach For What Go Ships](#reach-for-what-go-ships) and of the
-[idiom card](../../go-style-core/SKILL.md#current-go-idiom-card), read as a
-cut: the left column is the finding, the right column the replacement.
+**Hand-rolled standard library**
+
+Check each row of [Reach For What Go Ships](#reach-for-what-go-ships) and
+the [idiom card](../../go-style-core/SKILL.md#current-go-idiom-card).
+Report the left column as the finding. Propose the right column as the replacement.
 
 **Flexibility nobody asked for**
 

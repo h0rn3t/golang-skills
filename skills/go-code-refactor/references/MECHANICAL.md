@@ -4,18 +4,13 @@
 > Authority: advisory — tool selection; the behavior promise stays in SKILL.md
 > Last verified: 2026-10-01
 
-When the same edit recurs across many call sites, hand-editing each one is the
-wrong instrument: a generated rewrite is reviewable, re-runnable, and testable
-against golden files, and thirty scattered manual edits are none of those. The
-tools below are ordered by increasing power. Start at the top and move down only
-when the current one cannot express the rewrite.
+For repeated edits across call sites, generate a rewrite that reviewers
+can rerun and test against golden files. Start with the first tool below.
+Move to the next only when the current tool cannot express the rewrite.
+For version-driven idioms use [MODERNIZATION.md](MODERNIZATION.md).
 
-Version-driven idiom updates are [MODERNIZATION.md](MODERNIZATION.md)'s. This
-file covers the rest.
-
-> **Normative**: Never `sed` or `perl` a structural Go change. None of the text
-> tools have grammar awareness, so a pattern that happens to match inside a
-> string literal or a comment is rewritten right alongside real code.
+> **Normative**: Never use `sed` or `perl` for structural Go changes.
+> A text pattern can also rewrite strings or comments.
 
 ## Contents
 
@@ -37,11 +32,10 @@ gofmt -r 'bytes.Compare(a, b) == 0 -> bytes.Equal(a, b)' -d cache.go store.go   
 gofmt -r 'bytes.Compare(a, b) == 0 -> bytes.Equal(a, b)' -w cache.go store.go
 ```
 
-Because it cannot see types, it cannot distinguish a call on the type you meant
-from a look-alike of the same name in another package. That distinction needs
-`eg`. The `./...` pattern belongs to `go list`, not `gofmt`; for a recursive
-rewrite, enumerate the exact non-generated files in a checked script rather
-than passing `./...` as a path or sweeping generated/vendor trees.
+If a call on another type or in another package has the same shape, use
+`eg` to distinguish the calls. For recursive changes, enumerate the exact
+non-generated files in a checked script. Exclude generated and vendor trees.
+Use the `./...` package pattern with `go list` only. Never pass it to `gofmt`.
 
 ## `eg` — type-aware, by example
 

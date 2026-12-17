@@ -709,6 +709,10 @@ func TestGet(t *testing.T) {
 				"package x\n\ntype Worker struct {\n\tctx  context.Context\n\tjobs []Job\n}\n", "go-context"},
 			{"interface with methods", "s13", "/repo/x/store.go",
 				"package x\n\ntype Store interface {\n\tGet(id string) (string, error)\n}\n", "go-interfaces"},
+			{"recipient list", "mail", "/repo/x/send.go",
+				"package x\n\nfunc send(to []string) { deliver(Message{To: to}) }\n", "go-security"},
+			{"CSV reader", "import", "/repo/x/import.go",
+				"package x\n\nfunc decode(src io.Reader) { rows := csv.NewReader(src) }\n", "go-security"},
 			{"constant-time compare", "s14", "/repo/x/token.go",
 				"package x\n\nimport \"crypto/subtle\"\n\nfunc eq(a, b []byte) bool { return subtle.ConstantTimeCompare(a, b) == 1 }\n", "go-security"},
 		}

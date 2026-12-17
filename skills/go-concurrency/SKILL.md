@@ -44,22 +44,17 @@ func interrupt(ctx context.Context, work, unblock func()) {
 The callback must finish independently of the join. For cleanup that must
 outlive this function, give the stop function to the longer-lived owner.
 
-1. **Every goroutine needs a stop mechanism** — a predictable end time, a
-   cancellation signal, or both
-2. **Code must be able to wait** for the goroutine to finish
-3. **No goroutines in `init()`** — expose lifecycle methods (`Close`, `Stop`,
-   `Shutdown`) instead
-4. **Keep synchronization scoped** — constrain to function scope, factor logic
-   into synchronous functions
-5. **Bound fan-out** — `errgroup.Group.SetLimit(n)` when `go.mod` already
-   requires `golang.org/x/sync`, otherwise a buffered-channel semaphore with
-   `wg.Go`; never one
-   goroutine per element of an unbounded input. A goroutine a handler or
-   service starts per request or event — an audit record, an email, a
-   notification — is the same fan-out across requests: hand the work to a
-   bounded queue drained by a fixed set of workers, with the overflow policy
-   and the outbox for events that must not be lost from
-   [go-resilience](../go-resilience/SKILL.md#overload-and-recovery)
+1. Give every goroutine a predictable end time, a cancellation signal or both.
+2. Let the owner wait for each goroutine to finish.
+3. Keep goroutines out of `init()`. Expose `Close`, `Stop` or `Shutdown`.
+4. Keep synchronization local to a function. Put work in synchronous functions.
+5. **Bound fan-out.** Never start one goroutine per item of unbounded input.
+   - If `go.mod` already requires `golang.org/x/sync`, use `errgroup.Group.SetLimit(n)`.
+   - Otherwise use a buffered-channel semaphore with `wg.Go`.
+   - Count work across requests too. For each request or event, send audit
+     records, email or notifications to a bounded queue with fixed workers.
+     Follow [go-resilience](../go-resilience/SKILL.md#overload-and-recovery)
+     for overflow policy and the outbox for events you cannot lose.
 
 **Joining a fixed pair**
 
@@ -78,17 +73,19 @@ error, use the bounded `errgroup` pattern in `references/ADVANCED-PATTERNS.md`.
 errgroup `Go` in a loop with no `SetLimit` (`errgroup-unbounded`) and a `go`
 statement in an HTTP handler (`goroutine-per-request`).
 
-**Test for leaks** with `synctest.Test`, which fails when a goroutine
-started in its bubble is still *durably* blocked once the test function
-returns: on a channel made in the bubble, `sync.Cond.Wait`, a bubble
-`WaitGroup.Wait`, or `time.Sleep`. A goroutine stuck in `Mutex.Lock`, in I/O,
-or on a channel made outside the bubble makes `Test` hang until `-timeout`
-instead. Outside a bubble, read the `goroutineleak` profile in the tested
-process;
-[DIAGNOSTIC-TOOLS.md](../go-troubleshooting/references/DIAGNOSTIC-TOOLS.md#stack-dumps)
-has the in-process form and what it misses. Keep
-[go.uber.org/goleak](https://pkg.go.dev/go.uber.org/goleak) where the project
-already uses it; do not add the module for code a bubble can host.
+**Test for leaks** with `synctest.Test`. Check where a goroutine blocks after
+the test function returns.
+
+- A *durably* blocked goroutine in the bubble fails the test. Examples include
+  an in-bubble channel, `sync.Cond.Wait`, a bubble `WaitGroup.Wait` or `time.Sleep`.
+- A goroutine stuck in `Mutex.Lock`, I/O or a channel created outside the
+  bubble makes the test hang until `-timeout`.
+- Outside a bubble, read the `goroutineleak` profile in the tested process.
+  See [DIAGNOSTIC-TOOLS.md](../go-troubleshooting/references/DIAGNOSTIC-TOOLS.md#stack-dumps)
+  for instructions and limits.
+
+Keep [go.uber.org/goleak](https://pkg.go.dev/go.uber.org/goleak) where already
+in use. Do not add it for code a bubble can host.
 
 ## Share by Communicating
 
@@ -112,9 +109,8 @@ Do you need a goroutine at all?
    └─ Both fit                                           → the one with fewer lines
 ```
 
-A goroutine whose caller immediately waits for it is a function call with
-extra steps — it is on the hunt list in
-[go-code-refactor](../go-code-refactor/references/OVER-ENGINEERING.md).
+If the caller immediately waits for the goroutine, consider a direct call.
+See [go-code-refactor](../go-code-refactor/references/OVER-ENGINEERING.md).
 
 ## Synchronous Functions
 
@@ -122,13 +118,12 @@ extra steps — it is on the hunt list in
 
 ## Mutexes
 
-**Don't embed mutexes** — use a named `mu` field to keep `Lock`/`Unlock` as
-implementation details, not exported API.
+Use a named `mu` field. Embedding a mutex exposes `Lock` and `Unlock` in the API.
 
-**No recursive `RLock`.** A method holding `mu.RLock` never calls one that
-takes `mu.RLock` again: once a writer waits in `Lock`, the second `RLock`
-blocks behind it and neither proceeds. Split the body into an unlocked
-`…Locked` variant that both public methods call.
+**No recursive `RLock`.** While holding `mu.RLock`, never call a method that
+takes the same read lock. A waiting writer blocks the second `RLock` and
+causes a deadlock. Let both public methods call a shared `…Locked` method
+that assumes the caller holds the lock.
 
 ## Channel Direction
 
@@ -136,15 +131,11 @@ blocks behind it and neither proceeds. Split the body into an unlocked
 
 ### Channel Size: One or None
 
-As a starting heuristic, channels have size **zero** (unbuffered) or **one**. Any other size
-requires justification for:
+Start with capacity **zero** (unbuffered) or **one**. For larger buffers,
+explain how you chose the size, what prevents saturation under load and what
+happens when writers block.
 
-- How the size was determined
-- What prevents the channel from filling under load
-- What happens when writers block
-
-A semaphore channel (`make(chan struct{}, n)` for the bounded fan-out above)
-is not a buffer: `n` is the concurrency limit, and that is its justification.
+For a semaphore (`make(chan struct{}, n)`), the concurrency limit justifies `n`.
 
 ## Atomic Operations
 

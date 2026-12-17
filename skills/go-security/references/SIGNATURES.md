@@ -4,10 +4,9 @@
 > Authority: normative for the order of checks; the provider's documentation decides header names and formats
 > Last verified: 2026-12-11
 
-A signature the service receives is a claim about who wrote which bytes.
-The check answers both halves before anything acts on the message: the
-bytes are the ones the server holds, and the signer is the one the operation
-needs.
+Before acting on a signed message, verify both the bytes and the signer.
+Check the bytes against the server's copy. Check that the operation
+permits this signer.
 
 ## Contents
 
@@ -18,11 +17,13 @@ needs.
 
 ## Inbound webhook signatures
 
-The MAC covers the bytes the sender wrote. Verify it on the raw body before
-any decoding: re-encoded JSON is a different message. Sign and check the
-timestamp too, because a valid request captured once can otherwise be replayed
-forever. Header names, the signed-string format, and the tolerance are the
-provider's; the order of checks is not:
+Use the provider's header names, signed-string format and tolerance.
+Check the request in this order.
+
+1. Read the bounded raw body. Re-encoding JSON can change the signed bytes.
+2. Check the timestamp against the tolerance window to limit replay.
+3. Verify the MAC over the signed timestamp and original body.
+4. Decode only after verification succeeds.
 
 ```go
 // ✗ Bad — hex.EncodeToString(mac.Sum(nil)) == header, or a MAC over json.Marshal(decoded)

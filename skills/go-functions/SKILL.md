@@ -18,20 +18,18 @@ is in scope.
 
 ## Function Grouping and Ordering
 
-Organize functions in a file by these rules:
-
-1. Functions sorted in **rough call order**
-2. Functions **grouped by receiver**
-3. **Exported** functions appear first, after `struct`/`const`/`var` definitions
-4. `NewXxx`/`newXxx` constructors appear right after the type definition
-5. Plain utility functions appear toward the end of the file
+1. Group methods by receiver.
+2. Put exported functions first after `struct`, `const` and `var` definitions.
+3. Put each `NewXxx` or `newXxx` constructor directly after its type.
+4. Follow rough call order within each group.
+5. Put plain utility functions near the end of the file.
 
 ---
 
 ## Function Signatures
 
-Keep the signature on a single line when possible. When it must wrap, put **all
-arguments on their own lines** with a trailing comma:
+Keep the signature on one line when possible. If it must wrap, put each
+parameter group on its own line. End each group with a comma.
 
 ```go
 func (r *SomeType) SomeLongFunctionName(
@@ -42,13 +40,13 @@ func (r *SomeType) SomeLongFunctionName(
 }
 ```
 
-Add `/* name */` comments for ambiguous arguments, or better yet, replace naked
-`bool` parameters with custom types.
+Prefer a named type for an ambiguous `bool` parameter. If an argument
+remains unclear, add a `/* name */` comment.
 
-`ctx context.Context` is the first parameter and is never stored;
-[go-context](../go-context/SKILL.md) owns its placement and values.
+Put `ctx context.Context` first. Never store it.
+See [go-context](../go-context/SKILL.md) for placement and values.
 
-| Result the caller | Return |
+| How the caller uses the result | Return |
 |---|---|
 | Consumes once, in order, possibly large or lazily produced | `iter.Seq[T]`; loop form in [CONTROL-FLOW.md](../go-style-core/references/CONTROL-FLOW.md) |
 | Stores, indexes, sorts, or re-reads | `[]T` |
@@ -57,17 +55,16 @@ Add `/* name */` comments for ambiguous arguments, or better yet, replace naked
 
 ## Pointers to Interfaces
 
-You almost never need a pointer to an interface. Pass interfaces as values — the
-underlying data can still be a pointer.
+Pass an interface by value. Its dynamic value can still be a pointer.
 
-The same holds for every parameter the function reads only as `*x`: a
-`string`, slice, map, `time.Time`, or small struct travels by value, never as
-a pointer to save a copy. Take a pointer when the callee writes through it,
-when the type holds a lock (`go vet` copylocks reports the copy), or when the
-type's methods have pointer receivers — large structs among them, per
-[RECEIVER-TYPE.md](../go-interfaces/references/RECEIVER-TYPE.md); a type
-whose only pointer methods are decoders, such as `time.Time`, still travels
-by value:
+- For read-only parameters, pass strings, slices, maps, `time.Time` and
+  small structs by value. Never pass a pointer only to save a copy.
+- Use a pointer if the callee writes through it or the type contains a lock.
+  The `go vet` copylocks check reports copied locks.
+- Use a pointer for types with pointer receivers, including large structs.
+  See [RECEIVER-TYPE.md](../go-interfaces/references/RECEIVER-TYPE.md).
+- **Decoder exception.** If only decoders use pointer receivers, pass the
+  value directly. An example is `time.Time`.
 
 ```go
 func greet(name string) string { ... } // not *string: only read
@@ -80,11 +77,10 @@ func drain(q *Queue) { ... }           // *Queue: Queue has pointer receivers
 
 ### Printf-style Function Names
 
-Functions that accept a format string end in `f`, so the caller knows to pass
-one. `go vet` finds a wrapper that forwards its format to `fmt` whatever its
-name. A function that keeps the format instead (a recorder, a deferred logger)
-carries the marker the `printf` analyzer documents, so a plain `go vet ./...`
-checks its calls:
+End a function name in `f` when callers supply a format string.
+If a wrapper forwards the format to `fmt`, `go vet` detects it under any name.
+If a recorder or deferred logger stores the format, add the `printf` analyzer
+marker below. Run `go vet ./...` to check calls.
 
 ```go
 func Recordf(format string, args ...any) {
@@ -113,8 +109,8 @@ return fmt.Errorf("unknown key %q", key) // produces: unknown key "foo\nbar"
 
 ## Constructors and Optional Configuration
 
-Choose the API by how callers configure it; an option count alone does not
-justify functional options.
+Choose the API from caller needs. The number of options alone cannot justify
+functional options.
 
 | Caller needs | Starting point |
 |---|---|
@@ -122,28 +118,30 @@ justify functional options.
 | Settings usually supplied together, especially internal APIs | Config struct with documented zero values/defaults |
 | Public API with independently optional settings and useful defaults | Consider functional options; weigh caller clarity against added types and helpers |
 
-Keep required inputs separate from optional settings. Apply defaults first,
-then caller settings, then validate the final configuration, including
-interdependent fields. Where the documented zero differs from the default —
-`Timeout: 0` meaning "no timeout" while unset means 30s — the field is a
-pointer (`*time.Duration`, set with `new(0 * time.Second)`) or the option
-records that it ran; a plain field cannot tell the two apart.
-Do not change an existing config API merely to introduce `With*` helpers.
-Check omitted, explicit zero/nil, and repeated settings against the documented
-constructor contract. Resolve known mismatches in the code before presenting
-it; a caveat does not make a contradictory invariant hold.
+1. Separate required inputs from optional settings.
+2. Apply defaults first. Then apply caller settings.
+3. Validate the final configuration, including interdependent fields.
+4. Check omitted, explicit zero or nil, and repeated settings against the
+   documented contract. Correct known mismatches before presenting the code.
+   A caveat does not fix a contradictory invariant.
 
-When functional options fit, preserve the repository's convention. Without one,
-start with function-valued options for simple configuration updates; use an
-interface and concrete option types when callers need capabilities that justify
-them. Implementation and tradeoffs live in the constructor reference above.
+If zero differs from the default, track whether the caller supplied the setting.
+For example, `Timeout: 0` may disable a 30s default. Use a `*time.Duration`
+field with `new(0 * time.Second)` or record that the option ran.
+A plain duration cannot distinguish these cases.
+
+Keep the existing API and option convention. Avoid migrations solely to add
+`With*` helpers. If functional options fit and the repository has no convention,
+use function-valued options for simple updates. Use an interface and concrete options only for capabilities callers
+need. See the constructor reference above.
 
 ---
 
 ## Changing an Exported API
 
-In a module at v1 or later, code compiled against the old API must still
-compile. These changes look additive and are not:
+For a module at v1 or later, keep existing callers compilable.
+These changes look additive but break existing callers. Do not make them.
+Use a compatible extension below.
 
 | Change | What stops compiling |
 |---|---|
@@ -154,13 +152,16 @@ compile. These changes look additive and are not:
 | A field added to a struct callers build unkeyed | `T{a, b}` literals |
 | A method or field added to a type others embed | A type embedding it beside another type with that name: the selector, and a keyed literal setting the promoted field (`Rec{Label: x}`), becomes ambiguous |
 
-Add instead: a new function beside the old one, which the old one calls
-(`Open` stays, `OpenWith(addr string, opts ...Option)` is new; `Query` →
-`QueryContext` in `database/sql`); a constructor new in this release takes a
-config struct or `...Option` from the start, so later settings are new fields
-or `With*` functions; or a new interface that callers detect with a type
-assertion. A change that must break callers is a new major version,
-`/vN` in the module path
+Choose a compatible extension when possible.
+
+- Add a function. Keep `Open` and let it call `OpenWith(addr string, opts ...Option)`.
+  See also `Query` and `QueryContext` in `database/sql`.
+- For a new constructor, accept a config struct or `...Option` from the start.
+  Add settings later as fields or `With*` functions.
+- Add a separate interface. Let callers detect it with a type assertion.
+
+If a change must break callers, release a new major version.
+Include `/vN` in the module path
 ([STRUCTURAL.md](../go-code-refactor/references/STRUCTURAL.md#changing-an-exported-api)).
 
 ---

@@ -9,11 +9,11 @@ import (
 	"strings"
 )
 
-// stepStats is what a claude session did, counted from its stream-json trace.
+// stepStats counts tool calls in a Claude or OpenCode session.
 // Event counts stay comparable between separate runs, where dollars drift.
 // Other runners leave it nil.
 type stepStats struct {
-	// Turns counts the model's responses: distinct assistant message ids.
+	// Turns counts the model's responses: Claude message IDs or OpenCode step finishes.
 	Turns int `json:"turns"`
 	// Tools counts tool calls by tool name. A call a hook blocked is counted:
 	// it cost the step.

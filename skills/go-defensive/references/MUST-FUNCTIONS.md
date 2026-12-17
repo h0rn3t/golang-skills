@@ -21,10 +21,9 @@ var files embed.FS
 var tmpl = template.Must(template.ParseFS(files, "index.html"))
 ```
 
-These are safe because their input is compiled into the binary: a failure is
-a bug the first test run reports. `template.ParseFiles("index.html")` at
-package init is not the same case — it reads the working directory at run
-time, so it belongs in `main`, returning its error.
+Use these functions with inputs compiled into the binary. Tests then expose
+initialization bugs immediately. Call `template.ParseFiles("index.html")`
+from `main` and return its error. It reads the working directory at runtime.
 
 ## When to Use Must
 

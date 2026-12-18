@@ -63,11 +63,11 @@ The server's `Handler` is `requireAuth(mux, sessions, "GET /healthz")`: a
 route registered later is private until someone lists it. Every branch of an auth check ends in a response and `return`, or in the next
 handler with a principal. The shapes that fail open:
 
-- `if err != nil { log…; }` with no `return`, and the request continues: the
-  log line is the only trace.
-- An empty allowlist read as "no restriction":
-  `if len(allowed) > 0 && !allowed[role]` lets every role in when the list is
-  empty — a typo in config disables the check.
+- Check for `if err != nil { log…; }` without a `return`. The request continues.
+  Only the log records the error.
+- Check what happens when the allowlist is empty.
+  The condition `if len(allowed) > 0 && !allowed[role]` allows every role in that case.
+  A configuration typo can disable the check.
 - A missing environment variable or a feature flag that switches the check
   off. Refuse to start instead.
 - A verifier error (the key set did not load, a certificate expired) that

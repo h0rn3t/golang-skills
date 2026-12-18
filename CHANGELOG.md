@@ -19,6 +19,9 @@ All notable changes to this repository are documented here.
 
 ### Changed
 
+- Simplified the Go implementation and refactoring instructions, including
+  the session startup guidance. Clarified checks for security fixes, SQL Server
+  updates, allocation costs, and project instructions.
 - Simplified Go skill descriptions, reference instructions and the refactor
   report. Clarified when to keep a helper and how to classify project rules.
 

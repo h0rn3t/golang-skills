@@ -62,9 +62,11 @@ offers it as an option. Two transactions that both read "active", "pending", or 
 token in the last five minutes" both pass, and both write. In order of
 preference:
 
-1. Put the precondition in the write and require one changed row: `UPDATE
-   users SET password_hash = @p1 WHERE id = @p2 AND is_active = 1`, then
-   `RowsAffected() == 1`, or `OUTPUT INSERTED.id` and `sql.ErrNoRows`.
+1. Include the precondition in the write. For example, use
+   `UPDATE users SET password_hash = @p1 WHERE id = @p2 AND is_active = 1`.
+   Check that exactly one row changed. Choose one method.
+   - With `Exec`, require `RowsAffected() == 1`.
+   - With `OUTPUT INSERTED.id`, read the updated ID. Treat `sql.ErrNoRows` as a failed precondition.
 2. Read the row inside the transaction with `WITH (UPDLOCK, ROWLOCK)`. Under either
    isolation setting, SQL Server holds the update lock until the transaction ends.
    A second reader with the same hint waits.

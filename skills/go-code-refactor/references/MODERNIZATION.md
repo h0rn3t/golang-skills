@@ -50,9 +50,8 @@ The [idiom card](../../go-style-core/SKILL.md#current-go-idiom-card) gives each
 form and its trap. Each entry below gives the conditions that preserve existing
 behavior. It also names the `go fix` analyzer where one exists.
 
-- **`new(expr)`**: a hand edit, only where the temp has no other use;
-  `go fix -newexpr` rewrites only `func ptr(x T) *T { return &x }` helpers and
-  their calls.
+- **`new(expr)`**. Replace a temporary variable by hand only if it has no other use.
+  `go fix -newexpr` rewrites only helpers like `func ptr(x T) *T { return &x }` and their calls.
 - **`errors.AsType[T]`** matches the same errors as `errors.As`.
   If the match fails, `errors.As` leaves the target unchanged.
   `errors.AsType[T]` returns the zero value.
@@ -73,15 +72,15 @@ behavior. It also names the `go fix` analyzer where one exists.
   !ok`. A last-segment split modeled on `filepath.Split`
   returned `("", s)`: unguarded, `CutLast` swaps the halves on an input
   without the separator.
-- **Redundant type arguments in a conversion or a composite-literal
-  element**: `Folder(combine[int])` becomes `Folder(combine)` and
-  `S{f: combine[int]}` becomes `S{f: combine}`, as a call argument
-  (`Fold(xs, combine)`) already infers.
-- **`strings.SplitSeq`, `FieldsSeq`, `FieldsFuncSeq`**: only when the
-  slice is not indexed, re-ranged, or kept — otherwise it is a rewrite, not a
-  swap. `strings.Lines` is **not** a drop-in: it keeps each trailing newline.
-- **`for i := range n`**: only when the body does not mutate `i` or
-  `n`; `range n` evaluates `n` once. `go fix -rangeint`.
+- **Redundant type arguments.** Go can infer the type argument in a call such as `Fold(xs, combine)`.
+  It can also infer it in these cases.
+  - In a conversion, replace `Folder(combine[int])` with `Folder(combine)`.
+  - In a composite literal, replace `S{f: combine[int]}` with `S{f: combine}`.
+- **`strings.SplitSeq`, `FieldsSeq`, `FieldsFuncSeq`**. Use these iterators only for a single pass.
+  Keep the slice if the caller indexes it, iterates again, or stores it.
+  `strings.Lines` keeps each trailing newline, so it can change the result.
+- **`for i := range n`**. Use `go fix -rangeint` only if the body changes neither `i` nor `n`.
+  `range n` evaluates `n` once.
 - **Delete `x := x`**. The `go fix -forvar` analyzer rewrites only `range` loops.
   In a three-clause loop, delete the copy only if the body never assigns to it.
   The copy protects the loop counter from those writes.
@@ -97,11 +96,12 @@ behavior. It also names the `go fix` analyzer where one exists.
 
 ### `url.URL.Clone` / `url.Values.Clone`
 
-Use only when documented depth matches the contract; `url.Values.Clone` copies
-its value slices, unlike `maps.Clone`. Treat a shallow-to-deep swap as a Tier 3
-semantic fix with a contract test, not a behavior-preserving cleanup. `Clone`
-returns nil for nil, where a copy loop over `make` returned a writable map:
-`out := v.Clone(); if out == nil { out = url.Values{} }` keeps that. See the [go-defensive copy-depth rule](../../go-defensive/references/BOUNDARY-COPYING.md#copy-depth-is-part-of-the-contract).
+Check the documented copy depth against the contract. `url.Values.Clone` copies the value slices.
+`maps.Clone` shares them. Treat a change from a shallow copy to a deep copy as a Tier 3 semantic fix.
+Include a contract test. See the [go-defensive copy-depth rule](../../go-defensive/references/BOUNDARY-COPYING.md#copy-depth-is-part-of-the-contract).
+
+For nil input, `Clone` returns nil. A loop that uses `make` can return a writable map.
+If callers need a writable map, use `out := v.Clone(); if out == nil { out = url.Values{} }`.
 
 ### `slices` and `maps` over hand-rolled loops
 
@@ -130,11 +130,13 @@ stable sort.
   behavior, and the exposed error tree. Even with identical text, `Join` can
   make `errors.Is`/`errors.AsType` match causes previously hidden by the string.
   Apply only when all observable error behavior is preserved; otherwise Tier 3.
-- **`errors.Is(err, X)` over `err == X`; `errors.AsType[*T](err)` over
-  `err.(*T)`.** Identical only when no producer wraps `X` or the `*T` and no
-  error in the chain has an `Is` or `As` method. Otherwise the swap starts
-  matching errors the old comparison missed, which is a bug fix: Tier 3, as
-  [PLAYBOOK.md](PLAYBOOK.md#5-error-handling-in-an-existing-codebase) lists it.
+- **Error matching.** Consider `errors.Is(err, X)` for `err == X` and `errors.AsType[*T](err)` for `err.(*T)`.
+  The replacement preserves behavior only if both conditions hold.
+  - No producer wraps `X` or the `*T` value.
+  - No error in the chain implements `Is` or `As`.
+
+  Otherwise, the replacement can match additional errors. Classify it as a Tier 3 bug fix.
+  See [PLAYBOOK.md](PLAYBOOK.md#5-error-handling-in-an-existing-codebase).
 - **`net.JoinHostPort` over `fmt.Sprintf("%s:%d", host, port)`.** IPv4 addresses and
   hostnames give identical results. The old form produces an
   unusable IPv6 address. If IPv6 can reach this code, classify the swap as a Tier
@@ -145,12 +147,10 @@ stable sort.
 - **`os.Root` over `os.Open` with path joining.** `os.Root` refuses paths that
   escape the directory, including via symlinks. That is the point, and it is a
   behavior change wherever an escaping path currently succeeds.
-- **`runtime.AddCleanup` over `runtime.SetFinalizer`.** Better for new code, but
-  cleanup timing and cycle behavior differ. Fine for a finalizer that only frees
-  a resource; not fine when ordering is relied on.
-- **`testing/synctest`** for concurrency tests. Additive, and it makes flaky
-  time-based tests deterministic — but it virtualizes the clock inside the
-  bubble, so a test that measured real durations behaves differently.
+- **`runtime.AddCleanup` over `runtime.SetFinalizer`.** Prefer `AddCleanup` for new code.
+  Cleanup timing and cycle behavior differ. Replace a finalizer only if it just frees a resource and order does not matter.
+- **`testing/synctest`** can make time-based concurrency tests deterministic.
+  The bubble uses a virtual clock. Tests that measure real durations can change behavior.
 - **`httptest.NewTestServer(t, h)` over `httptest.NewServer(h)`.**
   The server is in memory and only `srv.Client()` reaches it. `srv.URL` is `""`
   until `Client()` runs and `http://example.com` afterward. Any
@@ -167,11 +167,9 @@ stable sort.
   fix-up. Match the old rounding mode. `Trunc` matches `QuoRem`. For a positive divisor,
   `Floor` matches `DivMod`. The `big.Round` mode rounds half to even (5/2 gives 2,
   7/2 gives 4). Money usually requires half up.
-- **`bytes.Buffer.Peek(n)`** over `buf.Bytes()[:n]`. Condition: the
-  old code never ran with fewer than `n` bytes buffered, where the slice
-  panicked and `Peek` returns the short slice with `io.EOF`.
-- **`slog.GroupAttrs`** replacing a manually built group. Same output; verify
-  the attribute order your handler emits.
+- **`bytes.Buffer.Peek(n)`**. Replace `buf.Bytes()[:n]` only if the buffer always contains at least `n` bytes.
+  With fewer bytes, the slice operation panics. `Peek` returns the available bytes and `io.EOF`.
+- **`slog.GroupAttrs`**. When you replace a manually built group, check that the handler emits attributes in the same order.
 
 ## Tier 3 — report, don't apply
 
@@ -180,21 +178,20 @@ one-line rationale so the user can schedule them.
 
 - **`omitzero` over `omitempty`.** Clearer intent, finally omits a
   zero `time.Time` — and changes the JSON on the wire.
-- **Migrating call sites to `encoding/json/v2`.** A saner API,
-  not a speed change (v1 already runs on the v2 engine), and v2 defaults are
-  stricter, so it changes what parses.
+- **Migrating to `encoding/json/v2`.** The stricter v2 defaults change which inputs the parser accepts.
+  The migration changes the API. The v1 package already uses the v2 engine, so do not assume a speedup.
 - **Stdlib `uuid`** replacing `github.com/google/uuid`. Deletes a
   dependency, but the APIs differ so every call site moves. Usually a small
   mechanical PR once approved. See [go-packages](../../go-packages/SKILL.md).
-- **`slog.NewMultiHandler`** replacing a hand-rolled fan-out — log
-  routing is observable.
-- **Adding `context.Context` plumbing.** The single most common "improvement"
-  that changes cancellation behavior end to end. Its own piece of work.
-- **Bumping the `go` directive.** Enables new language semantics, new vet
-  diagnostics, and every `GODEBUG` default that changed between the old and
-  new version at once. Diff `go list -f '{{.DefaultGODEBUG}}' ./cmd/...`
-  before and after; only main packages carry the field. Its own change, never
-  a rider.
+- **`slog.NewMultiHandler`**. Replacing custom fan-out can change where logs go.
+- **Adding `context.Context`** can change cancellation behavior across the entire call chain. Propose it separately.
+- **Raising the `go` directive.** Propose this change separately. It can change all three of the following.
+  - Language semantics
+  - `go vet` diagnostics
+  - Every `GODEBUG` default that changed between the two versions
+
+  Compare the output of `go list -f '{{.DefaultGODEBUG}}' ./cmd/...` before and after the change.
+  Only main packages have this field.
 
 ## Deprecated APIs and replacements
 

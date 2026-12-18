@@ -53,14 +53,13 @@ touch, then measure only those packages.
 
 ## Two things the coverage number will not tell you
 
-- **Go measures statements, not branches.** A line inside an `if` that ran once
-  counts as covered even when the `else` never executed and the `switch` only
-  ever hit one case. Treat the percentage as a floor on what is exercised, and
-  read the branches in the code you are about to touch.
-- **`go test -cover ./...` reports packages with no tests as 0%.** The separate
-  `-coverpkg=./...` flag expands the set of packages instrumented in each test
-  binary, so tests in callers can contribute coverage for dependencies. It does
-  not turn reachability or an overall percentage into branch coverage.
+- **Go measures statement coverage.** A test can execute the `if` body and skip the `else` body.
+  A test can also reach just one `switch` case. Use the percentage as a lower bound on what ran.
+  Inspect each branch in the code you plan to change.
+- **`go test -cover ./...` reports packages with no tests as 0%.**
+  The `-coverpkg=./...` flag expands the set of packages instrumented in each test binary.
+  Tests in callers can then contribute to coverage for dependencies.
+  Neither reachability nor the overall percentage tells you which branches ran.
 
 ## Seams
 

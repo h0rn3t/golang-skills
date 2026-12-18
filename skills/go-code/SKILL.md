@@ -11,12 +11,12 @@ Load the skills that own each Go decision. Verify the change before reporting.
 
 Load via Skill or read sibling SKILL.md files. Report missing resources.
 
-- `references/NEW-CODE.md` — Read for new implementations and stub bodies only.
-- `references/NEW-CODE-EXAMPLES.md` — Worked tables, helpers and rule chains as needed.
-- `references/INTENSITY.md` — Read for lite or ultra.
-- `references/INCREMENTAL-IMPLEMENTATION.md` — Uncertain dependencies, shared contracts or staged rollout.
-- `../go-code-refactor/references/LADDER.md` — Before the first edit unless the session hook supplied the ladder.
-- `../go-code-refactor/references/OVER-ENGINEERING.md` — When seeking simpler replacements.
+- `references/NEW-CODE.md` - Read for new implementations and stub bodies only.
+- `references/NEW-CODE-EXAMPLES.md` - Read when you need examples of tables, helpers, or rule chains.
+- `references/INTENSITY.md` - Read for lite or ultra.
+- `references/INCREMENTAL-IMPLEMENTATION.md` - Read for uncertain dependencies, shared contracts, or staged rollout.
+- `../go-code-refactor/references/LADDER.md` - Before the first edit, read this file unless the session hook supplied the ladder.
+- `../go-code-refactor/references/OVER-ENGINEERING.md` - Read when you need a simpler replacement.
 
 ## Workflow
 
@@ -53,9 +53,8 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
    - **Behavior-preserving refactor.** Skip the Contract Table and the new bug
      regression test. Follow the [refactor workflow](../go-code-refactor/SKILL.md#workflow).
 5. **Implement within scope.** Follow [Incremental Implementation](#incremental-implementation).
-   Every task — new code, a fix, a restructuring — climbs the restraint ladder
-   in [LADDER.md](../go-code-refactor/references/LADDER.md#the-restraint-ladder).
-   Apply it to each new helper, type, layer, interface, option or import.
+   Apply the restraint ladder to new code, fixes, and restructuring.
+   Follow [LADDER.md](../go-code-refactor/references/LADDER.md#the-restraint-ladder) for each new helper, type, layer, interface, option, or import.
    - Fix the root cause. Preserve behavior outside the change. Preserve controls,
      tests and [assertions](../go-testing/SKILL.md#assertions-match-the-repository).
      Add dependencies only on request ([ladder](../go-packages/SKILL.md#dependency-ladder)).
@@ -66,8 +65,8 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
    - If a test fails because the planned behavior is missing, continue implementation.
      On unexpected failure, preserve diagnostics and [investigate](../go-troubleshooting/SKILL.md#investigation-loop).
      Pause dependent work until you resolve the failure. Continue independent work. Report gaps.
-6. **Reader Pass, then verify and report.** Trace the diff from
-   the entry point. Follow callers, decisions, errors and effects in execution order.
+6. **Reader Pass.** Trace the diff from the entry point.
+   Follow callers, decisions, errors, and effects in execution order. Then verify the change and report the result.
    - Keep one-use names for domain boundaries or state. Keep helpers that clarify
      decisions. Inline other wrappers within scope.
    - Rerun cases for changed and preserved paths. Change an expected result only

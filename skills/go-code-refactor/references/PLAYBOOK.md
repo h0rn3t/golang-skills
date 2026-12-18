@@ -224,21 +224,24 @@ Optional reporting improvements include `t.Helper()` in test helpers. You can al
 include the function name and inputs in failure messages and the `(-want +got)`
 label on `cmp.Diff` output.
 
-Replace field-by-field checks with one `cmp.Diff` only if `go.mod` already
-requires go-cmp, the checks cover every field and the type has no unexported
-fields. Otherwise keep the checks. Unexported fields can make `cmp.Diff`
-panic. See [go-testing](../../go-testing/SKILL.md).
+Replace field-by-field checks with one `cmp.Diff` only if all three conditions hold.
+
+- `go.mod` already requires go-cmp.
+- The checks cover every field.
+- The type has no unexported fields.
+
+Otherwise, keep the checks. Unexported fields can make `cmp.Diff` panic.
+See [go-testing](../../go-testing/SKILL.md).
 
 Propose table tests for repetitive cases as a separate change.
 Keep that conversion out of a production refactor.
 
 ## 10. Mark what you deliberately left alone
 
-When you keep something ugly because changing it would change behavior, say so
-in the code, not only in the report. New code that takes a shortcut with a
-known limit — a global lock, an O(n²) scan, a naive heuristic — carries the
-same marker. `Kept:` / `Ceiling:` / `Fix:` are fixed prefixes, so the markers
-stay greppable:
+If a cleanup would change behavior, explain why you kept the code in both the code and the report.
+Also mark shortcuts in new code when you know their limits.
+Examples include a global lock, an O(n²) scan, and a simple heuristic.
+Keep the exact prefixes `Kept:`, `Ceiling:`, and `Fix:` so readers can search for them.
 
 ```go
 // Kept: defer stays inside the loop; hoisting the body closes each file as its iteration ends.

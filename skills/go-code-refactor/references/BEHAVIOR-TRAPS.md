@@ -156,10 +156,10 @@ it. If the body appends, the two loops iterate different numbers of times.
 
 ## Receivers and method sets
 
-Changing a receiver from value to pointer means the method mutates the original
-and the type no longer satisfies interfaces when used as a value. Pointer to
-value silently drops mutations. Both often compile. **Never change receiver
-kind during a readability pass.**
+**Never change receiver kind during a readability pass.** Both changes can compile.
+
+- A pointer receiver can mutate the original. The value type can lose interface implementations that require this method.
+- A value receiver operates on a copy. Changes to the receiver's own fields can disappear when the method returns.
 
 ## Struct layout and tags
 
@@ -183,9 +183,8 @@ most common accidental breakage in "flatten the condition" refactors.
 
 ## Maps and randomness
 
-Map iteration order is randomized. Code that appears to depend on it is already
-broken — but "fixing" it by adding a sort changes output downstream systems may
-have adapted to. Record it as a finding.
+Go does not guarantee map iteration order. If code depends on that order, record a finding.
+Do not add a sort during the refactor. Downstream systems may depend on the current output.
 
 ## Modernization traps
 

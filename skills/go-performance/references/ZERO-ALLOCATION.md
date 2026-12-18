@@ -132,15 +132,18 @@ Two allocation-specific rules:
 
 Each was measured on 1.27 against the version it was meant to improve:
 
-- **`strings.Builder` followed by `[]byte(b.String())`.** Building
-  `"Hello, " + name` with a Builder and writing `[]byte(b.String())` costs
-  2 allocs/op; the plain `+` costs 1; two `io.WriteString` calls cost 0. A
-  Builder pays off for many pieces in a loop, not for two, and never when
-  the result is converted back to bytes.
+- **`strings.Builder` followed by `[]byte(b.String())`.** Compare the costs of writing `"Hello, " + name` in this example.
+
+  | Implementation | Allocations per operation |
+  |---|---:|
+  | `strings.Builder` followed by `[]byte(b.String())` | 2 |
+  | String concatenation with `+` | 1 |
+  | Two `io.WriteString` calls | 0 |
+
+  Use a builder for many pieces in a loop. Avoid it for two pieces or when you convert the result back to bytes.
 - **`sync.Pool` of `[]byte`**: see [Pooling](#pooling).
-- **A fixed buffer that silently truncates.** `copy(buf, input)` into a
-  1024-byte buffer drops everything past byte 1024; a reused buffer grows
-  with `append(buf[:0], input...)` and keeps its capacity.
+- **A fixed buffer can truncate input.** With a 1024-byte buffer, `copy(buf, input)` drops all bytes after byte 1024.
+  Use `append(buf[:0], input...)` to reuse the buffer. It keeps the existing capacity and grows when necessary.
 - **`fmt` in a loop declared allocation-free.** `fmt.Printf("%d", n)` boxes
   `n` into `any` and allocates for values above 255.
 - **`r.URL.Query()` in a handler.** It parses the whole query into a fresh

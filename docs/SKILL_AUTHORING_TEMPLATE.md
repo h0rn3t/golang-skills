@@ -91,6 +91,14 @@ the syntax it gets right.
   Keep scope, exceptions and exact API names even when they take more space.
   Use the same term for the same decision throughout the workflow.
   For each check, name the result the agent can observe.
+- **Keep descriptions short.** Aim for 25 words or fewer per sentence.
+  Limit each paragraph to one topic and six sentences. Use a list for three
+  or more steps or conditions. Say whether all conditions must hold or any one suffices.
+- **Name the actor and the action.** Use active voice and simple tenses.
+  Keep articles and verbs. Use the same verb for the same action throughout the file.
+  Replace metaphors with concrete actions. Split groups of more than three nouns
+  unless they form an exact technical name. Avoid em dashes in instructions.
+  Use at most one expression of uncertainty per claim.
 - **Check the meaning after a rewrite.** Use plain English and active verbs.
   Introduce a term before the first step that uses it. Keep warnings, causes,
   numbers, units and uncertainty. Keep commands and identifiers exact.

@@ -91,20 +91,21 @@ something has to follow it.
 
 ## A `go/analysis` fixer — bespoke and testable
 
-For a rewrite too specific for the three above, write an `analysis.Analyzer`:
-`Run(pass)` walks the type-checked AST and reports
-`analysis.Diagnostic{SuggestedFixes: ...}` at each match. Test it against
-`.golden` files with `analysistest.RunWithSuggestedFixes`, then ship it as a
-`singlechecker` binary or apply it with `go fix -fixtool=<path> -diff ./...`
-and then without `-diff`. `go vet -vettool=<path>` only reports
-the diagnostics.
+If none of the three tools supports the rewrite, write an `analysis.Analyzer`.
+
+1. In `Run(pass)`, walk the type-checked AST.
+2. Report `analysis.Diagnostic{SuggestedFixes: ...}` at each match.
+3. Test the analyzer against `.golden` files with `analysistest.RunWithSuggestedFixes`.
+
+Distribute the analyzer as a `singlechecker` binary or apply the fixes locally.
+To apply them locally, preview the changes with `go fix -fixtool=<path> -diff ./...`.
+Then run the same command without `-diff`. The command `go vet -vettool=<path>` only reports diagnostics.
 
 ## `dave/dst` — when comments must survive
 
-`go/ast` desyncs comments from the nodes a rewrite moves; `github.com/dave/dst`
-keeps them attached. Reach for it only when a bespoke fixer has to preserve
-comments — it is a dependency, and the ladder in
-[LADDER.md](LADDER.md) applies to tooling too.
+When `go/ast` moves a node, comments can lose their association with that node.
+`github.com/dave/dst` keeps comments attached. Use it only if a custom fixer must preserve comments.
+It adds a dependency. Apply [LADDER.md](LADDER.md) to tools too.
 
 ## After every bulk rewrite
 

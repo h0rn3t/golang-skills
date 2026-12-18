@@ -124,9 +124,9 @@ Treat these as leads. Check caller contracts before recommending a change.
 
 **Layers that only forward**
 
-- If a constructor returns a provider-defined interface with one implementation,
-  check whether consumers need it and whether a concrete return would break
-  compatibility → [go-interfaces](../../go-interfaces/SKILL.md).
+- If a constructor returns a provider-defined interface with one implementation, check whether consumers need the interface.
+  Check whether returning a concrete type would break compatibility.
+  See [go-interfaces](../../go-interfaces/SKILL.md).
 - If every wrapper method forwards the same arguments to one field,
   consider calling the inner type directly.
 - Check each `Manager`, `Service` or `Handler` layer with one caller and no state.
@@ -159,11 +159,11 @@ Report the left column as the finding. Propose the right column as the replaceme
 **Volume without content**
 
 - Files that export one small function and import nothing special.
-- Constructors that only assign fields a composite literal could set.
-- Comments restating the code; doc comments on unexported one-liners →
-  [go-documentation](../../go-documentation/SKILL.md).
-- Table tests with one row, or a subtest per input where a table is shorter —
-  the checks stay, the scaffolding goes → [go-testing](../../go-testing/SKILL.md).
+- Check whether a composite literal can replace a constructor that only assigns fields.
+- Review comments that repeat the code and doc comments on unexported one-line functions.
+  See [go-documentation](../../go-documentation/SKILL.md).
+- Simplify one-row table tests. If a table is shorter, combine separate subtests for each input.
+  Keep every check. See [go-testing](../../go-testing/SKILL.md).
 
 ## Prove it before you cut
 

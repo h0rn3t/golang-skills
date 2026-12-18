@@ -104,13 +104,11 @@ else of this workflow.
 
 ## The fix
 
-- **The root cause and every variant.** The finding lists its variants: the
-  fix lands where all of them route through, or the report names each one
-  left open and why. A guard in the one handler the trace started at, with
-  the batch route untouched, is not a fix.
-- **Nothing else.** No renaming, reformatting, modernization, or cleanup of
-  neighboring code rides along. A reviewer of a security fix must be able to
-  read the whole diff as the fix.
+- **Fix the root cause.** List every variant in the finding.
+  Fix the problem where all affected paths meet. If any variant remains open, list it in the report.
+  Explain why it remains open. A guard in one handler leaves the problem unresolved if the batch route bypasses it.
+- **Keep the diff focused.** Include only changes that the security fix requires.
+  Skip unrelated renaming, formatting, modernization, and cleanup.
 - **Contracts hold.** Exported signatures, wire formats, status codes for
   the allowed case, and error text a caller matches stay as they are. When
   the root cause cannot be removed without changing one — an exported

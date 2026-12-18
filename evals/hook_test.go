@@ -2264,7 +2264,7 @@ func TestLadderHook(t *testing.T) {
 		}
 		owner := filepath.Join(repoRoot(t), "skills", "go-code-refactor", "references", "LADDER.md")
 		// The file from the ladder to its end, so no model needs to Read it.
-		for _, want := range []string{owner, "do not Read that file", "## The Restraint Ladder", "Does this need to exist at all?", "Can it be one line?", "**Never on the chopping block**", "## Ship, Then Question", "`skipped: <X>, add when <Y>`", "Restraint level `full`", "as written. The default."} {
+		for _, want := range []string{owner, "do not Read that file", "## The Restraint Ladder", "Does this need to exist at all?", "Can it be one line?", "**What to preserve**", "## When to ask the user", "`skipped: <X>, add when <Y>`", "Restraint level `full`", "as written. The default."} {
 			if !strings.Contains(out, want) {
 				t.Errorf("session start must print %q:\n%s", want, out)
 			}

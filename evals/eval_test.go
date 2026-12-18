@@ -2655,10 +2655,10 @@ func TestRestraintLadder(t *testing.T) {
 	// module, one line, minimum that works.
 	rungs := []string{
 		"Does this need to exist at all?",
-		"Already in this codebase?",
-		"Does the standard library ship it?",
+		"Can you reuse existing code?",
+		"Does the standard library provide it?",
 		"Does a language or toolchain feature cover it?",
-		"A module already in `go.mod`?",
+		"Does a module in `go.mod` provide it?",
 		"Can it be one line?",
 		"the minimum that works",
 	}
@@ -2677,9 +2677,9 @@ func TestRestraintLadder(t *testing.T) {
 
 	// Understanding is never the thing the ladder shortens.
 	for _, phrase := range []string{
-		"the problem is understood",
-		"trace the real flow",
-		"shortens the solution, never the reading",
+		"Understand the problem before you apply the ladder",
+		"Trace the execution path from start to finish",
+		"Do not shorten the investigation",
 	} {
 		if !strings.Contains(ladder, phrase) {
 			t.Errorf("restraint ladder must keep the read-first rule (%q missing)", phrase)
@@ -2690,10 +2690,11 @@ func TestRestraintLadder(t *testing.T) {
 	for _, phrase := range []string{
 		"correct on edge cases",
 		"root-cause fix",
-		"Never stall on an answer you can default",
+		"If a routine assumption fits the request, state it briefly and continue",
 		"skipped: <X>, add when <Y>",
-		"YAGNI applies to tests too",
-		"no re-arguing",
+		"Include a runnable check for nontrivial logic",
+		"Skip tests for speculative requirements",
+		"Respect the user's explicit choice the first time",
 	} {
 		if !strings.Contains(ladder, phrase) {
 			t.Errorf("restraint rules must keep the ponytail write rule (%q missing)", phrase)
@@ -2741,7 +2742,7 @@ func TestRestraintLadder(t *testing.T) {
 		"tests that fail when the",
 	} {
 		if !strings.Contains(ladder, guard) {
-			t.Errorf("restraint ladder must keep %q off the chopping block", guard)
+			t.Errorf("restraint ladder must preserve %q", guard)
 		}
 	}
 
@@ -2792,14 +2793,13 @@ func TestRestraintLadder(t *testing.T) {
 		}
 	}
 
-	// The router climbs the ladder on every task, not only on a restructuring
-	// or when a rung is in doubt.
+	// The router applies the ladder to every task.
 	goCode, err := os.ReadFile(filepath.Join(root, "skills", "go-code", "SKILL.md"))
 	if err != nil {
 		t.Fatalf("read go-code SKILL.md: %v", err)
 	}
-	if !strings.Contains(strings.Join(strings.Fields(string(goCode)), " "), "Every task — new code, a fix, a restructuring — climbs the restraint ladder") {
-		t.Error("go-code step 5 must climb the restraint ladder on every task: new code, a fix, and a restructuring")
+	if !strings.Contains(strings.Join(strings.Fields(string(goCode)), " "), "Apply the restraint ladder to new code, fixes, and restructuring") {
+		t.Error("go-code step 5 must apply the restraint ladder to new code, fixes, and restructuring")
 	}
 }
 

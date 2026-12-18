@@ -287,13 +287,13 @@ Strength follows the evidence:
 - **Worth exploring** — hotspot paths recur across recent commits and one concept crosses those packages, with no forbidden edge yet.
 - **Speculative** — the only evidence is the shape of the tree, or a smell row whose evidence column is not yet collected.
 
-The card names the seam. It does not declare an interface. [Modules own the
-tree](#modules-own-the-tree-layers-live-inside-the-module) decides that once a
-candidate is chosen. [Staging the move](#staging-the-move) gives that candidate
-its staged plan. End with the one candidate to apply first and why. If the user asked for the move, apply that candidate as far as authorized and
-leave the rest as cards. Otherwise, ask which candidate to apply.
+Name the seam on the card. After you select a candidate, use [Modules own the tree](#modules-own-the-tree-layers-live-inside-the-module) to decide whether it needs an interface.
+Recommend one candidate first. Explain why. See [Staging the move](#staging-the-move) for the plan.
+If the user requested the move, apply that candidate within scope. Keep the other cards for later.
+Otherwise, ask which candidate to apply.
 
-A rejection a later review would need (a constraint, not "not now") is one line under Findings in [the refactor report](../assets/refactor-report.md), with the paths. The next proposal in the session does not offer that candidate again.
+If a constraint rules out a candidate, record it in one line under Findings in [the refactor report](../assets/refactor-report.md).
+Include the affected paths. Skip temporary decisions such as "not now".
+Do not propose the rejected candidate again in this session.
 
-The measured before/after shape lives in [ARCHITECTURE-CHECKS.md](ARCHITECTURE-CHECKS.md#report-contract).
-Fewer imports or more modules are never the success criterion.
+Compare results as described in [ARCHITECTURE-CHECKS.md](ARCHITECTURE-CHECKS.md#report-contract). Fewer imports or more modules alone do not prove success.

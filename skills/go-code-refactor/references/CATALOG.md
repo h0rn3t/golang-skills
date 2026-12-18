@@ -60,28 +60,24 @@ go fix -inline ./...         # the old function marked //go:fix inline
 eg -t template.go -w ./...   # a migration the old body cannot express
 ```
 
-- **Risk**: medium for one parameter and a handful of call sites; high when the
-  signature moves across many callers with no one-shot action. An **exported**
-  signature is an API change — findings list, not the diff (PLAYBOOK §3).
+- **Risk**. One parameter and a few call sites pose medium risk.
+  The risk is high if no single action updates all affected callers across a large codebase.
+  If the signature is exported, report the API change in Findings. Leave it out of the diff (PLAYBOOK §3).
 
 ## Introduce parameter object
 
-- **In Go**: no tool performs it — a manual struct plus the signature change
-  above.
-- **Risk**: medium. Whether the struct should instead configure construction is
-  [go-functions](../../go-functions/SKILL.md)'s call, not this file's.
+- **In Go**. Create the struct manually. Change the signature as described above.
+  No tool performs both steps.
+- **Risk**. The risk is medium. Use [go-functions](../../go-functions/SKILL.md) to decide whether the struct should configure construction.
 
 ## Move function, field, or type
 
-- **In Go**: no tool moves a symbol across a package boundary. Use the
-  type-alias gradual repair sequence in [STRUCTURAL.md](STRUCTURAL.md). Moving
-  declarations into another file *inside the same package* changes nothing a
-  caller sees and is often enough on its own, with two exceptions. Files
-  initialize in name order, so an `init()` or a package-level `var` whose
-  initializer has a side effect runs earlier or later after the move. And the
-  new file's name can be a build constraint: one ending in `_test`,
-  `_windows`, or `_arm` leaves the declaration out of some builds.
-- **Risk**: high across packages; low for a same-package file split.
+- **Across packages**. No tool moves a symbol across packages.
+  Follow the gradual type-alias migration in [STRUCTURAL.md](STRUCTURAL.md). The risk is high.
+- **Within a package**. A file split usually preserves caller behavior and has low risk.
+  Check two exceptions before you move a declaration.
+  - File name order can affect when `init()` or a package-level initializer runs. Check for side effects.
+  - A file name can restrict builds. Suffixes such as `_test`, `_windows`, and `_arm` can exclude the declaration.
 
 ## Split or merge a package
 
@@ -124,24 +120,20 @@ owns that fold and says when it is finished.
 
 ## Sprout and wrap
 
-- **In Go**:
-  - **Sprout** — write the new behavior as a new, fully tested function and call
-    it from the one site that needs it. The old code is untouched.
-  - **Wrap** — rename the original (`Save` → `saveInternal`), then add a method
-    with the old name that calls it and adds the new behavior around it.
-- **Risk**: low by construction — that is the point.
-  [SAFETY-NET.md](SAFETY-NET.md) says when coverage makes this the right move
-  instead of an in-place edit.
+- **Sprout**. Write a new function for the new behavior. Test it fully.
+  Call it from the one site that needs it. Leave the original function unchanged.
+- **Wrap**. Rename the original method from `Save` to `saveInternal`.
+  Add a new `Save` method. Call `saveInternal` inside it and add the new behavior around that call.
+- **Risk**. Both changes have low risk. See [SAFETY-NET.md](SAFETY-NET.md) for when coverage favors these changes over an in-place edit.
 
 ## Replace temp with query
 
-- **Smell**: a local assigned once from an expression and read several times
-  later, where the name reads like an input rather than a derived value.
-- **In Go**: only replace it with a small unexported function when the expression
-  is pure, stable, and cheap. Each read becomes a fresh evaluation, so time,
-  randomness, I/O, counters, mutable state, allocation identity, and expensive
-  computation must keep the temp's evaluate-once semantics.
-- **Risk**: low only under that guard, and reversible at any time.
+- **Smell**. A local variable stores an expression once, but callers read it several times.
+  Its name suggests an input even though the code derives the value.
+- **In Go**. Use a small unexported function only if the expression is pure, stable, and cheap.
+  Each call evaluates the expression again. Keep the variable if evaluation depends on time, randomness, I/O, counters, or mutable state.
+  Also keep it if allocation identity matters or the computation is expensive.
+- **Risk**. The change has low risk only under these conditions. You can reverse it at any time.
 
 ---
 

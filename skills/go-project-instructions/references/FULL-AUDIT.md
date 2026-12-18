@@ -25,16 +25,19 @@ Continue [the workflow](../SKILL.md#workflow) after scope and discovery.
 3. Verify package paths and architecture against the tree and durable design
    documents. Keep supported local constraints such as compatibility checks,
    latency budgets and production access restrictions.
-4. **Check sparse guides even when there are no rules to convert.** During
-   creation, audit or update, follow [Sparse Guides](CHECK-MAP.md#sparse-guides)
-   if lint or pre-commit guidance is missing. Recommend specific missing checks
-   in the response. Document only verified commands as available. A short
-   guide that points to a working gate can suffice.
-5. For efficiency work, use review feedback or supplied traces to find
-   repeated mistakes. For each proposal, identify the mistake, the intended
-   action and how to observe it. Verify the fix against current project evidence.
-   Keep transient failures, session details and raw logs out of guides. Treat savings as
-   hypotheses until measured.
+4. **Check sparse guides even when there are no rules to convert.**
+   When you create, audit, or update a guide, check for lint and pre-commit instructions.
+   If either is missing, follow [Sparse Guides](CHECK-MAP.md#sparse-guides).
+   - Recommend specific missing checks in the response.
+   - Document only verified commands as available. A short guide can point to a working gate.
+5. **Evaluate efficiency changes.** Use review feedback or supplied traces to find repeated mistakes.
+   For each proposal, answer three questions.
+   - What mistake recurs?
+   - What should the agent do?
+   - How can you observe the result?
+
+   Check the proposed fix against current project evidence. Treat savings as estimates until you measure them.
+   Keep transient failures, session details, and raw logs out of guides.
 
 ## Step 4 Classify every obligation
 

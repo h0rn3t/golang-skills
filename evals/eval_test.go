@@ -470,7 +470,6 @@ func TestScriptSmoke(t *testing.T) {
 
 	for _, script := range scripts {
 		base := filepath.Base(script)
-		script := script
 
 		t.Run(base+"/help", func(t *testing.T) {
 			t.Parallel()
@@ -2026,7 +2025,6 @@ func TestStructure(t *testing.T) {
 
 	for _, dir := range skillDirs {
 		dirName := filepath.Base(dir)
-		dir := dir
 		t.Run(dirName, func(t *testing.T) {
 			t.Parallel()
 			skillFile := filepath.Join(dir, "SKILL.md")
@@ -3187,7 +3185,6 @@ func TestCrossRefs(t *testing.T) {
 
 	for _, dir := range skillDirs {
 		dirName := filepath.Base(dir)
-		dir := dir
 		t.Run(dirName+"/links", func(t *testing.T) {
 			t.Parallel()
 			content, err := os.ReadFile(filepath.Join(dir, "SKILL.md"))

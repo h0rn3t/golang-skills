@@ -3,6 +3,7 @@ run:
   # Exclusion paths are relative to go.mod, not to this file: the gate
   # passes --config from the installed skill directory.
   relative-path-mode: gomod
+  timeout: 5m
 linters:
   enable:
     # Minimum recommended
@@ -16,6 +17,10 @@ linters:
     - gosec         # G304 off: a path from a client is go-security's os.Root rule
     - ineffassign
     - misspell
+    - asciicheck    # no non-ASCII identifiers that look like ASCII ones
+    - bidichk       # no bidirectional Unicode control characters (Trojan Source)
+    - copyloopvar   # no `v := v` copy: each loop iteration has its own variable since Go 1.22
+    - gocritic      # default checks only
     # Enforce what the go-* skills teach
     - containedctx  # go-context: a Context is a parameter, not a struct field
     - depguard      # go-packages: stdlib-first dependency ladder
@@ -39,6 +44,10 @@ linters:
     - usetesting    # go-testing: t.Context, t.TempDir, t.Setenv over hand-rolled forms
     - usestdlibvars # go-http: named HTTP methods and status codes
   settings:
+    govet:
+      enable:
+        - nilness
+        - unusedwrite
     errcheck:
       # Closing a database/sql row set, a rolled-back transaction, or an
       # io.ReadCloser (a response body) has no error worth handling

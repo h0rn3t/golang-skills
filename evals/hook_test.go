@@ -1339,7 +1339,11 @@ func TestPromptRouting(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, out := promptEvent(t, t.TempDir(), "p21-"+tt.name, cwd, prompt)
-			line, _, _ := strings.Cut(out[strings.Index(out, "Before the first finding"):], "\n")
+			_, rest, ok := strings.Cut(out, "Before the first finding")
+			if !ok {
+				t.Fatalf("review of %s code: no router line in:\n%s", tt.name, out)
+			}
+			line, _, _ := strings.Cut(rest, "\n")
 			if got := strings.Contains(line, "(Skill tool, name `golang-skills:go-security`)"); got != tt.want {
 				t.Errorf("review of %s code: go-security in the router line = %t, want %t:\n%s", tt.name, got, tt.want, out)
 			}

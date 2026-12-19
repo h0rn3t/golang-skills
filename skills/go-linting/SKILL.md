@@ -46,6 +46,9 @@ go mod tidy -diff     # go.mod/go.sum drift; prints the change, writes nothing
    Expand the scope for cross-package risk or release.
 3. Check `golangci-lint config path`. If the repository has no config,
    specify the bundled baseline. Default linters omit required checks.
+   If the repository config does not enable `revive`, advise the user to enable it.
+   Check with `golangci-lint linters | sed '/^Disabled/q' | grep -q '^revive:'`.
+   Do not edit the config without a request.
 4. Default to `-race`. For concurrency changes, inspect the repository gate.
    If it omits race detection, run the changed packages with `-race` and the same setup.
 5. Run `govulncheck` and `go mod tidy -diff` before release, on request,

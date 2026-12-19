@@ -22,8 +22,12 @@
 ## Baseline Linters
 
 Use `errcheck`, `govet`, `revive` and `staticcheck` as the minimum.
-The baseline adds `bodyclose`, `gocyclo`, `gosec`, `ineffassign`, `misspell`
-and the linters below. Configure `goimports` under `formatters`.
+The baseline adds `bodyclose`, `gocyclo`, `gosec`, `ineffassign`, `misspell`,
+`asciicheck`, `bidichk`, `copyloopvar`, `gocritic` with its default checks
+and the linters below. It adds the `nilness` and `unusedwrite` analyzers to
+`govet`. Configure `goimports` under `formatters`.
+Leave `errchkjson` off. It rejects an explained `_` discard of a
+`json.Marshal` error, and `errcheck` already reports an unassigned error.
 
 Keep `run.relative-path-mode: gomod` so `exclusions` resolve from the target
 module. The default resolves them from the config file. With an external

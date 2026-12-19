@@ -19,6 +19,10 @@ All notable changes to this repository are documented here.
 
 ### Changed
 
+- The bundled `golangci.yml` enables `asciicheck`, `bidichk`, `copyloopvar`
+  and `gocritic`. It adds the `nilness` and `unusedwrite` checks to `govet`
+  and sets `run.timeout: 5m`. `go-linting` and `go-verify` advise the user
+  to enable `revive` if the repository config omits it.
 - Simplified the Go implementation and refactoring instructions, including
   the session startup guidance. Clarified checks for security fixes, SQL Server
   updates, allocation costs, and project instructions.

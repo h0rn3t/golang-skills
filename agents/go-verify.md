@@ -48,7 +48,11 @@ checks such as formatting and report which steps were blocked.
    Without that file, golangci-lint's defaults skip noctx, bodyclose,
    rowserrcheck, sqlclosecheck, gosec, and sloglint: report
    `lint: INCOMPLETE (default linters only)`. If the binary is missing, report
-   the step as unavailable.
+   the step as unavailable. If the repository has its own config, run
+   `golangci-lint linters | sed '/^Disabled/q' | grep -q '^revive:'`.
+   If the command fails, the config does not enable revive. Add the note
+   `advice: enable revive (go-linting baseline)` to the report.
+   Do not edit the config.
 7. Follow go-linting for `govulncheck ./...` and `go mod tidy -diff` before
    release, for dependency changes (including staged changes), or when asked.
    Run per affected module. A tidy diff fails. Otherwise report both skipped

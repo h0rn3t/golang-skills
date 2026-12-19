@@ -9,11 +9,10 @@ boundaries so callers cannot mutate internal state, or vice versa.
 
 ## Use the stdlib clone functions
 
-Prefer `slices.Clone` and `maps.Clone` when their nil and capacity
-behavior fits the contract. An unconditional `make` creates a non-nil result
-even for nil input; keep it when callers need a writable map, an observable
-slice capacity, or a JSON array with an encoder that maps nil to null. A copy
-is not redundant merely because a clone function exists.
+Prefer `slices.Clone` and `maps.Clone` if they preserve the contract.
+An unconditional `make` returns a non-nil result even for nil input.
+Keep the allocation if a caller needs a writable map, observable slice
+capacity or a JSON array from an encoder that maps nil to null.
 
 ```go
 // Good: snapshot under the lock, clone before releasing it
@@ -32,20 +31,18 @@ copy non-nil even when the input is nil:
 func (q *Queue) Items() []Item { return append(make([]Item, 0, len(q.items)), q.items...) }
 ```
 
-The same holds for a map a caller is expected to write into: `maps.Clone` of a
-nil map returns nil, and the first write panics.
+For a writable map, ensure a non-nil result. `maps.Clone` preserves nil,
+so the first write to a clone of a nil map panics.
 
 ## Copy depth is part of the contract
 
-A shallow copy duplicates the outer value or container and keeps references to
-nested data. A deep copy duplicates nested mutable data to the depth required
-for independent ownership. Go has no general-purpose deep-copy operation.
-
-`slices.Clone` and `maps.Clone` are shallow: pointer elements and reference
-values such as slices or maps remain shared. Struct assignment is also shallow
-for fields that contain references. The name `Clone` alone does not specify
-copy depth; follow that method's documented contract. For example,
-`url.Values.Clone` copies the map and its `[]string` values.
+1. Identify the nested data each owner can mutate independently.
+2. Check the copy operation. A shallow copy shares nested references.
+   This includes `slices.Clone`, `maps.Clone` and assignments of structs
+   containing reference fields.
+3. For independent ownership, copy mutable data to the required depth.
+   Go has no general deep-copy operation. Check each `Clone` contract.
+   For example, `url.Values.Clone` copies both the map and its `[]string` values.
 
 | Source | Operation | Copy depth |
 |---|---|---|
@@ -62,14 +59,12 @@ params := maps.Clone(userParams)
 params := userParams.Clone() // url.Values.Clone
 ```
 
-For a struct with reference fields, an explicit `Clone` method must still meet
-the required copy depth; the method name does not make it deep. Copy each
-nested mutable field only when the ownership contract requires it.
+A struct's `Clone` method must still copy to the required depth. Its name
+does not make it deep. Copy each nested mutable field only when the
+ownership contract requires it.
 
-Do not replace a shallow copy with a deep copy, or a deep copy with a shallow
-copy, as a style cleanup. They have different aliasing and cost contracts. If
-the required ownership changes, make that semantic change explicit in the API
-contract and its tests.
+Preserve copy depth during style cleanup. Changing depth changes aliasing
+and cost. Document ownership changes in the API contract and tests.
 
 ## When copies are not needed
 

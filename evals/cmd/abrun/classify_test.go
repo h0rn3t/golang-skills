@@ -193,3 +193,13 @@ func topLevelNames(t *testing.T, path string) []string {
 	}
 	return names
 }
+
+func TestGoldenFailedTests(t *testing.T) {
+	const output = "go test ./pkg/...: exit status 1: --- FAIL: TestSave (0.00s)\n" +
+		"    --- FAIL: TestSave/null (0.01s)\n" +
+		"        golden_test.go:15: unexpected --- FAIL: TestFake (0.00s)\n" +
+		"--- FAIL: TestRead (1.23s)\nFAIL"
+	if got := strings.Join(goldenFailedTests(output), ","); got != "TestSave,TestSave/null,TestRead" {
+		t.Errorf("goldenFailedTests() = %q, want both tests and the subtest", got)
+	}
+}

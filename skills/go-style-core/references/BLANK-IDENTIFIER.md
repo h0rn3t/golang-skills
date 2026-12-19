@@ -18,14 +18,14 @@ _ = logger.Sync() // best-effort flush; error is non-actionable
 
 ## Import for Side Effect
 
-Import a package solely for its `init()` side effects using the blank
-identifier. This is commonly used to register drivers, codecs, or debug handlers that
-wire themselves into a registry during `init()`. Where a side-effect import
-may appear — `main` packages and tests, plus `import _ "embed"` in a library
-file that embeds into a `string` or `[]byte` — is
-[go-packages](../../go-packages/references/IMPORTS.md#blank-imports-import-_)'s rule.
+Use a blank import when you need only a package's `init()` side effects.
+Examples include driver, codec and debug handler registration.
+
+Use side-effect imports in `main` packages and tests. A library file that
+embeds data into a `string` or `[]byte` can also use `import _ "embed"`.
+See [go-packages](../../go-packages/references/IMPORTS.md#blank-imports-import-_).
 
 ## Interface Satisfaction Checks
 
-Blank identifiers are also used in compile-time interface assertions, but that
-rule is owned by [go-interfaces](../../go-interfaces/SKILL.md).
+Follow [go-interfaces](../../go-interfaces/SKILL.md) for compile-time
+interface assertions with `_`.

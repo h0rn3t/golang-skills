@@ -21,9 +21,7 @@ const (
 
 ### When Zero Makes Sense
 
-Use zero when the default behavior is desirable.
-The key question: **is the zero value a valid, useful default?** If yes, start
-at zero. If no, start at one.
+Start at zero only if the zero value is a valid, useful default.
 
 ## Bitmask Patterns
 
@@ -43,13 +41,13 @@ perms := Read | Write
 
 ## String Representation
 
-An enum whose values reach logs or `%v` output gets a `String()`: generated
-by `stringer` where `go.mod` already tracks it
-(`tool golang.org/x/tools/cmd/stringer`) or the task asks for it; otherwise a
-hand-written switch, since `go get -tool` adds `golang.org/x/tools` to `go.mod`
-(a new module on the [dependency ladder](../../go-packages/SKILL.md#dependency-ladder)).
-The tracked tool replaces a `tools.go` of blank imports, and
-`go generate ./...` writes `operation_string.go`:
+If the enum appears in logs or `%v` output, implement `String()`.
+
+- If `go.mod` tracks `tool golang.org/x/tools/cmd/stringer` or the task
+  requests it, use `stringer`. The tracked tool replaces blank imports in
+  `tools.go`. Run `go generate ./...` to write `operation_string.go`.
+- Otherwise, write a switch. Running `go get -tool` adds `golang.org/x/tools`
+  to `go.mod`. Follow the [dependency ladder](../../go-packages/SKILL.md#dependency-ladder).
 
 ```go
 //go:generate go tool stringer -type=Operation
@@ -60,13 +58,13 @@ Write the switch by hand too when the text differs from the constant names.
 
 ## Unknown Members Fail Loudly
 
-A closed set — an enum, the currencies a price table holds, the types a type
-switch expects — answers an unknown member with an error that names it, or a
-panic when reaching it is a programming error. A `default:` that returns `0`,
-`""`, or a plausible value turns the next added member into a silent wrong
-answer that compiles and passes. `exhaustive` in the go-linting baseline does
-not catch it, since `default-signifies-exhaustive` counts any `default` as
-covering the rest. The same holds for `m[k]` and `v, _ := x.(T)`:
+For a closed set, return an error that identifies the unknown member.
+Panic only if reaching that member indicates a programming error.
+Check enum cases, table keys such as currencies, and types in a type switch.
+
+A `default:` that returns `0`, `""` or a plausible answer can hide a new
+member. The `exhaustive` linter accepts any `default` under
+`default-signifies-exhaustive`. Check `m[k]` and `v, _ := x.(T)` for the same risk.
 
 ```go
 func seatLimit(p Plan) (int, error) {

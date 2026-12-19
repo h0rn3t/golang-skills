@@ -4,8 +4,9 @@
 > Authority: advisory — candidate mechanisms; ordering is not a measured likelihood
 > Last verified: 2026-12-09
 
-Confirm before fixing; two mechanisms often share a symptom. A stack/profile
-pattern alone rarely proves ownership, causality, or a leak.
+Match the symptom to a possible cause. Run the confirmation check before
+fixing it. Multiple mechanisms can produce the same stack or profile.
+Verify ownership, causality and suspected leaks separately.
 
 ## Contents
 
@@ -55,7 +56,7 @@ After rollout [check the same latency percentile](../../go-logging/references/OB
 
 | Symptom | Mechanism | Confirm | Owner |
 |---|---|---|---|
-| Whole process stops responding | Lock-order inversion between two mutexes | Establish an ownership/wait cycle from stacks and code; two `Lock` frames alone do not prove inversion | [go-concurrency](../../go-concurrency/SKILL.md) |
+| Whole process stops responding | Lock-order inversion between two mutexes | Trace a wait cycle through stacks and code. Two `Lock` frames alone cannot prove inversion. | [go-concurrency](../../go-concurrency/SKILL.md) |
 | | Unbuffered channel, receiver exited on error | Dump: N goroutines in `chan send` at one line | [go-concurrency](../../go-concurrency/SKILL.md) |
 | | `wg.Wait` forever | One worker returned early without `Done`, or panicked and recovered elsewhere | [go-concurrency](../../go-concurrency/SKILL.md) |
 | | Connection pool exhausted | `db.Stats().WaitCount` climbing; goroutines in `database/sql.(*DB).conn` | [go-database](../../go-database/SKILL.md) |
@@ -63,7 +64,7 @@ After rollout [check the same latency percentile](../../go-logging/references/OB
 | Shutdown never completes | `srv.Shutdown` waits on an active streaming handler; a worker ignores the shutdown context | Dump during shutdown; `Shutdown` with its own deadline | [go-http](../../go-http/SKILL.md) |
 | CPU 100%, no progress | Spin loop on a condition another goroutine sets without synchronization; `for { select { default: } }` | CPU profile: one frame ~100% | [go-concurrency](../../go-concurrency/SKILL.md) |
 | Slow, but CPU idle | Blocking syscall or network wait; GC assist; lock contention | `go tool trace` — long "Syscall" or "Blocked" bands; block/mutex profile | this skill, then owner |
-| Starts fast, hangs after N requests | Semaphore or buffered channel never released on the error path | Count acquires vs releases; a `defer` missing on the early return | [go-concurrency](../../go-concurrency/SKILL.md) |
+| Starts fast, hangs after N requests | Semaphore or buffered channel never released on the error path | Compare acquisition and release counts. Check for a missing `defer` on early return. | [go-concurrency](../../go-concurrency/SKILL.md) |
 
 ---
 
@@ -71,7 +72,7 @@ After rollout [check the same latency percentile](../../go-logging/references/OB
 
 | Symptom | Mechanism | Confirm | Owner |
 |---|---|---|---|
-| Goroutine count rises | Goroutine waiting after its owner finished; worker has no effective termination path | `/debug/pprof/goroutineleak?debug=1` ([DIAGNOSTIC-TOOLS](DIAGNOSTIC-TOOLS.md#stack-dumps)) lists goroutines that can never unblock; for what it omits, comparable dumps show growth beyond the expected lifetime — inspect the growing stack and its owner | [go-concurrency](../../go-concurrency/SKILL.md) |
+| Goroutine count rises | Goroutine waiting after its owner finished; worker has no effective termination path | `/debug/pprof/goroutineleak?debug=1` ([DIAGNOSTIC-TOOLS](DIAGNOSTIC-TOOLS.md#stack-dumps)) lists goroutines that can never unblock. For others, compare dumps beyond the expected lifetime. Inspect the growing stack and its owner. | [go-concurrency](../../go-concurrency/SKILL.md) |
 | | HTTP client body not closed → connection goroutines held | `bodyclose` linter; dump shows `net/http.(*persistConn)` stacks | [go-http](../../go-http/SKILL.md) |
 | Heap `inuse` rises, GC runs | Map used as a cache without eviction; slice of pointers retaining everything; global `append` | `pprof -sample_index=inuse_space -top`; `gctrace` live heap climbs | [go-data-structures](../../go-data-structures/SKILL.md) |
 | | Subslice `s[:n]` of a large buffer keeps the whole array alive | Look for `bytes` held from a read buffer; `slices.Clone` the part you keep | [go-data-structures](../../go-data-structures/SKILL.md) |
@@ -127,11 +128,14 @@ and serialization before choosing a runtime capture.
 
 ## Edits do not change behavior
 
-Suspect the code before the toolchain, in this order: the edit does not fix
-the logic; it landed in another file, function, or package than the one that
-runs; a second call site carries the same bug; the failure comes from a
-different code path. A log line or `t.Log` at the edited site settles the
-last three in one run.
+Check the code before the toolchain. Test these explanations in order.
+
+1. The change leaves the faulty logic in place.
+2. The command runs a different file, function or package.
+3. Another call site has the same bug.
+4. A different execution path causes the failure.
+
+Use a log line or `t.Log` at the edited site to distinguish cases 2–4 in one run.
 
 Only then, establish which source and artifact the failing command actually uses.
 Run these from the failing command's working directory, replacing `.` with its

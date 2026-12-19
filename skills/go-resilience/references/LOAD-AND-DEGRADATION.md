@@ -14,27 +14,26 @@
 
 ## Bound What Actually Accumulates
 
-A semaphore limits work holding a permit, not goroutines waiting to acquire it.
-Admit work before spawning or use a bounded worker/queue design. Specify both
-active and waiting capacities and the behavior when full: immediate rejection,
-bounded wait, or durable upstream backpressure/redelivery. Bound queued bytes as
-well as item count when payload sizes vary materially.
-
-Do not acknowledge a required event before its ownership is durably accepted.
-If the source must not lose work, use the existing broker's pause/redelivery
-contract or durable intake; an in-memory overflow drop changes the requirement.
-Backpressure must reach a source that can actually slow down. An unbounded local
-queue simply relocates the failure.
-
-Admission waits obey the caller or durable worker lifetime. Avoid starting a
-goroutine solely to make an uncancelable wait look cancelable; the waiter can
-leak. Coordinate shutdown with [go-concurrency](../../go-concurrency/SKILL.md)
-and [go-http](../../go-http/SKILL.md), preserving acknowledged work's contract.
-
-Separate a logical-work bound from an attempt-concurrency bound. Retry backoff
-must not occupy a dependency connection or per-attempt semaphore slot; release
-it before sleeping. Keep sleeping/requeued logical work bounded elsewhere.
-Acquire fresh attempt admission when retrying, and release on every exit path.
+1. Admit work before spawning goroutines or use bounded workers and a
+   bounded queue. A semaphore limits permit holders. Waiters can still
+   grow without limit.
+2. Set limits for active work and waiting work. If payload sizes vary
+   materially, bound queued bytes as well as item count.
+3. Specify what happens at capacity. Choose immediate rejection, bounded
+   waiting or durable upstream backpressure and redelivery.
+4. Acknowledge required events only after durable acceptance. If loss is
+   forbidden, use broker pause and redelivery or durable intake. Propagate
+   backpressure to a source that can slow down. An unbounded local queue
+   only moves the failure.
+5. Limit waits to the caller or durable worker lifetime. Do not start a
+   goroutine only to make an uncancelable wait look cancelable. The waiter
+   can leak. Coordinate shutdown with
+   [go-concurrency](../../go-concurrency/SKILL.md) and [go-http](../../go-http/SKILL.md).
+   Preserve the delivery contract for acknowledged work.
+6. Bound pending operations separately from concurrent attempts.
+   Before backoff, release the connection and the per-attempt permit.
+   Keep sleeping and requeued work within the pending limit. Admit
+   each retry separately. Release resources on every exit path.
 
 ## Rate, Concurrency, and Scope
 
@@ -116,9 +115,10 @@ explicit contract when deciding which optional work can be omitted.
 
 Fallback can overload a second backend or stampede a cache refresh. Bound that
 work and share applicable caller/attempt limits; concurrent misses share one
-load ([go-performance](../../go-performance/SKILL.md#caching)). Hedged parallel requests are
-extra attempts with replay/capacity requirements; do not add them as a routine
-latency fix or assume canceling the loser undoes its effects.
+load ([go-performance](../../go-performance/SKILL.md#caching)). Hedged parallel
+requests are extra attempts with replay/capacity requirements. Do
+not add them as a routine latency fix or assume canceling the loser undoes its
+effects.
 
 ## Observe and Exercise the Policy
 

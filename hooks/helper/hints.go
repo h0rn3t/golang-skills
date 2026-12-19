@@ -37,14 +37,42 @@ var ownerPatterns = []struct {
 }
 
 var (
-	cryptoPath = regexp.MustCompile(`\bcrypto/`)
-	contentSum = regexp.MustCompile(`^(?:sha256|sha3|sha512)\b`)
+	// Match mail delivery, upload decoders and patch parameters in code, excluding examples
+	// in comments and strings. A bare To field or io.Reader is ambiguous.
+	recipientCode = regexp.MustCompile(`\b(?:SendMail|SendEmail)\s*\(|\bBcc\s*(?:\[\]string|:)|\b(?:Mail|Email|Message)\s*\{[^{}]*\b(?:To|Cc)\s*:`)
+	importCode    = regexp.MustCompile(`\bcsv\.NewReader\s*\(|\bupload\s+io\.Reader\b|\bmultipart\.(?:Reader\b|NewReader\s*\()`)
+	patchCode     = regexp.MustCompile(`\bpatch\s+map\s*\[\s*string\s*\]\s*any\b`)
+	requestParam  = regexp.MustCompile(`\b(\w+)\s+\*http\.Request\b`)
+	bodySelector  = regexp.MustCompile(`\b(\w+)\.Body\b`)
+	cryptoPath    = regexp.MustCompile(`\bcrypto/`)
+	contentSum    = regexp.MustCompile(`^(?:sha256|sha3|sha512)\b`)
 )
 
 // securityCrypto reports a crypto/ path other than a content hash.
 func securityCrypto(text string) bool {
 	for _, loc := range cryptoPath.FindAllStringIndex(text, -1) {
 		if !contentSum.MatchString(text[loc[1]:]) {
+			return true
+		}
+	}
+	return false
+}
+
+func securityBoundary(text string) bool {
+	code := goTokens.ReplaceAllString(text, " ")
+	if recipientCode.MatchString(code) || importCode.MatchString(code) || patchCode.MatchString(code) {
+		return true
+	}
+	// A response body alone says nothing about a handler accepting input.
+	if !strings.Contains(code, ".Body") {
+		return false
+	}
+	requests := map[string]bool{}
+	for _, param := range requestParam.FindAllStringSubmatch(code, -1) {
+		requests[param[1]] = true
+	}
+	for _, body := range bodySelector.FindAllStringSubmatch(code, -1) {
+		if requests[body[1]] {
 			return true
 		}
 	}
@@ -60,7 +88,7 @@ func hints(path, text string) []string {
 	}
 	var out []string
 	for _, p := range ownerPatterns {
-		if p.re.MatchString(text) || (p.owner == "go-security" && securityCrypto(text)) {
+		if p.re.MatchString(text) || (p.owner == "go-security" && (securityCrypto(text) || securityBoundary(text))) {
 			out = append(out, p.owner)
 		}
 	}
@@ -124,7 +152,8 @@ var canonical = map[string]string{
 	"context": "context", "sync": "sync", "errors": "errors",
 	"log/slog": "slog", "net/http": "http", "database/sql": "sql",
 	"os/exec": "exec", "fmt": "fmt", "html/template": "template",
-	"text/template": "template",
+	"text/template": "template", "encoding/csv": "csv", "net/smtp": "smtp", "io": "io",
+	"mime/multipart": "multipart",
 }
 
 // matchesUnqualified reports a match of re that does not follow an

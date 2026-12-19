@@ -4,9 +4,9 @@
 > Authority: normative for the decoder bounds; advisory for the discovery method; the form of each other bound is owned by the linked skills
 > Last verified: 2026-12-11
 
-Every unit of work a request can cause has a size somebody chooses: the
-client, the data that piles up over time, or the rate of events. A bound is
-that size written down in code, checked before the work starts.
+Identify what sets the size of each operation. Check client input,
+accumulated data and event rates. Enforce a limit in code before
+starting the work.
 
 ## Contents
 
@@ -27,30 +27,41 @@ Decoders are parsers running on attacker bytes; bound them.
 | JSON | Require one complete bounded document; use the [HTTP decoding rules](../../go-http/SKILL.md#handler-shape) or [JSON v2 example](../../go-http/references/JSON-V2.md#one-bounded-request-document) |
 | XML | a size cap before `xml.Unmarshal`; `encoding/xml` expands no entity a DTD declares (`&b;` is a syntax error), so billion-laughs does not apply |
 | Regex on input | RE2 is linear — Go's `regexp` is safe; a third-party PCRE engine is not |
-| `strconv.Atoi` into a size | range-check before `make([]T, n)`; a size multiplied from client values (`w*h*4`) is bounded factor by factor before the multiply (`0 < w <= maxW`, `0 < h <= limit/(4*w)`): a check on the wrapped product passes |
-| Compressed input (`Content-Encoding: gzip`, a `.gz` upload) | `MaxBytesReader` caps the compressed bytes only; read the `gzip.Reader` through `io.LimitReader(zr, limit+1)` and reject at `limit+1` bytes |
-| Body of an outbound fetch | `io.LimitReader(resp.Body, limit+1)` and reject at `limit+1` bytes, as go-http's Bounded Response Bodies does: the SSRF check bounds where the client connects, not how much it reads |
-| Multipart upload | Cap the body before `ParseMultipartForm` (`gosec` G120 reports the call even so: [suppress it with the cap as the reason](../SKILL.md#a-taint-finding-on-a-defended-line)); `maxMemory` only sets the memory/disk threshold. Check file sizes and count; use `MultipartReader` with per-part limits when early rejection matters |
-| XLSX import | A ZIP of XML parts: cap the upload, then open it with `excelize.Options{UnzipSizeLimit: …}`, whose default is 16 GB. Read with the `Rows` iterator and stop at the row cap: `GetRows` returns every row up to the last filled one, so one cell in row 1,048,576 yields a million-row slice, and the iterator walks that gap too, so the cap counts row indexes, not filled rows. Cap the cells of a row and the length of a cell as each row is read |
-| CSV import | `csv.Reader.Read` in a loop that stops at the row cap, never `ReadAll`; `FieldsPerRecord` fixes the column count. The body cap is the only bound on one quoted field, which may span lines |
-| A collection the client sends | An array of IDs, the list split out of one cell, the items of a bulk action, the highest step number of a route: a maximum length or value checked as the request or row is decoded, before any loop or query uses it. Count while splitting (`range strings.SplitSeq(cell, ",")` and stop past the cap), not after. The query side of the same list is [go-database](../../go-database/SKILL.md#bounded-reads)'s |
+| `strconv.Atoi` into a size | Check the range before `make([]T, n)`. Before calculating `w*h*4`, check `0 < w <= maxW` and `0 < h <= limit/(4*w)`. A wrapped product can pass a later check. |
+| Compressed input (`Content-Encoding: gzip`, a `.gz` upload) | `MaxBytesReader` limits only compressed bytes. Read the `gzip.Reader` through `io.LimitReader(zr, limit+1)`. Reject at `limit+1` bytes. |
+| Outbound response | Use `io.LimitReader(resp.Body, limit+1)`. Reject at `limit+1` bytes as in go-http's Bounded Response Bodies. SSRF checks limit destinations only. |
+| Multipart upload | Cap the body before `ParseMultipartForm`. For G120, [cite the cap when suppressing](../SKILL.md#a-taint-finding-on-a-defended-line). `maxMemory` only sets the memory/disk threshold. Check file count and sizes. For early rejection, use `MultipartReader` with per-part limits. |
+| XLSX import | Cap the upload. Set `excelize.Options{UnzipSizeLimit: …}` for the ZIP of XML parts. The default is 16 GB. Use `Rows` and cap row indexes, including gaps. One cell in row 1,048,576 makes `GetRows` allocate a million rows. The iterator also crosses that gap. Limit cell count and cell length per row. |
+| CSV import | Stream the capped input through `csv.Reader.Read`. Never use `ReadAll` on the upload or the CSV reader. Set `FieldsPerRecord` for the column count. Only the byte cap bounds a quoted multiline field. |
+| Client collections | Check lengths and values during decoding, before loops or queries. Include ID lists, split cells, bulk items and maximum route steps. Count while splitting with `range strings.SplitSeq(cell, ",")`. Stop past the cap. Follow [go-database](../../go-database/SKILL.md#bounded-reads) for queries. |
 
-`bash <installed-skill-dir>/scripts/check-bounds.sh` reports the rows a
-syntax check can see: compressed input read whole (`readall-decompressed`),
-an outbound body read whole (`readall-response-body`), `csv-readall`,
-`xlsx-getrows` and `xlsx-unzip-limit`, and a size from `strconv.Atoi` with no
-range check before `make` (`make-unchecked-size`). The plugin's edit hook runs
+For streaming multipart imports, limit each part before reading its contents.
+Read at most one byte beyond the part limit to detect excess data.
+Reject an oversized part immediately. Do not drain it to reach the next part.
+If the import must be atomic, validate the bounded input before any write.
+Test the exact byte limit and one extra byte. Check that rejection leaves storage unchanged for atomic imports.
+
+For CSV, count data rows separately from a required header. At the limit,
+read once more. Accept `io.EOF`, return read errors and reject the first extra
+record immediately. If rejection must leave storage unchanged, validate the
+bounded batch before any write. Test the exact limit and one extra row.
+Use a reader with a long tail and check that most of the tail stays unread.
+
+`bash <installed-skill-dir>/scripts/check-bounds.sh` reports the rows a syntax
+check can see. It detects compressed input read whole (`readall-decompressed`), an
+outbound body read whole (`readall-response-body`), `csv-readall`, `xlsx-getrows`
+and `xlsx-unzip-limit`. It also detects a size from `strconv.Atoi` with no range
+check before `make` (`make-unchecked-size`). The plugin's edit hook runs
 it on every edited file.
 
 ---
 
 ## What grows
 
-The rest of this file is the discovery method for the `RESOURCES` family of a
-deep audit ([AUDIT.md](AUDIT.md)), and the checklist for a review that asks
-what a change can cost. There is no dangerous call to search for: an
-unbounded read looks like a bounded one without its `LIMIT`. Inventory each
-source of growth, then walk every path that reaches it.
+Use this checklist for the `RESOURCES` family of a deep audit
+([AUDIT.md](AUDIT.md)) or to review a change's cost. Inventory each
+source of growth. Trace every path to it. Check for missing limits such
+as a missing query `LIMIT`. Searching for dangerous calls alone misses these cases.
 
 | Source | Where it hides | The question |
 |---|---|---|
@@ -63,13 +74,13 @@ source of growth, then walk every path that reaches it.
 | Decoders and imports | Decompression, XLSX, CSV, multipart, JSON, XML | Each row of [Decoder bounds](#decoder-bounds) |
 | Work without a deadline | An outbound call or query without a context deadline, a retry without a budget | What ends it when the caller is gone? |
 
-Every door counts, as in [REVIEW.md](REVIEW.md): the same read reached
-through the UI list, the export, the admin route, and the background job is
-one source with four doors, and the weakest bound is the bound.
+Check the UI list, export, admin route and background job separately
+([REVIEW.md](REVIEW.md)). For one shared read, the weakest limit
+determines the effective bound.
 
 ## The bound and its owner
 
-Name the bound the path lacks; its form belongs to its owner:
+Identify the missing limit. Use the owner's rules to implement it.
 
 | The path needs | Owner |
 |---|---|
@@ -82,11 +93,10 @@ Name the bound the path lacks; its form belongs to its owner:
 | A bounded cache | [go-performance](../../go-performance/SKILL.md#caching) |
 | A deadline on the call or query | [go-context](../../go-context/SKILL.md), [go-http](../../go-http/SKILL.md#clients) |
 
-A bound that is present closes the ledger row without a candidate: its value
-in code, or a decision beside the query that names the contract clause
-allowing the full read. A bound set where the size cannot reach it — a cap
-after the slice is built, a limit middleware after the telemetry that copied
-the body — is missing.
+If a bound exists, close the ledger row without a candidate. Record its value in
+code or cite the decision beside the query that identifies the contract clause
+allowing a full read. Treat a limit as missing if it runs too late. Examples include a cap after slice
+construction and limit middleware after telemetry copies the body.
 
 ## The candidate
 
@@ -104,10 +114,10 @@ the ledger row stays `partial`. Rank it by [REVIEW.md](REVIEW.md): what a
 caller with the rights the path requires can make the service spend, and
 whose service it degrades.
 
-The local test, where running code is permitted, sends the size at the bound
-and one past it and reads what scaled — rows the fake store returned,
-`testing.AllocsPerRun`, `runtime.NumGoroutine`, messages a counting fake
-sent — not only the status code.
+If you can run local tests, send inputs at the bound and one unit above it.
+Measure what grew. Examples include rows from a fake store,
+`testing.AllocsPerRun`, `runtime.NumGoroutine`, or messages from a counting fake.
+A status code alone is insufficient.
 
 ## What belongs to another family
 

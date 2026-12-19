@@ -2,90 +2,74 @@
 
 > Sources: github.com/DietrichGebert/ponytail; Go CodeReviewComments
 > Authority: project policy for the ladder and the write rules
-> Last verified: 2026-10-23 against go1.27.1
+> Last verified: 2026-12-19 against go1.27.1
 
-Normative whenever Go code is written, on any task. The session-start hook
-prints this file from the ladder to its end; the stdlib table it points to and the audit lane
-live in [OVER-ENGINEERING.md](OVER-ENGINEERING.md).
+Apply these rules whenever you write Go code. The session-start hook prints
+the text from the ladder to the end. For standard library replacements or
+an audit, read [OVER-ENGINEERING.md](OVER-ENGINEERING.md).
 
 ## The Restraint Ladder
 
-> **Normative**: The ladder runs *after* the problem is understood, not instead
-> of it. Read the code the change touches and trace the real flow end to end
-> first, then climb. It shortens the solution, never the reading — the smallest
-> diff in the wrong place is a second bug, not laziness.
+Read the affected code. Trace the execution path from start to finish.
+Understand the problem before you apply the ladder.
+Do not shorten the investigation to simplify the solution.
+List every place the change must reach: callers, tests, fixtures, config and exports.
+That list is the scope. Extra features are not.
 
-Before writing a new line — type, layer, interface, option, helper, import —
-stop at the first rung that holds:
+For each new type, layer, interface, option, helper, or import, take the first option
+that meets the request and preserves each caller's remaining guarantees:
 
-1. **Does this need to exist at all?** Speculative need → skip it and say so in
-   one line (YAGNI). On a refactor this rung usually holds: deletion beats
-   rewrite.
-2. **Already in this codebase?** A helper, type, or pattern two files over →
-   reuse it. Re-implementing what the repo already has is the most common slop;
-   look before you write.
-3. **Does the standard library ship it?** `go doc <pkg>` before assuming it is
-   missing; the table in
-   [Reach For What Go Ships](OVER-ENGINEERING.md#reach-for-what-go-ships) is the checklist for 3 and 4.
-4. **Does a language or toolchain feature cover it?** `go:embed` over an asset
-   loader, struct tags over a hand-written marshaler, a DB constraint over an
-   app-side check, `t.Cleanup` over hand-rolled teardown, `testing/synctest`
-   over sleep-based waits, a build tag over a runtime switch.
-5. **A module already in `go.mod`?** Use it. Never add a new one for what a few
-   lines do — [go-packages](../../go-packages/SKILL.md) owns the module rungs
-   (stdlib → a module already in `go.mod` → a new module, `golang.org/x/...`
-   included).
-6. **Can it be one line?** One line.
-7. **Only then**: the minimum that works, in the fewest files — a new file only
-   when the existing one is unwieldy.
+1. **Does this need to exist at all?** If the need is speculative, skip it
+   and name the omission in one line. When refactoring, try deletion first.
+2. **Can you reuse existing code?** Search the repository for a helper, type, or pattern.
+   Use it the way the surrounding code does.
+3. **Does the standard library provide it?** Run `go doc <pkg>` to check.
+   For steps 3 and 4, use [Reach For What Go Ships](OVER-ENGINEERING.md#reach-for-what-go-ships).
+4. **Does a language or toolchain feature cover it?** For example `go:embed`, struct tags,
+   a DB constraint, `t.Cleanup`, `testing/synctest`, or a build tag.
+5. **Does a module in `go.mod` provide it?** Use it. Do not add a module for a few lines.
+   For dependency order, see [go-packages](../../go-packages/SKILL.md).
+6. **Can it be one line?** Use one line if a reader understands it at a glance.
+7. **Otherwise, write the minimum that works** in as few files as possible.
 
-The ladder runs per entity, not once per task: each helper, type, and method
-written to implement a needed feature gets its own climb — "the feature is
-needed" does not carry over. Judge the final diff, not the opening plan.
+- Do not add an abstraction, wrapper, type conversion, option, config, or code "for later" that nobody requested.
+  Keep values in the types the standard library or the caller already gives you.
+- Keep the structure the codebase already has: its packages, layers, interfaces and conventions.
+- Deletion beats addition. Apply the ladder to each helper, type, and method; a required feature
+  does not justify every declaration that implements it. Judge the final diff, not the plan.
+- If two options work, choose the earlier one, unless it makes the call site harder to read.
+  The [go-style-core](../../go-style-core/SKILL.md) order applies: clarity, then simplicity, then concision.
+- Every option must be correct on edge cases, even when the fix costs more lines.
+- Code that you move or merge keeps its error handling and validation.
+- If a signature change forces you to edit an existing test, change only the call.
+  You must keep every assertion.
 
-Two rungs both work → take the higher one and move on. But if the higher rung
-makes the **call site** read worse, take the lower one: the ladder minimizes
-concepts, not clarity. [go-style-core](../../go-style-core/SKILL.md) owns the
-order — Clarity > Simplicity > Concision — and it outranks every rung here.
+**A bug fix is a root-cause fix.** Before the edit, find every caller. Fix a shared
+invariant once where all affected paths meet. When callers have different rules, keep
+the difference where the caller's intent is known.
+[go-troubleshooting](../../go-troubleshooting/SKILL.md) owns the method while the cause is unknown.
 
-Two options on the same rung, same size → take the one correct on edge cases.
-Lazy means less code, not a flimsier algorithm.
+**What to preserve**
 
-**A bug fix is a root-cause fix.** A report names a symptom. Before the edit,
-find every caller of the function you are about to touch and land the fix
-where they all route through: one guard in the shared function is a smaller
-diff than a guard in every caller, and patching only the path the ticket named
-leaves the sibling callers broken.
-[go-troubleshooting](../../go-troubleshooting/SKILL.md) owns the method while
-the cause is still unknown.
+Never cut input validation at trust boundaries, error handling that prevents data loss,
+security controls, accessibility basics, clarity at the call site, tests that fail when the
+logic breaks, or anything the user explicitly requested.
 
-**Never on the chopping block**: input validation at trust boundaries, error
-handling that prevents data loss, security controls, accessibility basics in
-anything user-facing, clarity at the call site, the tests that fail when the
-logic breaks, and anything the user asked for explicitly. Lazy, not negligent
-— a "simplification" that drops a bounds check is a bug.
+## When to ask the user
 
-## Ship, Then Question
+Choose the smallest implementation that satisfies every explicit requirement,
+including requested dry-run, pagination, or compatibility.
+If a routine assumption fits the request, state it briefly and continue.
+Ask only when missing information affects correctness, scope, or authorization.
+Respect the user's explicit choice the first time.
+`go-code-refactor` owns baseline and generated-code decisions.
 
-Choose the smallest implementation that satisfies every explicit requirement.
-Simplify implementation choices, not the requested deliverable: dry-run,
-pagination, compatibility, and other requested behavior are not speculative.
-Never stall on an answer you can default within that scope. Explain a routine
-assumption briefly and continue; ask only when missing information changes
-correctness, scope, or authorization, while doing independent work. Respect an
-explicit choice on the first request — no re-arguing or requiring the user to
-ask twice. `go-code-refactor` owns baseline and generated-code decisions.
+For new code, start the report with the code and the gate result.
+List each deliberate omission as `skipped: <X>, add when <Y>`.
+Follow [go-style-core](../../go-style-core/SKILL.md#how-much-to-say) for report length.
+For refactors, use the table in `assets/refactor-report.md`.
 
-For new code, lead with the code and the gate result, and name each deliberate
-omission as `skipped: <X>, add when <Y>`; report length follows
-[go-style-core](../../go-style-core/SKILL.md#how-much-to-say). A paragraph
-defending a simplification is complexity smuggled back in as prose. A report, walkthrough, or per-step note the user
-asked for is not prose debt; give it in full. A refactor reports through
-`assets/refactor-report.md`, whose table is already the short form.
-
-Lazy code without its check is unfinished. Non-trivial logic — a branch, a
-loop, a parser, a money or security path — leaves a runnable check behind.
-YAGNI applies to tests too:
-[go-testing](../../go-testing/SKILL.md#what-earns-a-test) owns which tests
-earn their place and their form. Tests that fail when the logic breaks are
-never a cut.
+Include a runnable check for nontrivial logic: a branch, a loop, a parser, or a financial or security path.
+Write one small test that fails when that logic breaks. A trivial change needs no new test.
+Skip tests for speculative requirements.
+[go-testing](../../go-testing/SKILL.md#what-earns-a-test) decides which tests earn their place and their form.

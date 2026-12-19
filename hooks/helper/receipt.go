@@ -858,7 +858,8 @@ func currentCredits(directory string, names []string) []string {
 func report(directory, note string, contextOnly bool) error {
 	root := os.Getenv("GOLANG_SKILLS_HOOK_ROOT")
 	skill := "go-linting"
-	if ns := pluginName(filepath.Join(root, ".claude-plugin", "plugin.json")); ns != "" {
+	// opencode registers skills by bare name (GOLANG_SKILLS_HOST, opencode.go).
+	if ns := pluginName(filepath.Join(root, ".claude-plugin", "plugin.json")); ns != "" && os.Getenv("GOLANG_SKILLS_HOST") != "opencode" {
 		skill = ns + ":" + skill
 	}
 	// One line per concern: every edit adds this text to the session, so

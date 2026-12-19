@@ -4,14 +4,12 @@
 > Authority: project policy for the audit lane; version claims checked against the api files
 > Last verified: 2026-10-01 against go1.27.1
 
-**Reach For What Go Ships** is the replacement catalog for rungs 3 and 4 of
-the [restraint ladder](LADDER.md): read it when one of those rungs needs a
-concrete standard-library or toolchain replacement.
+For rungs 3 and 4 of the [restraint ladder](LADDER.md), use **Reach For
+What Go Ships** to find a standard library or toolchain replacement.
 
-**The audit lane** (from Tags on) applies when the wanted output is a ranked
-cut list, not a diff. Its scope is complexity only — correctness bugs, races,
-and security holes found along the way are handed back to
-[go-code-review](../../go-code-review/SKILL.md), never fixed in the same pass.
+If the user requests a ranked cut list, start the complexity audit at Tags.
+Refer correctness bugs, races and security issues to
+[go-code-review](../../go-code-review/SKILL.md). Leave fixes out of the audit.
 
 ## Contents
 
@@ -23,15 +21,19 @@ and security holes found along the way are handed back to
 
 ## Reach For What Go Ships
 
-[Ladder](LADDER.md) rungs 3 and 4, made concrete: before writing a loop, helper, wrapper, or type,
-find its row and write the right-hand column. On existing code a swap may be
-observable; `MODERNIZATION.md` says what each can change.
-The [idiom card](../../go-style-core/SKILL.md#current-go-idiom-card) already
-carries `for i := range n`, `iter.Seq`, `cmp.Or`, `slices.Sorted(maps.Keys(m))`,
-`slices.SortFunc`, the `slices` and `maps` loop helpers, `errors.Join`,
-`errors.AsType[T]`, `wg.Go`, `context.AfterFunc`, `omitzero`, the stdlib
-`uuid`, and `t.Context()`, each with its trap; read
-those rows there. This table lists only what the card does not.
+Before writing a loop, helper, wrapper or type, check [ladder](LADDER.md)
+rungs 3 and 4. Find the matching row and use the right-hand column.
+For existing code, check `MODERNIZATION.md` for behavior changes first.
+
+Read the [idiom card](../../go-style-core/SKILL.md#current-go-idiom-card) for these
+forms and their traps.
+
+- Loops and sorting: `for i := range n`, `iter.Seq`, `slices.Sorted(maps.Keys(m))`,
+  `slices.SortFunc` and the `slices` and `maps` loop helpers.
+- Errors and concurrency: `errors.Join`, `errors.AsType[T]`, `wg.Go` and `context.AfterFunc`.
+- Other forms: `cmp.Or`, `omitzero`, the stdlib `uuid` and `t.Context()`.
+
+This table lists only what the card does not.
 
 **Language**
 
@@ -80,7 +82,7 @@ rest are yours.
 
 ## Tags
 
-One tag per finding. The tag names why the code should stop existing.
+One tag per finding. Identify the complexity removed by the proposed change.
 
 | Tag | Means | Replacement |
 |---|---|---|
@@ -88,53 +90,59 @@ One tag per finding. The tag names why the code should stop existing.
 | `reuse:` | Helper, type, or pattern the repository already has, written again | Name the existing symbol and its file |
 | `stdlib:` | Hand-rolled thing the standard library, the language, or the toolchain ships (`slices`, `go:embed`, struct tags, `synctest`) | Name the function or feature |
 | `dep:` | Module doing what the stdlib or the toolchain already does | Name the stdlib replacement |
-| `yagni:` | Abstraction with one implementation, config nobody sets, layer with one caller | Inline it |
+| `yagni:` | Unused flexibility, such as an option no caller sets | Remove it after checking caller needs |
+| `merge:` | Copies of one rule that must change together | Name the shared decision and keep caller-specific effects separate |
+| `split:` | Independent responsibilities obscure a decision or prevent focused tests | Name the boundary and the job to extract |
 | `shrink:` | Same behavior, fewer lines | Show the shorter form |
+
+Check the [declaration budget](../../go-code/SKILL.md#declaration-budget).
+One implementation alone does not prove an interface is redundant. Similar
+syntax alone cannot justify a merge. Length alone cannot justify a split.
 
 ## Output
 
-Ranked biggest cut first, one line per finding:
+In [Analysis](../SKILL.md#choose-the-mode), rank by the maintenance burden
+removed. Give evidence and a concrete replacement for each finding.
+Leave line counts and dependency savings out of the report. Only Apply
+can report measured changes from a baseline and a verified diff.
 
 ```
-<file>:L<line>: <tag> <what to cut>. <replacement>.
+<file>:L<line>: <tag> <evidence>. <proposed change>.
 ```
 
-End with `net: -<N> lines, -<M> deps`. Nothing to cut: `Lean already.`
-
-Examples:
+If no finding holds, reply `Lean already.` for the inspected scope.
 
 ```
-internal/store/repo.go:L14: yagni: UserRepository interface, one implementation, defined next to it. Return *PostgresStore; the consumer declares the interface it needs.
-internal/util/strings.go:L8: stdlib: 22-line contains() over a slice. slices.Contains.
-internal/api/wrap.go:L30-52: delete: retry wrapper around an in-process call that cannot fail transiently. Nothing.
-net: -180 lines, -2 deps
+internal/billing/quote.go:L24: merge: Quote and Invoice duplicate the same rounding policy. Share the rounding calculation.
+internal/report/send.go:L38: split: Testing CSV formatting requires a live mailer. Extract formatting and keep delivery in Send.
+internal/util/strings.go:L8: stdlib: contains compares strings for exact equality. Use slices.Contains.
 ```
 
 ## Go hunt list
 
-Ordered by how much usually comes out.
+Treat these as leads. Check caller contracts before recommending a change.
 
 **Layers that only forward**
 
-- Interface declared in the same package as its single implementation, and
-  returned by the constructor → [go-interfaces](../../go-interfaces/SKILL.md)
-  owns the rule; the cut is to return the concrete type and let the consumer
-  declare what it needs.
-- Wrapper struct whose every method calls the same field with the same
-  arguments. Call the inner type.
-- `Manager`, `Service`, `Handler` layer with one caller and no state.
-- Functional options constructor with one option, or options nobody passes →
-  [go-functions](../../go-functions/SKILL.md).
-- Generic function instantiated at exactly one type →
+- If a constructor returns a provider-defined interface with one implementation, check whether consumers need the interface.
+  Check whether returning a concrete type would break compatibility.
+  See [go-interfaces](../../go-interfaces/SKILL.md).
+- If every wrapper method forwards the same arguments to one field,
+  consider calling the inner type directly.
+- Check each `Manager`, `Service` or `Handler` layer with one caller and no state.
+- Check constructors with a single functional option or with unused options
+  against [go-functions](../../go-functions/SKILL.md).
+- For a generic function instantiated at only one type, check
   [go-generics](../../go-generics/SKILL.md).
-- `util`, `common`, `helpers`, `base` packages: move each function next to its
-  single caller and the package disappears →
+- In `util`, `common`, `helpers` or `base` packages, check whether each
+  function can move beside its only caller. Propose removing the empty package per
   [go-naming](../../go-naming/references/IDENTIFIERS.md#avoid-uninformative-names).
 
-**Hand-rolled standard library** — every row of
-[Reach For What Go Ships](#reach-for-what-go-ships) and of the
-[idiom card](../../go-style-core/SKILL.md#current-go-idiom-card), read as a
-cut: the left column is the finding, the right column the replacement.
+**Hand-rolled standard library**
+
+Check each row of [Reach For What Go Ships](#reach-for-what-go-ships) and
+the [idiom card](../../go-style-core/SKILL.md#current-go-idiom-card).
+Report the left column as the finding. Propose the right column as the replacement.
 
 **Flexibility nobody asked for**
 
@@ -151,11 +159,11 @@ cut: the left column is the finding, the right column the replacement.
 **Volume without content**
 
 - Files that export one small function and import nothing special.
-- Constructors that only assign fields a composite literal could set.
-- Comments restating the code; doc comments on unexported one-liners →
-  [go-documentation](../../go-documentation/SKILL.md).
-- Table tests with one row, or a subtest per input where a table is shorter —
-  the checks stay, the scaffolding goes → [go-testing](../../go-testing/SKILL.md).
+- Check whether a composite literal can replace a constructor that only assigns fields.
+- Review comments that repeat the code and doc comments on unexported one-line functions.
+  See [go-documentation](../../go-documentation/SKILL.md).
+- Simplify one-row table tests. If a table is shorter, combine separate subtests for each input.
+  Keep every check. See [go-testing](../../go-testing/SKILL.md).
 
 ## Prove it before you cut
 

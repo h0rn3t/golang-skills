@@ -4,6 +4,94 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- opencode 2 plugin `hooks/opencode/golang-skills.ts` runs the Claude Code
+  hooks through `go-hook-helper.sh opencode`: routing note, ladder,
+  skill-load gate, edit checks and receipts. `abrun -opencode-hooks`
+  installs it in every arm home.
+- `abrun` reports OpenCode steps, shell calls, skills loaded before the first
+  Go edit attempt and whether it targeted a test file. It records
+  `-opencode-hooks` and shows total spend per valid run when all costs are known.
+- `abrun` lists failed golden tests and subtests in `golden_failed_tests`
+  alongside the full `go_failure` output. The implementation corpus adds
+  provider email, multipart input, patch maps and request-scoped logging.
+
+### Changed
+
+- Simplified the Go implementation and refactoring instructions, including
+  the session startup guidance. Clarified checks for security fixes, SQL Server
+  updates, allocation costs, and project instructions.
+- Simplified Go skill descriptions, reference instructions and the refactor
+  report. Clarified when to keep a helper and how to classify project rules.
+
+- `go-project-instructions` now puts conditions before actions when it writes
+  `AGENTS.md` and `CLAUDE.md`. It checks that rewrites keep warnings,
+  exceptions and the difference between required and optional steps.
+
+- Keep contract tests in the final diff and identify cases that failed or
+  could not run. Check each mail caller separately. Test partial updates
+  against stored values and streaming uploads at the byte limit.
+  Use the package’s context logger to preserve request and job fields.
+
+- The routing note and edit gate now recognize mail recipients, CSV readers,
+  upload parameters and HTTP request bodies. The Go workflow loads owners
+  before editing. It covers recipient visibility, early rejection of oversized
+  imports and omitted fields in partial updates. The gate also recognizes
+  provider calls to `SendEmail` and `SendMail`, multipart readers and
+  `patch map[string]any`. Security summaries must cite a test or trace.
+- In the original 17-task implementation comparison, DeepSeek V4.1 Flash
+  with OpenCode hooks passed 47/51 → 50/51 golden runs. Across eight
+  newsletter runs per arm it passed 0/8 → 8/8. Sonnet 5.5 without shell
+  access passed 50/51 in both arms. These runs changed both routing and
+  skill text. With skill text held fixed at `34369a6`, Flash passed 10/10
+  with each routing version on newsletter and casefile. On casefile,
+  `go-security` loads rose from 0/5 to 5/5.
+
+- Rewrote Go skill instructions in simplified technical English. The steps
+  distinguish new implementations, diagnosed fixes and refactors, and state
+  when to run checks and what evidence to report.
+
+- Refactors now revisit lint findings and `go fix` suggestions in rewritten
+  logic before reporting. The idiom card covers literal errors and string
+  accumulation in loops.
+- A single-package refactor loads `go-style-core` up front and the owner of
+  each decision it changes; `go-testing` only for tests beyond an output
+  table, `go-linting` only to read a failing check, references only on
+  their trigger. opencode A/B (DeepSeek V4.1 Flash, refactor corpus, n=4):
+  $/run 0.0102 → 0.0075 with Δlines and golden unchanged.
+- Folding branches keeps each branch's exact output; a test pins it first.
+
+- Go implementation and refactoring now check which behavior must stay
+  unchanged for each caller of shared code. Reviews check callers outside
+  the diff and both sides of changed limits.
+- Over-engineering audits use `merge:` for duplicated policy and `split:`
+  for independent responsibilities. New abstractions need a concrete use.
+- Shortened seven skill descriptions and split HTTP client and handler
+  guidance. Load detailed test examples, optimization advice, boundary
+  controls and guide audit steps only for the corresponding decisions.
+- Added scenario budgets and paired evaluation instructions for skill
+  selection, review coverage, contract tests and refactor modes.
+
+### Fixed
+
+- `verify-refactor.sh` uses the project lint config or explicitly selects
+  the bundled config for both `baseline` and `after`. This catches findings
+  the default linters missed.
+- `abrun` now counts completed OpenCode skill calls from both `input.id`
+  and `input.name`. Runs using `input.id` previously showed 0% skill usage.
+- Read-only refactor audits rank findings by maintenance cost and omit unmeasured
+  savings. Only Apply reports measured changes.
+- Refactor analysis and proposals stop at the reply. Only authorized Apply
+  runs baseline and final checks, including applicable benchmarks.
+
+- Repository reviews cover all entry points and shared packages, name gaps,
+  and distinguish deliberate skips from unavailable evidence even on failure.
+- Review regression tests against the original failure mechanism. Assess
+  alternative evidence when a test cannot reproduce it.
+- Contract tests distinguish omission, null and empty collections where
+  observable. The PATCH example rejects null tags without modifying storage.
+
 ## [1.62.4] - 2026-12-15
 
 ### Fixed

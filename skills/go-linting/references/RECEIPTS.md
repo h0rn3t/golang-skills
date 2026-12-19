@@ -10,27 +10,26 @@ target, config, toolchain and inputs.
 
 ## The Verifier
 
-Where the plugin hook runs, with a shell, first run the
-`bash .../go-check-receipt.sh --gate <receipt-dir> <package-dir>` command
-printed by the last edit hook. A redirection or a pipe that only displays
-output (`2>&1`, `| tail`, `| head`) is still that command; another
-verification command in the same Bash call is not. It verifies the package
-receipts together, credits only supported current checks and lists
-`required_direct`. It uses absolute paths and requires the expected cwd and
-argv; no plugin environment variable is needed. For example, to select
-`go vet .` in `/project/pkg`:
+If the plugin hook runs and a shell is available, load go-linting.
+After each Go edit, run the command from the last edit hook first.
+
+`bash .../go-check-receipt.sh --gate <receipt-dir> <package-dir>`
+
+Keep the command separate from other verification commands in the Bash call.
+Display-only redirection and pipes (`2>&1`, `| tail`, `| head`) are allowed.
+The verifier checks package receipts together and lists `required_direct`.
+Use absolute paths and the expected cwd and argv. No plugin variable is required.
+For example, select `go vet .` in `/project/pkg` with
 `bash <plugin-dir>/hooks/go-check-receipt.sh <receipt-dir>/vet.json /project/pkg go vet .`.
 
-Require exit 0 **and `hook_credit=true`**, then credit only its reported
-scope. A batch exit 1 means no checks were credited: inspect its JSON and run
-the selected checks directly. `valid=true` from the state-only verifier is
-insufficient. If the command is unavailable or rejects the receipt, run the
-selected check directly or report it unavailable.
+- Require exit 0 **and `hook_credit=true`**. Credit only the reported scope.
+- On batch exit 1, credit nothing. Inspect the JSON and run selected checks directly.
+- If the verifier is unavailable or rejects a receipt, run the selected check
+  directly or report it unavailable. State-only `valid=true` cannot grant credit.
 
-The plugin permits direct verification only after loading go-linting and
-attempting a current verifier; a subsequent Go edit requires a new attempt.
-`GOLANG_SKILLS_VERIFICATION_GATE=off` disables that prerequisite, without
-granting credit. This is a workflow guard, not a shell sandbox.
+The plugin requires a current verifier attempt before direct verification.
+Repeat the attempt after each Go edit. `GOLANG_SKILLS_VERIFICATION_GATE=off`
+disables this workflow guard without granting credit or restricting the shell.
 
 ## What A Receipt Never Covers
 

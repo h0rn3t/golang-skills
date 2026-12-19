@@ -11,35 +11,33 @@ description: Use when handling Go context.Context, cancellation, deadlines, time
 
 ## Context as First Parameter
 
-Functions that use a Context accept it as their **first parameter**. Do not
-add a Context member to a struct type (`containedctx` in the gate reports it);
-pass `ctx` to each method that needs it. **Exception**: methods whose signature must match an interface in the
-standard library or a third-party library. Do not create custom Context types
-or use interfaces other than `context.Context` in function signatures.
+Pass `ctx context.Context` as the **first parameter** of each function or
+method that needs it. Do not store a Context in a struct (`containedctx`
+reports this). Exception: a method whose signature must match a standard or
+third-party interface. Do not substitute a custom type or another interface.
 
 ---
 
 ## Where to Put Application Data
 
-Parameters first, then the receiver, then a global; a context value carries
-only request-scoped data that crosses APIs — a request or trace ID, the
-authenticated principal — never an optional parameter, per-process
-configuration, or a deadline, set with `WithTimeout` or
-`WithDeadline`. `WithCancel` inherits a deadline but adds none.
+- Prefer a parameter, then the receiver, then a global.
+- Use context values only for request data that crosses APIs, such as a
+  request ID, trace ID or authenticated principal.
+- Keep optional parameters and process configuration out of context values.
+- Set deadlines with `WithTimeout` or `WithDeadline`. `WithCancel` only
+  inherits deadlines.
 
----
-
-Use context.TODO() for a temporary unknown parent and track its replacement.
-Never pass a nil context. Use Background only at a deliberate root.
+Use `context.Background()` only at a deliberate root. If the parent is
+temporarily unknown, use `context.TODO()` and track its replacement.
+Never pass a nil context.
 
 ## Common Patterns
 
 ### Deriving Contexts
 
-`defer cancel()` immediately after creating a derived context. Inside a loop a
-`defer` waits for the function to return, so every iteration's context stays
-live until then: cancel at the end of each iteration, or move the iteration
-into its own function that defers `cancel()`.
+Call `defer cancel()` immediately after you derive a context.
+In a loop, `defer` keeps every context live until the function returns.
+Cancel each iteration explicitly or defer `cancel()` in a per-item function.
 
 ```go
 ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -57,18 +55,17 @@ for _, item := range items {
 
 ### Cancellation With a Reason
 
-With `context.WithCancelCause`, `WithTimeoutCause`, or `WithDeadlineCause`,
-`ctx.Err()` still returns `Canceled` or `DeadlineExceeded`; only
-`context.Cause(ctx)` returns the reason supplied, so a caller that must tell
-this cancellation or timeout from an upstream one reads `Cause`.
-`WithCancelCause` returns a `CancelCauseFunc`, released on the success path
-with `defer cancel(nil)`; `WithTimeoutCause` and `WithDeadlineCause` return a
-plain `CancelFunc` (`defer cancel()`), and their cause is set only when the
-timer fires.
+Use `context.Cause(ctx)` to distinguish a local cause from upstream
+cancellation. `ctx.Err()` still reports `Canceled` or `DeadlineExceeded`.
 
-`context.WithoutCancel(ctx)` keeps the values but drops cancellation; use it
-for work that must outlive the request (audit log, cleanup) and give that work
-its own timeout.
+- `context.WithCancelCause` returns a `CancelCauseFunc`. Use
+  `defer cancel(nil)` for the success path.
+- `WithTimeoutCause` and `WithDeadlineCause` return a plain `CancelFunc`.
+  Use `defer cancel()`. Only the timer sets the supplied cause.
+
+For work that must outlive a request (audit log, cleanup), use
+`context.WithoutCancel(ctx)` to keep values and drop cancellation.
+Give the work its own timeout.
 
 ---
 

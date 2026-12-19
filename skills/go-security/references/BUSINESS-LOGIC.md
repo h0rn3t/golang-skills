@@ -4,12 +4,10 @@
 > Authority: advisory; the controls named here are owned by the linked skills
 > Last verified: 2026-12-10
 
-A logic defect has no dangerous function to search for. The code does what
-each line says; the service still pays twice, sells stock it does not have,
-or moves an order to a state nobody may reach from where it was. The only
-way to find one is to know what must stay true, and then look for the path
-that makes it false. This file is the discovery method for the `LOGIC`
-family of a deep audit.
+For the `LOGIC` family, identify what must stay true. Then trace paths
+that can violate that rule. Ordinary operations can combine to cause
+duplicate payments, oversold stock or forbidden state transitions.
+Searching for a particular function cannot detect these defects.
 
 ## Contents
 
@@ -25,9 +23,9 @@ family of a deep audit.
 
 ## Deriving invariants
 
-An invariant is a sentence about state that every entry point must leave
-true. Derive each one from evidence in the repository, and keep the anchor:
-an invariant you cannot anchor is a guess about the business.
+Write each invariant as a statement about state that every entry point
+must preserve. Cite the repository evidence. Treat an unsupported
+business rule as an assumption.
 
 | Kind | Reads like | Where the code states it |
 |---|---|---|
@@ -38,17 +36,18 @@ an invariant you cannot anchor is a guess about the business.
 | Monotonic | A version, sequence, or timestamp only grows; an older event never overwrites a newer one | `version` columns, `updated_at`, sequence fields in messages |
 | Bound | A quota, a rate, a maximum per period | Limit constants, counters, a check before an expensive or paid action |
 
-Three places state invariants more reliably than comments do: the schema
-(constraints, unique indexes, `NOT NULL`), the tests (what they assert after
-an operation), and the *strictest* entry point — when one handler checks a
-condition before an effect and another reaches the same effect without it,
-the first handler is evidence of the rule.
+Prefer three sources of evidence to comments.
+
+1. Inspect schema constraints, unique indexes and `NOT NULL` declarations.
+2. Read the state assertions that tests make after the operation.
+3. Compare entry points that reach the same effect. If only one handler
+   checks a condition, the strictest handler supplies evidence for the rule.
 
 ## Paths that break an invariant
 
-For each invariant, walk every path to the state it is about — every door,
-as [REVIEW.md](REVIEW.md) puts it — under each of these, and record each walk
-in the ledger:
+For each invariant, trace every route to the relevant state under each condition
+below. See “Every door” in [REVIEW.md](REVIEW.md). Record each trace in the
+ledger.
 
 | Path | The question |
 |---|---|
@@ -77,9 +76,9 @@ and this file does not repeat it:
 | Shared memory guarded across the whole check-and-update | [go-concurrency](../../go-concurrency/SKILL.md#mutexes) |
 | The effect authorized as the requesting principal when it happens, not when it was queued | [ACCESS-CONTROL.md](ACCESS-CONTROL.md#every-door-to-the-same-effect) |
 
-A control that exists and is applied to the wrong unit is still missing: a
-mutex in one replica does nothing for two replicas, and an idempotency key
-the client chooses freely dedups nothing an attacker does not want deduped.
+Treat a control on the wrong unit as missing. A mutex in one replica cannot
+protect two replicas. A client that can choose any idempotency key can bypass
+deduplication.
 
 ## Workflows, queues, and jobs
 
@@ -97,9 +96,9 @@ Code that runs later runs under conditions the request handler never saw.
   visibility timeout, and messages out of order. The identity and tenant a
   consumer acts under come from the message — trace where the producer took
   them from.
-- **Scheduled jobs** can overlap themselves when one run outlasts the
-  interval, and a job that processes "everything pending" processes records
-  a concurrent request is in the middle of changing.
+- **Scheduled jobs** can overlap if one run exceeds the interval. A job that
+  processes "everything pending" can touch records that a concurrent request is
+  changing.
 - **Compensations** (refund on failure, release on timeout) are effects too:
   can one be triggered twice, or for an operation that then succeeds?
 
@@ -109,17 +108,18 @@ A `LOGIC` candidate has the shape every candidate has, with three parts that
 must be explicit:
 
 - the **invariant**, as one sentence, with the anchor it was derived from;
-- the **path** that breaks it, as a sequence a real caller can produce — two
-  requests, a redelivered message, a retried call — with an anchor per step;
+- the **path** that breaks it. Give a sequence a real caller can produce, with an
+  anchor per step. Examples include two requests, a redelivered message, or a
+  retried call.
 - the **missing control**, by the owner's name for it.
 
 The affected resource is the state the invariant protects. A candidate
 without the breaking sequence ("this looks racy") is not a candidate, and
 the ledger row stays `partial`.
 
-The local test, where running code is permitted, is the sequence itself on
-dummy records: the same message handled twice, or two calls released
-together, then a read of the protected state — not of a status code.
+If local execution is permitted, reproduce the sequence on dummy records. For
+example, process the same message twice or release two calls together. Read the
+protected state. A status code alone cannot establish the result.
 
 ## When the rule is not in the code
 

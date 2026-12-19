@@ -4,46 +4,39 @@
 > Authority: advisory
 > Last verified: 2026-11-19
 
-When asked to audit, trace **data flow**, not files: start at every input
-(`r.Form`, `r.Body`, `r.PathValue`, headers and cookies, `os.Args`,
-`os.Getenv`, queue messages, webhook bodies, rows from a shared table, model
-output and tool-call arguments) and walk forward to the first sensitive sink.
-Check every [Quick Reference](../SKILL.md#quick-reference) row that the
-traced flow reaches, against every handler in scope, whether or not the row
-is marked `review`. `gosec` output is evidence beside that reading, never the
-end of it: each rule sees one shape of a sink (G705 a request value written
-to the response, not a stored one or an upload served inline), so a clean run
-clears no row. With no `gosec` run (no shell, no linter), the report says it
-did not run.
+1. Trace each input to its first sensitive sink. Include `r.Form`,
+   `r.Body`, `r.PathValue`, headers, cookies, `os.Args`, `os.Getenv`,
+   queue messages, webhook bodies, shared rows, model output and tool calls.
+2. For each handler in scope, check all applicable
+   [Quick Reference](CONTROLS.md) rows, including those without `review`.
+   Use `gosec` as additional evidence. A clean run clears no row.
+   G705 detects request values in responses but can miss stored values
+   or inline uploads. Report if `gosec` did not run.
+3. State the lower-trust caller's existing rights. Record
+   *caller → controlled input → sink → missing control → affected resource*.
+   Identify the resource owner. A caller exercising its own rights over
+   its own data crosses no boundary.
 
-A finding names the lower-trust caller and what it can already do, the input
-it controls, the sink, the missing control, and **whose** resource the effect
-reaches: *caller → input → sink → missing control → affected resource*. A
-caller acting on its own data with its own rights crosses nothing.
+- **Every door.** Compare the checks on each route to the effect.
+  Include legacy, batch, export and background paths, gRPC streams and
+  unary methods. The weakest route determines the effective control.
+- **Trace back from the effect.** Follow callers from the sensitive read,
+  write or disclosure to each entry point. At each step, verify the source
+  of the principal, tenant and resource ID. Compare the values used with
+  the authorized values. Include deferred work, cached and exported copies.
+  Review retrieval separately if it has a separate check.
+- **Variants.** Search the package for other instances of the defect.
+  Report each reachable copy.
+- **Hardening.** If a working control already blocks the effect, list
+  a missing additional layer as hardening. For example, a CSRF check may
+  already protect a cookie without `SameSite`. Keep unreachable cases
+  such as constant `sh -c` arguments in the report as `not reachable`.
+- **Outside the repository.** Never assume that proxy header replacement,
+  ingress authentication or IdP audience checks exist or are missing. Mark a conditional finding
+  `plausible`. Name the fact the owner must verify. Rank the effect if true.
+- **Comments.** Verify each safety claim.
 
-- **Every door**: list each route to the same effect — the legacy route, the
-  batch and export endpoints, the background job, the gRPC stream beside the
-  unary method. The weakest one is the control; compare the checks, not only
-  that each door has one.
-- **Trace back from the effect**: for a sensitive read, write, or disclosure,
-  start at the operation and follow its callers back to the entry points.
-  At each hop, check where the principal, tenant, and resource ID come from
-  and whether the operation uses the same values the authorization checked.
-  Include deferred work and cached or exported copies that can return the
-  same data. Check retrieval separately when it has its own access check.
-- **Variants**: after a finding, search the package for the same shape and
-  report each reachable copy; a fix in one caller leaves its siblings open.
-- **Hardening, not a finding**: a missing layer behind a working one (no
-  `SameSite` on a cookie a CSRF check already guards) is one hardening line,
-  not Must Fix. With no reachable input it is `not reachable`, not dropped: a
-  `sh -c` on a constant string is ugly, and the reader decides whether it stays.
-- **Outside the repository**: whether the proxy overwrites `X-Forwarded-For`,
-  the ingress authenticates, or the IdP pins an audience is never assumed
-  either way. The finding is `plausible`, names the one fact an owner checks,
-  and is ranked by what follows if that fact holds.
-- **A comment that says why a path is safe** is a claim: verify it.
-
-Rank by what the evidence shows, never above it:
+Keep each rank within the available evidence.
 
 | Rank | The finding demonstrates |
 |---|---|
@@ -52,46 +45,41 @@ Rank by what the evidence shows, never above it:
 | medium | A real boundary crossed with a narrow blast radius or uncommon preconditions |
 | low | Non-secret internals disclosed |
 
-Fully defeats or only weakens decides high against medium. A handler panic
-`net/http` recovers ends one connection, not the service. Inside a
-[go-code-review](../../go-code-review/SKILL.md) pass, each finding goes into that
-skill's template with its `verified`/`plausible` marker: a crossing you can
-name is Must Fix, ordered by rank; low and hardening lines are Should Fix.
-`verified` means a test you ran locally shows the effect, never a request to
-a running deployment.
+Between high and medium, use high when the control is fully defeated and
+medium when it is only weakened.
+A panic recovered by `net/http` ends one connection. It leaves the
+service running. For [go-code-review](../../go-code-review/SKILL.md),
+use its template and mark each finding `verified` or `plausible`.
+List boundary crossings under Must Fix in rank order. Put low findings
+and hardening under Should Fix. Use `verified` only for an effect you
+demonstrated in a local test. Never test a running deployment.
 
 ## Check an implementation
 
-Before editing a trust boundary, identify the caller, protected operation or
-data, and required control. In new code's Contract Table, cover allowed and
-denied behavior for new or changed access paths and rejection for new or
-changed input controls. Reuse cases that exercise the control through the
-affected entry point.
-
-Review the final diff and the paths it affects. Follow the applicable review
-rules above, including alternate entry points and error paths. At the sensitive
-operation, verify that the code uses the principal, tenant, and resource that
-the authorization checked. With a shell, run applicable cases with the gate
-and use the checks below to verify the effect. Fix confirmed security defects
-introduced by the task and recheck. When tests cannot run, report what was checked in
-source and which results remain unverified.
+1. Before editing, identify the caller, protected operation or data and
+   required control.
+2. In the Contract Table for new code, include allowed and denied cases
+   for new or changed access paths. Check rejection for new or changed
+   input controls. Reuse cases that exercise the affected entry point.
+3. Review the final diff, alternate entry points and error paths.
+   At the sensitive operation, compare the principal, tenant and resource
+   with the authorized values.
+4. With a shell, run applicable cases with the gate. Verify the effect
+   below. Fix confirmed security defects introduced by the task. Recheck the fix.
+   If tests cannot run, state what you inspected and what remains unverified.
 
 ## Validate the effect
 
-- For access control, compare an allowed case with a denied case for the
-  same operation on the same dummy resource. Keep the input and resource
-  fixed and vary the caller, membership, or permission under review. For
-  HTTP, use `httptest` with the registered router and its middleware so the
-  test exercises the same checks as the application.
-- Read the order of parsing, authorization, and the business operation. A
-  `400` can come from a parser before authorization runs. Use well-formed
-  input when checking access. Check the protected data returned for reads
-  and the protected state after a write attempt. A status code alone does
-  not establish a finding. Mark a source-grounded candidate `plausible`
-  when a named condition still needs verification.
-- Report the observed outcome, the relevant source locations, and any
-  control you could only inspect in source. Use dummy records in local tests
-  and redact secrets and personal data from any evidence in the review.
+- Use dummy data locally. For HTTP, use `httptest` with the registered
+  router and middleware. Check the order of parsing, authorization and
+  execution. A parser can return `400` before authorization.
+- Compare allowed and denied cases with the same operation, well-formed
+  input and resource. Vary only the caller, membership or permission.
+- Inspect returned data for reads. Check protected state after an attempted
+  write. Status alone cannot prove a finding. If a source-grounded claim
+  depends on an unverified condition, name it and mark the claim `plausible`.
+- Report observed results, source locations and controls verified only
+  in source. Redact secrets and personal data from all evidence.
 
 > **Validation**: add `go test -fuzz=^FuzzDecode$ -fuzztime=30s` on any
 > hand-written parser at a boundary, with that parser's fuzz target in place

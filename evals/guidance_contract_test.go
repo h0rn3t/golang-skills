@@ -17,6 +17,19 @@ func guidanceText(t *testing.T, path string) string {
 }
 
 func TestSharedGateContract(t *testing.T) {
+	validation := guidanceSection(t, reviewSkill, "> **Validation**", "## Less Code")
+	details := guidanceSection(t, reviewSkill, "## Check details", "## Related Skills")
+	report := guidanceSection(t, reviewTemplate, "## Automated Checks", "## Not Reviewed")
+	for _, body := range []string{validation, details, report} {
+		requireGuidance(t, body, "go-linting/SKILL.md#verification-gate")
+	}
+	requireGuidance(t, validation, "No automatic PASS")
+	for _, body := range []string{details, report} {
+		requireGuidance(t, body, "skipped (reason)", "unavailable (reason)", "INCOMPLETE", "FAIL", "missing evidence", "both")
+	}
+	requireGuidance(t, report, "own runs from supplied", "PASS requires all required checks")
+	requireGuidance(t, guidanceSection(t, "go-linting/SKILL.md", "## Verification Gate", "## Modernization"), "even a deliberate omission", "FAIL and list missing evidence")
+
 	for _, path := range []string{"skills/go-linting/SKILL.md", "agents/go-verify.md", "skills/go-code-refactor/SKILL.md"} {
 		s := guidanceText(t, path)
 		for _, term := range []string{"vendor/", "testdata/", "go mod tidy -diff", "govulncheck", "staged", "release", "skipped", "-json", "module", "go fix", "vet", "lint", "race"} {
@@ -31,10 +44,20 @@ func TestPortableGuideScope(t *testing.T) {
 	const base = "skills/go-project-instructions/"
 	guide := guidanceText(t, base+"SKILL.md")
 	checks := guidanceText(t, base+"references/CHECK-MAP.md")
+	style := guidanceSection(t, "go-project-instructions/SKILL.md", "## Write clear instructions", "## Single correction")
+	requireGuidance(t, style, "plain English", "condition before the action", "level of certainty", "warnings", "flags")
+	quick := guidanceSection(t, "go-project-instructions/SKILL.md", "## Single correction", "## Resource Routing")
+	requireGuidance(t, quick, "working directory", "reverse imports", "Edit only authorized text", "Stop here")
+	if strings.Contains(quick, "FULL-AUDIT.md") {
+		t.Error("single correction requires full audit")
+	}
+	requireGuidance(t, guidanceSection(t, "go-project-instructions/SKILL.md", "## Resource Routing", "## Workflow"), "FULL-AUDIT.md", "broad update")
+	full := guidanceText(t, base+"references/FULL-AUDIT.md")
+	requireGuidance(t, full, "**false**", "**conflicting**", "**enforced**", "**convertible**", "**duplicate**", "**generic**", "**project**", "force, scope and exceptions", "reverse import", "indirect cycles", "shadowing overrides", "truncation", "each host", "does not authorize gate changes")
 	if !strings.Contains(guide, "does not authorize gate changes") || !strings.Contains(checks, "A guide request alone does not authorize") || !strings.Contains(checks, "failing on a deliberate violation and passing without it") || !strings.Contains(guide, "passes on the tree") {
 		t.Error("guide-only and explicit enforcement paths must stay distinct")
 	}
-	for _, s := range []string{guide, guidanceText(t, base+"references/INSTRUCTION-ABLATION.md")} {
+	for _, s := range []string{guide, full, guidanceText(t, base+"references/INSTRUCTION-ABLATION.md")} {
 		for _, term := range []string{"unrestricted update", "Astra", "Opus", "evals/cmd/abrun"} {
 			if strings.Contains(s, term) {
 				t.Errorf("nonportable guide dependency %q", term)
@@ -134,6 +157,18 @@ func TestJoin(t *testing.T){
 }
 
 func TestReviewExceptions(t *testing.T) {
+	requireGuidance(t, guidanceSection(t, "go-performance/SKILL.md", "## Resource Routing", "## Caching"), "OPTIMIZATIONS.md", "interpreting a profile", "measured conversion", "runtime tuning")
+	requireGuidance(t, guidanceSection(t, "go-performance/references/OPTIMIZATIONS.md", "## Retained Substrings", "## Read the Profile"), "strings.Clone", "short-lived", "retention boundary")
+
+	testingRules := guidanceSection(t, reviewSkill, "## Testing", "## Data Structures")
+	requireGuidance(t, testingRules, "#fix-and-regression-proof", "reachable mechanism, a missing test is a Should Fix", "fails before and passes after", "defect demonstrably restored", "cite that run as a Should Fix", "failure proves no insensitivity", "unreachable mechanism")
+	if strings.Contains(testingRules, "a fix without one") {
+		t.Error("unconditional regression finding")
+	}
+	requireGuidance(t, guidanceSection(t, reviewSkill, "## Check details", "## Related Skills"), "#testing", "before/after observations", "same trigger", "residual uncertainty without an automatic Should Fix", "claim unverified", "missing comparison")
+	requireGuidance(t, guidanceSection(t, "go-troubleshooting/SKILL.md", "## Fix and Regression Proof", "## Investigation Result"), "trigger", "remains uncertain", "unverified")
+	requireGuidance(t, guidanceSection(t, "go-code/SKILL.md", "## Workflow", "## Incremental Implementation"), "#fix-and-regression-proof", "alternative evidence")
+
 	for path, terms := range map[string][]string{
 		"go-code-review": {"Streaming", "idle policy", "guessing readiness", "Workers may use", "method sets", "pointer decoders", "used lock"},
 		"go-performance": {"CPU-bound", "5%", "heuristic", "percentiles", "block or mutex", "live heap"},
@@ -238,7 +273,174 @@ func TestProjectGuideConsolidation(t *testing.T) {
 			}
 		}
 	}
-	if strings.Count(expanded, "/verify") != 1 || !strings.Contains(claude, "before handoff") {
+	if strings.Count(expanded, "/verify") != 1 || !strings.Contains(claude, "Before you hand off the work, run `/verify`") {
 		t.Error("Claude must retain the handoff command and its trigger")
 	}
+}
+
+func TestGuidanceHoldouts(t *testing.T) {
+	var corpus struct {
+		Quality []struct {
+			ID          int
+			Prompt, Set string
+			Assertions  []string
+		} `json:"quality_evals"`
+		Trigger []struct{ Query string } `json:"trigger_evals"`
+	}
+	readJSON(t, filepath.Join(repoRoot(t), "evals", "evals.json"), &corpus)
+	normalize := func(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
+	counts := map[string]int{}
+	for _, x := range corpus.Quality {
+		counts[normalize(x.Prompt)]++
+	}
+	for _, x := range corpus.Trigger {
+		counts[normalize(x.Query)]++
+	}
+	examples := strings.Builder{}
+	for _, pattern := range []string{"skills/*/SKILL.md", "skills/*/references/*.md"} {
+		paths, err := filepath.Glob(filepath.Join(repoRoot(t), pattern))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range paths {
+			examples.WriteString(normalize(readFile(t, p)) + "\n")
+		}
+	}
+	seen := map[int]bool{}
+	for _, x := range corpus.Quality {
+		if x.ID < 125 || x.ID > 132 {
+			continue
+		}
+		seen[x.ID] = true
+		key := normalize(x.Prompt)
+		if x.Set != "validation" || len(x.Assertions) < 2 || counts[key] != 1 || strings.Contains(examples.String(), key) {
+			t.Errorf("invalid or duplicated holdout %d", x.ID)
+		}
+	}
+	if len(seen) != 8 {
+		t.Fatalf("missing guidance holdouts: %v", seen)
+	}
+}
+
+func guidanceSection(t *testing.T, file, start, end string) string {
+	t.Helper()
+	_, tail, ok := strings.Cut(guidanceText(t, "skills/"+file), start)
+	body, _, closed := strings.Cut(tail, end)
+	if !ok || (end != "" && !closed) {
+		t.Fatalf("%s: missing or misordered %q .. %q", file, start, end)
+	}
+	if end == "" {
+		return tail
+	}
+	return body
+}
+
+func requireGuidance(t *testing.T, body string, terms ...string) {
+	t.Helper()
+	for _, term := range terms {
+		if !strings.Contains(body, term) {
+			t.Errorf("missing guidance %q", term)
+		}
+	}
+}
+
+const reviewSkill = "go-code-review/SKILL.md"
+const reviewTemplate = "go-code-review/assets/review-template.md"
+
+func TestReviewCoverage(t *testing.T) {
+	for file, terms := range map[string][]string{
+		reviewSkill:   {"Try to disprove", "unreachable mechanism", "without an automatic finding"},
+		refactorSkill: {"**Analysis**", "**Proposal**", "**Apply**", "restraint ladder"},
+	} {
+		raw := readFile(t, filepath.Join(repoRoot(t), "skills", file))
+		requireGuidance(t, strings.Join(strings.Fields(raw[:min(len(raw), 13312)]), " "), terms...)
+	}
+
+	scope := guidanceSection(t, reviewSkill, "## Review Procedure", "### Check Proposed Fixes")
+	requireGuidance(t, scope, "every module", "all entry points", "outside `cmd/`", "shared packages", "libraries without main", "by risk", "named program, diff or snippet", "links needed for evidence", "each gap with its reason", "Recheck prior blockers", "including unchanged lines", "Try to disprove")
+	if strings.Contains(scope, "first under") || strings.Contains(scope, "first binary") {
+		t.Error("directory order cannot select scope")
+	}
+	requireGuidance(t, guidanceSection(t, reviewTemplate, "## Summary", "## Findings"), "Reviewed scope", "Limit the verdict", "unverified")
+	requireGuidance(t, guidanceSection(t, reviewTemplate, "## Not Reviewed", ""), "remaining in-scope", "its reason")
+}
+
+const refactorSkill = "go-code-refactor/SKILL.md"
+
+func TestRefactorModes(t *testing.T) {
+	initial := guidanceSection(t, refactorSkill, "### 1. Orient", "### 2.")
+	final := guidanceSection(t, refactorSkill, "### 5. Verify", "### 6.")
+	requireGuidance(t, initial, "With no shell tool", "unavailable", "Before editing", "baseline <pattern>", "loc-baseline <pattern>", "`Benchmark*` covers", "--save")
+	requireGuidance(t, final, "after <pattern>", "loc-diff <pattern>", "Compare any saved benchmark", "--baseline")
+	requireGuidance(t, final, "after.lint.raw", "after.fix.diff", "pre-existing", "Rerun affected checks", "API or behavior changes", "#holding-the-bar")
+
+	mode := guidanceSection(t, refactorSkill, "## Choose the mode", "## Resource Routing")
+	requireGuidance(t, mode, "read-only", "No scripts, edits, output directories, report files, baselines, LOC counts or benchmarks", "Only on authorization", "Start fresh")
+	analysis := guidanceSection(t, refactorSkill, "**Analysis**", "**Proposal**")
+	proposal := guidanceSection(t, refactorSkill, "**Proposal**", "**Apply**")
+	requireGuidance(t, analysis, "dependencies", "consequences", "recommend", "Reply and stop")
+	requireGuidance(t, proposal, "ARCHITECTURE.md#report-contract", "tradeoffs", "unverified assumptions", "migration order", "Reply and stop")
+	requireGuidance(t, guidanceSection(t, refactorSkill, "## Resource Routing", "## Workflow"), "Only Apply", "Final Apply report only")
+	for _, file := range []string{"references/ARCHITECTURE.md", "assets/refactor-report.md"} {
+		requireGuidance(t, guidanceText(t, "skills/go-code-refactor/"+file), "#choose-the-mode")
+	}
+}
+
+func TestSharedCallerContracts(t *testing.T) {
+	const code = "go-code/SKILL.md"
+	before := guidanceSection(t, code, "## Workflow", "4. **New functions")
+	requireGuidance(t, before, "every caller", "fixtures", "must stay unchanged")
+	after := guidanceSection(t, code, "6. **Reader Pass", "## Incremental Implementation")
+	requireGuidance(t, after, "changed and preserved paths", "expected result")
+	requireGuidance(t, guidanceSection(t, refactorSkill, "### 2. Audit", "### 3."), "distinct caller contract")
+	requireGuidance(t, guidanceSection(t, reviewSkill, "## Correctness", "## Security"), "below, at and above", "unexported")
+}
+
+func TestRefactorCutList(t *testing.T) {
+	const audit = "go-code-refactor/references/OVER-ENGINEERING.md"
+	requireGuidance(t, guidanceSection(t, audit, "## Tags", "## Output"), "`merge:`", "`split:`")
+	output := guidanceSection(t, audit, "## Output", "## Go hunt list")
+	requireGuidance(t, output, "#choose-the-mode", "Apply", "evidence")
+	if strings.Contains(output, "net:") {
+		t.Error("read-only cut lists cannot report a net change without an applied diff")
+	}
+}
+
+func TestEditRoutes(t *testing.T) {
+	const code = "go-code/SKILL.md"
+	requireGuidance(t, guidanceSection(t, code, "## Resource Routing", "## Workflow"), "NEW-CODE.md", "new implementations and stub bodies only", "LADDER.md", "Before the first edit")
+	requireGuidance(t, guidanceSection(t, code, "## Workflow", "## Incremental Implementation"), "/opsx:apply /go-code", "/opsx:apply add-auth /go-code", "never names a change or path", "Without a shell leave go-linting unread", "skip commands", "trace cases manually", "Load owners before editing", "New bodies and fixes require `go-testing`", "diagnosed fix skips the table", "before and passing after", "Security Check", "Reader Pass", "verified matching hook receipts")
+}
+
+func TestHTTPRoleRoutes(t *testing.T) {
+	routes := guidanceSection(t, "go-http/SKILL.md", "## Resource Routing", "## Routing")
+	requireGuidance(t, routes, "Handler only reads HANDLERS.md", "client only reads CLIENTS.md", "Mixed work reads both", "Test scaffolding alone", "go-security")
+	requireGuidance(t, guidanceSection(t, "go-http/references/HANDLERS.md", "## Handler Shape", "### Mapping"), "MaxBytesReader", "r.Context()")
+	requireGuidance(t, guidanceSection(t, "go-http/references/CLIENTS.md", "## Clients", "### Bounded"), "Transport", "Client.Timeout", "Body.Close()")
+}
+
+func TestImplementationBoundaries(t *testing.T) {
+	before := guidanceSection(t, "go-code/SKILL.md", "## Workflow", "4. **New functions")
+	requireGuidance(t, before, "first edit", "mail recipients", "file imports", "partial updates", "go-security")
+	report := guidanceSection(t, "go-code/SKILL.md", "## Close With The Gate", "## Writing New Code")
+	requireGuidance(t, report, "security routing hint", "test or manual trace", "name the paths you checked", "load `go-security`", "unverified")
+	patch := guidanceSection(t, "go-http/SKILL.md", "## Partial Updates", "1. Load the record")
+	requireGuidance(t, patch, "required", "omitted", "`null`", "one field")
+	mail := guidanceSection(t, "go-security/references/SECRETS-AND-CRYPTO.md", "## Keeping secrets out of output", "## Deprecated")
+	requireGuidance(t, mail, "unrelated recipients", "`Bcc`", "single recipient", "visibility")
+	csv := guidanceSection(t, "go-security/references/RESOURCES.md", "## Decoder bounds", "## What grows")
+	requireGuidance(t, csv, "first extra", "`io.EOF`", "unread", "before any write")
+}
+
+func TestImplementationEvidence(t *testing.T) {
+	workflow := guidanceSection(t, "go-code/SKILL.md", "4. **New functions", "5. **Implement")
+	requireGuidance(t, workflow, "before editing production code", "tests in the final diff")
+	security := guidanceSection(t, "go-code/SKILL.md", "## Security Check", "## Close With The Gate")
+	requireGuidance(t, security, "each caller", "one person", "visible headers")
+	patch := guidanceSection(t, "go-code/references/NEW-CODE.md", "### Contract Table", "### Plain Code")
+	requireGuidance(t, patch, "omitted fields", "stored values", "no write")
+	multipart := guidanceSection(t, "go-security/references/RESOURCES.md", "For streaming multipart imports", "For CSV, count")
+	requireGuidance(t, multipart, "one byte beyond", "before any write", "one extra byte")
+	logging := guidanceSection(t, "go-logging/SKILL.md", "## Request-Scoped Logging", "## Log or Return")
+	requireGuidance(t, logging, "existing accessor", "logger.InfoContext", "default logger")
 }

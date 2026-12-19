@@ -6,9 +6,8 @@
 
 ## Choose the Loop by Its Semantics
 
-`for i := range n` expresses a simple count; do not mechanically
-replace a loop whose bound changes during iteration. A scoped `go fix -diff`
-previews supported modernization.
+Use `for i := range n` for a simple count. Keep the original loop when
+the bound changes during iteration. Preview changes with scoped `go fix -diff`.
 
 ## Range Details That Affect Behavior
 
@@ -16,9 +15,9 @@ previews supported modernization.
 - Map iteration order is unspecified. Sort keys explicitly when order is part
   of the result contract.
 - String range produces a byte offset and a rune, not a byte value.
-- Variables declared by a loop are per-iteration; assignments to preexisting
-  variables still reuse those variables, so a capture copy of one of those
-  stays.
+- A loop declaration creates a variable per iteration. Assignment to an
+  existing variable reuses it. In the second case, keep a copy if a closure
+  needs the value for that iteration.
 
 ## Iterator Functions
 
@@ -38,11 +37,10 @@ func (l *List[T]) All() iter.Seq[T] {
 }
 ```
 
-Honor `yield` on every path: after it returns false, stop and never call it
-again. Prefer `All` for whole-collection iteration; `Keys` and `Values` name
-more specific views where useful. `iter.Pull` serves consumers needing explicit
-next/stop control, such as lockstep traversal. Ensure its stop function is
-called when ending consumption early; it is unnecessary for ordinary range.
+Stop as soon as `yield` returns false. Never call it again.
+Use `All` for the full collection. Use `Keys` and `Values` for specific views.
+Use `iter.Pull` for explicit next/stop control, such as lockstep traversal.
+If consumption ends early, call its stop function. Ordinary range needs no stop call.
 
 ## Conditional Scope and Exit Targets
 

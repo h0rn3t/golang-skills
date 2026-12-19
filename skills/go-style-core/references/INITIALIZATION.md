@@ -6,20 +6,19 @@
 
 ## Structs
 
-Prefer keyed fields for readable, resilient construction. This is a style
-default for local types; `go vet`'s composite-literal check catches unkeyed
-external types subject to its exceptions. Small obvious test rows and types
-with a documented positional convention can follow the repository's practice.
+Prefer keyed fields for local structs. For external types, `go vet` flags
+unkeyed literals subject to its exceptions. Follow repository practice
+for small, obvious test rows and types with a documented positional convention.
 
-Use `var user User` for an intentional zero-value struct. Omit redundant zero
-fields when that preserves clarity. To allocate and initialize a struct,
-prefer `&T{Field: value}`; both `&T{}` and `new(T)` produce a pointer to a
-zero-value `T`.
+- Use `var user User` for an intentional zero value.
+- Omit redundant zero fields when the result stays clear.
+- For an initialized pointer, prefer `&T{Field: value}`.
+  For a pointer to a zero value, use `&T{}` or `new(T)`.
 
 ### Promoted Fields in Keyed Literals
 
-Set an unambiguous promoted field directly when the nested literal only adds
-ceremony. Keep the embedded type; no flattening of the data model is needed:
+Set an unambiguous promoted field directly if nesting adds no information.
+Keep the embedded type.
 
 ```go
 type Audit struct { CreatedBy string }
@@ -31,11 +30,11 @@ type Document struct {
 doc := Document{CreatedBy: owner, Name: name}
 ```
 
-This initializes `doc.Audit.CreatedBy`. Do not combine `Audit: ...` with
-`CreatedBy: ...` in the same literal, or use this shorthand through an embedded
-pointer. Keep explicit nesting when names are ambiguous or it makes the value
-clearer. For existing code, preserve expression evaluation order and preview
-the scoped `embedlit` modernizer through [go-linting](../../go-linting/SKILL.md).
+The literal initializes `doc.Audit.CreatedBy`. Never combine `Audit: ...` and
+`CreatedBy: ...` in the same literal. Do not use this shorthand through an
+embedded pointer. Keep explicit nesting for ambiguous names or when nesting
+clarifies the value. Preserve evaluation order in existing code.
+Preview the scoped `embedlit` modernizer through [go-linting](../../go-linting/SKILL.md).
 
 ## Pointers to Optional Values
 
@@ -50,10 +49,9 @@ cfg.Limit = &n
 cfg.Limit = new(computeLimit())
 ```
 
-This is useful when nil means unset and an explicit zero has a different
-meaning. The temporary-then-address form above is a hand
-edit: `go fix -diff -newexpr ./...` rewrites only a pointer helper, previewed
-through the [shared gate](../../go-linting/SKILL.md).
+Use this form when nil means unset and zero has a separate meaning.
+Replace a temporary and its address manually. The [shared gate](../../go-linting/SKILL.md)
+can preview `go fix -diff -newexpr ./...` for pointer helpers only.
 
 ## Maps
 

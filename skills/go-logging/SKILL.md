@@ -1,6 +1,6 @@
 ---
 name: go-logging
-description: Use when choosing a logging approach, configuring slog, writing structured log statements, or deciding log levels in Go. Also use when making a Go service observable — request-scoped context, trace correlation, metric shape and label cardinality, dashboards and alerts as done-criteria — or when setting up production logging or migrating from log to slog, even if the user doesn't explicitly mention logging. Does not cover error handling strategy (see go-error-handling).
+description: Use when choosing a logging approach, configuring slog, writing structured log statements, or deciding log levels in Go. Also use when making a Go service observable. This includes request-scoped context, trace correlation, metric shape and label cardinality, dashboards and alerts as done-criteria. Also use when setting up production logging or migrating from log to slog, even if the user doesn't explicitly mention logging. Does not cover error handling strategy (see go-error-handling).
 ---
 
 # Go Logging
@@ -9,17 +9,16 @@ description: Use when choosing a logging approach, configuring slog, writing str
 
 - `references/LEVELS-AND-CONTEXT.md` - Read when choosing log levels, deciding logger-in-context versus explicit parameters, or excluding sensitive fields.
 - `references/LOGGING-PATTERNS.md` - Read when configuring slog handlers, logging HTTP requests, testing handlers, or migrating from `log.Printf`.
-- `references/OBSERVABILITY.md` - Read when verifying a service optimization after rollout, adding metrics, histograms, or a route label, correlating logs with OpenTelemetry traces, wiring propagation or sampling, or exposing profiles in a production service.
+- `references/OBSERVABILITY.md` - Read for post-rollout checks, metrics, histograms, route labels or production profiles. Include OpenTelemetry log correlation, propagation and sampling.
 
 ## Choosing a Logger
 
-> **Normative**: Use `log/slog` for new Go code in a package with no logger
-> yet. A package already on zap, zerolog, or logrus keeps it
-> ([House Style Wins](../go-style-core/SKILL.md#house-style-wins)); replacing
-> it is a migration [go-packages](../go-packages/SKILL.md) owns.
+> **Normative**: Use `log/slog` for new code if the package has no logger.
+> Keep existing zap, zerolog or logrus usage
+> ([House Style Wins](../go-style-core/SKILL.md#house-style-wins)).
+> For migrations, follow [go-packages](../go-packages/SKILL.md).
 
-Do not introduce a third-party logging library unless profiling shows `slog`
-is a bottleneck in your hot path.
+Add a third-party logger only if profiling identifies `slog` as a bottleneck.
 
 ---
 
@@ -44,9 +43,9 @@ slog.Info(fmt.Sprintf("order %d placed for $%.2f", orderID, total))
 
 ### Typed Attributes
 
-For performance-critical paths, use typed constructors to avoid allocations.
-Group related attributes with `slog.GroupAttrs` — it takes `...Attr` rather
-than `slog.Group`'s `...any`, so the compiler checks the arguments:
+Use typed constructors on hot paths to avoid allocations.
+Group related attributes with `slog.GroupAttrs`. Its `...Attr` signature lets
+the compiler check arguments. `slog.Group` takes `...any`.
 
 ```go
 slog.LogAttrs(ctx, slog.LevelInfo, "request handled",
@@ -59,8 +58,8 @@ slog.LogAttrs(ctx, slog.LevelInfo, "request handled",
 
 ### Fanning out to several sinks
 
-`slog.NewMultiHandler` replaces hand-written fan-out handlers — e.g. JSON to
-stdout for the log pipeline plus text to stderr for a human:
+Use `slog.NewMultiHandler` to send records to multiple handlers.
+For example, send JSON to stdout for processing and text to stderr for people.
 
 ```go
 logger := slog.New(slog.NewMultiHandler(
@@ -69,21 +68,20 @@ logger := slog.New(slog.NewMultiHandler(
 ))
 ```
 
-Each handler keeps its own level and format; `Enabled` is true if any child is.
-A test or caller that ignores logs passes `slog.New(slog.DiscardHandler)`,
-never a hand-written no-op handler.
+Set each handler's level and format independently. `Enabled` returns true
+if any child accepts the level. To discard logs, pass
+`slog.New(slog.DiscardHandler)`. Do not write a no-op handler.
 
 ---
 
 ## Log Levels
 
-**Rules of thumb**:
-- If nobody should act on it, it's not Error — use Warn or Info
-- If it's only useful with a debugger attached, it's Debug
-- `slog.Error` carries the error that caused it as an `"err"` attribute
+- Use Warn or Info when no one needs to act.
+- Use Debug for information useful only during debugging.
+- Give `slog.Error` the original error in the `"err"` attribute.
 
-On a hot path, guard attribute construction that allocates with
-`logger.Enabled(ctx, slog.LevelDebug)` so a disabled level costs one check.
+On hot paths, check `logger.Enabled(ctx, slog.LevelDebug)` before allocating
+debug attributes.
 
 ---
 
@@ -91,31 +89,31 @@ On a hot path, guard attribute construction that allocates with
 
 > **Advisory**: Derive loggers from context to carry request-scoped fields.
 
-Use middleware to enrich a logger with request ID, user ID, or trace ID, then
-pass the enriched logger downstream — in the context for handler and
-middleware chains, as an explicit parameter for libraries and background
-workers ([the decision table](references/LEVELS-AND-CONTEXT.md#when-to-use-each)).
+1. In middleware, add the request ID, user ID or trace ID to the logger.
+2. Pass the logger in the context for handlers and middleware. For libraries
+   and background workers, prefer an explicit logger unless the package already stores it in context
+   ([decision table](references/LEVELS-AND-CONTEXT.md#when-to-use-each)).
+3. If the context carries a logger, retrieve it with the package's existing accessor.
+   Call `logger.InfoContext` or `logger.ErrorContext` on that logger.
+   Package functions such as `slog.InfoContext` use the default logger.
+   Passing the context to `Handler.Handle` alone does not select the request logger.
+   The built-in `TextHandler` and `JSONHandler` ignore the context.
 
-Log through the `*Context` variants (`slog.InfoContext`, `slog.ErrorContext`)
-so the context reaches `Handler.Handle`. That call alone adds nothing:
-`TextHandler` and `JSONHandler` ignore the context. A trace or request ID
-reaches the record only from a logger already enriched with it, or from a
-handler that reads it out of the context; that handler re-wraps `WithAttrs`
-and `WithGroup`, or every logger built with `With` drops the field. Both forms
-are in [LOGGING-PATTERNS.md](references/LOGGING-PATTERNS.md#context-attributes).
+To record an ID, enrich the logger or read the ID in a custom handler.
+In a custom handler, wrap the results of `WithAttrs` and `WithGroup` too.
+Otherwise `With` can drop the field.
+See [LOGGING-PATTERNS.md](references/LOGGING-PATTERNS.md#context-attributes).
 
 ---
 
 ## Log or Return, Not Both
 
-The handle-once rule and its one exception — a handler at the top of the
-chain logs the detail and answers with a status — belong to
-[go-error-handling](../go-error-handling/SKILL.md#error-flow). The logging
-side of that exception is one `*Context` call carrying the fields the record
-needs:
+Follow [go-error-handling](../go-error-handling/SKILL.md#error-flow).
+Only the top-level handler may both log the details and send a status.
+Make one `*Context` call with the required fields. Here `logger` is the request logger.
 
 ```go
-slog.ErrorContext(r.Context(), "checkout failed", "err", err, "user_id", uid)
+logger.ErrorContext(r.Context(), "checkout failed", "err", err, "user_id", uid)
 http.Error(w, "internal error", http.StatusInternalServerError)
 ```
 
@@ -123,18 +121,22 @@ http.Error(w, "internal error", http.StatusInternalServerError)
 
 ## Production Observability
 
-During diagnosis, log only the fields that distinguish the remaining causes.
-Exclude sensitive data before emission, even locally. Remove temporary probes
-after the experiment. A permanent signal needs an operator action it informs,
-a bounded cost and a gap in existing telemetry. Add it separately within scope
-using the service's normal levels and fields.
+During diagnosis, log only fields that distinguish the remaining causes.
+Exclude sensitive data even locally. Remove probes after the experiment.
 
-A feature in a service is not done until an operator can see it fail: a
-metric for its operations and errors, logs and traces joined by the trace ID,
-and each metric wired into a dashboard or alert rule. Label values stay
-bounded (method, route pattern, status); never user IDs, full URLs, or
-request bodies. Metric shapes, the route label, OpenTelemetry log and trace
-wiring, and profiles: [OBSERVABILITY.md](references/OBSERVABILITY.md).
+Add a permanent signal only within scope, separately from temporary probes.
+Identify the operator action, cost bound and telemetry gap. Use the service's
+usual levels and fields.
+
+Before you finish a service feature, verify that operators can detect failure.
+
+- Count operations and errors. Connect each metric to a dashboard or alert.
+- Join logs and traces by trace ID.
+- Bound labels to values such as method, route pattern and status.
+  Never use user IDs, full URLs or request bodies.
+
+See [OBSERVABILITY.md](references/OBSERVABILITY.md) for metric shapes, routes,
+OpenTelemetry and profiles.
 
 ---
 
@@ -142,11 +144,11 @@ wiring, and profiles: [OBSERVABILITY.md](references/OBSERVABILITY.md).
 
 > **Normative**: Never log secrets, credentials, PII, or high-cardinality unbounded data.
 
-A secret gets its own type, and the usual ways a value is printed return
-`[REDACTED]`: `slog` calls `LogValue` only on an attribute's own value, while a
-struct, slice, or map that holds the secret goes through `fmt` (`TextHandler`,
-`%v`, `%#v`, an error built with `%s`) or `encoding/json` (`JSONHandler`,
-`json.Marshal`):
+Give secrets a type that prints `[REDACTED]`. Cover each output path.
+
+- `slog` calls `LogValue` only for the attribute value itself.
+- A containing struct, slice or map can go through `fmt` (`TextHandler`,
+  `%v`, `%#v`, errors with `%s`) or `encoding/json` (`JSONHandler`, `json.Marshal`).
 
 ```go
 // Token is a credential; slog, %v/%+v/%#v/%s/%q, and JSON values print [REDACTED].
@@ -169,24 +171,23 @@ func (c client) GoString() string     { return c.String() }
 func (c client) LogValue() slog.Value { return slog.StringValue(c.String()) }
 ```
 
-A struct with an exported secret field gets its redaction from the field's
-type, so a `Config` holding a `Token` logs whole. An unexported field does
-not: `fmt` cannot call `String` or `GoString` on it, so `TextHandler`, `%v`,
-`%+v`, and `%#v` print the raw secret. A struct that keeps a secret in an
-unexported field prints itself without it, as `client` does. The one site
-that must send the secret converts with `string(tok)`.
+An exported `Token` field can redact itself when a `Config` prints.
+For an unexported field, `fmt` cannot call `String` or `GoString`.
+Make the containing struct omit the secret as `client` does. Otherwise
+`TextHandler`, `%v`, `%+v` and `%#v` expose it.
+Convert with `string(tok)` only where you must send the secret.
 
-The type is a safety net, not the log call's contract. A verb with no method
-behind it prints the raw value (`%d` gives `%!d(main.Token=…)`), and
-`encoding/json` v1 writes a `map[Token]V` key from its string, not
-`MarshalText`. A log call names the safe fields it needs —
-`"base_url", c.baseURL` — rather than passing a value that holds the secret.
+Log individual safe fields such as `"base_url", c.baseURL`. Avoid logging
+containers of secrets. Unsupported verbs can leak the value
+(`%d` produces `%!d(main.Token=…)`). JSON v1 writes `map[Token]V` keys
+directly from the string and bypasses `MarshalText`.
 
-A request value goes into an `slog` attribute, which both handlers quote or
-escape; `log.Printf` or `fmt` with `%s` writes its CR/LF verbatim and lets the
-client forge log lines. An error tracker or analytics SDK (Sentry, Segment) is
-a log sink too: it gets the user ID, never the email, phone, or request
-headers, scrubbed in the SDK's before-send hook.
+Use `slog` attributes for request values. Both handlers quote or escape them.
+With `%s`, `log.Printf` and `fmt` write CR/LF verbatim and allow forged lines.
+
+Treat trackers and analytics SDKs (Sentry, Segment) as log sinks.
+Send the user ID. Remove email, phone and request headers in the SDK's
+before-send hook.
 
 ---
 

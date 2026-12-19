@@ -32,8 +32,8 @@ func IsExpired(now, expiry time.Time) bool {
 }
 ```
 
-The caller passes `time.Now()`; a test passes a fixed instant, and no type
-exists to hold a clock:
+Pass `time.Now()` from the caller and a fixed instant from the test.
+No clock type is necessary.
 
 ```go
 expiry := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -42,8 +42,8 @@ if !IsExpired(expiry.Add(time.Second), expiry) {
 }
 ```
 
-Code that sleeps or waits on a timer keeps calling `time.Now`, and so does an
-existing signature a refactor may not change; its test
-runs inside `synctest.Test`, whose fake clock starts at midnight UTC
-2000-01-01 and advances only when every goroutine in the bubble is blocked
+Keep `time.Now` if the code waits on a timer, sleeps or must preserve its
+signature. Run the test inside `synctest.Test`. Its fake clock starts at
+midnight UTC on 2000-01-01. Time advances only when all goroutines in the
+bubble are durably blocked
 ([go-testing](../../go-testing/SKILL.md#use-the-toolchains-test-apis)).

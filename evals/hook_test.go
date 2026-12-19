@@ -709,6 +709,16 @@ func TestGet(t *testing.T) {
 				"package x\n\ntype Worker struct {\n\tctx  context.Context\n\tjobs []Job\n}\n", "go-context"},
 			{"interface with methods", "s13", "/repo/x/store.go",
 				"package x\n\ntype Store interface {\n\tGet(id string) (string, error)\n}\n", "go-interfaces"},
+			{"recipient list", "mail", "/repo/x/send.go",
+				"package x\n\nfunc send(to []string) { deliver(Message{To: to}) }\n", "go-security"},
+			{"provider email", "provider", "/repo/x/send.go",
+				"package x\n\nfunc send() { client.SendEmail(nil, addresses, body) }\n", "go-security"},
+			{"multipart reader", "parts", "/repo/x/import.go",
+				"package x\n\nfunc decode(src *multipart.Reader) {}\n", "go-security"},
+			{"patch map", "patchmap", "/repo/x/save.go",
+				"package x\n\nfunc save(patch map[string]any) {}\n", "go-security"},
+			{"CSV reader", "import", "/repo/x/import.go",
+				"package x\n\nfunc decode(src io.Reader) { rows := csv.NewReader(src) }\n", "go-security"},
 			{"constant-time compare", "s14", "/repo/x/token.go",
 				"package x\n\nimport \"crypto/subtle\"\n\nfunc eq(a, b []byte) bool { return subtle.ConstantTimeCompare(a, b) == 1 }\n", "go-security"},
 		}
@@ -2254,7 +2264,7 @@ func TestLadderHook(t *testing.T) {
 		}
 		owner := filepath.Join(repoRoot(t), "skills", "go-code-refactor", "references", "LADDER.md")
 		// The file from the ladder to its end, so no model needs to Read it.
-		for _, want := range []string{owner, "do not Read that file", "## The Restraint Ladder", "Does this need to exist at all?", "Can it be one line?", "**Never on the chopping block**", "## Ship, Then Question", "`skipped: <X>, add when <Y>`", "Restraint level `full`", "as written. The default."} {
+		for _, want := range []string{owner, "do not Read that file", "## The Restraint Ladder", "Does this need to exist at all?", "Can it be one line?", "**What to preserve**", "## When to ask the user", "`skipped: <X>, add when <Y>`", "Restraint level `full`", "as written. The default."} {
 			if !strings.Contains(out, want) {
 				t.Errorf("session start must print %q:\n%s", want, out)
 			}
@@ -2679,6 +2689,29 @@ func TestImplicitGoRoutingScope(t *testing.T) {
 		code, out := promptEvent(t, t.TempDir(), "scope", dir, tc.prompt)
 		if code != 0 || (tc.want == "" && out != "") || (tc.want != "" && !strings.Contains(out, "golang-skills:"+tc.want+"`")) {
 			t.Errorf("%q: exit %d, note %.90q, want %q", tc.prompt, code, out, tc.want)
+		}
+	}
+}
+
+// The hook can remain silent on advice. Direct skill selection is evaluated
+// independently in evals.json, even for the same prompt.
+func TestGuidancePromptRouting(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ prompt, first string }{
+		{"Find the root cause of the crash in rates.go and fix it.", "go-troubleshooting"},
+		{"Fix the diagnosed tax error in rates.go by including the upper bound.", "go-code"},
+		{"Propose two architectures for this Go monolith without editing files.", ""},
+		{"/go-code-refactor simplify the nested loops in batch.go without changing results.", "go-style-core"},
+		{"/opsx:apply fix-rounding /go-code implement the approved Go behavior change.", "go-code"},
+	} {
+		code, out := promptEvent(t, t.TempDir(), "guidance", t.TempDir(), tc.prompt)
+		if strings.HasPrefix(tc.prompt, "/go-code-refactor ") {
+			requireGuidance(t, out, "`/go-code-refactor` command inserted", "golang-skills:go-testing")
+		}
+		_, tail, _ := strings.Cut(out, "`golang-skills:")
+		first, _, _ := strings.Cut(tail, "`")
+		if code != 0 || first != tc.first || (tc.first == "" && out != "") {
+			t.Errorf("%q: exit %d, want first %q, got %q", tc.prompt, code, tc.first, out)
 		}
 	}
 }

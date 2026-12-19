@@ -4,13 +4,14 @@
 > Authority: project policy (a composition example, not a rule source)
 > Last verified: 2026-09-24
 
-A whole `package main` that serves one read-only route. The store is a
-concrete type: an interface arrives with a second implementation or a test fake
-([go-interfaces](../../go-interfaces/SKILL.md)). A server
-with state-changing routes also wraps the mux in
+This `package main` serves one read-only route. Use a concrete store.
+Add an interface for a second implementation or a test fake
+([go-interfaces](../../go-interfaces/SKILL.md)).
+
+If routes change state, wrap the mux with
 `http.NewCrossOriginProtection().Handler(mux)`
-([Server Construction](../SKILL.md#server-construction)); on a GET-only
-server it checks nothing.
+([Server Construction](../SKILL.md#server-construction)).
+This wrapper checks nothing on a GET-only server.
 
 ## Structure
 

@@ -89,9 +89,10 @@ Source: [ALTER TABLE](https://www.postgresql.org/docs/17/sql-altertable.html).
 
 - On busy ordinary tables, `CREATE INDEX CONCURRENTLY` permits writes but must
   run outside a transaction block. Use the runner's per-migration setting or a
-  separately tracked step, and keep it alone in its migration file: statements
-  sent as one string run in one implicit transaction, and it fails with
-  `cannot run inside a transaction block`. Partitioned tables require a
+  separately tracked step. Keep the
+  statement alone in its migration file. Statements sent as one string run in one
+  implicit transaction. In that transaction, the statement fails with `cannot run
+  inside a transaction block`. Partitioned tables require a
   different build plan.
 - After a failed concurrent build, inspect `pg_index.indisvalid`; an invalid
   unique index can still enforce uniqueness. Resolve the cause and plan cleanup
@@ -99,16 +100,17 @@ Source: [ALTER TABLE](https://www.postgresql.org/docs/17/sql-altertable.html).
 
 Source: [CREATE INDEX](https://www.postgresql.org/docs/17/sql-createindex.html).
 
-A batch backfill walks the key (`WHERE id > $1 ORDER BY id LIMIT $2`), never
-`WHERE new_col IS NULL`: a row whose new value computes to NULL matches every
-batch, and `SKIP LOCKED` returns no rows while locked ones remain.
+Test the migration on representative data. Record how to recover after
+partial completion. For rolling deployments, use this order.
 
-For rolling deployments, add compatible schema first, coordinate writers,
-backfill if needed, switch readers, and remove old fields only after old code
-has retired. Backfill in resumable batches with short commits; avoid overwriting
-new writes. Verify duplicates, nulls, and application compatibility before
-enforcing the final constraints. Test on representative data and record recovery
-steps for partially completed migrations.
+1. Add compatible schema. Coordinate all writers.
+2. If needed, backfill in resumable batches with short commits.
+   Use `WHERE id > $1 ORDER BY id LIMIT $2`. Avoid overwriting new writes.
+   A row that computes to NULL can match `WHERE new_col IS NULL` forever.
+   An empty `SKIP LOCKED` result can hide locked rows.
+3. Check duplicates, nulls and application compatibility before enforcing
+   final constraints.
+4. Switch readers. Remove old fields only after all old code retires.
 
 ## Defaults are not historical data
 

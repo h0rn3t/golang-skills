@@ -22,20 +22,20 @@ Do multiple types share identical logic?
          └─ No  → generics
 ```
 
-**Prefer generics when**: multiple types share identical logic (sort, filter,
-map/reduce); the alternative is `any` plus type switching; you are building a
-reusable container.
+Prefer generics when multiple types share the same algorithm, such as sorting,
+filtering or map/reduce. Consider generics for a reusable container or to
+replace `any` and a type switch.
 
-**Avoid generics when**: only one type is ever instantiated; an interface
-already models the shared behavior; the generic version is harder to read.
+Keep a concrete type when only one type is needed. Use an interface if it already expresses
+the shared behavior. Avoid a generic version that makes the code harder to read.
 
 ---
 
 ## Generic Methods
 
-Methods may declare their own type parameters, independent of the receiver's.
-This removes the old workaround of a package-level generic function taking the
-receiver as its first argument.
+Declare method type parameters independently of the receiver's parameters.
+You can put the operation on the receiver instead of passing the receiver
+to a package-level generic function.
 
 ```go
 type Store struct{ data map[string]any }
@@ -49,16 +49,16 @@ func (s *Store) Get[T any](key string) (T, bool) {
 n, ok := store.Get[int]("count")
 ```
 
-Constraints:
+Before adding a method type parameter, check the callers.
 
-- A generic method cannot satisfy an interface; [go-interfaces](../go-interfaces/SKILL.md#generic-methods-cannot-satisfy-interfaces)
-  owns that rule and the assertion that catches it.
-- The receiver's own type parameters stay on the receiver; do not redeclare them.
-- Reflection does not see a generic method (`MethodByName`, `NumMethod`): a
-  method that `text/template`, `html/template`, or RPC calls by name stays
-  non-generic, or the template fails at run time.
-- Same restraint as generic functions: add the parameter when a second type
-  actually appears, not in anticipation.
+- If an interface requires the method, keep the method non-generic.
+  See [go-interfaces](../go-interfaces/SKILL.md#generic-methods-cannot-satisfy-interfaces)
+  for the compile-time assertion.
+- Keep the receiver's type parameters on the receiver. Do not redeclare them.
+- If `text/template`, `html/template` or RPC calls the method by name,
+  keep it non-generic. Reflection (`MethodByName`, `NumMethod`) cannot see
+  generic methods. Otherwise a template fails at run time.
+- Add the parameter only when a second type needs it.
 
 Function type inference covers all assignments and conversions to matching
 function types, composite-literal elements included (`S{f: id}`,
@@ -87,8 +87,8 @@ constraint, and `|` for unions.
 
 ### Self-referential constraints
 
-A type parameter may appear in its own constraint, so a constraint can require
-that a type combines with, compares to, or produces its own kind:
+A type parameter may appear in its own constraint.
+The constraint can require a type to combine with, compare to or produce its own kind.
 
 ```go
 type Adder[A Adder[A]] interface{ Add(A) A }
@@ -101,17 +101,15 @@ func Sum[A Adder[A]](zero A, xs ...A) A {
 }
 ```
 
-Reach for it only when the method genuinely takes or returns the implementing
-type; `comparable` or `cmp.Ordered` covers equality and ordering.
+Use this pattern only when the method takes or returns the implementing type.
+Use `comparable` for equality or `cmp.Ordered` for ordering.
 
 ### Hashing generic keys
 
-`hash/maphash.Hasher[K]` is the seam between a hash-based container
-and its keys: one hash function plus the matching equivalence relation. It buys
-what the built-in map cannot do — keys that are not `comparable`, or an equality
-other than `==` — so constrain the container to `any`, not `comparable`.
-`maphash.ComparableHasher[K]{}` is the ready-made implementation for ordinary
-keys; a custom `Hasher` is a two-method type.
+Use `hash/maphash.Hasher[K]` to pair a hash function with its equality rule.
+If keys can be non-comparable or equality differs from `==`, constrain the
+container key to `any`. Supply a custom `Hasher` with two methods.
+For ordinary comparable keys, use `maphash.ComparableHasher[K]{}`.
 
 ```go
 type table[K, V any] struct {
@@ -127,19 +125,19 @@ func (t *table[K, V]) hash(k K) uint64 {
 }
 ```
 
-A `Hasher` must be logically stateless, and `Equal(x, y)` must imply an equal
-hash — the container relies on both. `ComparableHasher` is itself constrained to
-`comparable`, so it accepts concrete comparable keys or a type parameter constrained to comparable: inside a
-`K any` container the field stays the `Hasher[K]` interface.
+Keep the `Hasher` logically stateless. If `Equal(x, y)` is true, the hashes
+must match. Use `ComparableHasher` only for concrete comparable keys or a
+type parameter constrained to `comparable`. In a `K any` container, declare
+the field as `Hasher[K]`.
 
 ---
 
 ## Type Aliases vs Type Definitions
 
-Type aliases (`type Old = new.Name`) are rare — use for package migration or
-gradual API refactoring. Generic type aliases are legal
-(`type Set[T comparable] = map[T]struct{}`) and carry the same caution: an alias
-preserves type identity. It can also name a useful specialization. Define a type for distinct semantics or new methods.
+Use an alias such as `type Old = new.Name` to preserve type identity during
+package migration or gradual API refactoring. A generic alias can also name
+a specialization, as in `type Set[T comparable] = map[T]struct{}`.
+Define a new type for distinct semantics or new methods.
 
 ---
 
@@ -155,8 +153,8 @@ type Set[T comparable] struct{ m map[T]struct{} }
 seen := map[string]struct{}{}
 ```
 
-**Don't use generics for interface satisfaction.** If `T` is only used to
-satisfy an interface, accept the interface — unless `T` is a slice element:
+**Don't use generics for interface satisfaction.** If `T` only satisfies an
+interface, accept the interface. This rule excludes slice elements.
 
 ```go
 // Bad
@@ -169,9 +167,9 @@ func Process(r io.Reader) error
 func ProcessAll[T io.Reader](rs []T) error
 ```
 
-**Don't over-constrain.** `comparable` beats `interface{ ~int | ~string }` when
-you only need `==`, but it admits interface types: `==` or a map key on `T`
-panics at run time when a caller passes `any` holding a slice or map.
+**Choose the least restrictive constraint.** For equality alone, use
+`comparable` instead of `interface{ ~int | ~string }`. Check interface inputs.
+`any` can hold a slice or map. In that case, `==` or a map key operation can panic.
 
 ---
 
@@ -227,9 +225,9 @@ result := slices.Contains[[]string](names, "alice") // explicit — unnecessary
 result := slices.Contains(names, "alice")           // inferred — preferred
 ```
 
-Supply type arguments explicitly only when there are no function arguments to
-infer from, the inferred type is wrong (e.g., untyped constant promotes to the
-wrong type), or readability benefits from making the type visible.
+Supply explicit type arguments if inference lacks input or gives the wrong type.
+You can also supply them to improve readability.
+Check the inferred type of untyped constants.
 
 ## Related Skills
 

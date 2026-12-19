@@ -4,10 +4,9 @@
 > Authority: normative for the order of checks; the provider's documentation decides header names and formats
 > Last verified: 2026-12-11
 
-A signature the service receives is a claim about who wrote which bytes.
-The check answers both halves before anything acts on the message: the
-bytes are the ones the server holds, and the signer is the one the operation
-needs.
+Before acting on a signed message, verify both the bytes and the signer.
+Check the bytes against the server's copy. Check that the operation
+permits this signer.
 
 ## Contents
 
@@ -18,11 +17,13 @@ needs.
 
 ## Inbound webhook signatures
 
-The MAC covers the bytes the sender wrote. Verify it on the raw body before
-any decoding: re-encoded JSON is a different message. Sign and check the
-timestamp too, because a valid request captured once can otherwise be replayed
-forever. Header names, the signed-string format, and the tolerance are the
-provider's; the order of checks is not:
+Use the provider's header names, signed-string format and tolerance.
+Check the request in this order.
+
+1. Read the bounded raw body. Re-encoding JSON can change the signed bytes.
+2. Check the timestamp against the tolerance window to limit replay.
+3. Verify the MAC over the signed timestamp and original body.
+4. Decode only after verification succeeds.
 
 ```go
 // ✗ Bad — hex.EncodeToString(mac.Sum(nil)) == header, or a MAC over json.Marshal(decoded)
@@ -62,9 +63,9 @@ deduplicating by event ID is [go-resilience](../../go-resilience/SKILL.md)'s.
 
 ## Signatures the client submits
 
-A signed document, an approval with a qualified electronic signature, a
-certificate pasted into a form: the client sends a signature and the
-certificate that should verify it. Stored as received, they prove nothing —
+The client sends a signature and a certificate to verify it. Examples include
+signed documents, approvals with qualified electronic signatures, and certificates
+pasted into forms. Stored as received, they prove nothing —
 the client chose both. The server verifies before the state changes:
 
 ```go
@@ -102,15 +103,14 @@ func verifySubmittedSignature(doc, sig, certDER []byte, roots, intermediates *x5
 - **What was signed** is the server's copy: the stored document, or the hash
   the server computed and handed to the signing client. A digest the request
   carries is the client's claim about the document.
-- **When** is a time the client did not choose: a timestamp token from a
-  trusted timestamp authority inside the signature, or the time the server
-  received it.
+- **When**. Use a time independent of the client. Accept a timestamp token from a
+  trusted timestamp authority inside the signature or the server's receipt time.
 - **Revocation** is not in `Verify`: it checks the chain and the validity
   period only. Check OCSP or the CRL as of the signing time through the
   provider, and record the answer beside the signature.
-- **Who** is the identifier the provider puts in the certificate — a subject
-  serial number, a tax or personal ID in an extension — compared with the one
-  stored for the authenticated user. A name is not an identifier.
+- **Who**. Compare the provider's certificate identifier with the identifier
+  stored for the authenticated user. Examples include a subject serial number or a
+  tax or personal ID in an extension. A name is not an identifier.
 - **Algorithms and formats** outside `crypto/*` — national curves, CAdES or
   XAdES containers — go through the provider's verifier SDK or service with
   the same order of checks. A stub verifier never sets the signed state: an

@@ -4,18 +4,13 @@
 > Authority: advisory — tool selection; the behavior promise stays in SKILL.md
 > Last verified: 2026-10-01
 
-When the same edit recurs across many call sites, hand-editing each one is the
-wrong instrument: a generated rewrite is reviewable, re-runnable, and testable
-against golden files, and thirty scattered manual edits are none of those. The
-tools below are ordered by increasing power. Start at the top and move down only
-when the current one cannot express the rewrite.
+For repeated edits across call sites, generate a rewrite that reviewers
+can rerun and test against golden files. Start with the first tool below.
+Move to the next only when the current tool cannot express the rewrite.
+For version-driven idioms use [MODERNIZATION.md](MODERNIZATION.md).
 
-Version-driven idiom updates are [MODERNIZATION.md](MODERNIZATION.md)'s. This
-file covers the rest.
-
-> **Normative**: Never `sed` or `perl` a structural Go change. None of the text
-> tools have grammar awareness, so a pattern that happens to match inside a
-> string literal or a comment is rewritten right alongside real code.
+> **Normative**: Never use `sed` or `perl` for structural Go changes.
+> A text pattern can also rewrite strings or comments.
 
 ## Contents
 
@@ -37,11 +32,10 @@ gofmt -r 'bytes.Compare(a, b) == 0 -> bytes.Equal(a, b)' -d cache.go store.go   
 gofmt -r 'bytes.Compare(a, b) == 0 -> bytes.Equal(a, b)' -w cache.go store.go
 ```
 
-Because it cannot see types, it cannot distinguish a call on the type you meant
-from a look-alike of the same name in another package. That distinction needs
-`eg`. The `./...` pattern belongs to `go list`, not `gofmt`; for a recursive
-rewrite, enumerate the exact non-generated files in a checked script rather
-than passing `./...` as a path or sweeping generated/vendor trees.
+If a call on another type or in another package has the same shape, use
+`eg` to distinguish the calls. For recursive changes, enumerate the exact
+non-generated files in a checked script. Exclude generated and vendor trees.
+Use the `./...` package pattern with `go list` only. Never pass it to `gofmt`.
 
 ## `eg` — type-aware, by example
 
@@ -66,17 +60,16 @@ eg -t template.go -w ./...
 ```
 
 Matching is semantic, so `func(x int)` in the template also matches `func(y int)`
-at the call site. Limits worth knowing before you plan a migration around it:
-expressions only, no statements or function-literal patterns; the rewrite cannot
-change the expression's type; imports are added but never removed; and
-duplicating a wildcard in the `after` template duplicates whatever side effect
-the matched expression had.
+at the call site. Match expressions only. You cannot match statements or function literals. The
+rewrite must preserve the expression's type. The tool adds imports but never
+removes them. If you repeat a wildcard in the `after` template, you also repeat
+the matched expression's side effects.
 
 ## `gopatch` — statements, import-aware
 
 `github.com/uber-go/gopatch` works at statement level and tracks imports as part
-of the patch, so it can operate on a tree that does not fully compile — the
-usual state in the middle of a large migration. Metavariables are declared
+of the patch. It can operate on a tree that does not fully compile during a large
+migration. Metavariables are declared
 between `@@` markers, then a diff-like body:
 
 ```
@@ -98,20 +91,21 @@ something has to follow it.
 
 ## A `go/analysis` fixer — bespoke and testable
 
-For a rewrite too specific for the three above, write an `analysis.Analyzer`:
-`Run(pass)` walks the type-checked AST and reports
-`analysis.Diagnostic{SuggestedFixes: ...}` at each match. Test it against
-`.golden` files with `analysistest.RunWithSuggestedFixes`, then ship it as a
-`singlechecker` binary or apply it with `go fix -fixtool=<path> -diff ./...`
-and then without `-diff`. `go vet -vettool=<path>` only reports
-the diagnostics.
+If none of the three tools supports the rewrite, write an `analysis.Analyzer`.
+
+1. In `Run(pass)`, walk the type-checked AST.
+2. Report `analysis.Diagnostic{SuggestedFixes: ...}` at each match.
+3. Test the analyzer against `.golden` files with `analysistest.RunWithSuggestedFixes`.
+
+Distribute the analyzer as a `singlechecker` binary or apply the fixes locally.
+To apply them locally, preview the changes with `go fix -fixtool=<path> -diff ./...`.
+Then run the same command without `-diff`. The command `go vet -vettool=<path>` only reports diagnostics.
 
 ## `dave/dst` — when comments must survive
 
-`go/ast` desyncs comments from the nodes a rewrite moves; `github.com/dave/dst`
-keeps them attached. Reach for it only when a bespoke fixer has to preserve
-comments — it is a dependency, and the ladder in
-[LADDER.md](LADDER.md) applies to tooling too.
+When `go/ast` moves a node, comments can lose their association with that node.
+`github.com/dave/dst` keeps comments attached. Use it only if a custom fixer must preserve comments.
+It adds a dependency. Apply [LADDER.md](LADDER.md) to tools too.
 
 ## After every bulk rewrite
 

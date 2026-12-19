@@ -10,7 +10,7 @@
 #     end, and the session's level. The whole body, not the ladder section
 #     alone: given only the section, Haiku 5.5 read the file again in 261 of
 #     678 Go sessions (2026-10-23..29), and Sonnet and Opus never saw
-#     "Ship, Then Question".
+#     "When to ask the user".
 #     compact is in the matcher because compaction drops what startup printed;
 #     a subagent starts with an empty context. The plugin's go-verify agent
 #     runs checks only and is skipped, as are the host's agents that write no

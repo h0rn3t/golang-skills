@@ -32,8 +32,8 @@ command and how to verify it. Reuse existing tooling. If both checks exist,
 point to their entry points and avoid adding a second setup.
 
 - **Lint missing.** Start from the [go-linting gate](../../go-linting/SKILL.md#verification-gate).
-  Suggest a compatible pinned golangci-lint version and a small rule set
-  justified by the code, for example `errcheck` for ignored errors and
+  Suggest a compatible pinned golangci-lint version and a small rule set justified
+  by the code. For example, suggest `errcheck` for ignored errors and
   `staticcheck` for incorrect API use. For a standalone module in
   `services/worker`, propose `services/worker/.golangci.yml`, then
   `golangci-lint config verify` and `golangci-lint run ./...` there.
@@ -51,21 +51,20 @@ installing hooks, modifying Git settings or changing the gate.
 
 ## Reading a Row
 
-- **full**: the check fails on every form of the violation the rule names,
-  within the rule's scope. The rule is `enforced` when the project runs the
-  check over that scope, and `convertible` when it does not.
-- **partial**: the check sees one form and misses the one named after the
-  colon. The rule keeps the class it would have without the check; the
-  report names the check as a signal and the form it misses.
-- A check disabled for part of the scope (an ID in `gosec.excludes`, a path
-  in `exclusions.rules`, a threshold above the rule's) is not running there.
-  Cite the line that disables it.
-- An ID exists only from some gosec version on. Read the version the
-  project's golangci-lint bundles with `go version -m` on its binary (CI's
-  pinned install, else the one on PATH), then look the ID up in that
-  version's `RULES.md`. If it is missing, do not propose it: report that
-  golangci-lint v2.15.0 (gosec v2.29.0) has it. IDs were reused: G113 and
-  G307 mean something else in older releases.
+- **full** — The check detects every named violation within the rule's scope.
+  If the project runs it across that scope, classify the rule as `enforced`.
+  Otherwise, classify it as `convertible`.
+- **partial** — A row identifies the missed form after the colon.
+  Classify the rule independently of the check. Report the check as a
+  signal and identify the form it misses.
+- **Exclusions** — Treat the check as inactive in excluded paths or cases.
+  Cite the disabling line, such as an ID in `gosec.excludes`, a path in
+  `exclusions.rules` or a threshold above the rule's limit.
+- **Rule versions** — Run `go version -m` on the golangci-lint binary pinned
+  in CI, or the one on PATH if CI has no pin. Check the ID in the bundled
+  gosec version's `RULES.md`. If absent, omit the proposal and report that
+  golangci-lint v2.15.0 (gosec v2.29.0) has it. Check reused IDs carefully.
+  G113 and G307 had different meanings in older releases.
 
 ### Mixed rules and overlapping gates
 
@@ -99,15 +98,15 @@ Change enforcement only when the request explicitly covers conversion or the gat
 
 1. Add the check to the configuration CI already runs (`.golangci.yml`, the
    CI step, the Makefile or Taskfile target), in the scope the rule covers.
-2. Show it failing on a deliberate violation and passing without it, as in
-   [step 2.1 of INSTRUCTION-ABLATION.md](INSTRUCTION-ABLATION.md#2-convert-and-build-candidates),
-   then delete the violation.
-   golangci-lint reports one finding per line by default
-   (`issues.uniq-by-line`) and three of a kind (`issues.max-same-issues`):
-   put the violation on its own line, and read a missing finding against
-   those limits before calling the check dead. The gosec taint rules
-   (G7xx) follow a value through named functions; a violation inside a
-   closure handler can pass.
+2. Put a deliberate violation on its own line. Run the check.
+   Delete the violation and run the check again.
+   Show the check failing on a deliberate violation and passing without it.
+   See [step 2.1 of INSTRUCTION-ABLATION.md](INSTRUCTION-ABLATION.md#2-convert-and-build-candidates).
+   If the tool misses the violation, check the output limits before you reject the check.
+   By default, golangci-lint reports one finding per line (`issues.uniq-by-line`)
+   and three of a kind (`issues.max-same-issues`).
+   The gosec taint rules (G7xx) follow values through named functions.
+   They can miss a violation in a closure handler.
 3. Run the check on the tree. Findings already there stop the conversion:
    keep the prose, leave the configuration unchanged, and report the count
    and the first findings. Never make the tree pass with
@@ -122,7 +121,7 @@ Change enforcement only when the request explicitly covers conversion or the gat
 Configuration: `gosec` in `linters.enable`, the ID absent from
 `linters.settings.gosec.excludes`. What a finding means and how to fix it,
 including suppressing a taint finding on a defended line, is in
-[go-security's Quick Reference](../../go-security/SKILL.md#quick-reference).
+[go-security's Quick Reference](../../go-security/references/CONTROLS.md).
 
 | Guide says | Check | Coverage |
 |---|---|---|
@@ -255,7 +254,7 @@ line per command.
 ## Rules No Tool Checks
 
 Authorization on every handler, tenant isolation, idempotent consumers,
-naming quality, and the size of a diff need judgment. Classify them by
-step 4 of [SKILL.md](../SKILL.md#workflow) without this map; when a
-security rule has no check, report that it lacks one instead of
-strengthening its wording.
+naming quality, and the size of a diff need judgment. Classify them by step 4 of
+[SKILL.md](../SKILL.md#workflow) without this map. When
+a security rule has no check, report that it lacks one instead of strengthening
+its wording.

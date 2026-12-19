@@ -235,8 +235,13 @@ func refactorToolFixture(t *testing.T, lintScript string) string {
 		t.Fatal(err)
 	}
 	for name, content := range map[string]string{
-		"bin/go":            "#!/bin/sh\ncase \"$1\" in\nversion) echo 'go version go1.27.1 test/test';;\ntest) printf '=== RUN   TestExample\\n--- PASS: TestExample (0.00s)\\nPASS\\n';;\nesac\n",
-		"bin/golangci-lint": "#!/bin/sh\n" + lintScript + "\n",
+		"bin/go": "#!/bin/sh\ncase \"$1\" in\nversion) echo 'go version go1.27.1 test/test';;\ntest) printf '=== RUN   TestExample\\n--- PASS: TestExample (0.00s)\\nPASS\\n';;\nesac\n",
+		"bin/golangci-lint": `#!/bin/sh
+if [ "$1 $2" = "config path" ]; then
+    echo "No config file detected" >&2
+    exit 6
+fi
+` + lintScript + "\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o755); err != nil {
 			t.Fatal(err)

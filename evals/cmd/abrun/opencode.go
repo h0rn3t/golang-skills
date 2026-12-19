@@ -7,6 +7,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -58,7 +59,7 @@ func opencodePermission(shell string) string {
 // just as much as the skilled arms do: run under the operator's own home it
 // would load whatever go-* skills they have installed globally and stop being a
 // control. The returned cleanup removes every home and is safe to call on error.
-func opencodeHomes(arms []arm, audit bool, shell, voteModel string) (func(), error) {
+func opencodeHomes(arms []arm, audit bool, shell, voteModel string, hooks bool) (func(), error) {
 	var homes []string
 	cleanup := func() {
 		for _, home := range homes {
@@ -81,9 +82,35 @@ func opencodeHomes(arms []arm, audit bool, shell, voteModel string) (func(), err
 		if err := checkOpencodeSkills(home, a.Name, a.dir); err != nil {
 			return cleanup, err
 		}
+		if hooks && a.dir != "" {
+			if err := installOpencodePlugin(home, a.dir); err != nil {
+				return cleanup, fmt.Errorf("%s arm: %w", a.Name, err)
+			}
+		}
 		arms[i].home = home
 	}
 	return cleanup, nil
+}
+
+// opencodePlugin is the opencode v2 plugin that runs the plugin's Claude Code
+// hooks (hooks/opencode/golang-skills.ts, hooks/helper/opencode.go).
+const opencodePlugin = "hooks/opencode/golang-skills.ts"
+
+// installOpencodePlugin links the arm's own plugin file into the home's
+// global plugins directory. The plugin finds its tree by resolving the link,
+// so every arm runs the hooks and helper of its own copy. An arm without the
+// file fails: comparing hooked sessions with unhooked ones measures the hooks,
+// not the skill text.
+func installOpencodePlugin(home, armDir string) error {
+	src := filepath.Join(armDir, opencodePlugin)
+	if _, err := os.Stat(src); err != nil {
+		return fmt.Errorf("-opencode-hooks: no %s in the arm's tree: %w", opencodePlugin, err)
+	}
+	dir := filepath.Join(home, ".config", "opencode", "plugins")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	return os.Symlink(src, filepath.Join(dir, filepath.Base(src)))
 }
 
 // opencodeAuth reads the credentials opencode wrote at login. An arm home is a
@@ -161,7 +188,8 @@ func writeOpencodeHome(home, armDir string, auth []byte, audit bool, shell, vote
 	// opencode >=2 stores credentials in opencode.db (sqlite), not auth.json.
 	// Without it an isolated home serves every model as unavailable
 	// (provider.no-route), so copy the operator's database when present.
-	// Only the main file is copied; -shm/-wal are recreated on open.
+	// The -wal file goes with it: a fresh login stays there until a checkpoint,
+	// and a copy without it carries stale credentials. -shm is rebuilt on open.
 	if src, err := opencodeDbPath(); err == nil && src != "" {
 		if _, err := copyOpencodeDb(src, data); err != nil {
 			return err
@@ -284,7 +312,14 @@ func copyOpencodeDb(src, dstDir string) (string, error) {
 	if err := os.WriteFile(dst, data, 0o600); err != nil {
 		return "", err
 	}
-	return dst, nil
+	wal, err := os.ReadFile(src + "-wal")
+	if errors.Is(err, fs.ErrNotExist) {
+		return dst, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return dst, os.WriteFile(dst+"-wal", wal, 0o600)
 }
 
 // checkOpencodeSkills asserts that an arm home loads exactly the skills that arm
@@ -526,6 +561,8 @@ func opencodeEnv(home, dir string) []string {
 		"XDG_DATA_HOME="+filepath.Join(home, ".local", "share"),
 		"XDG_STATE_HOME="+filepath.Join(home, ".local", "state"),
 		"XDG_CACHE_HOME="+filepath.Join(home, ".cache"),
+		// Hook state and the usage log of -opencode-hooks stay in the arm home.
+		"CLAUDE_PLUGIN_DATA="+filepath.Join(home, ".local", "share", "golang-skills"),
 	)
 }
 
@@ -535,63 +572,207 @@ func opencodeEnv(home, dir string) []string {
 type opencodeEvent struct {
 	Type string `json:"type"`
 	Part struct {
-		Tool  string  `json:"tool"`
-		Text  string  `json:"text"`
-		Cost  float64 `json:"cost"`
-		State struct {
-			Input json.RawMessage `json:"input"`
+		CallID string  `json:"callID"`
+		Tool   string  `json:"tool"`
+		Text   string  `json:"text"`
+		Cost   float64 `json:"cost"`
+		State  struct {
+			Time   struct{ Start, End int64 } `json:"time"`
+			Status string                     `json:"status"`
+			Input  json.RawMessage            `json:"input"`
 		} `json:"state"`
 	} `json:"part"`
 }
 
-// parseOpencodeStream pulls the go-* skills the model loaded, its last message,
-// and the session cost out of an NDJSON transcript. opencode reports a skill as
-// a call to one `skill` tool carrying the name, where claude emits a Skill
-// tool_use block per call.
-func parseOpencodeStream(out []byte) (skills []string, final string, cost float64) {
-	fired := map[string]bool{}
-	for line := range strings.SplitSeq(string(out), "\n") {
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-		var ev opencodeEvent
-		if json.Unmarshal([]byte(line), &ev) != nil {
-			continue
-		}
-		switch ev.Type {
-		case "tool_use":
-			if ev.Part.Tool != "skill" {
-				continue
-			}
-			var in struct {
-				Name string `json:"name"`
-			}
-			if json.Unmarshal(ev.Part.State.Input, &in) != nil {
-				continue
-			}
-			if name := normalizeSkill(in.Name); name != "" {
-				fired[name] = true
-			}
-		case "text":
-			if ev.Part.Text != "" {
-				final = ev.Part.Text
-			}
-		case "step_finish":
-			cost += ev.Part.Cost
-		}
-	}
-	return sortedKeys(fired), final, cost
+// OpenCode emits tool results in completion order. Calls in a single step
+// can overlap, so stream order alone cannot prove a skill preceded an edit.
+type opencodeCall struct {
+	step        int
+	start, end  int64
+	skill, edit string
+	success     bool
 }
 
-// opencodeCommands counts the shell calls in a JSON transcript: the tool is
-// bash in opencode 1.x and shell in 2.x.
-func opencodeCommands(out []byte) int {
-	n := 0
+func parseOpencodeStream(out []byte) sessionTurn {
+	t := sessionTurn{out: out}
+	steps := stepStats{Tools: map[string]int{}}
+	seen, fired := map[string]bool{}, map[string]bool{}
+	var calls []opencodeCall
+	partial := false
 	for line := range bytes.Lines(out) {
+		if len(bytes.TrimSpace(line)) == 0 {
+			continue
+		}
 		var ev opencodeEvent
-		if json.Unmarshal(line, &ev) == nil && ev.Type == "tool_use" && (ev.Part.Tool == "bash" || ev.Part.Tool == "shell") {
-			n++
+		if json.Unmarshal(line, &ev) != nil {
+			partial = true
+			continue
+		}
+		p := ev.Part
+		switch ev.Type {
+		case "text":
+			if p.Text != "" {
+				t.final = p.Text
+			}
+		case "step_finish":
+			steps.Turns++
+			t.cost += p.Cost
+		case "tool_use":
+			if p.State.Status != "completed" && p.State.Status != "error" || seen[p.CallID] {
+				continue
+			}
+			if p.CallID != "" {
+				seen[p.CallID] = true
+			}
+			steps.Tools[p.Tool]++
+			c := opencodeCall{step: steps.Turns, start: p.State.Time.Start, end: p.State.Time.End, success: p.State.Status == "completed"}
+			var in struct{ ID, Name, Path, FilePath string }
+			switch p.Tool {
+			case "bash", "shell":
+				t.commands++
+			case "skill", "edit", "write", "multiedit", "read":
+				if json.Unmarshal(p.State.Input, &in) != nil {
+					partial = true
+				}
+				path := cmp.Or(in.FilePath, in.Path)
+				switch p.Tool {
+				case "skill":
+					if c.success {
+						id := cmp.Or(in.ID, in.Name)
+						if id == "" {
+							partial = true
+						}
+						if c.skill = normalizeSkill(id); c.skill != "" {
+							fired[c.skill] = true
+						}
+					}
+				case "read":
+					// A read alone cannot confirm the whole skill was returned.
+					if filepath.Base(path) == "SKILL.md" && normalizeSkill(filepath.Base(filepath.Dir(path))) != "" {
+						partial = true
+					}
+				default:
+					if path == "" {
+						partial = true
+					}
+					if strings.HasSuffix(path, ".go") {
+						c.edit = path
+					}
+				}
+			case "apply_patch":
+				// No per-file result in this tool's input.
+				partial = true
+			}
+			calls = append(calls, c)
 		}
 	}
-	return n
+	t.skills = sortedKeys(fired)
+	if steps.Turns > 0 || len(calls) > 0 {
+		t.steps = &steps
+		t.routing = opencodeRouting(calls, &steps, partial)
+	}
+	return t
+}
+
+// earlier reports whether a call started (or a skill finished) before the
+// edit. Ties at the clock's resolution leave the order unknown.
+func (c opencodeCall) earlier(edit opencodeCall, finished bool) (before, known bool) {
+	if c.step != edit.step {
+		return c.step < edit.step, true
+	}
+	when := c.start
+	if finished {
+		when = c.end
+	}
+	return when < edit.start, when > 0 && edit.start > 0 && when != edit.start
+}
+
+func opencodeRouting(calls []opencodeCall, steps *stepStats, partial bool) *routingStats {
+	e := routingEvidence{Version: 1, ToolEvidence: "observed", HookEvidence: "unmeasured", BeforeFirstGoEditEvidence: "not_applicable"}
+	st := &routingStats{Confirmed: &e}
+	first := -1
+	var loads []opencodeCall
+	for i, c := range calls {
+		if c.skill != "" {
+			loads = append(loads, c)
+		}
+		if c.edit == "" {
+			continue
+		}
+		e.GoEditAttempts++
+		if c.success {
+			e.SuccessfulGoEdits++
+		}
+		if first < 0 || c.step == calls[first].step && c.start < calls[first].start {
+			first = i
+		}
+	}
+	if len(loads) > 0 {
+		batch := map[string]bool{}
+		for _, l := range loads {
+			if l.step == loads[0].step {
+				batch[l.skill] = true
+			}
+		}
+		e.FirstLoads = sortedKeys(batch)
+	}
+	if partial {
+		e.ToolEvidence = "partial"
+	}
+	if first < 0 {
+		return st
+	}
+	before := 0
+	orderKnown, countKnown := !partial, !partial
+	for i, c := range calls {
+		if i == first {
+			continue
+		}
+		earlier, known := c.earlier(calls[first], false)
+		if !known {
+			countKnown = false
+			if c.edit != "" {
+				orderKnown = false
+			}
+		} else if earlier {
+			before++
+		}
+	}
+	if countKnown {
+		steps.BeforeFirstGoEdit = new(before)
+	}
+	if orderKnown {
+		st.ContractFirst = new(strings.HasSuffix(calls[first].edit, "_test.go"))
+	}
+	for i, c := range calls {
+		if c.edit == "" {
+			continue
+		}
+		loaded := map[string]bool{}
+		known := orderKnown
+		for _, l := range loads {
+			if earlier, ok := l.earlier(c, true); !ok {
+				known = false
+			} else if earlier {
+				loaded[l.skill] = true
+			}
+		}
+		if c.success && len(loaded) == 0 && known {
+			e.SuccessfulGoEditsAttemptedBeforeLoad++
+		}
+		if !known {
+			e.ToolEvidence = "partial"
+		}
+		if i != first {
+			continue
+		}
+		e.BeforeFirstGoEditEvidence = "partial"
+		if known {
+			e.BeforeFirstGoEditEvidence = "observed"
+			e.LoadsBeforeFirstGoEdit = sortedKeys(loaded)
+			e.RouterBeforeFirstGoEdit = new(loaded["go-code"] || loaded["go-code-refactor"] || loaded["go-code-review"])
+			e.StyleCoreBeforeFirstGoEdit = new(loaded["go-style-core"])
+		}
+	}
+	return st
 }

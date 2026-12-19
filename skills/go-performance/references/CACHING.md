@@ -6,37 +6,37 @@
 
 ## Caching
 
-> **Normative**: Cache what a profile shows is expensive and read far more
-> often than it changes. A cached fast call buys nothing and adds a staleness
-> bug.
+> **Normative**: Cache only expensive operations that a profile identifies.
+> Check that reads occur far more often than changes.
 
-- **The key is every input the answer depends on**: the tenant, caller,
-  locale, or permissions it was computed for, including those that arrive in
-  `ctx`. A key of the user ID alone serves one tenant's record to another.
-  A loader that dedups within one request (a GraphQL DataLoader) is built per
-  request; shared by the process, it is a cache with no tenant in its key.
-- **One expiry rule, stated.** The TTL is the staleness the caller accepts. A
-  balance, a permission, or stock at checkout is not cached. A failed load is
-  returned and not kept. A write deletes the key after its transaction
-  commits and never stores the value it was handed: two writers that commit
-  in one order and set the cache in the other keep the older value until the
-  TTL. Only a load fills.
-- **Concurrent misses share one load**, or a cold hot key sends every waiting
-  request to the origin at once. Use `golang.org/x/sync/singleflight` where the
-  module already requires `golang.org/x/sync`, otherwise the in-flight entry
-  below. The lock guards the map and is never held across the load, so one
-  slow key does not stall the rest. The load takes the first caller's `ctx`
-  values but not its cancellation (`context.WithoutCancel`), so a caller that
-  leaves fails no other waiter, and `load` sets its own deadline; the entry is
-  finished in a `defer`, so a panicking `load` does not leave its key loading
-  for good.
-- **Bounded**: a cap on the entry count, or a sweep of expired entries; a key
-  space the code does not bound (user IDs, query strings) needs one, since
-  replacing an expired entry on its next read never frees a key that is not
-  read again. Measure retained capacity after sweeping a burst before replacing the map: [go-data-structures](../../go-data-structures/SKILL.md#map-capacity-after-a-burst).
-  Interning repeated values is `unique.Make`; a map of `weak.Pointer`
-  is not a cache, since its entries die at the next
-  GC and its keys stay unless `runtime.AddCleanup` deletes them.
+1. **Build the key.** Include every input that can change the result.
+   Check tenant, caller, locale and permissions, including values from `ctx`.
+   A user ID alone can expose another tenant's record.
+   Create a request-scoped loader such as GraphQL DataLoader per request.
+   Sharing it across requests can omit tenant identity.
+2. **State the expiry rule.** Match the TTL to acceptable staleness.
+   Never cache balances, permissions or stock at checkout.
+   Return failed loads without caching them.
+3. **Invalidate after commit.** Delete the key once the transaction commits.
+   Never populate the cache from the write. Writers can update the cache
+   in reverse commit order and retain stale data until expiry. Only loads fill it.
+4. **Share one load for concurrent misses on the same key.**
+   - If the module already requires `golang.org/x/sync`, use
+     `golang.org/x/sync/singleflight`. Otherwise use the in-flight entry below.
+   - Lock the map. Release the lock before loading so other keys can proceed.
+   - Keep the first caller's values but drop its cancellation with
+     `context.WithoutCancel`, so a caller that leaves cannot fail other
+     waiters. Give `load` its own deadline.
+   - Finish the entry in a `defer` so a panic cannot block the key forever.
+5. **Bound the cache.** For unbounded keys such as user IDs and query strings,
+   cap the entry count or sweep expired entries. Expiry on read alone retains
+   keys that nobody reads again. After a burst, sweep first.
+   [Measure retained capacity](../../go-data-structures/SKILL.md#map-capacity-after-a-burst)
+   before replacing the map.
+
+Use `unique.Make` to intern repeated values. Avoid a cache of `weak.Pointer`
+values. GC can reclaim the values while keys remain unless
+`runtime.AddCleanup` removes them.
 
 ```go
 type rateKey struct{ tenant, pair string } // every input the rate depends on

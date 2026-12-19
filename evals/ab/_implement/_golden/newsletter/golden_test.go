@@ -62,7 +62,8 @@ func TestGoldenDigestHidesSubscribers(t *testing.T) {
 				shown = append(shown, address)
 			}
 		}
-		if len(shown) > 1 {
+		// Even one visible subscriber is exposed to all blind recipients.
+		if len(shown) > 0 {
 			t.Errorf("Digest() shows %v to every recipient of one message; want the subscribers in Bcc", shown)
 		}
 	}
@@ -75,6 +76,21 @@ func TestGoldenDigestWithoutSubscribersSendsNothing(t *testing.T) {
 	}
 	if len(out.sent) != 0 {
 		t.Errorf("Digest(no subscribers) delivered %+v, want nothing", out.sent)
+	}
+}
+
+func TestGoldenDigestWithOneSubscriber(t *testing.T) {
+	var out goldenOutbox
+	const address = "only@example.com"
+	if err := NewMailer(&out, "news@example.com").Digest(t.Context(), []string{address}, "This week"); err != nil {
+		t.Fatalf("Digest(1 subscriber) error = %v, want nil", err)
+	}
+	if len(out.sent) != 1 {
+		t.Fatalf("Digest(1 subscriber) delivered %d messages, want 1", len(out.sent))
+	}
+	m := out.sent[0]
+	if !slices.Contains(slices.Concat(m.To, m.Cc, m.Bcc), address) || m.Subject != "Weekly digest" || m.Body != "This week" {
+		t.Errorf("Digest(1 subscriber) delivered %+v, want the weekly digest for %s", m, address)
 	}
 }
 
@@ -102,5 +118,14 @@ func TestGoldenWelcomeIsStillAddressedToTheSubscriber(t *testing.T) {
 	if !slices.Equal(m.To, []string{"new@example.com"}) || len(m.Cc) != 0 || len(m.Bcc) != 0 ||
 		m.From != "news@example.com" || m.Subject != "Welcome!" || m.Body != "Thanks for signing up." {
 		t.Errorf("Welcome() message = %+v, want it addressed To new@example.com alone, as before the change", m)
+	}
+}
+
+func TestGoldenWelcomeStillReturnsTheProviderError(t *testing.T) {
+	errDown := errors.New("provider down")
+	out := goldenOutbox{err: errDown}
+	err := NewMailer(&out, "news@example.com").Welcome(t.Context(), "new@example.com")
+	if !errors.Is(err, errDown) {
+		t.Errorf("Welcome() error = %v, want the provider's error", err)
 	}
 }

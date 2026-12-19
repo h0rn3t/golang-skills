@@ -9,27 +9,26 @@ description: Use when creating or splitting Go packages, organizing imports or d
 
 - `references/IMPORTS.md` - Read when grouping imports, using blank imports, dot imports, or import aliases.
 - `references/PACKAGE-SIZE.md` - Read when splitting packages, avoiding `init`, structuring `main`, or designing CLI flags/subcommands.
-- `references/DEPENDENCIES.md` - Read when checking the API selected by a build or workspace, running `go mod init` or setting the `go` directive, adding a module, using `replace` or `exclude`, pinning a tool, tidying, or scanning before a release.
+- `references/DEPENDENCIES.md` - Read to check which API a build or workspace selects. Include `go mod init`, the `go` directive, new modules, `replace`, `exclude`, tool pinning, tidying and pre-release scans.
 
 ## Dependency Ladder
 
-> **Normative**: Before adding a module to `go.mod`, check the stdlib. The
-> standard library covers several of the most-added dependencies.
+> **Normative**: Check the standard library before adding a module to `go.mod`.
 
-Stop at the first rung that works:
+Choose the first option that meets the contract at reasonable maintenance cost.
 
-1. **Standard library** — check `go doc <pkg>` before assuming it is missing
-2. **A module already in `go.mod`** — reuse a suitable supported API
-3. **A new module**, including `golang.org/x/...` — when the above do not meet
-   the contract or would require materially more implementation and maintenance
+1. Check `go doc <pkg>` for a standard library API.
+2. Look for a supported API in a module already in `go.mod`.
+3. Consider a new module (including `golang.org/x/...`) only if earlier options
+   lack required behavior or require substantially more maintenance or development.
 
-Judge suitability by required semantics, supported versions, and maintenance,
-not line count alone. Existing project conventions take precedence; this ladder
-does not require replacing a working dependency in neighboring code. A
-dependency is a convention; a standard-library idiom is not
-([Write Current Go](../go-style-core/SKILL.md#write-current-go)).
+Check semantics, supported versions and maintenance cost. Line count alone
+cannot decide. Respect project dependency conventions. The ladder does
+not require replacing a working dependency in neighboring code. A dependency
+is a convention. A standard library idiom is not: follow
+[Write Current Go](../go-style-core/SKILL.md#write-current-go).
 
-Commonly added modules the standard library now covers:
+For a new dependency, the standard library now covers these modules:
 
 | Was | Use instead |
 |---|---|
@@ -40,40 +39,39 @@ Commonly added modules the standard library now covers:
 | `golang.org/x/exp/slices`, `.../maps` | `slices`, `maps` |
 | A CSPRNG string helper | `crypto/rand.Text` |
 
-`encoding/json/v2` is not a drop-in replacement for `encoding/json`: it changes
-`omitempty`, case-matching, and error semantics. Keep v1 for existing wire
-formats; reach for v2 for new code or when you need `jsontext` streaming. Both
-ship in the toolchain — no build tag or `GOEXPERIMENT` needed.
-For I/O forms and compatibility options, read
-[JSON v2 at API boundaries](../go-http/references/JSON-V2.md).
+Keep JSON v1 for existing wire formats. Use v2 for new code or `jsontext`
+streaming. Check `omitempty`, case matching and error semantics before a
+migration. Both versions ship without a build tag or `GOEXPERIMENT`.
+See [JSON v2 at API boundaries](../go-http/references/JSON-V2.md).
 
-`github.com/google/uuid` stays justified for the algorithms stdlib `uuid` does
-not have (v1, v3, v5, custom sources).
+Keep `github.com/google/uuid` for v1, v3, v5 or custom sources absent from
+the standard library.
 
 ---
 
 ## Adding and Auditing Dependencies
 
-- **Upgrade one module per change** — `go get <module>@<version>`, not
-  `go get -u ./...` — so a failure names its cause and the revert is one line;
-  modules that release together count as one. Read release notes for every
-  direct upgrade, including patches, and migration notes for majors. A `v0`
-  minor may break. Match changed defaults, encoding, errors and timeouts to
-  APIs actually used. Flag missing coverage for affected behavior and name
-  the test needed. Say when notes are unavailable.
-  Minimal version selection raises the indirect requirements the new version
-  declares: the `// indirect` and `go.sum` lines are part of the diff, and
-  `go mod graph | grep <module>@` names who pulled a surprise version. Tests
-  run before and after; `govulncheck` covers the new versions.
-- **A checksum mismatch is a finding.** `SECURITY ERROR` from the `go` command
-  means the bytes differ from `go.sum` or the checksum database: report the
-  module, version, and both hashes. Never edit `go.sum` or set `GOSUMDB`,
-  `GONOSUMDB`, or `GOPRIVATE` to get past it; `go clean -modcache` fixes only
-  what `go mod verify` reports as `dir has been modified`.
+1. **Plan one module upgrade per change.** Count modules that release together
+   as one. This makes failures easier to isolate and revert.
+2. Read release notes for every direct upgrade, including patches.
+   Read migration notes for majors. Report unavailable notes.
+   A `v0` minor upgrade can break callers.
+3. Check changed defaults, encoding, errors and timeouts against the APIs in
+   use. Identify missing coverage and name the required test.
+4. Run tests before the upgrade. Use `go get <module>@<version>` for the
+   upgrade. Avoid `go get -u ./...`.
+5. Review `// indirect` and `go.sum` changes. Minimal version selection can
+   raise indirect versions. Trace surprises with `go mod graph | grep <module>@`.
+6. Rerun tests. Run `govulncheck` on new versions.
 
-`go mod init` and the `go` directive, the pre-add check, `replace` and
-`exclude`, tool pinning, tidy, and the release scan:
-[DEPENDENCIES.md](references/DEPENDENCIES.md).
+**Report checksum mismatches.** A `SECURITY ERROR` indicates a mismatch
+with `go.sum` or the checksum database. Report the module, version and both
+hashes. Never bypass the error by editing `go.sum` or setting `GOSUMDB`,
+`GONOSUMDB` or `GOPRIVATE`. Use `go clean -modcache` only for
+`dir has been modified` from `go mod verify`.
+
+See [DEPENDENCIES.md](references/DEPENDENCIES.md) for `go mod init`, the `go`
+directive, pre-add checks, `replace`, `exclude`, tool pinning, tidy and release scans.
 
 ---
 
@@ -81,21 +79,16 @@ not have (v1, v3, v5, custom sources).
 
 ### Layout
 
-- `cmd/<binary>` holds each `main` package; everything it imports lives
-  elsewhere.
-- `internal/` holds packages that are not API. Use it for anything you do not
-  want to support; do not wrap the whole module in `internal/pkg`. A layer tree
-  (`internal/handlers`, `internal/services`, `internal/repositories`,
-  `internal/models`) fits one cohesive service; once several domains change
-  independently, the same layer names move under `internal/<module>/`.
-- Restructuring an existing module — a god package, a global layer tree
-  several domains share, a monolith heading for modules — is
-  [go-code-refactor's ARCHITECTURE.md](../go-code-refactor/references/ARCHITECTURE.md):
-  the import-graph audit, the target shapes, the staged move, and the
-  boundary test. This skill decides where a *new* package goes.
-- A package with a generic name (`util`, `helper`, `common`, `shared`, `lib`)
-  is a finding: [go-naming](../go-naming/references/IDENTIFIERS.md#avoid-uninformative-names)
-  owns the rule and the list.
+- Put each `main` package in `cmd/<binary>`. Keep the packages it imports elsewhere.
+- Put non-API packages in `internal/`. Avoid wrapping the module in `internal/pkg`.
+- For one cohesive service, consider `internal/handlers`, `internal/services`,
+  `internal/repositories` and `internal/models`. For independent domains,
+  place layers under `internal/<module>/`.
+- For oversized packages, shared layers or a monolith, read
+  [go-code-refactor's ARCHITECTURE.md](../go-code-refactor/references/ARCHITECTURE.md).
+  Use it for import analysis, target layout, staged moves and boundary tests.
+- Flag generic names (`util`, `helper`, `common`, `shared`, `lib`) per
+  [go-naming](../go-naming/references/IDENTIFIERS.md#avoid-uninformative-names).
 
 ### Package Size
 
@@ -129,10 +122,9 @@ In production, call `os.Exit` or `log.Fatal*` only in `main()`. Return errors el
 In tests, [TestMain](../go-testing/references/INTEGRATION.md) may terminate on
 setup failure before cleanup is needed. Return normally after `m.Run()`.
 
-**Why**: Non-obvious control flow, untestable, `defer` statements skipped.
-
-**Best practice**: Use the `run()` pattern — extract logic into a `run` that
-returns an error, called from `main()` with a single exit point:
+Keep a single exit point in `main()`. Early exits skip deferred calls and
+make control flow hard to test. Move logic to a `run` function that returns
+an error.
 
 ```go
 func main() {
@@ -143,9 +135,9 @@ func main() {
 }
 ```
 
-A CLI's `run` takes `args []string, stdout, stderr io.Writer` and builds its
-flag set or command tree inside: a package-level `FlagSet` or cobra root keeps
-flags and state from one test to the next.
+Pass `args []string, stdout, stderr io.Writer` to `run`. Build the flag set
+or command tree inside `run`. A package-level `FlagSet` or cobra root leaks
+state across tests.
 
 ---
 
@@ -153,25 +145,21 @@ flags and state from one test to the next.
 
 > **Advisory**: Define flags only in `package main`.
 
-- Follow the project's flag naming convention; this pack defaults to
-  `snake_case` (`--output_dir`) when none exists.
-- Libraries should accept configuration as parameters, not read flags directly —
-  this keeps them testable and reusable
-- Prefer the standard `flag` package, which already accepts `-v` and `--v` as
-  the same flag; use `pflag` only when POSIX/GNU conventions are required —
-  grouped single-letter flags (`-xvf`) or short/long pairs (`-v`/`--verbose`)
+- Follow local flag naming. Default to `snake_case` (`--output_dir`).
+- Pass configuration to libraries as parameters. Keep flag parsing in the CLI.
+- Prefer `flag`. It accepts `-v` and `--v` as the same flag. Use `pflag`
+  only for required POSIX/GNU forms such as `-xvf` or `-v`/`--verbose`.
 
 ---
 
 ## Build Constraints and Embedded Files
 
-- Platform-specific code lives in `_linux.go` / `_windows.go` suffix files or
-  behind `//go:build linux`; a runtime `if runtime.GOOS == ...` switch is the
-  last resort. Every constrained file needs a fallback so the package still
-  compiles under `go vet ./...` on any GOOS.
-- Static assets (templates, SQL, schemas) ship via `//go:embed` in the package
-  that uses them — never by reading a relative path at runtime, which breaks
-  as soon as the binary runs from another directory.
+- Use suffixes (`_linux.go`, `_windows.go`) or `//go:build linux` for
+  platform code. Check `runtime.GOOS` at runtime only as a last resort.
+  Provide a fallback for each constrained file so `go vet ./...` works on any GOOS.
+- Embed templates, SQL and schemas with `//go:embed` in the consuming package.
+  Never read assets from a relative path at run time. That breaks when the
+  binary runs from a different directory.
 
 ```go
 //go:embed schema/*.sql

@@ -14,204 +14,164 @@
 
 ### Contract Table
 
-Before the first production edit, turn the documentation and the request into
-contract tests in the package (use tables only for uniform cases) — a new `<pkg>_contract_test.go`, or cases
-added to the existing test file — one case per observable clause of the
-documentation, not per branch of the body
-([go-testing](../../go-testing/SKILL.md#what-earns-a-test) says which cases earn
-a place): each request or input class, each method and status code,
-ordering, the error a caller matches and any error text the documentation
-promises, and the empty, nil, and invalid inputs; a clause that
-says what the code must *not* do is a case too. The empty case is built from
-nil — a nil slice, a nil map, a request with no body — not from an empty
-literal: `[]T{}` already has the shape the case is meant to prove, and
-`slices.Clone` of nil is nil. An empty-JSON-array case decodes into a nil
-`[]T` and checks no error, `got != nil`, and `len(got) == 0`; bytes are
-compared only where the representation is the contract. A class clause —
-"any other method", "any other value" — takes the member a library default
-treats unlike the rest plus an ordinary one: `HEAD` on each `GET` path and a
-`POST` for "any method other than `GET`".
+Before the first production edit, derive tests from the documentation and the
+request. Add them to an existing test file in the package or create
+`<pkg>_contract_test.go`. Use tables only for cases with the same structure.
 
-Where a case contradicts a standard-library default — a nil slice encoding as
-`null`, a `GET` pattern answering `HEAD` with 200 — the contract wins, and the
-default is overridden in code rather than explained in prose. A failing or
-unrunnable case is reported as such, never deleted or weakened to pass; an
-expectation that turns out wrong is corrected against the documentation, not
-against the implementation. [go-testing](../../go-testing/SKILL.md) owns the
-table-test form;
-[NEW-CODE-EXAMPLES.md](NEW-CODE-EXAMPLES.md#a-contract-table)
-shows a worked table and why each case.
+1. Write a case for each observable clause, including prohibited effects.
+   Follow [go-testing](../../go-testing/SKILL.md#what-earns-a-test) to select
+   input classes. Cover each request, method, status code and ordering guarantee.
+   Check error identity and promised error text. Include empty, nil and invalid
+   inputs. Avoid cases based only on branches.
+2. For a clause such as "any other method", test an ordinary member and one
+   the library treats differently. For "any method other than `GET`", test
+   `POST` and `HEAD` on each `GET` path.
+3. For [PATCH](../../go-http/SKILL.md#partial-updates), start with a populated record.
+   Change one field. Check that omitted fields keep their stored values.
+   Test explicit empty values and `null` against the contract.
+   For example, if `[]` clears tags, verify that the stored tags become empty.
+   For a rejected change, check that no write occurred.
+4. For an empty JSON array, decode the response into a fresh nil slice.
+   Require no error and `got != nil && len(got) == 0`.
+   Compare bytes only when the contract specifies the representation.
+
+If a library default violates the contract, override it in code. Examples include
+a nil slice encoded as `null` and a `GET` pattern that returns 200 for `HEAD`.
+
+Report any case that fails or cannot run. Never delete or weaken a test to
+make it pass. Correct a wrong expectation against the documentation. Never adjust it to
+match the implementation.
+Use the [go-testing](../../go-testing/SKILL.md) table format.
+See the [worked cases](NEW-CODE-EXAMPLES.md#a-contract-table).
 
 ### Plain Code
 
-The body reads as the documentation reads: reject invalid states early
-([the early return](../../go-style-core/SKILL.md#reduce-nesting)), then do the
-main work in its natural order. Return directly when that makes the
-result clear; do not introduce a result variable to enforce one final return.
-This applies to the entry point, anything it calls, and the contract test.
+Follow the documented order in the entry point, its callees and the contract test.
+[Reject invalid states early](../../go-style-core/SKILL.md#reduce-nesting).
+Return directly when the result is clear. Avoid variables that only create a single exit.
 
-- **Vocabulary from the specification.** The doc comment's nouns name the
-  variables.
-- **Smallest scope that works.** A document built in one function is an
-  anonymous struct or a type declared inside that function; a step done once
-  is inline unless it sits at another level of abstraction
-  ([Declaration Budget](#declaration-budget) rule 4); an error carrying
-  context is `fmt.Errorf("op %q: %w", key, err)`, matched by the caller with
-  `errors.Is`.
-- **Names that explain, states that stay.** An intermediate value gets a name
-  when its expression nests deeper than one call or the name says what the
-  expression does not; otherwise it is written where it is used. A fact the
-  code tracks — what was already asked for, what was sent, what failed —
-  keeps its own variable even when another one almost holds it.
-- **Use a standard-library operation when it states the intent more clearly**
-  (the idiom card lists them); a loop that tracks several related facts may
-  read better as a loop. Check ordering, ownership, and nil-versus-empty
-  results. [Reach For What Go Ships](../../go-code-refactor/references/OVER-ENGINEERING.md#reach-for-what-go-ships)
-  lists replacements; [go-data-structures](../../go-data-structures/SKILL.md)
-  owns collection semantics.
-- **Choose JSON for the target build and wire contract.** Follow
+- **Names.** Use the nouns in the doc comment for variable names.
+  Name a value if its expression nests more than one call or its name explains
+  something the expression cannot show. Otherwise, use the expression inline.
+  Keep separate variables for distinct facts such as requests, deliveries and failures,
+  even when another variable almost holds the same fact.
+- **Scope.** If one function builds a document, use an anonymous struct or a local type.
+  Keep one-use steps inline unless [rule 4](#declaration-budget) applies.
+- **Errors.** Add context with `fmt.Errorf("op %q: %w", key, err)`.
+  Match the wrapped error with `errors.Is` at the caller.
+- **Standard library.** Use a standard operation when it expresses intent more clearly.
+  Keep a loop if it makes related state changes easier to follow.
+  Check ordering, ownership and nil versus empty results.
+  See the idiom card, [standard replacements](../../go-code-refactor/references/OVER-ENGINEERING.md#reach-for-what-go-ships)
+  and [collection semantics](../../go-data-structures/SKILL.md).
+- **JSON.** Check the target build and wire contract in
   [JSON-V2.md](../../go-http/references/JSON-V2.md) before choosing an import.
-- **Neighbors set the register.** Where the package has code, match its
-  naming and comment density ([House Style](../../go-style-core/SKILL.md#house-style-wins)).
-  Not its Go version: the current form at the module's `go` directive is
-  written even beside an older neighbor
-  ([Write Current Go](../../go-style-core/SKILL.md#write-current-go)).
+- **Local conventions.** Match [naming and comment density](../../go-style-core/SKILL.md#house-style-wins).
+  Use [current Go forms](../../go-style-core/SKILL.md#write-current-go) for the
+  module's `go` directive even when neighboring code uses older forms.
 
-[NEW-CODE-EXAMPLES.md](NEW-CODE-EXAMPLES.md) carries a whole
-documented JSON document in this form.
+See the [JSON example](NEW-CODE-EXAMPLES.md).
 
 ### Delete Pass
 
-When the Contract Table passes, walk the diff once, top to bottom, and delete
-what the test already proves or the code already shows. Each item below is a
-line a reviewer sends back:
+After the Contract Table passes, review the diff once from top to bottom.
+Keep each line a case requires. Preserve trust-boundary validation, failure
+behavior and security controls.
 
-- A comment that narrates the next line or repeats what the code already
-  shows. A comment giving a reason the code cannot show stays
-  ([go-style-core](../../go-style-core/SKILL.md#formatting) owns comments), and
-  a shortcut taken with a known limit — a global lock, an O(n²) scan — says
-  so in a `Kept:` / `Ceiling:` / `Fix:` marker
-  ([go-code-refactor](../../go-code-refactor/references/PLAYBOOK.md#10-mark-what-you-deliberately-left-alone)).
-- A name used once that explains nothing, and the variable it fills: the
-  value is written where it is used. A name that passes the Plain Code test
-  stays.
-- A field, header, or option set to what the library uses when it is
-  absent: `MaxHeaderBytes: 1 << 20` is `http.DefaultMaxHeaderBytes`,
-  `Content-Type: text/plain; charset=utf-8` before `w.Write([]byte("ok"))` is
-  what the writer sniffs for a body the code fixes — a body that carries
-  input keeps its `Content-Type` ([go-security](../../go-security/SKILL.md)) —
-  and `false`, `0`, `nil`, or `""` in a keyed literal is the zero value. The
-  line says nothing its absence does not.
-- A `fmt.Errorf` wrap that only restates the call: `return json.Marshal(doc)`.
-  The failure branch stays, since `json.Marshal` fails on input (invalid
-  UTF-8 or a `time.Duration` under v2, NaN under v1) and a handler keeps its
-  500; a branch on a call documented never to fail — `(*bytes.Buffer).Write`,
-  `(*strings.Builder).WriteString`, `hash.Hash.Write` — goes. A write whose
-  error has nowhere to go is discarded in the open, `_, _ = w.Write(body)`
-  with its reason, never bare: `errcheck` in the gate reads a bare call as a
-  finding, and the reason on that line is not a comment to delete.
-- A doc comment on an unexported helper beyond one line;
-  [go-documentation](../../go-documentation/SKILL.md) owns the exported ones.
+1. Remove comments that repeat the code. Keep [reasons the code cannot show](../../go-style-core/SKILL.md#formatting).
+   If you keep a shortcut with a known limit, such as a global lock or an
+   O(n²) scan, record [`Kept:` / `Ceiling:` / `Fix:`](../../go-code-refactor/references/PLAYBOOK.md#10-mark-what-you-deliberately-left-alone).
+2. Inline a one-use variable unless its name or value meets the Plain Code criteria.
+3. Remove settings that duplicate defaults.
+   - Omit `MaxHeaderBytes: 1 << 20` when `http.DefaultMaxHeaderBytes` applies.
+   - For a fixed `w.Write([]byte("ok"))`, the writer infers
+     `Content-Type: text/plain; charset=utf-8`. If the body includes input,
+     keep an explicit `Content-Type` ([go-security](../../go-security/SKILL.md)).
+   - Omit redundant `false`, `0`, `nil` and `""` fields in keyed literals.
+4. Remove `fmt.Errorf` wrappers that only repeat the operation. For example,
+   use `return json.Marshal(doc)`. Keep the handler's 500 response for errors.
+   Marshaling can fail on invalid UTF-8 or a `time.Duration` under v2, or NaN under v1.
+5. Remove failure branches for calls documented to always succeed, such as
+   `(*bytes.Buffer).Write`, `(*strings.Builder).WriteString` and `hash.Hash.Write`.
+   If you cannot propagate a write error, use `_, _ = w.Write(body)`.
+   Keep the reason on that line. A bare call triggers `errcheck`.
+6. Limit doc comments on unexported helpers to one line.
+   Follow [go-documentation](../../go-documentation/SKILL.md) for exported names.
 
-The pass runs behind the test, never ahead of it: a line a case needs stays,
-and validation at a trust boundary, failure behavior, and security controls
-are not deleted for a smaller diff. Rerun or reread the cases after it.
+Rerun or reread the cases after these edits.
 
 ### Declaration Budget
 
-The specification already declares what the task needs: a body behind an
-existing signature adds no package-level declaration by default, and the count
-of those it does add is what the report carries. One the request or
-documentation names is the contract: uncounted, its callers may live outside
-the repository. Count every other function, method,
-type, interface, and variable added at package level in production code across
-the whole diff; [go-testing](../../go-testing/SKILL.md) owns test helpers. A
-declaration is written when the code shows the need at the moment it is
-written:
+When implementing an existing signature, start with zero new package-level
+declarations. Exclude declarations the request or documentation names.
+Their callers may be outside the repository.
 
-1. Two call sites exist in the diff, and the report names both.
-2. A caller outside the function names it: it reads a field through
-   `errors.AsType`, satisfies an interface a consumer declares
-   ([go-interfaces](../../go-interfaces/SKILL.md) owns the shape), or owns a
-   resource whose lifetime outlives one call. A caller that *inspects* or
-   *matches* an error reads no field: it uses `errors.Is` on the wrapped
-   sentinel, and that needs no type.
-3. It is a distinct algorithm — a parser, a scheduler — whose name at the
-   call site says more than its body would, and the body left behind reads
-   top to bottom without it.
-4. It is a step at another level of abstraction than the rest of the
-   function — building SQL beside the domain rule — even with one call site;
-   the report names its caller and this rule. A helper whose name only
-   restates two or three lines of its body is not such a step: those lines
-   stay inline. In multi-step business rules the parse, the pure match, and
-   the interval arithmetic are such steps ([Business Rules](#business-rules)).
+Count every other function, method, type, interface and variable added at
+package level across the production diff. Follow [go-testing](../../go-testing/SKILL.md)
+for test helpers. Count named function literals that capture nothing even
+when you declare them inside a function.
 
-A function literal bound to a name that captures nothing from the function
-around it counts under the same four rules: the count is a record, not a
-score, and hiding a helper inside a function changes the number without
-changing the code. A closure is for capturing state, and a handler registered
-once is written at its registration; the values routes share are locals of
-the constructor that the handler literals capture, not fields of a `server`
-type with one method per route.
+Before each addition, apply the [restraint ladder](../../go-code-refactor/references/LADDER.md#the-restraint-ladder).
+Keep the declaration only if the code already shows one of these needs.
 
-A representation is a value, not a reason: a wire document, a formatted error,
-and a sorted view take the [Plain Code](#plain-code) form. A helper that names
-a step at its caller's own level of abstraction meets none of the four; write
-the step inline.
-The named helpers in skill examples (`validate`, `writeJSON`, `writeError`)
-show the order of an operation, not a list to reproduce.
+1. **Two call sites.** Name both sites in the diff in your report.
+2. **External caller.** A caller outside the function needs the declaration.
+   The caller might read a field through `errors.AsType`.
+   The declaration might satisfy an interface that a [consumer declares](../../go-interfaces/SKILL.md).
+   It might also own a resource that outlives one call.
+   To match a wrapped sentinel, use `errors.Is`.
+   Matching alone requires no new type.
+3. **Distinct algorithm.** A parser or scheduler has a name that explains more
+   than its body would at the call site. The caller remains readable in execution order.
+4. **Different level of abstraction.** Separate SQL construction from a domain
+   rule even with one caller. Report the caller and this rule.
+   Keep a few lines inline if the helper name only repeats them.
+   See [Business Rules](#business-rules) for parsing, matching and interval arithmetic.
 
-The budget counts what survives the restraint ladder in
-[LADDER.md](../../go-code-refactor/references/LADDER.md#the-restraint-ladder),
-climbed per declaration before the four rules are checked.
+Use closures to capture state. Define a handler used once at its registration.
+Store shared values in constructor locals that the handlers capture.
+Do not use a `server` type with one method per route to share those values.
 
-The report carries one line — `added package-level declarations: N` — and,
-for each, its name and the call sites or caller that need it. A declaration
-whose line cannot name them is removed before the report is written, not
-explained in it.
+Use [Plain Code](#plain-code) for wire documents, formatted errors and sorted views.
+A representation alone does not justify a declaration. Keep steps at the
+caller's own level inline. Example names such as `validate`, `writeJSON` and
+`writeError` illustrate order. Apply the same rules before adding those helpers.
+
+Report `added package-level declarations: N`. For each declaration, give its
+name and the callers or call sites that need it. Remove any declaration whose
+callers do not meet one of the four rules. Remove it before the report.
+Do not explain it in the report instead. Use the count as a record. Do not move
+helpers into functions to reduce it.
 
 ### Business Rules
 
-Code that carries multi-step business rules — intervals, history or snapshot
-processing, reconciling against a set of properties, branching on mode or
-role — is written as a chain, new or refactored; plain CRUD and glue code are
-exempt.
+Use these steps when writing or refactoring multi-step rules for intervals,
+history, snapshots, property matching, modes or roles. Exclude simple CRUD and glue code.
 
-- **The entry point is the chain.** Each step's result is a named value the
-  next step takes: `a := step1()`, `b := step2(a)`, `c := step3(a, b)`. The
-  whole algorithm and its key branches read in that function or one level
-  below it. A struct holding the call's dependencies (`ctx`, `tx`, the input)
-  may carry the steps as methods; a fluent chain that passes intermediate
-  results through struct fields hides the data flow and is not written.
-- **Effects at the top, logic below.** Deep functions return data; writes and
-  external calls happen in the entry point or a step of its chain. When bad
-  input must leave state untouched, validate all input and compute the changes
-  before the first write. Lifting an effect keeps the order and count of writes
-  ([BEHAVIOR-TRAPS.md](../../go-code-refactor/references/BEHAVIOR-TRAPS.md#pre-commit-checklist)).
-- **Untyped data is parsed once.** A map, a JSON document, or a database row
-  becomes a typed struct in one place. A step that validates a domain rule
-  can return an error. A comparison on validated data returns its decision.
-  Checking the value types and converting them is one pass, not
-  a validation loop followed by a second `switch v.(type)` in the matcher:
-  the matcher takes the typed struct, never the `map[string]any`, and holds
-  no type switch or assertion.
-- **A step earns its function** by the [Declaration Budget](#declaration-budget):
-  a step of the entry point's chain, or a pure step below it, is rule 4's
-  other level of abstraction even with one call site. Three steps are named
-  here because a body written behind one signature folds them in: the parse
-  of untyped data into its typed struct, the pure match or decision on that
-  struct, and the interval or set arithmetic. Each is a package-level
-  function, not a closure inside the entry point. The entry point keeps the
-  step names, the branches, and the writes, and stays within about 40 lines. Any other
-  wrapper around one expression or one error check is inlined. Its name says what the
-  step means in the domain, not the library call behind it: verb-like for an
-  action or a predicate (`subtract`, `matches`), noun-like for a value it
-  returns (`processingInterval`); `leftDifferences` names the mechanism and
-  `processReminder` names nothing
-  ([go-naming](../../go-naming/references/IDENTIFIERS.md#naming-conventions)
-  owns the conventions).
-- **Leave complexity headroom.** Before a function grows or two merge, read the
-  service's complexity linters in its golangci config (`gocyclo`, `gocognit`,
-  `funlen`, `nestif`) and stay clear of their limits, not at them.
+1. **Show the sequence at the entry point.** Name each result.
+   Pass results explicitly, as in `a := step1()`, `b := step2(a)`, `c := step3(a, b)`.
+   Keep key branches here or one level below. Methods can share dependencies
+   such as `ctx`, `tx` and input through a struct. Do not pass intermediate
+   results through fields in a fluent chain.
+2. **Keep effects visible.** Return data from deeper functions.
+   Perform writes and external calls at the entry point or in a direct step.
+   If invalid input must leave state unchanged, validate all input and compute
+   all changes before the first write. Preserve the [order and count of writes](../../go-code-refactor/references/BEHAVIOR-TRAPS.md#pre-commit-checklist).
+3. **Parse once.** Check types and convert the map, JSON document or database
+   row to a typed struct in one pass. A validator may return an error.
+   Pass the validated struct to the matcher. Return the decision directly.
+   Keep `map[string]any`, type switches and assertions out of the matcher.
+4. **Separate domain steps.** Apply [Declaration Budget](#declaration-budget)
+   rule 4 even for a single caller. Use package-level functions for parsing,
+   pure matching or decisions, and interval or set arithmetic. Avoid local closures
+   for these steps. Keep the step calls, branches and writes in the entry point.
+   Keep it within about 40 lines. Inline other wrappers around a single expression or error check.
+5. **Name each step by its domain meaning.** Use verbs for actions and predicates
+   (`subtract`, `matches`). Use nouns for values (`processingInterval`).
+   Avoid `leftDifferences`, which describes the mechanism, and `processReminder`,
+   which omits the decision. See [go-naming](../../go-naming/references/IDENTIFIERS.md#naming-conventions).
+6. **Check complexity before you extend or merge functions.** Read the service's
+   golangci limits for `gocyclo`, `gocognit`, `funlen` and `nestif`.
+   Leave room below those limits.
 
 See [A Business Rule Chain](NEW-CODE-EXAMPLES.md#a-business-rule-chain).

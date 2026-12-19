@@ -4,9 +4,9 @@
 > Authority: project policy — the rules, the exception format, and the evaluation scenarios; the tool mechanics are as documented upstream; the checker needs only `go list` and the standard library
 > Last verified: 2026-09-13
 
-Companion to [ARCHITECTURE.md](ARCHITECTURE.md): how to install and read the
-bundled checker, what each rule fails, what the checker cannot see, the
-optional `depguard` duplicate, and the report shape. The checker is
+Companion to [ARCHITECTURE.md](ARCHITECTURE.md) explains how to install and read
+the bundled checker. It describes what each rule fails, what the checker cannot
+see, the optional `depguard` duplicate, and the report shape. The checker is
 [`scripts/check-architecture.go`](../scripts/check-architecture.go), run
 through [`scripts/check-architecture.sh`](../scripts/check-architecture.sh);
 its unit tests are
@@ -29,25 +29,32 @@ and the [fixture](../testdata/architecture/README.md) is the module it passes.
 bash "<installed-skill-dir>/scripts/check-architecture.sh" [--json] [--limit N] [--include-tests] [--config FILE] [module-root]
 ```
 
-The wrapper builds the checker once into the skills cache and runs it from the
-module root (default `.`). Exit 0 is a clean graph, 1 is at least one
-violation or a stale, duplicate, or unexplained `known` entry, 2 is an error:
-no `go.mod`, a module-root whose `go.mod` is in a parent directory, a package that does not load, a missing or invalid
-`architecture.json`, an unknown flag, or `--limit` without a non-negative
-integer. `--json` prints one object:
+The wrapper caches the checker after the first build. Run it from the
+module root (default `.`). Interpret the exit code before reading the report.
+
+- Exit 0 means a clean graph.
+- Exit 1 means a violation or a stale, duplicate or unexplained `known` entry.
+- Exit 2 means a tool error. Check for a missing `go.mod`, a module root whose `go.mod` is in a parent
+  directory, a package load failure. Also check for missing or invalid
+  `architecture.json`, an unknown flag or an invalid `--limit`.
+  Supply a non-negative integer for `--limit`.
+
+Use `--json` for one result object.
 
 ```json
 {"module":"example.com/shop","layout":"modules","checked":["Imports"],"violations":[{"rule":"ownership","from":"internal/billing/services","to":"internal/order/repositories","message":"..."}],"total":1,"suppressed":0,"truncated":false}
 ```
 
-`status: "no_internal_packages"` marks a module with nothing under
-`internal/`; that is a successful empty check, exit 0. Package paths in output
-are module-relative, so the same `known` list survives a module rename. The
-checker runs `go list` with `GOWORK=off` and `-mod=readonly` (`-mod=vendor`
-when `vendor/modules.txt` exists): one module, one build configuration,
-production imports only unless `--include-tests` adds `TestImports` and
-`XTestImports`; a package with only `_test.go` files is checked only then. Record the build tags, `GOOS`, and `GOARCH`
-you ran under; a second configuration is a second run.
+Treat `status: "no_internal_packages"` as a successful empty check (exit 0).
+The module has no packages under `internal/`. The report uses module-relative
+paths, so a module rename preserves the `known` list.
+
+- Check one module and build configuration per run. Record build tags, `GOOS`
+  and `GOARCH`. Repeat for each additional configuration.
+- The checker runs `go list` with `GOWORK=off` and `-mod=readonly`.
+  If `vendor/modules.txt` exists, it uses `-mod=vendor`.
+- The default checks production imports. Add `--include-tests` for
+  `TestImports`, `XTestImports` and packages with only `_test.go` files.
 
 ## Measuring the graph by hand
 
@@ -97,9 +104,9 @@ are rejected so a typo cannot silently disable a rule.
 
 A layered module has a root contract package (`internal/order`) and layer
 packages (`internal/order/handlers`, `…/services`, `…/repositories`,
-`…/models`, nested subpackages included). A flat module is one package tree
-whose root is its public implementation; it may contain I/O and is consumed
-by another module's services through its root only.
+`…/models`, nested subpackages included). A flat module is one package tree whose
+root is its public implementation. It may
+contain I/O. Other modules' services use only its root.
 
 ## Rules
 
@@ -115,16 +122,17 @@ by another module's services through its root only.
 | `stale`, `duplicate`, `unexplained` | a `known` entry matches no current violation, appears twice, or lacks a reason or owner | remove or complete the entry; the list only shrinks |
 
 An entry in `known` is a review decision with an owner and a removal
-condition. **A refactor never adds one to make its own run pass**, never
-broadens a driver list or the platform list, and never switches `layout`; each
-of those is a separate architecture decision the report names.
+condition. **A refactor never adds one to make its own run pass**. Never broaden a driver
+list or the platform list or switch `layout`. Report each as a separate
+architecture decision.
 
 ## What the checker does not cover
 
-Test-only imports (unless `--include-tests`), packages outside `internal/`,
-other Go modules in a workspace, build configurations other than the one run,
-transitive library behavior, SQL table ownership, runtime call cycles hidden
-behind interfaces, atomicity, error identity, and authorization. Those last
+The checker skips test-only imports unless you pass `--include-tests`.
+It skips packages outside `internal/`, other workspace modules and other build configurations.
+It cannot check transitive library behavior, SQL table ownership or runtime call
+cycles behind interfaces.
+It also cannot prove atomicity, error identity or authorization. Those last
 three are behavior: [ARCHITECTURE-BEHAVIOR.md](ARCHITECTURE-BEHAVIOR.md) names
 the tests each needs, and an import graph never proves them. Exported
 signatures of a root contract that re-export an implementation type are a
@@ -133,11 +141,11 @@ review item; the checker sees imports, not signatures.
 ## Optional depguard duplicate
 
 `depguard` can restate the `driver` rule per file inside `golangci-lint`; it
-duplicates that one rule and none of the others. The configuration is schema
-version 2 and enables the linter explicitly; both the global (`internal/services`)
-and module-first (`internal/<module>/services`) spellings are covered, nested
-packages included; a `handlers` rule is the same shape with only the database
-entries. Validate it with the repository's pinned `golangci-lint`
+duplicates that one rule and none of the others. The configuration is schema version
+2 and enables the linter explicitly. Both the
+global (`internal/services`) and module-first (`internal/<module>/services`)
+spellings are covered, nested packages included. A `handlers` rule is the same
+shape with only the database entries. Validate it with the repository's pinned `golangci-lint`
 (`golangci-lint config verify --config <file>`) before adopting it.
 
 ```yaml
@@ -173,9 +181,9 @@ linters:
               desc: persistence belongs in repositories
 ```
 
-`go-arch-lint` can state the module and layer edges declaratively as
-components with `mayDependOn` once the target tree exists; it is a separate
-binary and a second gate step, and it has no exception ledger with owners.
+`go-arch-lint` can state the module and layer edges declaratively as components
+with `mayDependOn` once the target tree exists. It requires a separate binary and
+a second gate step. It has no exception ledger with owners.
 
 ## Report contract
 

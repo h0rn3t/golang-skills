@@ -6,9 +6,8 @@
 
 ## No Automatic Fallthrough
 
-Go `switch` cases do **not** fall through by default (unlike C/Java). Each case
-body implicitly breaks. Use `fallthrough` only when explicitly needed — it is
-rare in idiomatic Go.
+Each Go `switch` case ends with an implicit break. Use `fallthrough` only
+if the next case body must run.
 
 ## Expression-less Switch
 
@@ -17,8 +16,8 @@ chains when comparing a single variable against multiple conditions.
 
 ## Break with Labels
 
-`break` inside a `switch` terminates only the switch, **not** an enclosing
-`for` loop. Use a label to break out of the loop:
+Inside a `switch` nested in a `for` loop, a plain `break` exits the switch.
+To exit the loop from a case, use a labeled break.
 
 ```go
 Loop:
@@ -29,11 +28,6 @@ Loop:
         }
     }
 ```
-
-A plain `break` in that case would leave only the `switch`.
-
-**Rule of thumb**: Whenever you have a `switch` inside a `for` and need to
-exit the loop from a case, always use a labeled break.
 
 ## Type Switches
 

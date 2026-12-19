@@ -6,8 +6,7 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*) Bash(bash ${CLAUDE_PLUGI
 
 # Go Linting
 
-This skill owns the repository's verification gate — the commands that decide
-whether Go work is finished.
+Use the verification gate to assess Go changes.
 
 > Compatibility: see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md).
 > Analyzer and linter names are checked against go1.27.2 and golangci-lint
@@ -15,8 +14,8 @@ whether Go work is finished.
 
 ## Resource Routing
 
-- `scripts/setup-lint.sh` - Run from the target module as `bash <installed-skill-dir>/scripts/setup-lint.sh [local-prefix]` when generating a `.golangci.yml`, validating the first lint pass, or producing JSON metadata.
-- `assets/golangci.yml` - Use as the v2 golangci-lint baseline for established projects, and as the gate's lint config where the repository has none.
+- `scripts/setup-lint.sh` - Run `bash <installed-skill-dir>/scripts/setup-lint.sh [local-prefix]` in the target module to generate `.golangci.yml`, check the first lint pass or emit JSON metadata.
+- `assets/golangci.yml` - Use the v2 baseline for established projects or when the gate lacks a repository config.
 - `references/CONFIGURATION.md` - Read for any linter configuration, CI, or first-lint setup task.
 - `references/RECEIPTS.md` - Read before crediting an edit-hook receipt or writing a `pass (hook)` or `pass (receipt)` label.
 
@@ -37,106 +36,104 @@ govulncheck ./...     # dependency CVEs
 go mod tidy -diff     # go.mod/go.sum drift; prints the change, writes nothing
 ```
 
-Gate rules:
+### Select the checks
 
-- Read the convention files [go-style-core](../go-style-core/SKILL.md#house-style-wins)
-  names. Use their gate at its required scope; do not automatically union it with this one.
-  A specific request such as "check it builds" selects that check, not the full
-  gate. Report the selected scope; build-only success is not full-gate success.
-- Run from the target module or workspace, not the installed skill directory.
-  For a local change without a prescribed gate, start with affected packages;
-  include consumers for shared APIs and broaden for cross-package risk or release.
-  Documentation-only work needs the applicable documentation checks.
-- For modernization, identify existing packages from the task's actual diff,
-  including staged and untracked files when relevant. Pass explicit quoted
-  package arguments (for example `go fix -diff ./internal/store`). An empty
-  package list means skip; do not fall back to the current package or `./...`.
-  Separate pre-existing findings from new ones; do not rewrite unrelated code.
-  Exit 1 with hunks is how `go fix -diff` reports them, so the exit code alone
-  decides nothing; a build, load, or analysis error on stderr means the check
-  did not run — an empty diff then is `fail`, not `pass`. After a clean run
-  the check is `pass` when no hunk lies in the lines the task wrote or
-  changed, and the report counts the other hunks as pre-existing; a hunk in
-  those lines is `fail`.
-- `golangci-lint config path` exits non-zero when the repository has no lint
-  config; lint with the bundled baseline then. Without it golangci-lint runs
-  five default linters: none of the `noctx`, `bodyclose`, `rowserrcheck`,
-  `sqlclosecheck`, `gosec`, or `sloglint` checks the skills name runs, and
-  `errcheck` reports the deferred `rows.Close`, `tx.Rollback`, and
-  `resp.Body.Close` the baseline excludes.
-- The default gate always runs `-race`. A repository gate without it gets one
-  `-race` run of the changed packages for a concurrency change: inspect a
-  `make test` recipe first, since a plain `go test` is not evidence of a race
-  check, and keep its setup in the race-enabled equivalent.
-- A check's result is its own exit status, not the pipeline's: `go test ./... | tail`
-  exits 0 on a failure, and `| head` kills `go test` with SIGPIPE before later
-  packages run. Run gate commands unpiped or under `set -o pipefail`.
-- Run `govulncheck` and `go mod tidy -diff` before release, for dependency
-  changes in the requested diff (including staged changes, and any edit to
-  `go.mod` or `go.sum`), or when requested. Otherwise report each
-  `skipped (no dependency change)`. Tidy checks one module: run it in the
-  directory of each changed module, and before release of each released
-  module, never once from a workspace root. A tidy hunk is `fail`: apply `go mod tidy`
-  and rerun ([go-packages](../go-packages/references/DEPENDENCIES.md) owns the
-  tidy rules).
-- At the first unexpected failure, [preserve the diagnostic](../go-troubleshooting/SKILL.md#investigation-loop)
-  before another run or edit. Investigate an unknown cause immediately.
-- Fix attributable failures in the code, not in the check
-  ([Holding the Bar](#holding-the-bar)), then rerun affected checks. Reuse passing results
-  for unchanged code and configuration, including across checklist items. Repeat
-  or broaden only for new edits, failures, unresolved concerns, or required gates.
-  A check that fails the same way after two fixes aimed at it has a cause not
-  yet found: stop patching, take [go-troubleshooting](../go-troubleshooting/SKILL.md)'s
-  loop from the first diagnostic, and if it does not close, report the check
-  `fail` with both attempts.
-- Where the plugin hook runs, follow [receipt verification](references/RECEIPTS.md)
-  before direct checks after each Go edit. Require exit zero and
-  `hook_credit=true` for the exact scope. Without a verifier, run the checks
-  directly or report them unavailable. An observed hook result alone earns no credit.
-- A test check passes on evidence that the tests ran, not on exit 0.
-  `ok … [no tests to run]` (a `-run` pattern that matches nothing, or a file
-  behind a `//go:build` tag the run did not pass), `[no test files]`, and a
-  `TestMain` that returns before `m.Run`
-  ([INTEGRATION.md](../go-testing/references/INTEGRATION.md#returning-before-mrun)),
-  and a package whose tests all called `t.Skip` all exit 0 having run nothing; an `Example` without `// Output:` is compiled
-  and never run. The evidence is `--- PASS: TestX` under `-v` or its
-  `"Action":"pass"` event with a nonempty `Test` field under `-json`.
-- Report each selected check as `pass`, `fail`, or `unavailable (reason)`;
-  explicitly omitted checks are `skipped (reason)`. Overall `PASS` requires all
-  required checks to pass; `FAIL` means a finding; `INCOMPLETE` means required
-  evidence is unavailable with no known finding. Report both when they coexist.
-  Missing tools, unsupported toolchains, and infrastructure failures are not
-  clean results. Attribute an environment gap from evidence, not error text alone.
-  A missing tool is reported, not installed: unless the task asks, the gate
-  never runs `go install` or `go get`, edits `go.mod`, or switches the
-  toolchain to make a check runnable.
+1. Follow [local instructions](../go-style-core/SKILL.md#house-style-wins).
+   Keep the required scope. Label narrower requests such as build-only.
+   Run documentation checks for documentation changes.
+2. Work in the target module or workspace. If the repository has no gate,
+   start with affected packages. Include consumers of shared APIs.
+   Expand the scope for cross-package risk or release.
+3. Check `golangci-lint config path`. If the repository has no config,
+   specify the bundled baseline. Default linters omit required checks.
+4. Default to `-race`. For concurrency changes, inspect the repository gate.
+   If it omits race detection, run the changed packages with `-race` and the same setup.
+5. Run `govulncheck` and `go mod tidy -diff` before release, on request,
+   or for dependency changes in the requested diff. Include staged changes
+   and any edit to `go.mod` or `go.sum`. Otherwise report each check as
+   `skipped (no dependency change)`.
+   Run tidy in each changed or released module directory. Never run it once
+   from a workspace root. A tidy hunk is `fail`.
+   Apply `go mod tidy` and rerun per [go-packages](../go-packages/references/DEPENDENCIES.md).
+
+### Collect evidence
+
+- If the plugin hook runs, follow [receipt verification](references/RECEIPTS.md)
+  after each Go edit, before direct checks. Require exit zero and
+  `hook_credit=true` for the exact scope. Hook output alone earns no credit.
+  Without a verifier, run the checks directly or report them unavailable.
+- Preserve each exit status. Run unpiped or use `set -o pipefail`.
+  Avoid `head` because it can interrupt later packages.
+- Require evidence that tests ran. Look for `--- PASS: TestX` under `-v`
+  or an `"Action":"pass"` event with a nonempty `Test` field under `-json`.
+  Exit 0 alone cannot prove execution. Check for these cases.
+  - `ok … [no tests to run]` can indicate an unmatched `-run` pattern or missing `//go:build` tag.
+  - `[no test files]`, all tests calling `t.Skip`, or a
+    [`TestMain` that returns before `m.Run`](../go-testing/references/INTEGRATION.md#returning-before-mrun)
+    can also produce exit 0.
+  - An `Example` without `// Output:` compiles but never runs.
+- For `go fix -diff`, identify existing packages from the task diff.
+  Include relevant staged and untracked files. Quote explicit package
+  arguments (for example `go fix -diff ./internal/store`). If the list is
+  empty, skip the check. Never default to the current package or `./...`.
+  Exit 1 can indicate hunks. Inspect stderr and the diff.
+  - A build, load or analysis error means `fail`, even with an empty diff.
+  - After a clean run, any hunk on lines the task wrote or changed means `fail`.
+    Otherwise report `pass`. Count other hunks as pre-existing.
+    Leave unrelated code unchanged.
+
+### Resolve failures
+
+1. At the first unexpected failure, [preserve the diagnostic](../go-troubleshooting/SKILL.md#investigation-loop)
+   before another run or edit. Investigate an unknown cause immediately.
+2. Fix attributable failures in the code. Never weaken the
+   [check](#holding-the-bar).
+   Rerun affected checks. Reuse passes for unchanged code and configuration
+   across checklist items. Repeat or broaden only for new edits, failures,
+   unresolved concerns or required gates.
+3. If a check fails the same way after two targeted fixes, stop patching.
+   Run the [go-troubleshooting](../go-troubleshooting/SKILL.md) loop from
+   the first diagnostic. If unresolved, report `fail` and both attempts.
+
+### Report the result
+
+Label each selected check `pass`, `fail` or `unavailable (reason)`.
+Use `skipped (reason)` for explicit omissions.
+
+- With a finding report FAIL and list missing evidence separately.
+- Without a finding, missing required evidence (even a deliberate omission)
+  means `INCOMPLETE`.
+- Report `PASS` only when all required checks pass.
+
+Report missing tools, unsupported toolchains and infrastructure failures.
+Never count them as `pass`.
+Verify the cause before attributing a gap to the environment. Error text alone
+is insufficient. Unless requested, do not run `go install` or `go get`,
+edit `go.mod` or switch toolchains to enable a check.
 
 ---
 
 ## Modernization: `go fix`
 
-The modernizers are `go fix` analyzers.
-`go fix -diff <packages>` previews; `go fix <packages>` applies. Use the package
-scope established above and inspect the preview before applying changes.
+Use the package scope you selected for the gate.
+Preview changes with `go fix -diff <packages>` before applying `go fix <packages>`.
 
-`go tool fix help` lists the current set; most rewrite to a form the
-[idiom card](../go-style-core/SKILL.md#current-go-idiom-card) lists, and
-[MODERNIZATION.md](../go-code-refactor/references/MODERNIZATION.md#start-with-go-fix)
-names the rest, the analyzer renames, and which hunks change behavior.
+Run `go tool fix help` to list the modernizers. Check the
+[idiom card](../go-style-core/SKILL.md#current-go-idiom-card) for common changes.
+See [MODERNIZATION.md](../go-code-refactor/references/MODERNIZATION.md#start-with-go-fix)
+for other changes, renamed analyzers and changes that affect behavior.
 
-Select a subset with `go fix -rangeint ./...`, or exclude with
-`-NAME=false`. Review the diff: these carry fixes, not just diagnostics, and a
-few change allocation behavior.
-Fixes from two analyzers that overlap are not shown at all: `go fix -diff`
-exits 1 with only `fix: N of M fixes skipped (e.g. due to conflicts)`, and a reported application may leave files unchanged
-([compatibility notes](../go-style-core/references/COMPATIBILITY.md#patch-observations)).
-Preview and apply one analyzer at a time (`go fix -diff -rangeint ./pkg`), and
-confirm a write with `git diff --stat`.
-After applying fixes, build the affected packages and review retained comments:
-modernizers can leave unused imports/variables or discard comments inside a
-rewritten loop. Use the existing gate once on the final code, not a duplicate
-verification cycle.
+Select one analyzer with `go fix -rangeint ./...` or exclude one with
+`-NAME=false`. Review the diff: the analyzers apply fixes, not only
+diagnostics, and a few change allocation behavior.
 
+If two fixes overlap, `go fix -diff` shows neither. It exits 1 and prints only
+`fix: N of M fixes skipped (e.g. due to conflicts)`. Even a reported
+application may leave files unchanged ([compatibility notes](../go-style-core/references/COMPATIBILITY.md#patch-observations)).
+Preview and apply one analyzer at a time (`go fix -diff -rangeint ./pkg`).
+Confirm the write with `git diff --stat`. Build the affected packages.
+Check for unused imports or variables and lost comments in rewritten loops.
+Run the gate once on the final code.
 
 ---
 
@@ -146,36 +143,38 @@ verification cycle.
 return rand.N(d) //nolint:gosec // G404: retry jitter, not a secret
 ```
 
-`nolintlint` in the baseline rejects a bare `//nolint`, one without a reason,
-and one on a line with no finding for that linter; place the comment on the
-finding's line. `_ = f()` needs no directive: `errcheck` does not report an
-explicit discard. The line still says why: a bare `_` on an error is a
-[go-code-review](../go-code-review/SKILL.md) finding.
+Place each directive on the finding's line. Name the linter and give a
+reason. The baseline `nolintlint` check rejects a bare `//nolint`, a missing
+reason or a directive with no matching finding.
+
+For `_ = f()`, omit the directive. The `errcheck` linter accepts explicit
+discards. Explain the discard on that line. An unexplained discarded error
+is a [go-code-review](../go-code-review/SKILL.md) finding.
 
 ---
 
 ## Holding the Bar
 
-> **Normative**: A failing check turns green by a change to the code, never by
-> a change to the check.
+> **Normative**: Fix the code that fails the check. Never weaken the check to make it pass.
 
-The cheap road to green, and what it looks like in a diff:
+Check the diff for changes that hide failures.
 
 | Move | In the diff |
 |---|---|
 | Silence a checker | a new `//nolint`, `//lint:ignore`, or `#nosec`; a `.golangci.yml` edit that disables a linter, adds an exclusion, or raises a threshold |
-| Make a test easier | a new `t.Skip` or `testing.Short()` guard; a test file or test function deleted; an assertion, `// Output:` line, or table case removed from a test that stays; a `testdata/*.golden` file rewritten to match the new output |
+| Make a test easier | Add a `t.Skip` or `testing.Short()` guard. Delete a test file or test function. |
+| Weaken a test | Remove an assertion, `// Output:` line or table case from a test that stays. |
+| Change expected output | Rewrite a `testdata/*.golden` file to match the new output. |
 | Drop a check | `-race` removed from the `Makefile`, CI, or a script |
 | Leave the work unfinished | `panic("not implemented")` where the behavior should be |
 | Quiet the compiler | `_` on an error a changed signature now returns; `return nil, nil` or a zero value added for `missing return`; `n, _ := strconv.Atoi(s)`: the build passes and the behavior is invented |
 
-Each move is legitimate only with a reason a reviewer can check, on the line
-or in the report: the directive's reason ([Nolint Directives](#nolint-directives)),
-the infrastructure a skipped test needs, the requirement that changed a golden
-file. Without one the failure stays and is reported as `fail`. Tightening needs
-no mention. `pre-review.sh --new-from-rev <base>` lists the first four rows'
-moves in a diff ([go-code-review](../go-code-review/SKILL.md)); a quieted
-compiler is found by reading it.
+Require a reason a reviewer can check on the line or in the report.
+Examples include a [directive rationale](#nolint-directives), missing
+infrastructure for a skipped test or a changed requirement for a golden file.
+Without that evidence, keep the failure and report `fail`. Do not mention a tightened check.
+Use `pre-review.sh --new-from-rev <base>` for the first four rows
+([go-code-review](../go-code-review/SKILL.md)). Read the diff for the last row.
 
 ---
 

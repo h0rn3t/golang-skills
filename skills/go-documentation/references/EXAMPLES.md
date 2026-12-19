@@ -107,11 +107,10 @@ Examples appear in Godoc attached to the documented element.
 
 ### Tips
 
-- Use `// Output:` comments to make examples testable and verifiable by `go test`
-- Keep examples focused on demonstrating one concept
-- Use realistic but minimal data
-- For complex setup, move it into an unexported helper in the test file to keep the example body clean
-- Multiple examples for the same symbol use a lowercase `_suffix`:
+- Add `// Output:` so `go test` can verify the example.
+- Show one concept with minimal, realistic data.
+- Move complex setup into an unexported helper in the test file.
+- If a symbol has multiple examples, use a lowercase `_suffix`.
 
 ```go
 func ExampleNewClient_withTimeout() {

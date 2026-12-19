@@ -4,8 +4,7 @@
 > Authority: advisory
 > Last verified: 2026-09-10
 
-This reference provides detailed guidance on naming variables in Go, covering scope-based
-naming, single-letter conventions, and avoiding type redundancy.
+Choose a variable name from its scope and role. Omit redundant type information.
 
 ## Contents
 
@@ -103,8 +102,8 @@ const (
 const _defaultTimeout = 30 * time.Second
 ```
 
-Unexported error values keep the `err` prefix without the underscore, in a
-package that uses `_` too:
+Keep the `err` prefix without an underscore on unexported error values,
+even when the package prefixes other globals with `_`.
 
 ```go
 var errUserNotFound = errors.New("user not found")

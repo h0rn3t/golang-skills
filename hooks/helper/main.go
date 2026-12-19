@@ -51,6 +51,9 @@ func main() {
 		editFile()
 	case "codex-edit":
 		os.Exit(codexEdit())
+	case "opencode":
+		// opencode: one opencode plugin event on stdin, {"block","context"} out.
+		os.Exit(opencodeHook())
 	case "session-key":
 		sessionKey()
 	case "verification":

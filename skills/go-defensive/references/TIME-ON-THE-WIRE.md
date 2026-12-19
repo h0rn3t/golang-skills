@@ -11,10 +11,12 @@ only on the wire, with its unit in the field name ([JSON Fields](#json-fields)).
 
 ### JSON Fields
 
-`time.Duration` is the in-process type, not a wire form: `encoding/json/v2`
-has no default representation for it (`Marshal` and `Unmarshal` both fail with
-`no default representation`), and v1 writes bare nanoseconds. A `time.Time`
-field is fine in both, as an RFC 3339 string.
+Use `time.Duration` in process. Choose an explicit representation on the wire.
+
+- In `encoding/json/v2`, both `Marshal` and `Unmarshal` fail by default
+  with `no default representation` for durations.
+- JSON v1 writes durations as bare nanoseconds.
+- Both versions support `time.Time` as an RFC 3339 string.
 
 **Bad**
 ```go

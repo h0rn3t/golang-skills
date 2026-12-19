@@ -6,20 +6,24 @@
 
 ## Top-Level Declarations
 
-Group related `var`, `const`, and `type` declarations in blocks; keep unrelated
-top-level declarations separate. Adjacent local declarations may share a block
-when this improves readability. Naming globals, including the `_` prefix, is
-[go-naming](../../go-naming/references/VARIABLES.md#unexported-globals)'s rule.
+Group related `var`, `const` and `type` declarations in blocks.
+Keep unrelated top-level declarations separate. Group adjacent local
+declarations only if the group improves readability.
+Follow [go-naming](../../go-naming/references/VARIABLES.md#unexported-globals)
+for global names, including the `_` prefix.
 
-At the top level, always use `var`. Do not specify the type unless it differs
+Use `var` for top-level variables. Specify the type only if it differs
 from the expression's type.
 
 ## Reducing Scope
 
 ### Redeclaration versus reassignment
 
-In the same block, `:=` may reuse an existing variable if at least one other
-non-blank variable is new and the reused variable keeps its type:
+Reuse an existing variable with `:=` only if all three conditions hold.
+
+- The declaration is in the same block.
+- At least one other non-blank variable is new.
+- The reused variable keeps its type.
 
 ```go
 info, err := os.Stat(name)

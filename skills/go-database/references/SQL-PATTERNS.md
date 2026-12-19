@@ -112,20 +112,17 @@ func move(ctx context.Context, tx *sql.Tx, id, delta int64) error {
 }
 ```
 
-`accounts.id` is a primary key. Each `UPDATE ... RETURNING` must yield one
-row: a missing source or destination makes `Scan` return `sql.ErrNoRows`,
-and `withTx` rolls back the entire transfer. Plain `ExecContext` without
-checking `RowsAffected` can silently commit only one side. Validate a
-positive amount, self-transfer policy, and overdraft rules at the domain
-boundary; this example demonstrates transaction ownership, not a complete
-ledger.
+`accounts.id` is a primary key. Require one row from each `UPDATE ... RETURNING`.
+If either account is missing, `Scan` returns `sql.ErrNoRows` and `withTx`
+rolls back the transfer. With `ExecContext`, check `RowsAffected` to avoid
+committing only one side. This example covers transaction ownership.
+Validate positive amounts, self-transfers and overdrafts at the domain boundary.
 
-Isolation level goes in `sql.TxOptions{Isolation: sql.LevelSerializable}` when
-the invariant spans rows; then retry on the serialization-failure SQLSTATE
-(`40001` on Postgres) by rerunning the complete transaction, including the
-reads that informed its writes, a bounded number of times.
-[go-resilience](../../go-resilience/SKILL.md) owns the time/attempt budget and
-replay safety; keep nontransactional external side effects out of that retry.
+For invariants across rows, set `sql.TxOptions{Isolation: sql.LevelSerializable}`.
+On serialization failure (Postgres SQLSTATE `40001`), retry the entire
+transaction. Repeat the reads that determined the writes. Limit retries
+with [go-resilience](../../go-resilience/SKILL.md) time, attempt and replay
+rules. Keep nontransactional external effects outside the retry.
 
 ## Batch lookup instead of a loop
 

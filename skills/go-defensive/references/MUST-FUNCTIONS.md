@@ -5,8 +5,8 @@
 > Last verified: 2026-09-29
 
 `Must` functions wrap a fallible function and panic on error. Use them **only**
-during program initialization, on a value fixed when the program is built, so
-a failure is a bug rather than a missing file or a bad environment.
+during initialization for values fixed at build time. A failure
+must indicate a bug. Missing files and invalid environments do not qualify.
 
 ## Standard Library Examples
 
@@ -21,10 +21,9 @@ var files embed.FS
 var tmpl = template.Must(template.ParseFS(files, "index.html"))
 ```
 
-These are safe because their input is compiled into the binary: a failure is
-a bug the first test run reports. `template.ParseFiles("index.html")` at
-package init is not the same case — it reads the working directory at run
-time, so it belongs in `main`, returning its error.
+Use these functions with inputs compiled into the binary. Tests then expose
+initialization bugs immediately. Call `template.ParseFiles("index.html")`
+from `main` and return its error. It reads the working directory at runtime.
 
 ## When to Use Must
 
@@ -36,8 +35,8 @@ time, so it belongs in `main`, returning its error.
 - **Test helpers**: `t.Fatal` is preferred in tests, but Must can be
   acceptable for test fixtures
 
-Required config is not on this list: `main` (or the `run` it calls) loads it
-and returns the error, so a missing file exits non-zero with a message.
+Load required config in `main` or the `run` function it calls. Return the error so
+a missing file causes a non-zero exit with a message.
 
 ### Never Use Must For
 

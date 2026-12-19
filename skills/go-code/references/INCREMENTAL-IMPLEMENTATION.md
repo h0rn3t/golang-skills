@@ -36,15 +36,18 @@ cases enabled for the final gate. Report unavailable checks as gaps.
 
 ## Prove the assumption first
 
-If Export must stream and middleware may buffer, probe that boundary before
-building the exporter. Use a real HTTP client and server with the middleware
-installed. Flush one chunk and hold the producer open. Require the client
-to read that chunk before releasing the producer. Bound the wait and release
-the producer on failure too. A complete body after close proves only content.
+If Export must stream and middleware might buffer the response, test the
+middleware before implementing Export.
 
-If the probe fails, isolate the buffering layer before extending Export.
-Independent Create work can proceed. Repeat the check through the finished
-route. The probe alone cannot establish that the exporter flushes.
+1. Install the middleware on a real HTTP server. Connect a real HTTP client.
+2. Flush one chunk. Keep the producer open.
+3. Require the client to read the chunk before you release the producer.
+   Limit the wait. Release the producer even on failure.
+4. If the test fails, isolate the buffering layer before extending Export.
+   Continue independent work on Create.
+5. Repeat the test through the completed Export route. The middleware test
+   alone cannot prove that Export flushes. A complete body after close
+   proves only that the content arrived.
 
 ## Shared contracts and staged rollouts
 

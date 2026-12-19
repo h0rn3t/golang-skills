@@ -27,6 +27,7 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
    It never names a change or path. Leave state, checkpoints and delegation to the host.
 2. **Load owners before editing.** Use the [routing table](#route-before-the-first-edit).
    Load `go-style-core`, all matching owners and their companions in one batch.
+   A routine local variable or `if` statement alone needs no extra owner.
    - With a shell, include `go-linting`. Without a shell leave go-linting unread.
      In that case, skip commands. Trace cases manually.
    - New bodies and fixes require `go-testing`.
@@ -164,7 +165,7 @@ per go-linting.
   - For `no trust boundary changed`, name the paths you checked.
     Explain why inputs, permissions and recipients stayed the same.
   - If you cannot check the boundary, write `unverified` and explain the gap.
-- List surviving package-level declarations, their callers and reasons.
+- List surviving [counted declarations](#declaration-budget), their callers and reasons.
 - State remaining gaps briefly.
 
 ## Writing New Code

@@ -102,7 +102,7 @@ Rerun or reread the cases after these edits.
 
 ### Declaration Budget
 
-When implementing an existing signature, start with zero new package-level
+When implementing an existing signature, start with zero new
 declarations. Exclude declarations the request or documentation names.
 Their callers may be outside the repository.
 
@@ -128,16 +128,17 @@ Keep the declaration only if the code already shows one of these needs.
    Keep a few lines inline if the helper name only repeats them.
    See [Business Rules](#business-rules) for parsing, matching and interval arithmetic.
 
-Use closures to capture state. Define a handler used once at its registration.
-Store shared values in constructor locals that the handlers capture.
-Do not use a `server` type with one method per route to share those values.
+Follow the handler pattern that the package already uses.
+If the package uses receiver methods, add the route to the existing receiver.
+For a new standalone handler, use a closure to capture state.
+Add a new receiver type only when shared state or a lifecycle needs it.
 
 Use [Plain Code](#plain-code) for wire documents, formatted errors and sorted views.
 A representation alone does not justify a declaration. Keep steps at the
 caller's own level inline. Example names such as `validate`, `writeJSON` and
 `writeError` illustrate order. Apply the same rules before adding those helpers.
 
-Report `added package-level declarations: N`. For each declaration, give its
+Report `added declarations: N`. For each declaration, give its
 name and the callers or call sites that need it. Remove any declaration whose
 callers do not meet one of the four rules. Remove it before the report.
 Do not explain it in the report instead. Use the count as a record. Do not move

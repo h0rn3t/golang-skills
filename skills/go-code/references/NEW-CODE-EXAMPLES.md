@@ -107,7 +107,7 @@ Two handlers write the same JSON document, so the step has two call sites in
 the diff and the report names both:
 
 ```text
-added package-level declarations: 1 — writeJSON: handleList, handleGet
+added declarations: 1 — writeJSON: handleList, handleGet
 ```
 
 Keep `writeJSON` at package level. A named function literal in the

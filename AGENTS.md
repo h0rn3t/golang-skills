@@ -16,7 +16,7 @@ Before you open a pull request, run these checks from the root.
 ```bash
 (cd evals && go test -count=1 -race -shuffle=on ./...)
 (cd hooks/helper && go test -count=1 -race -shuffle=on ./...)
-bash -n hooks/*.sh
+(for script in hooks/*.sh; do bash -n "$script" || exit 1; done)
 golangci-lint config verify --config skills/go-linting/assets/golangci.yml
 ```
 

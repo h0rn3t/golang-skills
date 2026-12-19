@@ -167,6 +167,7 @@ func TestReviewExceptions(t *testing.T) {
 	}
 	requireGuidance(t, guidanceSection(t, reviewSkill, "## Check details", "## Related Skills"), "#testing", "before/after observations", "same trigger", "residual uncertainty without an automatic Should Fix", "claim unverified", "missing comparison")
 	requireGuidance(t, guidanceSection(t, "go-troubleshooting/SKILL.md", "## Fix and Regression Proof", "## Investigation Result"), "trigger", "remains uncertain", "unverified")
+	requireGuidance(t, guidanceSection(t, "go-troubleshooting/SKILL.md", "## Investigation Loop", "## Stop Signals"), "report names no package", "entry point that receives the failing input")
 	requireGuidance(t, guidanceSection(t, "go-code/SKILL.md", "## Workflow", "## Incremental Implementation"), "#fix-and-regression-proof", "alternative evidence")
 
 	for path, terms := range map[string][]string{
@@ -409,7 +410,7 @@ func TestRefactorCutList(t *testing.T) {
 func TestEditRoutes(t *testing.T) {
 	const code = "go-code/SKILL.md"
 	requireGuidance(t, guidanceSection(t, code, "## Resource Routing", "## Workflow"), "NEW-CODE.md", "new implementations and stub bodies only", "LADDER.md", "Before the first edit")
-	requireGuidance(t, guidanceSection(t, code, "## Workflow", "## Incremental Implementation"), "/opsx:apply /go-code", "/opsx:apply add-auth /go-code", "never names a change or path", "Without a shell leave go-linting unread", "skip commands", "trace cases manually", "Load owners before editing", "New bodies and fixes require `go-testing`", "diagnosed fix skips the table", "before and passing after", "Security Check", "Reader Pass", "verified matching hook receipts")
+	requireGuidance(t, guidanceSection(t, code, "## Workflow", "## Incremental Implementation"), "/opsx:apply /go-code", "/opsx:apply add-auth /go-code", "never names a change or path", "Without a shell leave go-linting unread", "skip commands", "trace cases manually", "Load owners before editing", "names no package or file", "New bodies and fixes require `go-testing`", "diagnosed fix skips the table", "before and passing after", "Security Check", "Reader Pass", "verified matching hook receipts")
 }
 
 func TestHTTPRoleRoutes(t *testing.T) {
@@ -443,4 +444,22 @@ func TestImplementationEvidence(t *testing.T) {
 	requireGuidance(t, multipart, "one byte beyond", "before any write", "one extra byte")
 	logging := guidanceSection(t, "go-logging/SKILL.md", "## Request-Scoped Logging", "## Log or Return")
 	requireGuidance(t, logging, "existing accessor", "logger.InfoContext", "default logger")
+}
+
+// Agents follow a named command more reliably than a described step, so a
+// wording pass must keep these commands in the skill that runs them.
+func TestSkillCommandsSurvive(t *testing.T) {
+	required := map[string][]string{
+		"skills/go-code-review/SKILL.md":   {"git rev-parse HEAD", "git status --porcelain", "go fix -diff"},
+		"skills/go-code-refactor/SKILL.md": {"git log -S", "go fix -diff"},
+		"skills/go-testing/SKILL.md":       {"go fix -testingcontext ./..."},
+	}
+	for path, commands := range required {
+		text := guidanceText(t, path)
+		for _, command := range commands {
+			if !strings.Contains(text, command) {
+				t.Errorf("%s: missing command %q", path, command)
+			}
+		}
+	}
 }

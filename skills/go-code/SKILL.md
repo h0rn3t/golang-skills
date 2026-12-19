@@ -35,6 +35,9 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
      Also load it for new or changed handlers, RPCs or consumers that read client data.
    Wait for successful loads. Send the first edit in a separate message.
 3. **Check the scope.** Load additional owners as soon as the scope changes.
+   - If the task names no package or file, find the code that owns the behavior.
+     Start at the entry point: a route, RPC, command or consumer.
+     Follow the call path to the logic and the data store.
    - Read repository instructions, `go.mod`, neighboring code and tests.
    - Before changing shared code, trace every caller. Check affected exports,
      tests, fixtures and configuration.

@@ -72,7 +72,8 @@ no independent capture remains.
    Keep a new investigation test in a separate untracked file during bisect.
    A test committed only at HEAD disappears at earlier revisions and causes
    skipped steps. Use `go version -m` on both binaries to compare dependencies.
-3. **Locate the first divergence.** Trace the execution or data path, or
+3. **Locate the first divergence.** If the report names no package, find the
+   entry point that receives the failing input. Trace the execution or data path, or
    capture the relevant artifact below. List all callers of the diverging
    function. Check values at each boundary before editing.
    - Without a reproduction, inspect historical evidence or propose the

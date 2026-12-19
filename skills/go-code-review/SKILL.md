@@ -47,8 +47,10 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 3. **Collect checks before manual review.** Stay read-only.
    - Without a matching checkout, use supplied evidence. Cite a hunk or symbol.
      Mark local checks unavailable.
-   - With a checkout, map packages to the nearest `go.mod`. Verify a clean
-     PR head SHA or label results local. From each module run
+   - With a checkout, map packages to the nearest `go.mod`.
+     Compare `git rev-parse HEAD` with the PR head SHA.
+     Check that `git status --porcelain` prints nothing.
+     If either check fails, label the results local. From each module run
      `bash <installed-skill-dir>/scripts/pre-review.sh ./...` within scope.
      Report by module.
    - For a diff, use `--new-from-rev <target branch>` for merge-base formatting,

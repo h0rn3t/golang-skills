@@ -55,6 +55,8 @@ Add cases for plausible defects that escape detection
 | Ad-hoc temp dir for output to keep | `t.ArtifactDir()` with `go test -artifacts -outputdir=DIR` — otherwise removed after the test |
 | An `io.Reader` parameter or a package variable added so a test can fix `crypto/rand` output | `cryptotest.SetGlobalRandom(t, seed)` (`testing/cryptotest`) — deterministic `crypto/rand` for that test; process-wide, so not in a parallel test |
 
+To replace `context.WithCancel` with `t.Context()` in tests, run `go fix -testingcontext ./...`.
+
 ```go
 func TestFetch(t *testing.T) {
     srv := httptest.NewTestServer(t, http.HandlerFunc(handle))

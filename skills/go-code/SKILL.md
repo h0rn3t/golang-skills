@@ -120,8 +120,13 @@ Trace each changed entry point that reads client data or returns stored data.
 Include paths behind changed controls or operations. Check where one person's
 data can reach others through mail, notifications, exports or shared caches.
 Before editing, cover allowed and denied cases through each affected path.
-If you change a shared sender, test each caller's recipient visibility.
-Include callers that still send to one person.
+If one delivery reaches several recipients, no recipient must see the other recipients or their data.
+- Mail: put the recipients in `Bcc`. Do not put them in `To` or `Cc`.
+- WebSocket, SSE, or push broadcast: send each client only its own payload.
+  Do not send a recipient list or the fields of other users.
+- Webhooks, exports, and shared caches: build the payload per recipient or per tenant.
+If a caller sends to one person, keep its current addressing.
+Test what each caller delivers and what each recipient sees.
 Check [delivery and visible headers](../go-security/references/SECRETS-AND-CRYPTO.md#keeping-secrets-out-of-output) separately.
 
 - Bind principal and tenant to checked identities. Decode only fields writable

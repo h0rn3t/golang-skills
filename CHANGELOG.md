@@ -6,6 +6,12 @@ All notable changes to this repository are documented here.
 
 ### Added
 
+- `docs/RULE_COVERAGE.md` maps the rules of all 26 skills to the check that
+  covers each one, its coverage and what the agent still decides. It records a
+  decision for 18 candidate linters, measured on control examples and on four
+  corpora. `TestLintCandidates` runs the experimental profile in
+  `evals/fixtures/lintcandidates/` and keeps each decision tied to a control
+  pair. The bundled `golangci.yml` is unchanged.
 - opencode 2 plugin `hooks/opencode/golang-skills.ts` runs the Claude Code
   hooks through `go-hook-helper.sh opencode`: routing note, ladder,
   skill-load gate, edit checks and receipts. `abrun -opencode-hooks`

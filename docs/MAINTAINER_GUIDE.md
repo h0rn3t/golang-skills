@@ -39,6 +39,8 @@ Most structural checks live in `evals/eval_test.go`.
   “Reduce Nesting” in `go-style-core` and `loggerFromCtx` in the logging reference.
   `TestRestraintLadder` and `TestDeleteFirstRule` each check for one source.
   For CI exceptions, see “Scope Exceptions” in [the ownership map](RULE_OWNERSHIP.md).
+- `TestLintCandidates` runs the candidate lint profile on its control examples.
+  If you change a candidate decision, update [the coverage map](RULE_COVERAGE.md) and that test together.
 
 Run scripts against the target project. In skills, write
 `bash <installed-skill-dir>/scripts/<name>.sh`. See `TestScriptCommandsRunThroughBash`.

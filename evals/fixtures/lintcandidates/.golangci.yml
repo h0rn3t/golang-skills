@@ -1,0 +1,91 @@
+# Experimental profile for the candidate linters of docs/RULE_COVERAGE.md
+# ("PR 2 candidates"). It is not the bundled go-linting config and does not
+# change it: TestLintCandidates runs this profile over the control examples in
+# this module and asserts which candidate fires on which example. The
+# thresholds are the plan's experimental values, not a recommendation.
+version: "2"
+linters:
+  default: none
+  enable:
+    # Bundled linters kept for overlap: a candidate that only repeats one of
+    # these adds no coverage.
+    - gocyclo
+    - iface
+    - revive
+    - staticcheck
+    # Candidates
+    - contextcheck
+    - cyclop
+    - dupl
+    - errchkjson
+    - forbidigo
+    - funlen
+    - gochecknoglobals
+    - gocognit
+    - gocritic
+    - interfacebloat
+    - ireturn
+    - maintidx
+    - nestif
+    - testableexamples
+    - thelper
+    - tparallel
+    - wastedassign
+  settings:
+    gocyclo:
+      min-complexity: 30
+    iface:
+      enable:
+        - opaque
+    revive:
+      rules:
+        - name: early-return
+        - name: indent-error-flow
+        - name: superfluous-else
+    cyclop:
+      max-complexity: 15
+      package-average: 10
+    gocognit:
+      min-complexity: 15
+    nestif:
+      min-complexity: 5
+    errchkjson:
+      report-no-exported: true
+    forbidigo:
+      forbid:
+        - pattern: ^fmt\.Print.*$
+          msg: library code returns or logs; it does not print (go-logging)
+    funlen:
+      lines: 60
+      statements: 40
+    interfacebloat:
+      max: 10
+    thelper:
+      # Only the missing Helper call: the naming checks (t, tb, b) are style
+      # the skills do not teach.
+      test:
+        first: false
+        name: false
+        begin: true
+      benchmark:
+        first: false
+        name: false
+        begin: true
+      tb:
+        first: false
+        name: false
+        begin: true
+      fuzz:
+        first: false
+        name: false
+        begin: true
+  exclusions:
+    rules:
+      # A command prints by design; the forbidigo rule is for library code.
+      - path: '(^|/)cmd/|_test\.go$'
+        linters:
+          - forbidigo
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false

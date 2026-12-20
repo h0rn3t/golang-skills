@@ -399,6 +399,7 @@ func printRoutingSummary(rep report, armName string) {
 	hookStatus := map[string]int{}
 	var legacyRuns, firstSkill, legacyStyle, legacyEarly, legacyBlocks int
 	var openings, firstStyle, editedTurns, router, style, noEdit, beforeFirstPartial int
+	owners := map[string]int{}
 	var attempts, successful, early, blocks, hookTurns int
 	var partialAttempts, partialSuccessful, partialEarly, partialBlocks int
 	var completed, commands, refused, handed int
@@ -422,17 +423,19 @@ func printRoutingSummary(rep report, armName string) {
 			continue
 		}
 		st := r.Routing
-		legacyRuns++
-		if st.FirstTool == "Skill" {
-			firstSkill++
+		if rep.Runner != runnerOpencode {
+			legacyRuns++
+			if st.FirstTool == "Skill" {
+				firstSkill++
+			}
+			if slices.Contains(st.FirstLoads, "go-style-core") {
+				legacyStyle++
+			}
+			if st.EditBeforeLoad {
+				legacyEarly++
+			}
+			legacyBlocks += st.GateBlocks
 		}
-		if slices.Contains(st.FirstLoads, "go-style-core") {
-			legacyStyle++
-		}
-		if st.EditBeforeLoad {
-			legacyEarly++
-		}
-		legacyBlocks += st.GateBlocks
 		turns := st.Turns
 		if len(turns) == 0 && st.Confirmed != nil {
 			turns = []routingEvidence{*st.Confirmed}
@@ -467,6 +470,9 @@ func printRoutingSummary(rep report, armName string) {
 					noEdit++
 				} else if turn.BeforeFirstGoEditEvidence == "observed" && turn.RouterBeforeFirstGoEdit != nil && turn.StyleCoreBeforeFirstGoEdit != nil {
 					editedTurns++
+					for _, name := range turn.LoadsBeforeFirstGoEdit {
+						owners[name]++
+					}
 					if *turn.RouterBeforeFirstGoEdit {
 						router++
 					}
@@ -503,6 +509,7 @@ func printRoutingSummary(rep report, armName string) {
 		fmt.Printf("%-24s   before-first Go edit: n/a; observed no-edit turns %d; partial edited turns excluded %d\n", "", noEdit, beforeFirstPartial)
 	} else {
 		fmt.Printf("%-24s   before-first Go edit: router %d/%d, go-style-core %d/%d edited turns; observed no-edit turns %d; partial edited turns excluded %d\n", "", router, editedTurns, style, editedTurns, noEdit, beforeFirstPartial)
+		fmt.Printf("%-24s   before-first Go edit: go-testing %d/%d, go-linting %d/%d, go-security %d/%d edited turns\n", "", owners["go-testing"], editedTurns, owners["go-linting"], editedTurns, owners["go-security"], editedTurns)
 	}
 	if toolStatus["observed"] > 0 {
 		fmt.Printf("%-24s   Go tool edits: attempts %d, successful results %d, successful results attempted before confirmed load %d\n", "", attempts, successful, early)
@@ -520,7 +527,7 @@ func printRoutingSummary(rep report, armName string) {
 	if runner == "" {
 		runner = runnerClaude
 	}
-	if (runner == runnerClaude || runner == runnerCodex || runner == runnerGrok) && completed > 0 {
+	if (runner == runnerClaude || runner == runnerCodex || runner == runnerGrok || runner == runnerOpencode) && completed > 0 {
 		fmt.Printf("%-24s   command call attempts %.2f/completed run (runner %s; success not inferred)\n", "", float64(commands)/float64(completed), runner)
 	} else {
 		fmt.Printf("%-24s   command calls: unmeasured (runner %q)\n", "", runner)

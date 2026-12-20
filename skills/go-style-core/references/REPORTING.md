@@ -10,15 +10,16 @@ work inline and delegate only when authorized.
 
 ### The Edit Hook Record
 
-Where the Claude Code plugin hook runs, it checks each edit of a `.go` file
-and records `pass`, `fail`, `skipped` or `unavailable` per check; it never blocks
-an edit that already happened. It runs `gofmt -l` and go-security's `check-bounds.sh` on
-the file and `go vet`, `go fix -diff`, `go test -short` (no `-race`), and
-`golangci-lint` on the file's package: vet and test output covers the whole
-package, fix hunks and lint findings in other files of the package arrive as a
-count, and in a git checkout lint counts only issues new since HEAD.
-A finding in code the diff touched is fixed before the next step, not reported
-around; one in code the diff did not touch is pre-existing: report it, do not
-fix it. Reusing its results is
-[go-linting](../../go-linting/SKILL.md#verification-gate)'s rule; silence is
-never pass.
+When the Claude Code plugin hook runs, it records `pass`, `fail`, `skipped`
+or `unavailable` for each check after a `.go` edit. It cannot block a completed edit.
+
+- **Edited file.** Read `gofmt -l` and go-security's `check-bounds.sh` results.
+- **Package.** Read the full `go vet` and `go test -short` results.
+  The hook omits `-race`.
+- **Package changes.** Check `go fix -diff` and `golangci-lint`.
+  The hook gives counts for fixes and lint findings in other files.
+  In a Git checkout, lint counts only issues new since HEAD.
+
+Fix findings in touched code before the next step. Report pre-existing findings
+in untouched code without editing it. Apply [go-linting's reuse rules](../../go-linting/SKILL.md#verification-gate)
+before crediting any result. Silence provides no evidence of success.

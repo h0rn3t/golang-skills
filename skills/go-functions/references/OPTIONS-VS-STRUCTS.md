@@ -4,15 +4,13 @@
 > Authority: project policy
 > Last verified: 2026-10-01
 
-Both functional options and config structs solve the same problem — optional
-configuration for constructors — but they have different trade-offs. Choose
-based on API audience, extensibility needs, and complexity budget.
+Choose the configuration API from actual caller needs. Consider who uses
+the API, how it must grow and how much complexity each choice adds.
 
-Project policy: decide whether optional configuration is worth the complexity
-from actual caller needs. Preserve the repository's option convention; without
-one, start with function-valued options for simple configuration updates.
-Concrete option types need a capability that justifies their overhead. Test
-constructor behavior; an interface does not guarantee option comparability.
+Keep the repository's option convention. Without a convention, start with
+function-valued options for simple updates. Use concrete option types only
+if callers need their capabilities. Test constructor behavior. An interface
+cannot guarantee that its options are comparable.
 
 ## Contents
 
@@ -39,9 +37,9 @@ Need optional configuration?
     └─ Either form; validate the final configuration in the constructor
 ```
 
-Keep required inputs separate. An option count is a prompt to examine caller
-needs, not a threshold that mandates a pattern. Support unset versus explicit
-zero intentionally, and validate after defaults and overrides are combined.
+Keep required inputs separate. Use the option count to review caller needs.
+Do not apply a fixed threshold. Distinguish an unset value from an explicit
+zero when the contract requires it. Validate after applying overrides to defaults.
 
 ## Config Struct Pattern
 
@@ -82,8 +80,8 @@ func NewClient(addr string, cfg config) *Client { ... }
 
 ### When Zero Values Don't Work
 
-If zero is a valid non-default value (e.g., timeout of 0 means "no timeout"
-but the desired default is 30s), use a pointer field or a sentinel value:
+If zero is valid and differs from the default, use a pointer field or a sentinel
+value. For example, a timeout of 0 can mean "no timeout" when the default is 30s.
 
 ```go
 type Config struct {
@@ -171,10 +169,10 @@ conn, err := db.Open(
 
 ## Functional Options Implementation
 
-For options that only update configuration, a function type avoids a concrete
-type and method per setting. Keep required inputs separate, apply options over
-defaults, and validate their combined result before allocating external
-resources. Document how repeated options behave.
+For simple updates, use a function type. This avoids a type and method per setting.
+Keep required inputs separate. Apply options to the defaults.
+Validate the result before allocating external resources.
+Document the effect of repeating an option.
 
 The following excerpt defines an option that updates one setting:
 

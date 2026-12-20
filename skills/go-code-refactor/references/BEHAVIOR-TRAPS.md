@@ -4,8 +4,8 @@
 > Authority: normative
 > Last verified: 2026-08-29
 
-Rewrites that look like pure cleanup and quietly change what the program does.
-These are why a Go refactor needs verification rather than confidence.
+Check the affected cases below before accepting a cleanup.
+A smaller diff can still change observable behavior.
 
 ## Contents
 
@@ -36,18 +36,15 @@ json.Marshal(struct{ Items []string }{nil})        // v1 {"Items":null}; encodin
 json.Marshal(struct{ Items []string }{[]string{}}) // {"Items":[]}
 ```
 
-Clients parse those differently, and `s == nil` is a check some code makes
-deliberately. Never normalize one into the other in either direction, and
-preserve whether a function returns nil or empty on the error path.
+Preserve nil versus empty on success and error paths. Clients can distinguish
+the wire values. Go callers can also test `s == nil`.
 
-Same for maps: reading a nil map is fine, writing panics. Adding a defensive
-`make(map...)` where the original had nil turns a panic into silent success — a
-behavior change wearing a bug fix's clothes.
-
-`slices.Clone(nil)` and `maps.Clone(nil)` return nil, while `make` followed
-by `copy` or a map-copy loop creates a non-nil empty container for nil input:
-the swap can make a later map write panic. See
-[go-defensive](../../go-defensive/SKILL.md).
+- A nil map allows reads but panics on writes. Adding `make(map...)` can
+  silently turn that panic into a successful write.
+- `slices.Clone(nil)` and `maps.Clone(nil)` preserve nil. A `make` followed
+  by `copy` or a map-copy loop creates a non-nil empty collection for nil
+  input. Before replacing the loop with a clone, check whether a later map
+  write could panic. See [go-defensive](../../go-defensive/SKILL.md).
 
 ## defer
 
@@ -100,9 +97,9 @@ var err error = p
 err != nil // true — the interface holds a type
 ```
 
-Changing a return type from `*MyError` to `error` — a common "cleanup" — flips
-`err != nil` wherever the function returns a nil `*MyError` variable
-(`return p`); a literal `return nil` stays nil. Narrowing a concrete return to an interface
+If you change the return type from `*MyError` to `error`, check each return. For a
+nil `*MyError` variable, `return p` makes `err != nil` true. A literal `return
+nil` stays nil. Narrowing a concrete return to an interface
 removes methods callers may use; widening an interface parameter to a concrete
 type breaks callers passing other implementations.
 
@@ -159,10 +156,10 @@ it. If the body appends, the two loops iterate different numbers of times.
 
 ## Receivers and method sets
 
-Changing a receiver from value to pointer means the method mutates the original
-and the type no longer satisfies interfaces when used as a value. Pointer to
-value silently drops mutations. Both often compile. **Never change receiver
-kind during a readability pass.**
+**Never change receiver kind during a readability pass.** Both changes can compile.
+
+- A pointer receiver can mutate the original. The value type can lose interface implementations that require this method.
+- A value receiver operates on a copy. Changes to the receiver's own fields can disappear when the method returns.
 
 ## Struct layout and tags
 
@@ -186,9 +183,8 @@ most common accidental breakage in "flatten the condition" refactors.
 
 ## Maps and randomness
 
-Map iteration order is randomized. Code that appears to depend on it is already
-broken — but "fixing" it by adding a sort changes output downstream systems may
-have adapted to. Record it as a finding.
+Go does not guarantee map iteration order. If code depends on that order, record a finding.
+Do not add a sort during the refactor. Downstream systems may depend on the current output.
 
 ## Modernization traps
 
@@ -210,9 +206,10 @@ releases that break green tests with no diff from you.
 
 Before calling a step behavior-preserving, confirm none of these moved:
 
-exported signatures · error text and `%w` chains · nil-vs-empty returns ·
-defer order and arguments · channel buffers and lock scopes · struct tags and
-field order · numeric types · receiver kinds · goroutine counts · timeout
-durations · JSON field presence · evaluation order and short-circuit (an
-operand hoisted above `&&`/`||`) · order and count of side effects · package
-init order (an `init()` or a `var` with a side effect moved to another file).
+- Exported signatures, receiver kinds, numeric types, struct tags and field order.
+- Error text, `%w` chains, nil versus empty returns and JSON field presence.
+- Defer order and arguments, channel buffers, lock scopes, goroutine counts and timeout durations.
+- Evaluation order and short-circuit behavior. Check for operands moved above `&&` or `||`.
+- Order and count of side effects.
+- Package initialization order. Check whether an `init()` or a `var` with a side
+  effect moved to another file.

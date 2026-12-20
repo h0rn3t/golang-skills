@@ -7,7 +7,8 @@ import (
 )
 
 func TestComparisonAndClockExamples(t *testing.T) {
-	const path = "skills/go-testing/SKILL.md"
+	requireGuidance(t, guidanceSection(t, "go-testing/SKILL.md", "## Resource Routing", "## What Earns"), "TEST-PATTERNS.md", "golden files, parallel comparisons or fake time")
+	const path = "skills/go-testing/references/TEST-PATTERNS.md"
 	code := exampleBlock(t, path, "### Parallel comparisons") + exampleBlock(t, path, "### Fake time")
 	dir := t.TempDir()
 	writeTree(t, dir, map[string]string{

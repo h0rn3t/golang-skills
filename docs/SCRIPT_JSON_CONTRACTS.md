@@ -357,7 +357,12 @@ result directory carries a `.gitignore` of `*`.
 `fix_pending_lines` is the line count of the `go fix -diff` output, which exits
 1 when that diff is non-empty; it is `"n/a"` when a package fails to load or
 the tool fails (anything on stderr beyond package headers and
-skipped-alternative-fix notices). Lint metadata:
+skipped-alternative-fix notices).
+
+Both `baseline` and `after` use the project lint configuration when present.
+Otherwise they pass [the bundled configuration](../skills/go-linting/assets/golangci.yml)
+explicitly. An invalid project config or a missing fallback makes lint
+`unavailable`. Findings use exit code 1 even if the project sets another code.
 
 - `lint_status`: `pass` after exit 0, `fail` after exit 1 with parsed findings,
   otherwise `unavailable`; failures without usable diagnostics are not clean.

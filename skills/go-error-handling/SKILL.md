@@ -30,28 +30,31 @@ Error encountered?
 └─ Neither? → Log at appropriate level, continue
 ```
 
-Handling one matched case — `errors.Is(err, ErrUserNotFound)` falls back to a
-default — and returning the rest wrapped is handling once too.
+You can handle a known error locally and return other errors wrapped.
+For example, use a default for `errors.Is(err, ErrUserNotFound)`.
 
-An error discarded on purpose says why on the same line
-(`n, _ := b.Write(p) // never returns a non-nil error`); a bare `_` is a
-finding. Independent failures that must all be reported — validating several
-fields, closing several resources — aggregate with `errors.Join`, which
-`errors.Is` and `errors.AsType` see through:
+If you discard an error, explain why on the same line
+(`n, _ := b.Write(p) // never returns a non-nil error`). Flag a bare `_`.
+
+To report all independent failures, use `errors.Join`. This applies to
+field validation and resource cleanup. Both `errors.Is` and `errors.AsType`
+can inspect the joined errors.
 
 ```go
 return errors.Join(closeErr, flushErr)
 ```
 
-Related concurrent work returns through
-[`errgroup.WithContext`](https://pkg.go.dev/golang.org/x/sync/errgroup) when
-`go.mod` already requires `golang.org/x/sync`: the first failure cancels the
-rest and is what `Wait` returns. Without it, `wg.Go` with
-`context.WithCancelCause` cancels the rest when each failure calls
-`cancel(err)`, but `context.Cause(ctx)` is the parent's cause when the parent
-was canceled first: the first worker error is kept in its own variable
-(`sync.Once` or a mutex) and returned after `wg.Wait()`. `errors.Join` is the
-other contract, every failure reported.
+For related tasks, cancel siblings on failure and return the first worker error.
+
+- If `go.mod` requires `golang.org/x/sync`, use
+  [`errgroup.WithContext`](https://pkg.go.dev/golang.org/x/sync/errgroup).
+  Return the result of `Wait`.
+- Otherwise use `wg.Go` with `context.WithCancelCause`. Call `cancel(err)` on
+  each failure. Store the first worker error with `sync.Once` or a mutex.
+  Return it after `wg.Wait()`. If the parent cancels first,
+  `context.Cause(ctx)` reports the parent's cause.
+
+If the contract requires every failure, use `errors.Join`.
 
 ---
 
@@ -64,14 +67,15 @@ other contract, every failure reported.
 | Inspect additional structured fields or type-specific behavior | Custom `error` type |
 | Message only, no stable matching contract | `errors.New` for static text; `fmt.Errorf` for dynamic text |
 
-A failure is never an in-band value (`-1`, `""`, `nil`): return `(T, error)`
-or `(T, bool)`. Dynamic wording alone does not justify a new type. `%w` already preserves
-existing sentinels and typed causes for `errors.Is` and `errors.AsType`.
-Add a custom type when callers need new programmatic data or behavior beyond
-the existing cause and a contextual message. Whatever the type, the result is
-declared as `error`: a concrete `*PathError` result turns a nil pointer into a
-non-nil interface
-([go-defensive](../go-defensive/SKILL.md#common-pitfalls) owns the mechanism).
+Return `(T, error)` or `(T, bool)`. Do not signal failure with an in-band
+value such as `-1`, `""` or `nil`.
+
+Keep the existing cause if callers only need a new message. Wrapping with
+`%w` preserves sentinels and types for `errors.Is` and `errors.AsType`.
+Add a custom type only for new data or behavior callers need.
+
+Declare the result as `error`. A nil `*PathError` result becomes non-nil in
+an interface ([go-defensive](../go-defensive/SKILL.md#common-pitfalls)).
 
 ### Matching a typed error
 
@@ -99,19 +103,17 @@ original cause and may panic if an invoked method dereferences it.
 
 ## Error Wrapping
 
-- **Use `%v`**: For display or annotation that deliberately omits the error chain;
-  it keeps the text, not the identity, and redacts nothing
-- **Use `%w`**: When the underlying cause is part of the caller-facing contract
+- For display or deliberate omission of the chain, use `%v`. It preserves
+  text, loses identity and redacts nothing.
+- If callers can depend on the cause, put `%w` at the end. For two causes
+  of one failure, use two `%w` verbs in one `fmt.Errorf`.
+- Add only missing context. An `os` error already contains its path. Use
+  `launch codes unavailable: %w` to avoid repeating `read settings.txt`.
+- Name the operation (`load config: %w`). Never start context with "failed to". Each layer would repeat it.
+- If you have no context to add, return `err` directly.
 
-**Key rules**: Place `%w` at the end (two causes of one failure take two `%w`
-verbs in one `fmt.Errorf`). Add context callers don't have: an `os` error
-already names its path, so `launch codes unavailable: %w` rather than
-`read settings.txt: %w`. Context names the operation — `load config: %w`,
-not `failed to load config: %w`: each layer that says "failed to" repeats it.
-If annotation adds nothing, return `err` directly. One error often serves two
-audiences — the operator reading a log line and the caller matching with
-`errors.Is` — and `fmt.Errorf("resolve %q: %w", sku, err)` serves both where
-`%v` serves only the first.
+For example, `fmt.Errorf("resolve %q: %w", sku, err)` gives the operator a
+useful message and lets the caller match the cause with `errors.Is`.
 
 > **Validation**: From the project, run
 > `bash <installed-skill-dir>/scripts/check-errors.sh ./...` to detect common

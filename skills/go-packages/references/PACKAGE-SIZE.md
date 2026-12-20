@@ -50,13 +50,12 @@ Prefer explicit functions over `init()`.
 
 ### Subcommands
 
-For complex CLIs with subcommands, use `flag.NewFlagSet` per subcommand with
-`flag.ContinueOnError`, so `run` returns the parse error and `main` stays the
-only exit. `run` writes to the `stdout` and `stderr` it is given, and
-`fs.SetOutput(stderr)` sends the flag set's messages there too, so a test
-reads them. `Parse` has already printed that error and the usage when it
-returns, so `main` prints only the other errors, and exits 2 only for a usage
-error:
+1. Create a `flag.NewFlagSet` with `flag.ContinueOnError` for each subcommand.
+2. In `run`, use the supplied `stdout` and `stderr`. Set `fs.SetOutput(stderr)`
+   so tests can read flag diagnostics.
+3. Return parse errors from `run`. `Parse` already prints the error and usage.
+4. Print only other errors in `main`. Exit only there. Reserve status 2 for
+   usage errors.
 
 ```go
 // errUsage marks a usage error already printed to stderr with the usage text.

@@ -23,46 +23,44 @@
 | Other 5xx / transport failure | Inspect the dependency contract and error; neither category is uniformly transient or safe |
 | Lost response after a write | Reconcile or use receiver-enforced deduplication; do not equate lack of response with rollback |
 
-For HTTP, idempotence concerns intended effects, not identical response bytes.
-A repeated DELETE may return a different status without repeating its intended
-effect. A POST can be safely retried under an explicit idempotency contract;
-a client-supplied header alone creates no such guarantee.
+For HTTP, compare intended effects. A repeated DELETE can return a
+different status without repeating the effect. For a POST, verify that
+the receiver enforces the idempotency contract. A header alone cannot
+provide that guarantee.
 
-Go's `Transport` already retries some network failures on previously used
-connections for requests it considers idempotent, when the body is absent or
-replayable via `GetBody`. Its recognition of an `Idempotency-Key` header is a
-transport heuristic, not verification that the server implements deduplication.
-Do not mark an unsafe POST as idempotent for an unsupported receiver: adding
-this header can enable automatic replay after an ambiguous network failure.
-`Request.Close` is not a switch disabling retries. `NewRequestWithContext`
-automatically supplies `GetBody` for some readers, including `bytes.Reader`;
-inspect the constructed request and transport policy instead of assuming an
-omitted assignment disables replay. Proven pre-write retries differ from
-ambiguous post-write retries; classify the actual attempt, not just an error name.
-
-Inspect SDK/proxy retry settings as well as explicit loops. Count application
-attempts separately from observed wire attempts when lower-layer behavior matters.
+- Inspect the constructed request. `NewRequestWithContext` supplies
+  `GetBody` automatically for some readers, including `bytes.Reader`.
+- Check the `Transport` policy. On previously used connections it can
+  retry some network failures for requests it considers idempotent
+  when the body is absent or replayable via `GetBody`. `Request.Close`
+  does not disable retries.
+- Never add `Idempotency-Key` to an unsafe POST for an unsupported
+  receiver. The Transport can infer replay safety from the header and
+  replay after an ambiguous failure.
+- Distinguish failures proven to precede the write from uncertain
+  outcomes after a write. The error name alone cannot establish this.
+- Inspect SDK and proxy settings alongside explicit loops. When lower
+  layers retry, count application and observed wire attempts separately.
 
 ## One Time and Work Budget
 
-Decide a maximum total-attempt count, overall duration, attempt timeout, and
-extra-traffic budget at the dependency's relevant scope. Three layers allowing
-3, 4, and 2 total attempts can produce 24 downstream attempts for one logical
-request. Report total attempts per original operation and extra attempts
-(total minus one); name the denominator of any amplification ratio. A deadline
-can reduce counts for slow failures, but fast failures can exhaust all attempts.
-Designate a retry owner or account for unavoidable nested attempts. The owner
-can be an operation-aware SDK; it need not always be application code.
+1. Limit total attempts, duration, per-attempt time and extra traffic
+   at the scope of the dependency. A deadline can reduce slow attempts.
+   Fast failures can still exhaust every attempt.
+2. Assign one retry owner, possibly an operation-aware SDK. Account for
+   unavoidable nested attempts. Three layers with 3, 4 and 2 attempts
+   can make 24 downstream attempts per logical request.
+3. Report total attempts per original operation and extra attempts
+   (total minus one). Name the denominator of any amplification ratio.
+4. Derive each attempt context from the caller. Include admission, wait,
+   connection setup, write, response headers, body processing and cleanup.
+   Treat the attempt timeout as a maximum. Start only when a useful
+   attempt fits. Check cancellation and remaining time after each wait
+   and before dispatch.
 
-A request's remaining time includes admission, sleep, connection setup, request
-write, response headers, body processing, and cleanup. Derive each attempt's
-context from the caller. An attempt timeout is a ceiling, not a requirement to
-always spend that entire duration; start only when a useful attempt fits the
-chosen policy. Recheck cancellation and budget after waits and before dispatch.
-
-For locally computed delay, use a saturating/capped exponential calculation and
-sample jitter from its bounded window (for example, full jitter from zero to
-the cap for that attempt). Avoid shifts/multiplication that overflow durations.
+For local delays, cap the exponential calculation to prevent overflow. Sample
+jitter within the bounded window. For example, full jitter ranges from zero to the
+cap for that attempt. Avoid shifts/multiplication that overflow durations.
 Bound the retry count even when random delay happens to be zero. Production
 clients should not share a fixed seed that synchronizes retries; tests can use
 controlled randomness.
@@ -81,9 +79,10 @@ past adds no positive server delay; it does not remove local backoff/budgets.
 
 For a valid server delay, use at least that delay and the selected local delay;
 any added jitter must not move the attempt earlier. The local backoff cap caps
-local policy, not the server's valid instruction. If the resulting delay leaves
-no useful attempt before the caller deadline, return the current failure with
-relevant retry metadata or use an already-authorized durable rescheduling path.
+local policy, not the server's valid instruction. If the delay leaves no useful
+attempt before the caller deadline, return the
+current failure with relevant retry metadata. Alternatively, use a durable
+rescheduling path if already authorized.
 Do not sleep out the request just to return a timeout, or shorten a large valid
 value to a supposedly safe maximum. A numeric overflow must not become a short
 retry interval; decline the retry when its requested wait cannot be represented.
@@ -94,11 +93,12 @@ left and `Retry-After: 60`, it cannot; a 1-second local cap changes neither fact
 
 ## HTTP Attempt Ownership
 
-Build a new request/body per attempt from immutable replay data or `GetBody`:
-a consumed stream is not reusable, and the Transport may still be reading the
-previous attempt's body after `Do` returns, so rewinding its reader or
-rewriting a shared buffer for the next attempt races with it
-([go-http](../../go-http/SKILL.md#clients)). Persist the operation key and
+Build a new request and body for each attempt. Use immutable replay data
+or `GetBody`. Never reuse a consumed stream. The Transport can still read
+the previous body after `Do` returns. Rewinding the reader or overwriting
+a shared buffer can cause a race ([go-http](../../go-http/SKILL.md#clients)).
+
+Persist the operation key and
 payload when retries must survive process restarts. Keep redirects and
 transport-level replays within the operation's intended destinations and
 side-effect contract.
@@ -121,7 +121,7 @@ payload semantics. Reusing a key for a different intent is a conflict; distinct
 intent may legitimately have an identical payload. When fixing an existing caller, recover the exact key used on the first wire
 attempt. A persisted logical ID is not evidence that the request used it as its
 key. If that key is lost, or previous attempts used different keys, treat those
-outcomes as unresolved; introducing a stable key only protects future work under
+outcomes as unresolved. Introducing a stable key only protects future work under
 that key. Retention starts according to the receiver's contract, not when the
 current retry loop starts.
 

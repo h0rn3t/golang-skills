@@ -14,61 +14,65 @@
 
 ## Setup Procedure
 
-1. Create `.golangci.yml` from the target module with `bash <installed-skill-dir>/scripts/setup-lint.sh`, or copy `assets/golangci.yml`
-2. `golangci-lint config verify --config .golangci.yml` — validate the schema first
-3. `golangci-lint run ./...`
-4. Fix category by category (formatting, vet, style); re-run until clean
+1. From the target module, run `bash <installed-skill-dir>/scripts/setup-lint.sh` or copy `assets/golangci.yml` to `.golangci.yml`.
+2. Validate the schema with `golangci-lint config verify --config .golangci.yml`.
+3. Run `golangci-lint run ./...`.
+4. Fix one category at a time (formatting, vet, style). Rerun until clean.
 
 ## Baseline Linters
 
-`assets/golangci.yml` enables `errcheck`, `govet`, `revive`, and `staticcheck`
-as the minimum, adds `bodyclose`, `gocyclo`, `gosec`, `ineffassign`, and
-`misspell` for production code, and turns on the skill-enforcing set below; the
-comment beside each entry names the rule it enforces. `goimports` runs as a
-formatter under `formatters`, not as a linter. `run.relative-path-mode: gomod`
-resolves the `exclusions` paths from the target's `go.mod`: under the default
-they resolve from the config file, so a baseline passed with `--config` from the
-skill directory matches the project's own ancestors, and a module under any
-`cmd/` or `internal/` directory lost revive's `exported` check.
+Use `errcheck`, `govet`, `revive` and `staticcheck` as the minimum.
+The baseline adds `bodyclose`, `gocyclo`, `gosec`, `ineffassign`, `misspell`,
+`asciicheck`, `bidichk`, `copyloopvar`, `gocritic` with its default checks
+and the linters below. It adds the `nilness` and `unusedwrite` analyzers to
+`govet`. Configure `goimports` under `formatters`.
+Leave `errchkjson` off. It rejects an explained `_` discard of a
+`json.Marshal` error, and `errcheck` already reports an unassigned error.
+
+Keep `run.relative-path-mode: gomod` so `exclusions` resolve from the target
+module. The default resolves them from the config file. With an external
+`--config`, that can match a project's ancestors and disable revive's
+`exported` check for modules under `cmd/` or `internal/`.
 
 ## Linters That Enforce the Skills
 
-The baseline config turns these on so the gate checks what the `go-*` skills
-teach instead of leaving it to review attention; the comments in
-`assets/golangci.yml` name the skill rule behind each linter and setting.
+Read the comments in `assets/golangci.yml` for the rule behind each setting.
+Enable `testifylint` only for repositories that use testify. The baseline
+omits `contextcheck`, which detects lost contexts but is noisy on deliberate
+breaks. Enable it only on request.
 
-Opt-in, not in the baseline: `contextcheck` (context lost mid-chain; noisy on
-deliberate breaks) and `testifylint` (only in repositories that use testify).
-`revive` runs only the rules listed under `settings.revive.rules`: a rules list
-replaces revive's default set, so its other defaults — `context-as-argument`,
-`package-comments`, `unexported-return`, and `blank-imports` among them — do
-not run in the baseline (staticcheck covers dot imports, error-return order,
-`errors.New(fmt.Sprintf(...))`, and built-in context-key types). Left out after
-a noise check on five codebases: `revive`'s `unused-parameter`, which fires on
-the `w, r` a handler type fixes, and `iface`'s `unused` and `identical`, which
-fire on exported interfaces a library offers its callers.
-`recvcheck`, `containedctx`, and `predeclared` joined after the same check on
-`x/sync`, `x/oauth2`, `x/vuln`, `x/perf`, and this repository's tools: each
-finding was a rule a skill states, and `recvcheck`'s built-in exclusions plus
-`*.Scan` and `*.UnmarshalJSONFrom` keep the pointer decoders on a value type
-that [go-interfaces](../../go-interfaces/SKILL.md#receiver-type) exempts. Left out
-after it: `thelper`, which cannot tell a setup helper from a shared test body
-(where `t.Helper()` would hide the failing line), and `revive`'s `deep-exit`,
-which reports `log.Panicf` and the `usage()` that exits in package `main`.
-`nilerr` joined after a check on `x/sync`, `x/oauth2`, `x/net`, `x/crypto`, and
-this repository's tools: four findings, three a `return v, err` where `err` is
-known nil (write `nil`) and one a REPL that logs the error and continues, which
-takes a `//nolint:nilerr // <reason>`.
-Left off because it contradicts a skill: `prealloc`, which reports every
-`var out []T` filled by `append` in a loop, hot path or not, and whose fix
-turns a nil result (`null` under `encoding/json` v1) into an empty one —
-[go-performance](../../go-performance/SKILL.md) measures first, and
-[go-data-structures](../../go-data-structures/SKILL.md) owns nil against empty.
+Check which rules actually run. `settings.revive.rules` replaces revive's
+defaults. The baseline omits `context-as-argument`, `package-comments`,
+`unexported-return` and `blank-imports` among others. Staticcheck covers
+dot imports, error-return order, `errors.New(fmt.Sprintf(...))` and built-in
+context-key types.
 
-`govulncheck` is not a golangci-lint linter. Track it as a tool dependency so
-local runs and CI share one pin — `go get -tool golang.org/x/vuln/cmd/govulncheck@vX.Y.Z`,
-then `go tool govulncheck ./...` ([go-packages](../../go-packages/SKILL.md#adding-and-auditing-dependencies)
-owns the directive).
+Use the results from checks on `x/sync`, `x/oauth2`, `x/vuln`, `x/perf` and
+this repository's tools when evaluating these settings.
+
+- Keep `recvcheck`, `containedctx` and `predeclared`. Each finding matched
+  a skill rule. Keep the built-in `recvcheck` exclusions plus `*.Scan` and
+  `*.UnmarshalJSONFrom` for [pointer decoders on value types](../../go-interfaces/SKILL.md#receiver-type).
+- Leave revive's `unused-parameter` off. It flags handler parameters such as
+  `w, r`. Leave the `iface` rules `unused` and `identical` off. They flag
+  exported library interfaces.
+- Leave `thelper` off. It cannot distinguish setup helpers from shared test
+  bodies where `t.Helper()` hides the failing line. Leave revive's `deep-exit`
+  off. It flags `log.Panicf` and a `usage()` that exits in package `main`.
+
+Keep `nilerr`. In checks on `x/sync`, `x/oauth2`, `x/net`, `x/crypto` and
+this repository's tools, three findings returned `v, err` with a known nil
+error. Write `nil` explicitly. The fourth was a REPL that logs the error and
+continues. Document that exception with `//nolint:nilerr // <reason>`.
+
+Leave `prealloc` off. It flags any `var out []T` filled by `append` in a loop.
+Preallocation can turn a nil result (`null` under `encoding/json` v1) into
+an empty one. [Measure first](../../go-performance/SKILL.md) and check
+[nil versus empty](../../go-data-structures/SKILL.md).
+
+Track `govulncheck` separately from golangci-lint. To share a version with CI,
+run `go get -tool golang.org/x/vuln/cmd/govulncheck@vX.Y.Z`, then
+`go tool govulncheck ./...` per [go-packages](../../go-packages/SKILL.md#adding-and-auditing-dependencies).
 
 ## Example Configuration
 
@@ -109,8 +113,8 @@ A minimal Go pipeline runs test and lint on every PR:
 - **Pinning**: pin each GitHub Action to a full commit SHA. A `@vN` tag moves,
   so it is a compatibility marker, not a supply-chain control — GitHub's
   hardening guidance treats the SHA as the only immutable reference. Pin tool
-  versions to the ones local runs use, `govulncheck` included: its
-  vulnerability database is fetched at run time, so a pinned binary still
-  reports today's advisories.
+  versions to the ones local runs use, `govulncheck` included. It fetches
+  its vulnerability database at run time. A pinned binary still reports today's
+  advisories.
 - **Permissions**: least-privilege `permissions:` on each job; only release
   jobs get `contents: write`.

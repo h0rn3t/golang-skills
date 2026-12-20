@@ -67,9 +67,12 @@ return errors.New(msg) // or fmt.Errorf("%s", msg); never fmt.Errorf(msg)
 
 ## Naming Printf-style Functions
 
-Functions that accept a format string should end in `f`, so a caller knows
-to pass one. `go vet` does not rely on the suffix: it detects a wrapper that
-forwards its format and arguments to a `fmt` function, whatever its name.
+Use the `f` suffix to tell callers to supply a format string.
+The `go vet` check detects wrappers that forward the format and arguments
+to `fmt` regardless of the name.
+
+If a recorder or deferred logger stores the format, add the `printf`
+analyzer marker below. The gate's `go vet ./...` command can then check calls.
 
 ```go
 func Wrapf(err error, format string, args ...any) error
@@ -89,9 +92,9 @@ func Recordf(format string, args ...any) {
 }
 ```
 
-The legacy `go vet -printf.funcs=Recordf` flag does the same only on runs
-that pass it; a listed name ending in `f` is checked as `Printf`-like, any
-other as `Print`-like.
+The legacy `go vet -printf.funcs=Recordf` flag does the same only on runs that
+pass it. Vet treats names ending in `f` as `Printf`-like. It treats other listed
+names as `Print`-like.
 
 ---
 
@@ -183,9 +186,9 @@ func (p Point) Format(f fmt.State, verb rune) {
 | `Precision() (int, bool)` | Precision value and whether it was specified |
 | `Write(b []byte) (int, error)` | Writes output bytes |
 
-Only implement `fmt.Formatter` when `String()` isn't sufficient — it's rarely
-needed. Common reasons: different output for `%v` vs `%+v` vs `%#v`, or
-respecting width/precision flags.
+Use `fmt.Formatter` only if `String()` cannot express the required output.
+Examples include different forms for `%v`, `%+v` and `%#v`, or support for
+width and precision flags.
 
 ---
 

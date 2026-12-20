@@ -1,0 +1,244 @@
+# Maintainer guide
+
+## Source Watch
+
+[Source Watch](../.github/workflows/source-watch.yml) runs monthly on the
+fifth at 08:17 UTC or on manual dispatch. For a local check, install Bash,
+jq and authenticated GitHub CLI and run `bash scripts/check-source-versions.sh`
+from the repository root. No model or write permission is required.
+
+The [manifest](../scripts/source-versions.json) lists reviewed GitHub files,
+full commit IDs and skills to inspect first. The script compares each file's
+blob at that revision with its blob on the default branch. The job summary
+links to both file revisions and the repository comparison.
+Changes elsewhere in the repository do not trigger a report for that file.
+
+| Exit | Meaning | Action |
+|---|---|---|
+| 0 | All files match | No review needed |
+| 1 | Content changed | Review the differences and affected rules |
+| 2 | Incomplete check | Check API access, rate limits and moved files. Also review any reported changes |
+
+A nonzero exit flags the scheduled run for attention. Advance a manifest
+revision only after review. Keep snapshot provenance in
+[Third-party notices](../THIRD_PARTY_NOTICES.md) intact. The watch never
+rewrites snapshots, updates skills or opens a pull request.
+
+## Skill checks
+
+Run focused checks from the repository root.
+
+```bash
+(cd evals && go test -count=1 -run 'TestManifestCounts/README.md' .)
+(cd evals && go test -count=1 -run 'TestRoutingGate|TestPromptRouting|TestVetHook|TestSubagentRouting' .)
+(cd evals && go test -count=1 ./cmd/abrun/)
+```
+
+Most structural checks live in `evals/eval_test.go`.
+
+- Keep each skill within 27 KB. Limit each fenced block in a skill to 40 lines.
+  `TestCompactionKeepsPerEditRules` checks which sections appear in the first 5,000 tokens.
+- Use `name` and `description` in frontmatter. Only skills with scripts can add
+  `allowed-tools`. If a description changes, update `TestFrontmatterDescriptionsInvariant`
+  in the same commit.
+- Include one `## Resource Routing` section and a `## Related Skills` section.
+  Check links and anchors with `TestCrossRefs` and `TestRelativeLinks`.
+- In the first 12 lines of a reference, include `> Sources:`, `> Authority:`
+  and `> Last verified:`. If a reference exceeds 100 lines and has several
+  sections, add a `## Contents` table of contents.
+- In skills, omit version markers, history and fallbacks for Go 1.27 or earlier.
+  For newer APIs, use `(Go 1.NN+)`. If you name one in a skill body, add a
+  `> Compatibility:` note that links to the compatibility guide.
+  Check `TestNoPreBaselineVersionNotes`, `TestVersionClaimsMatchToolchain`
+  and `TestGoVersionBaseline`. The toolchain records APIs in `$GOROOT/api/go1.NN.txt`.
+- Claude Code substitutes numeric arguments and `$ARGUMENTS` even in code
+  fences. In skill bodies, use the literal `$N` for a generic placeholder.
+  Put SQL with numbered placeholders in references. A backslash can appear
+  on other hosts. See `TestSkillBodyArgumentPlaceholders`.
+- The `*_examples_test.go` tests compile complete examples and run some of them.
+  Start a fragment inside a function or introduce it as a fragment.
+- `TestManifestCounts` checks the counts of skills, references, scripts, asset
+  templates and trigger and quality evaluations. Both manifests must agree on the version.
+- `TestRuleOwnershipMap` checks where rules appear. For example, keep
+  “Reduce Nesting” in `go-style-core` and `loggerFromCtx` in the logging reference.
+  `TestRestraintLadder` and `TestDeleteFirstRule` each check for one source.
+  For CI exceptions, see “Scope Exceptions” in [the ownership map](RULE_OWNERSHIP.md).
+
+Run scripts against the target project. In skills, write
+`bash <installed-skill-dir>/scripts/<name>.sh`. See `TestScriptCommandsRunThroughBash`.
+Scripts resolve their own resources from the install directory.
+Check `--help`, `--json`, `--limit` for unbounded output and `--force` for
+scripts that write files where applicable. Exit 0 means success, 1 means
+findings and 2 means a usage or environment error.
+[Script contracts](SCRIPT_JSON_CONTRACTS.md) describe the output.
+`TestScriptFunctional` uses clean, violation and `no_go_files` fixtures
+under `evals/fixtures/`.
+
+## Claude Code hooks
+
+`hooks/hooks.json` registers six Bash scripts. They use Go for parsing,
+routing, verification and check receipts. On first use, `hooks/go-hook-helper.sh`
+builds `hooks/helper` into
+`${XDG_CACHE_HOME:-~/.cache}/golang-skills/hook-helper-<cksum>`.
+
+### Skill selection
+
+`go-prompt-routing.sh` handles UserPromptSubmit. `go-subagent-routing.sh`
+handles SessionStart and SubagentStart. When Go work needs a routing note,
+the note names the router and `go-style-core`. At SubagentStart, the routing
+and ladder hooks use JSON `additionalContext` because subagents cannot see plain stdout.
+
+In a Go directory, `go-restraint-ladder.sh` reads the ladder section through
+the end of `LADDER.md` at session and subagent start. It includes the current
+row from the Intensity table in `go-code`. UserPromptSubmit records the level
+in `<state>/intensity`. Set `GOLANG_SKILLS_LADDER=lite|full|ultra|off`.
+
+`go-code-routing.sh` records Skill and Read calls in `loaded` after each call.
+Before Edit or Write changes a Go file, the hook checks for a router,
+`go-style-core` and the owners. If the router is missing, check `prompted`.
+The default is `go-code`. With `CLAUDE_PLUGIN_ROOT` set, messages use
+`golang-skills:<name>`.
+
+- After compaction, only loads after the line count in `<state>/compacted` count.
+- Missing loads block the edit with exit 2. The `reminded` log grants no
+  permission. A third stalled retry of the same edit returns `continue: false`.
+- If the plugin copy lacks a skill's `SKILL.md`, the hook reports it and
+  allows work without it. `GOLANG_SKILLS_ROUTING_GATE=off` disables the gate.
+- When Claude Fable 5.2 or Mythos 5.2 loads `go-code-refactor`, PostToolUse
+  adds the Fable guide's ownership sentence to `additionalContext`.
+  `hooks/helper/model.go` checks the payload's `model` first, then the last
+  assistant message in `transcript_path`. `GOLANG_SKILLS_OWNERSHIP=off` disables this addition.
+
+### Edit and verification checks
+
+After Edit or Write changes a Go file, `go-vet-on-edit.sh` runs gofmt, vet,
+`go fix -diff`, package tests and golangci-lint. It never blocks.
+To disable tests or lint, set `GOLANG_SKILLS_EDIT_TESTS=off` or
+`GOLANG_SKILLS_EDIT_LINT=off`. In Git, `helper complexity` reports functions
+that crossed cyclomatic complexity 10 since HEAD. See `hooks/helper/complexity.go`.
+Use `GOLANG_SKILLS_EDIT_COMPLEXITY=<limit>|off` to change this check.
+
+When a router is loaded, `go-verification-routing.sh` checks Bash calls.
+After a Go edit, load `go-linting` and try the receipt verifier from the edit
+hook before repeating a runtime check. At Stop, the hook blocks `pass (hook)`
+and `pass (receipt)` claims without current credits. A speedup claim needs
+a session run of `bench-compare.sh --verdict`. Set `GOLANG_SKILLS_SPEED_GATE=off`
+to disable the speed check alone. `GOLANG_SKILLS_VERIFICATION_GATE=off`
+disables the gate. See `evals/verification_routing_test.go` for this hook
+and `evals/hook_test.go` for the other five.
+
+### Session state
+
+Routing state lives in `${CLAUDE_PLUGIN_DATA:-$TMPDIR/golang-skills-hooks}/routing/<session>/`.
+Subagents use `<session>/agent-<agent_id>/`. A fork keeps its parent's state.
+Verification uses the same session keys.
+
+The routing, prompt and edit hooks call `hook_usage` to append `load`, `block`
+and `check` events to `<CLAUDE_PLUGIN_DATA>/usage.jsonl`. Each event records
+time, plugin version and session ID. Other fields cover only skill names,
+check status, linters and rule names. See `hooks/helper/usage.go` and
+`evals/usage_log_test.go`.
+
+The log survives the two-day cleanup of `routing/`, `checks/` and `verification/`.
+To disable logging, set `GOLANG_SKILLS_USAGE_LOG=off`. For a session summary,
+run `bash hooks/go-hook-helper.sh stats [--json] [--days N] [log ...]`.
+From a terminal, it searches under `CLAUDE_CONFIG_DIR` or `~/.claude`.
+Look in `golang-skills-inline` for `--plugin-dir` sessions and
+`golang-skills-golang-skills` for the installed plugin.
+
+## Model evaluations
+
+Run these examples only on request. From the root, set up a separate output
+directory and enter `evals/`. Then choose the command for your task.
+
+```bash
+results=$(mktemp -d) || exit 1
+echo "$results"
+cd evals || exit 1
+```
+
+```bash
+# Trigger + quality evals from evals/evals.json through `claude -p`
+go run ./cmd/evalrun -set validation -kind all -j 2 -out "$results/evals-results.json"
+
+# Chosen quality cases, repeated, and the no-plugin control for a new case
+go run ./cmd/evalrun -kind quality -ids 65,66 -n 3 -out "$results/base.json"
+go run ./cmd/evalrun -kind quality -ids 65,66 -n 3 -no-skill -out "$results/control.json"
+# Case 74 with Bash allowed for `go doc` only (read-only otherwise)
+go run ./cmd/evalrun -kind quality -ids 74 -n 3 -go-doc -out "$results/godoc.json"
+
+# Review corpus as a deep security audit (go-security-auditor, Agent tool),
+# scored by the same keys. Compare against the same run without -audit
+go run ./cmd/abrun -corpus review -audit -tasks payouts,console -arms baseline -n 3 -out "$results/audit.json"
+# The same audit coordinated across the security agents (mapper, auditor,
+# validator) with the audit-store.sh run store. This needs -audit and -shell go
+go run ./cmd/abrun -corpus review -audit -team -shell go -tasks payouts,console -arms baseline -n 3 -out "$results/team.json"
+# No model: gosec through golangci-lint and govulncheck, scored by the same keys
+go run ./cmd/abrun -corpus review -arms tools -tasks payouts,console -n 1 -out "$results/tools.json"
+# Fix the fixture's findings. Results are scored by the hidden exploit tests in _golden/<fixture>/
+go run ./cmd/abrun -corpus review -remediate -shell go -tasks payouts,console,tenantlink -arms baseline -n 3 -out "$results/fix.json"
+
+# Compare this tree with a second checkout next to the repository
+go run ./cmd/abrun -corpus implement -reference-root ../../golang-skills-before \
+  -arms reference,baseline -n 5 -j 4 -effort medium -keep -out "$results/run.json"
+```
+
+`evalrun` uses `claude --plugin-dir` in an empty scratch directory.
+It reads `trigger_evals` and `quality_evals` from `evals.json`.
+For a paired comparison, keep the same cases and pass `-plugin-root` with
+a trusted snapshot of the other plugin. Use `-effort medium` for both the
+answer and judge. Set both model flags explicitly. The option
+`-trigger-filter "Check direct selection"` selects the new trigger cases.
+The judge returns one ordered, numbered result per assertion. Missing evidence,
+a duplicate ID or a missing verdict invalidates the run. Quality scores measure
+the answer. Use trigger cases to check skill selection and the implementation
+fixtures `startup` and `replay` for executable checks.
+Trigger cases can use Skill. Quality cases also get read-only tools.
+The runner records skill selection. A second model grades quality answers.
+
+`evals/internal/evalplugin` stages the plugin so the model can read references
+without seeing fixtures. For Claude, both runners set
+`CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` and `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`.
+The `--restricted` flag alone ignores only the settings files.
+
+### Compare changes with abrun
+
+Compare results within one runner. The `-runner` choices include claude,
+codex, copilot, grok and opencode. Compare `reference` from a second checkout
+with `baseline` from this tree to assess a skill change. A `no-skill` control
+can reveal a trap in a fixture. Each file in `evals/ab/variants/*.md` adds
+a variant of `go-code-refactor/SKILL.md`.
+
+Keep the three corpora separate. Each measures a different result.
+
+- For refactoring, `evals/ab/<fixture>` measures lines removed while behavior stays the same.
+- For implementation, `evals/ab/_implement` supplies stubs. Hidden tests define the contract.
+- For review, `evals/ab/_review` contains seeded defects. The key in
+  `_golden/<fixture>/key.json` identifies each defect by source line.
+
+The runner renames model tests to `*_test.go.model` before it copies in
+`_golden/`. The model never sees the hidden tests. Keep raw JSON with
+published results. Treat model runs as exploratory.
+
+By default, abrun sessions have no shell or MCP server. Use `-shell go` for
+Go tools and bundled scripts. The `commands` field counts calls.
+For gopls, use `-gopls mcp` with its own `--mcp-config` or `-gopls cli` with
+`Bash(gopls:*)`. Check `gopls_calls` per result.
+With `-keep`, the runner prints the directory under `$TMPDIR/abrun-keep-*`.
+
+### Read the results
+
+- `-mutants N` injects up to N changes such as a flipped comparison or a
+  missing condition. Read `mutation` to see how many the model's tests caught.
+  The runner prints a summary for each arm.
+- For Claude, `steps` counts turns, calls by tool, calls before the first
+  Go edit, output tokens and thinking tokens. Each arm prints `steps/run`.
+- Review results include `precision`, `recall`, `f1`, `fp_rate` for baits,
+  `validation_accuracy` and `cost_per_true_finding`. A zero denominator gives
+  `null`. In `review_metrics`, `reproducibility` is the mean pairwise Jaccard
+  similarity of `found_ids` for each arm.
+- `-team` records `audit: "team"` and counts starts by `subagent_type` in `steps.agents`.
+- With `-remediate`, read `remediation` for `fixed`, `total` and `regression`
+  with reasons. The counts cover defects with an `exploit` test.
+  `remediation_rates` gives success and regression rates by arm.
+  `TestExploitTestsFailThenPass` checks the tests against `_golden/<fixture>/fixed/`.

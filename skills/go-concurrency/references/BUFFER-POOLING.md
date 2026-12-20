@@ -34,11 +34,9 @@ func putBuffer(b *bytes.Buffer) {
 
 ## Production Alternative
 
-For a measured allocation hot spot
-([go-performance](../../go-performance/SKILL.md#benchmarking-and-profiling)),
-`sync.Pool` provides similar functionality with better integration into the
-garbage collector. Whatever leaves the function is copied out before the buffer
-goes back, because the next `getBuffer` reuses its array:
+For a [measured allocation cost](../../go-performance/SKILL.md#benchmarking-and-profiling),
+consider `sync.Pool`. Copy any data that leaves the function before you
+return the buffer. The next `getBuffer` can reuse its backing array.
 
 ```go
 var bufferPool = sync.Pool{
@@ -67,16 +65,13 @@ func render(name string) []byte {
 }
 ```
 
-A buffer passed as an HTTP request body has left the function too: the
-Transport may still be reading it after `Do` returns, and on HTTP/2 after it
-closes the body ([go-http](../../go-http/SKILL.md#clients)). Such a buffer
-does not go back to the pool: neither a deferred `putBuffer` around `Do` nor a
-`Close` hook on the body is a point where those bytes are free.
+**HTTP request bodies.** Never return a request body buffer to the pool.
+The transport may read it after `Do` returns and, on HTTP/2, after it closes
+the body ([go-http](../../go-http/SKILL.md#clients)).
+Avoid both a deferred `putBuffer` around `Do` and a body `Close` hook.
 
-`sync.Pool` advantages:
-- Automatic cleanup during garbage collection
-- No pool-size bound to manage, but no per-object size bound either: put back
-  only buffers under a capacity cap, as `fmt` drops print buffers over 64 KiB
-  ([golang.org/issue/23199](https://golang.org/issue/23199))
-- Thread-safe by design
-- Better performance under high concurrency
+`sync.Pool` supports concurrent use and can improve performance under load.
+The garbage collector can clear pooled items. You need no pool-size bound,
+but you must cap buffer capacity before each return. For example, `fmt`
+drops print buffers larger than 64 KiB
+([golang.org/issue/23199](https://golang.org/issue/23199)).

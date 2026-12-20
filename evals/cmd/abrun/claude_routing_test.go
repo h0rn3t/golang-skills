@@ -327,7 +327,7 @@ func TestRoutingConsoleCommandScopeContract(t *testing.T) {
 				rep := report{Corpus: corpus, Runner: runner, Arms: []arm{{Name: "baseline"}}, Results: []result{r}}
 				got := captureRoutingSummary(t, rep)
 				want := "command calls: unmeasured"
-				if runner == "" || runner == runnerClaude || runner == runnerCodex || runner == runnerGrok {
+				if runner == "" || runner == runnerClaude || runner == runnerCodex || runner == runnerGrok || runner == runnerOpencode {
 					want = "command call attempts 3.00/completed run"
 				}
 				if !strings.Contains(got, want) {

@@ -1,0 +1,148 @@
+[
+  {
+    "repo": "google/styleguide",
+    "ref": "c0dac57f2c52b7ddd228d5ffdf4040436f4d8880",
+    "path": "go/guide.md",
+    "skills": [
+      "go-style-core",
+      "go-code-review"
+    ]
+  },
+  {
+    "repo": "google/styleguide",
+    "ref": "c0dac57f2c52b7ddd228d5ffdf4040436f4d8880",
+    "path": "go/decisions.md",
+    "skills": [
+      "go-naming",
+      "go-error-handling",
+      "go-style-core",
+      "go-packages",
+      "go-interfaces",
+      "go-testing"
+    ]
+  },
+  {
+    "repo": "google/styleguide",
+    "ref": "c0dac57f2c52b7ddd228d5ffdf4040436f4d8880",
+    "path": "go/best-practices.md",
+    "skills": [
+      "go-testing",
+      "go-interfaces",
+      "go-functions",
+      "go-error-handling"
+    ]
+  },
+  {
+    "repo": "golang/website",
+    "ref": "f7d4ef51950e60c0bc25ec53707c7f1c60ebec88",
+    "path": "_content/doc/effective_go.html",
+    "skills": [
+      "go-style-core",
+      "go-concurrency",
+      "go-data-structures"
+    ]
+  },
+  {
+    "repo": "golang/wiki",
+    "ref": "3eb063c52e7e124c8babc074b56f85c6cbdafb93",
+    "path": "CodeReviewComments.md",
+    "skills": [
+      "go-code-review",
+      "go-context",
+      "go-interfaces"
+    ]
+  },
+  {
+    "repo": "uber-go/guide",
+    "ref": "1d60a91aa5e87d443002e23c21903c49489dbde5",
+    "path": "style.md",
+    "skills": [
+      "go-style-core",
+      "go-defensive",
+      "go-error-handling"
+    ]
+  },
+  {
+    "repo": "JetBrains/go-modern-guidelines",
+    "ref": "155dc7ca10da5e1f6c841503086957b1b37f5815",
+    "path": "internal/guidelines/guidelines.json",
+    "skills": [
+      "go-style-core",
+      "go-code-refactor"
+    ]
+  },
+  {
+    "repo": "Djarvur/go-ultimate",
+    "ref": "dd7d5c774dd77d24c6cfd04624ffafcb62422ef4",
+    "path": "skills/test-audit/SKILL.md",
+    "skills": [
+      "go-testing",
+      "go-code-review"
+    ]
+  },
+  {
+    "repo": "Djarvur/go-ultimate",
+    "ref": "dd7d5c774dd77d24c6cfd04624ffafcb62422ef4",
+    "path": "skills/test-audit/references/audit.md",
+    "skills": [
+      "go-testing",
+      "go-code-review"
+    ]
+  },
+  {
+    "repo": "Djarvur/go-ultimate",
+    "ref": "dd7d5c774dd77d24c6cfd04624ffafcb62422ef4",
+    "path": "skills/go-ultimate/references/wiring-and-runtime.md",
+    "skills": [
+      "go-defensive",
+      "go-context",
+      "go-concurrency"
+    ]
+  },
+  {
+    "repo": "Djarvur/go-ultimate",
+    "ref": "dd7d5c774dd77d24c6cfd04624ffafcb62422ef4",
+    "path": "skills/go-ultimate/references/production-readiness.md",
+    "skills": [
+      "go-documentation",
+      "go-logging",
+      "go-troubleshooting"
+    ]
+  },
+  {
+    "repo": "Djarvur/go-ultimate",
+    "ref": "dd7d5c774dd77d24c6cfd04624ffafcb62422ef4",
+    "path": "skills/pr-simplify/SKILL.md",
+    "skills": [
+      "go-code",
+      "go-code-refactor"
+    ]
+  },
+  {
+    "repo": "Djarvur/go-ultimate",
+    "ref": "dd7d5c774dd77d24c6cfd04624ffafcb62422ef4",
+    "path": "skills/test-audit/CAMPAIGN.md",
+    "skills": [
+      "go-testing",
+      "go-code-review"
+    ]
+  },
+  {
+    "repo": "Djarvur/go-ultimate",
+    "ref": "dd7d5c774dd77d24c6cfd04624ffafcb62422ef4",
+    "path": "skills/go-ultimate/references/modular-monolith.md",
+    "skills": [
+      "go-code-refactor",
+      "go-code-review"
+    ]
+  },
+  {
+    "repo": "Djarvur/go-ultimate",
+    "ref": "dd7d5c774dd77d24c6cfd04624ffafcb62422ef4",
+    "path": "skills/go-ultimate/references/repo-and-ci.md",
+    "skills": [
+      "go-packages",
+      "go-code-review"
+    ]
+  }
+]

@@ -4,8 +4,8 @@
 > Authority: project policy
 > Last verified: 2026-09-10
 
-When several functions select fields of the same policy record, a shared
-table can remove repeated selection:
+If several functions select fields from one policy record, consider sharing
+a table. Remove the repeated selection. Preserve each accessor's error behavior.
 
 ```go
 // before: the selection lives in every function, the literals twice over
@@ -72,8 +72,11 @@ func Surcharge(name string, kg int) (int, error) {
     }
     return 0, nil
 }
+
+// Zones keeps its ordered literal: the names repeat the map keys, but
+// deriving them would need a slice table and a search loop for every lookup.
+func Zones() []string { return []string{"domestic", "regional", "overseas"} }
 ```
 
-Here the zone facts live in one table, while the accessors retain their distinct
-error behavior. The completion criteria and the choice of shape are in
+Check the table design and completion criteria in
 [Remove Duplication to the End](../SKILL.md#remove-duplication-to-the-end).

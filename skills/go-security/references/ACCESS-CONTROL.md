@@ -4,9 +4,8 @@
 > Authority: normative for the stdlib forms; advisory for the gRPC and OAuth module forms
 > Last verified: 2026-10-30
 
-Authentication says who is calling; everything here is the second question:
-may **this** principal do **this** action to **this** resource, on every path
-that reaches the effect.
+Authenticate the caller. On each path to the operation, check whether
+**this principal** can perform **this action** on **this resource**.
 
 ## Contents
 
@@ -23,12 +22,12 @@ that reaches the effect.
 
 ## Authenticate the whole mux
 
-`ServeMux` has no route groups, so wrapping each handler leaves public the
-next route someone registers. Wrap the mux once and list the public patterns
-in the wrapper. `mux.Handler(r)` reports the pattern the request will match,
-so the list names exact registered patterns, not path prefixes. The fragment
-below takes `SessionStore`, `ErrNoSession`, and `withPrincipal` from the
-service:
+Wrap the whole mux once. `ServeMux` lacks route groups. Wrapping each
+handler separately can expose the next route by default.
+
+List public patterns in the wrapper. Compare exact registered patterns
+from `mux.Handler(r)`. Avoid path prefix checks. The service provides
+`SessionStore`, `ErrNoSession` and `withPrincipal` in this example.
 
 ```go
 func requireAuth(mux *http.ServeMux, sessions SessionStore, public ...string) http.Handler {
@@ -64,11 +63,11 @@ The server's `Handler` is `requireAuth(mux, sessions, "GET /healthz")`: a
 route registered later is private until someone lists it. Every branch of an auth check ends in a response and `return`, or in the next
 handler with a principal. The shapes that fail open:
 
-- `if err != nil { log…; }` with no `return`, and the request continues: the
-  log line is the only trace.
-- An empty allowlist read as "no restriction":
-  `if len(allowed) > 0 && !allowed[role]` lets every role in when the list is
-  empty — a typo in config disables the check.
+- Check for `if err != nil { log…; }` without a `return`. The request continues.
+  Only the log records the error.
+- Check what happens when the allowlist is empty.
+  The condition `if len(allowed) > 0 && !allowed[role]` allows every role in that case.
+  A configuration typo can disable the check.
 - A missing environment variable or a feature flag that switches the check
   off. Refuse to start instead.
 - A verifier error (the key set did not load, a certificate expired) that
@@ -81,49 +80,47 @@ handler with a principal. The shapes that fail open:
 
 ## The tenant the check saw
 
-[INJECTION.md](INJECTION.md#sql) has the query form (`AND org_id = $2`). The
-value in that parameter comes from the principal the auth wrapper put in the
-context, never from anything the client sends:
+Use the principal from the auth wrapper's context to scope the query
+(`AND org_id = $2` in [INJECTION.md](INJECTION.md#sql)).
+A client ID can select a row within the tenant. Never let it select
+the tenant.
 
-- The request type holds no `OrgID`, `UserID`, or `Role`
+- Exclude `OrgID`, `UserID` and `Role` from the request type
   ([decoding row](INJECTION.md#decoding-untrusted-structures)).
-- When the path names the tenant (`/orgs/{org}/…`), membership in
-  `r.PathValue("org")` is checked inside the registered route, and the query
-  uses that same value. A wrapper outside the mux, like `requireAuth` above,
-  sees an empty `PathValue`: `mux.Handler` reports the pattern without filling
-  wildcards. It authenticates; the membership check wraps the handler at
-  `mux.Handle`, or opens the handler. A handler that reads `body.OrgID`, a query parameter, or a
-  second path segment acts in a tenant nobody checked.
-- An ID from the client picks a row inside the tenant; it never picks the
-  tenant.
-- A foreign ID answers exactly like a missing one: a `403` for a row that
-  exists elsewhere confirms it exists.
+- If the route names a tenant (`/orgs/{org}/…`), verify membership in
+  `r.PathValue("org")` inside the registered route. Wrap the handler at
+  `mux.Handle` or start the handler with this check. An outer wrapper
+  such as `requireAuth` can authenticate but sees an empty `PathValue`.
+  `mux.Handler` reports the pattern without filling wildcards.
+- Use the exact checked value in the query. Never substitute `body.OrgID`,
+  a query parameter or a second path segment.
+- Give foreign and missing IDs identical responses. A distinct `403`
+  for a foreign row confirms its existence.
 
 ---
 
 ## Every door to the same effect
 
-The effective control is the weakest route to the effect. For each sensitive
-operation, list:
+List every route to each sensitive operation. Compare all controls.
+The weakest route determines the effective protection.
 
-- **Batch, bulk, export, import**: authorize every item after selection, not
-  the request once. The finished export is a separate resource: its download
-  link is a bearer token with an expiry and one owner.
-- **The legacy route, the admin route, the method-override form**: the same
-  check, not a weaker one written earlier.
-- **Background jobs and queue consumers** run without a request principal.
-  The tenant comes from the job record an authorized request wrote, and the
-  job re-checks a membership that can be revoked between enqueue and run.
-- **Restore, undelete, re-import**: authorize against today's ACLs, not the
-  ones in the snapshot.
-- **Check-then-act** on a quota, balance, coupon, or one-time invite, and on
-  any precondition of a write: the record's state, the actor's membership in
-  the group that decides, an account still active when its password is set.
-  Two concurrent requests both pass the read, and a group decision recorded
-  after the member was removed still counts. One conditional
-  `UPDATE … WHERE remaining >= $1` that reports the rows it changed, or a
-  locked row ([go-database](../../go-database/SKILL.md#transactions) owns the
-  form). `go test -race` sees no race between two transactions.
+- **Batch, bulk, export and import.** Authorize each item after selection.
+  Protect the finished export separately. Treat its download link as
+  a bearer token with one owner and an expiry.
+- **Legacy, admin and method-override routes.** Require the same check
+  on every route.
+- **Background jobs and queue consumers.** Read the tenant from the job
+  record created by an authorized request. Recheck revocable membership
+  at execution time. The job has no request principal.
+- **Restore, undelete and re-import.** Apply current ACLs. Ignore old ACLs
+  in the snapshot.
+- **Write preconditions.** Check quotas, balances, coupons, one-time
+  invites, state, group membership and active accounts at the write.
+  Concurrent requests can both pass an earlier check. A removed member's
+  decision could still count. Use a conditional `UPDATE … WHERE remaining >= $1`
+  and check affected rows, or lock the row
+  ([go-database](../../go-database/SKILL.md#transactions)).
+  `go test -race` cannot detect a race between transactions.
 
 ---
 
@@ -144,9 +141,9 @@ operation, list:
 
 ## Model output and tool calls
 
-A model's output and a tool call's arguments are untrusted input, like a
-request body, whoever wrote the prompt: a retrieved document or a fetched page
-steers them.
+Treat model output and tool arguments as untrusted input, just like a request
+body. A retrieved document or fetched page can influence both, regardless of who
+wrote the prompt.
 
 - Decode tool arguments into a typed request struct that rejects unknown
   fields. Schema validation proves the shape and nothing else.
@@ -168,15 +165,15 @@ steers them.
 ## Service identity
 
 **mTLS.** With `ClientAuth: tls.RequireAndVerifyClientCert` and `ClientCAs`
-set, the caller is `r.TLS.VerifiedChains[0][0]`. Map it to a principal by an
-exact field (a URI SAN, a SPIFFE ID) through a fixed table, never by a
-substring of the subject. Under `RequestClientCert` or `RequireAnyClientCert`,
+set, the caller is `r.TLS.VerifiedChains[0][0]`. Map it to a principal by an exact
+field (a URI SAN, a SPIFFE ID) through a fixed
+table. Never match a substring of the subject. Under `RequestClientCert` or `RequireAnyClientCert`,
 `PeerCertificates` is whatever the client sent, unverified. A tenant in the
 request body never overrides the certificate's.
 
-When a proxy terminates TLS and forwards the identity in a header, the backend
-trusts that header only if it accepts connections from that proxy alone and
-the proxy overwrites the client's copy. Neither is visible in the service's
+If a proxy terminates TLS and forwards identity in a header, check both conditions
+before trusting the header. The backend must accept connections only from that
+proxy. The proxy must overwrite the client's copy. Neither is visible in the service's
 source: the finding is `plausible` and names that fact.
 
 **gRPC.** `grpc.UnaryInterceptor` and `ChainUnaryInterceptor` cover unary
@@ -188,9 +185,8 @@ internal server. The peer's verified chain is
 `p.AuthInfo.(credentials.TLSInfo).State.VerifiedChains` after
 `peer.FromContext(ctx)`.
 
-**Queues and events.** A message claiming to be an admin event or a provider
-callback is authenticated by a signature or by the broker identity of its
-producer, never by a `type` field in the body. A tenant in the payload is not
+**Queues and events.** For admin events and provider callbacks, verify a signature or the producer's
+broker identity. Never trust a `type` field in the body as proof. A tenant in the payload is not
 isolation: the consumer takes it from the subscription the broker
 authenticated, or checks the payload against it. Dead-letter queues and error
 topics carry whole payloads: the redaction rules for logs apply there.
@@ -215,22 +211,22 @@ tok, err := conf.Exchange(ctx, r.FormValue("code"), oauth2.VerifierOption(verifi
 
 - The callback rejects a `state` that is not the one stored for this browser,
   and uses it once.
-- An ID token is verified against the provider's keys, `iss`, `aud` equal to
-  your client ID, `exp`, and the `nonce` you sent; a token decoded without
-  verification identifies nobody.
+- Verify the ID token with the provider's keys. Check `iss`, `exp`, and the
+  `nonce` you sent. Require `aud` to match your client ID. Decoding alone proves
+  no identity.
 - With several providers, `state` also records which one was started, and
   the callback rejects a code from another.
 - Linking a provider to an existing account needs a current session and the
-  provider's verified subject; merging accounts on an unverified email hands
-  one to whoever registers that address first.
+  provider's verified subject. Merging accounts on an unverified email hands one
+  to whoever registers that address first.
 - The post-login redirect is a [local redirect](INJECTION.md#local-redirects).
 
 ## CORS with credentials
 
 CORS relaxes the same-origin policy, so the allowlist is the whole defense.
-Reflecting `Origin` with `Allow-Credentials` lets every site read every
-response with the user's cookies, and `"null"` is the origin of a sandboxed
-iframe any site can create. A credentialed cross-origin `POST` that CORS
+Reflecting `Origin` with `Allow-Credentials` lets every site read every response
+with the user's cookies. Any site can create a sandboxed iframe with the origin
+`"null"`. A credentialed cross-origin `POST` that CORS
 allows is still rejected by `CrossOriginProtection` unless the same origin is
 trusted there:
 

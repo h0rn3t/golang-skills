@@ -212,6 +212,8 @@ type options struct {
 	// removes them all; run creates it, it is not a flag.
 	keepRoot string
 	repair   bool
+	// opencodeHooks installs each arm's opencode plugin (-opencode-hooks).
+	opencodeHooks bool
 	// judge runs the blind pairwise readability judge on judgePair after the
 	// runs; judgeModel is the model it asks.
 	judge      bool
@@ -270,6 +272,7 @@ func main() {
 	flag.StringVar(&o.voteModel, "vote-model", "", "with -team and -runner opencode: add go-security-validator-alt, the validator pinned to this model, and ask the coordinator to cast the different-model vote through it")
 	flag.BoolVar(&o.team, "team", false, "with -audit and -shell go: ask for a coordinated audit with the plugin's security agents (mapper, auditor, validator) and the audit-store.sh run store; the report records audit \"team\" and counts agent starts by type")
 	flag.BoolVar(&o.remediate, "remediate", false, "review corpus only, claude runner with -shell go: hand the session the fixture's findings with permission to fix them, let it edit, then score the hidden exploit tests (remediation success rate) and what the fix broke (regression rate)")
+	flag.BoolVar(&o.opencodeHooks, "opencode-hooks", false, "opencode runner only: install each arm's hooks/opencode/golang-skills.ts plugin, which runs the plugin's Claude Code hooks (routing gate, edit checks, prompt and ladder notes); an arm without the file fails")
 	flag.BoolVar(&o.repair, "repair", false, "grant one repair turn for an independent contract failure or production line growth in a refactor")
 	flag.BoolVar(&o.judge, "judge", false, "after the runs, ask a blind pairwise judge which arm's production code reads better (through the claude CLI, whatever -runner is)")
 	flag.StringVar(&o.judgeModel, "judge-model", judgeModelDefault, "model the -judge comparisons ask")
@@ -418,15 +421,16 @@ func (m *metrics) sub(o metrics) metrics {
 
 // result is one (arm, fixture, repetition) run.
 type result struct {
-	Arm    string   `json:"arm"`
-	Task   string   `json:"task"`
-	Rep    int      `json:"rep"`
-	Skills []string `json:"skills"`
-	Before metrics  `json:"before"`
-	After  metrics  `json:"after"`
-	Delta  metrics  `json:"delta"`
-	Build  bool     `json:"build"`
-	Golden bool     `json:"golden"`
+	Arm               string   `json:"arm"`
+	Task              string   `json:"task"`
+	Rep               int      `json:"rep"`
+	Skills            []string `json:"skills"`
+	Before            metrics  `json:"before"`
+	After             metrics  `json:"after"`
+	Delta             metrics  `json:"delta"`
+	Build             bool     `json:"build"`
+	Golden            bool     `json:"golden"`
+	GoldenFailedTests []string `json:"golden_failed_tests,omitempty"`
 	// CodexSkillEvidence фіксує captured output; nil означає старий звіт або інший runner.
 	CodexSkillEvidence *codexSkillEvidence `json:"codex_skill_evidence,omitempty"`
 	// Review is the review corpus's score; nil on the other corpora. A review
@@ -563,14 +567,15 @@ type result struct {
 }
 
 type report struct {
-	Prompt string    `json:"prompt"`
-	Corpus string    `json:"corpus"`
-	Runner string    `json:"runner"`
-	Model  string    `json:"model,omitempty"`
-	Effort string    `json:"effort,omitempty"`
-	Gopls  string    `json:"gopls,omitempty"`
-	Shell  string    `json:"shell,omitempty"`
-	Audit  auditMode `json:"audit,omitempty"`
+	Prompt        string    `json:"prompt"`
+	Corpus        string    `json:"corpus"`
+	Runner        string    `json:"runner"`
+	OpencodeHooks bool      `json:"opencode_hooks,omitempty"`
+	Model         string    `json:"model,omitempty"`
+	Effort        string    `json:"effort,omitempty"`
+	Gopls         string    `json:"gopls,omitempty"`
+	Shell         string    `json:"shell,omitempty"`
+	Audit         auditMode `json:"audit,omitempty"`
 	// Remediate позначає звіт режиму -remediate; RemediationRates — його
 	// частки за arm.
 	Remediate        bool                        `json:"remediate,omitempty"`
@@ -677,7 +682,7 @@ func run(o options) error {
 				return err
 			}
 		}
-		homes, err := opencodeHomes(arms, o.audit, o.shell, o.voteModel)
+		homes, err := opencodeHomes(arms, o.audit, o.shell, o.voteModel, o.opencodeHooks)
 		defer homes()
 		if err != nil {
 			return err
@@ -712,7 +717,7 @@ func run(o options) error {
 		fmt.Printf("scratch trees kept under %s\n\n", o.keepRoot)
 	}
 
-	rep := report{Prompt: o.prompt, Corpus: o.corpus, Runner: o.runner, Model: o.model, Effort: o.effort, Gopls: o.gopls, Shell: o.shell, Audit: o.auditMode(), Remediate: o.remediate, Reps: o.reps, Seed: o.seed, Arms: arms, Results: make([]result, len(jobs))}
+	rep := report{Prompt: o.prompt, Corpus: o.corpus, Runner: o.runner, OpencodeHooks: o.opencodeHooks, Model: o.model, Effort: o.effort, Gopls: o.gopls, Shell: o.shell, Audit: o.auditMode(), Remediate: o.remediate, Reps: o.reps, Seed: o.seed, Arms: arms, Results: make([]result, len(jobs))}
 	var mu sync.Mutex
 	forEach(o.parallel, len(jobs), func(i int) {
 		res := runOne(o, abDir, jobs[i].arm, jobs[i].task, jobs[i].rep)
@@ -779,6 +784,9 @@ func validateOptions(o options) error {
 	}
 	if o.voteModel != "" && (!o.team || o.runner != runnerOpencode) {
 		return exitError{2, "-vote-model needs -team and -runner " + runnerOpencode}
+	}
+	if o.opencodeHooks && o.runner != runnerOpencode {
+		return exitError{2, "-opencode-hooks needs -runner " + runnerOpencode}
 	}
 	if armNamed(o.arms, toolsArm) && o.corpus != corpusReview {
 		return exitError{2, "the " + toolsArm + " arm needs -corpus " + corpusReview}
@@ -1333,7 +1341,8 @@ func runOne(o options, abDir string, a arm, taskName string, rep int) (res resul
 	}
 	if err := goCmd(o.timeout, work, goldenArgs...); err != nil {
 		res.GoFail = err.Error()
-		res.BehaviorFailure, res.HarnessFailure = classifyGolden(res.Build, err.Error())
+		res.GoldenFailedTests = goldenFailedTests(res.GoFail)
+		res.BehaviorFailure, res.HarnessFailure = classifyGolden(res.Build, res.GoFail)
 	} else {
 		res.Golden = true
 	}
@@ -1365,9 +1374,9 @@ func runSession(o options, a arm, work, prompt string) sessionTurn {
 	var t sessionTurn
 	switch o.runner {
 	case runnerOpencode:
-		t.out, t.err = opencodeSession(o, a.home, work, prompt)
-		t.skills, t.final, t.cost = parseOpencodeStream(t.out)
-		t.commands = opencodeCommands(t.out)
+		out, err := opencodeSession(o, a.home, work, prompt)
+		t = parseOpencodeStream(out)
+		t.err = err
 	case runnerCopilot:
 		t.out, t.err = copilotSession(o, a, work, prompt)
 		t.skills, t.final, t.cost = parseCopilotStream(t.out)
@@ -1749,6 +1758,18 @@ func goplsCalls(out []byte) int {
 // model renamed or deleted an exported symbol says "undefined", and that is a
 // broken contract the model owns, not a harness fault.
 var goldenCollision = regexp.MustCompile(`redeclared in this block|other declaration of`)
+
+// goCmd prefixes the first line with the command and its exit status.
+// Go indents subtests and prints each failing parent as a separate line.
+var goldenFailLine = regexp.MustCompile(`(?m)^(?:go test [^\n]*?: exit status \d+: )?[ \t]*--- FAIL: (\S+) \([0-9.]+s\)\r?$`)
+
+func goldenFailedTests(output string) []string {
+	var names []string
+	for _, match := range goldenFailLine.FindAllStringSubmatch(output, -1) {
+		names = append(names, match[1])
+	}
+	return names
+}
 
 // classifyGolden splits a failed golden run into the two causes that must never
 // be averaged together. built is whether the model's package compiled before
@@ -2894,6 +2915,9 @@ func printSummary(rep report) {
 			mean(summary.Lines), mean(summary.Types), mean(summary.Interfaces), mean(summary.Funcs), mean(summary.Closures), mean(summary.BodyComments), mean(summary.Pattern),
 			mean(summary.Exported), mean(summary.Branches),
 			percent(summary.Build), percent(summary.Golden), percent(summary.SkillFired), cost)
+		if summary.Costed == summary.Runs && summary.Valid > 0 {
+			fmt.Printf("%-24s   $%.4f/valid run (total spend over %d runs)\n", "", summary.Cost/float64(summary.Valid), summary.Runs)
+		}
 		// Neither of these belongs in a column: they are not a worse score, they
 		// are a reason to distrust the row above them and go read the report.
 		if summary.NoEdit > 0 {
@@ -2912,7 +2936,7 @@ func printSummary(rep report) {
 		}
 		printRoutingSummary(rep, a.Name)
 		if first, measured := contractFirst(rep, a.Name); measured > 0 {
-			fmt.Printf("%-24s   contract first: test file edited before production code in %d/%d runs\n", "", first, measured)
+			fmt.Printf("%-24s   contract first: first attempted Go edit targeted a test file in %d/%d runs\n", "", first, measured)
 		}
 		fmt.Printf("%-24s   %s\n", "", summary.Readability.line(summary.Valid))
 		fmt.Printf("%-24s   %s\n", "", summary.Tests.line(summary.Valid))

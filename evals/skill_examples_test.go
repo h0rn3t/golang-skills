@@ -1119,7 +1119,7 @@ func sampleRows(t *testing.T, n int) []Row {
 }
 
 func TestPerformanceExampleByteReuse(t *testing.T) {
-	code := exampleBlock(t, "skills/go-performance/SKILL.md", "## Avoid Repeated String-to-Byte Conversions")
+	code := exampleBlock(t, "skills/go-performance/references/OPTIMIZATIONS.md", "## Avoid Repeated String-to-Byte Conversions")
 	runExampleTest(t, `package example
 import ("bytes"; "testing")
 func BenchmarkWrite(b *testing.B) {

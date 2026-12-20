@@ -16,34 +16,33 @@
 
 ## When It Applies
 
-Zero allocations is a property of one named path, not a style for a codebase.
-Start only when [Read the Profile](../SKILL.md#read-the-profile) gives the
-allocation-and-GC row (`runtime.mallocgc` above about 15% cumulative, or GC
-assist and mark workers above about 5%), or when a latency target is missed
-and the GC trace (`GODEBUG=gctrace=1`) shows collections in the tail. Stop at
-the first `keep` that reaches the target: going from 2 allocs/op to 0 is
-worth the code only where the verdict shows it.
+Target one named path. Start only if one of these conditions applies.
+
+- [Read the Profile](../SKILL.md#read-the-profile) identifies allocation
+  and GC costs. Look for `runtime.mallocgc` above about 15% cumulative or
+  GC assist and mark workers above about 5%.
+- Latency exceeds the target and `GODEBUG=gctrace=1` shows collections in
+  the tail.
+
+Stop at the first `keep` that meets the target. Require measured benefit
+before you reduce 2 allocs/op to zero.
 
 ## The Loop
 
-It is the speed loop in [Benchmarking and Profiling](../SKILL.md#benchmarking-and-profiling)
-with the allocation steps spelled out:
+Follow [Benchmarking and Profiling](../SKILL.md#benchmarking-and-profiling).
 
-1. **Count.** The benchmark from step 1 runs with `b.ReportAllocs()`; the
-   number to move is `allocs/op` on the caller's path, not `B/op` of a
-   helper.
-2. **Find the sites.** `-memprofile .perf-snap/mem.prof`, then
-   `go tool pprof -sample_index=alloc_objects -list '<func>' .perf-snap/mem.prof`:
-   objects, not bytes, since the per-object cost is what the GC pays for.
-3. **Ask the compiler why.** `go build -gcflags='-m' ./path/to/pkg 2>&1 | grep '<file>.go'`
-   names each value moved to the heap; `-gcflags='-m=2'` prints the chain
-   of assignments that forced it. Read only the lines of the function the
-   profile named.
-4. **One change**, from [Why a Value Reaches the Heap](#why-a-value-reaches-the-heap),
-   then the verdict. A count that moves without `sec/op` moving is reported
-   as fewer allocations, not as faster.
-5. **Guard it** with the [allocation test](../SKILL.md#allocation-guard), so
-   the next edit that adds one fails.
+1. Run the benchmark with `b.ReportAllocs()`. Measure `allocs/op` on the
+   caller's path. A helper's `B/op` measures something else.
+2. Capture `-memprofile .perf-snap/mem.prof`. Run
+   `go tool pprof -sample_index=alloc_objects -list '<func>' .perf-snap/mem.prof`
+   to find objects that incur per-object GC work.
+3. Run `go build -gcflags='-m' ./path/to/pkg 2>&1 | grep '<file>.go'`.
+   Inspect heap moves in the profiled function. Use `-gcflags='-m=2'`
+   for assignment chains.
+4. Make [one change](#why-a-value-reaches-the-heap). Run the verdict.
+   If only the count improves, report fewer allocations. Claim a speedup
+   only if `sec/op` improves.
+5. Guard the accepted count with an [allocation test](../SKILL.md#allocation-guard).
 
 ## Reading the Escape Report
 
@@ -59,13 +58,14 @@ with the allocation steps spelled out:
 The report is evidence of why, not a count. Two readings it gives wrong
 when taken alone:
 
-- **Escape is decided per call site after inlining.** A function returning
-  `&d` reports `moved to heap: d`, yet a caller that inlines it and only reads
-  a field allocates nothing; a caller that stores the pointer in a global
-  allocates once. Read the report at the caller's line, not the callee's.
-- **`does not escape` is not zero.** `make([]byte, n)` with a non-constant
-  `n` reports `does not escape` and still allocates once `n` exceeds 32 bytes:
-  only a small backing array fits the stack slot the compiler reserves.
+- **Escape is decided per call site after inlining.** A function returning `&d`
+  reports `moved to heap: d`. A caller that inlines it and
+  only reads a field allocates nothing. A caller that stores the pointer in a
+  global allocates once. Read the report at the caller's line, not the callee's.
+- **`does not escape` is not zero.** `make([]byte, n)` with a non-constant `n`
+  reports `does not escape`. It still
+  allocates when `n` exceeds 32 bytes. Only a small backing array fits the stack
+  slot the compiler reserves.
 
 `testing.AllocsPerRun` is the count; `-m` says which line to change.
 
@@ -102,21 +102,19 @@ The caller resets the length and keeps the array:
 `buf = AppendLine(buf[:0], id, name)` followed by `w.Write(buf)` is 0
 allocs/op once `buf` has grown to the line length.
 
-The buffer replaces allocations, not writes. On an `io.Writer` the caller
-passed in, the number and order of `Write` calls is observable: a writer that
-fails on its second call, a network stream, or a log that must show every
-row written before an error. Collecting the header, rows, and trailer into
-one buffer and writing it once turns "error at row two" into "no error", and
-no test of the function's output notices. Keep one `Write` per unit the code
-wrote before and reuse the buffer between them; coalescing writes is a
-separate change, made only where the writer is the code's own file or socket
-and the profile names the system call.
+Preserve the number and order of writes to a caller's `io.Writer`.
+Reuse the buffer between writes for the header, each row and the trailer.
+Streams and logs may expose intermediate output. A writer may fail on its
+second call. One combined write hides that error even when output tests pass.
+
+Combine writes only as a separate change when the code owns the file or
+socket and the profile identifies the system call.
 
 ## Pooling
 
-A pool is for objects that are large or costly to build and short-lived per
-request; it is the last allocation fix, after the buffer moved to the caller
-or out of the loop. The pattern, the size cap on return, and the copy-out
+Consider a pool only for short-lived request objects that are large or costly to
+build. First try moving the buffer to the caller or outside the loop. The pattern,
+the size cap on return, and the copy-out
 before `Put` are owned by
 [BUFFER-POOLING.md](../../go-concurrency/references/BUFFER-POOLING.md#production-alternative).
 Two allocation-specific rules:
@@ -125,23 +123,27 @@ Two allocation-specific rules:
   slice header into `any`: 1 alloc/op on every `Put`, the cost the pool
   existed to remove (staticcheck SA6002). Store `*bytes.Buffer` or
   `*[]byte` and write back `*bp = buf[:0]` before `Put`.
-- **Nothing obtained from the pool is used after `Put`.** A slice returned to
-  the caller, a string made with `unsafe.String` over the buffer, or a
-  request body still read by the transport hands the next `Get` live data.
+- **Nothing obtained from the pool is used after `Put`.** The next `Get` can expose
+  live data. Check for a returned slice, a string made
+  with `unsafe.String` over the buffer, or a request body the transport still
+  reads.
 
 ## Traps That Add Allocations
 
 Each was measured on 1.27 against the version it was meant to improve:
 
-- **`strings.Builder` followed by `[]byte(b.String())`.** Building
-  `"Hello, " + name` with a Builder and writing `[]byte(b.String())` costs
-  2 allocs/op; the plain `+` costs 1; two `io.WriteString` calls cost 0. A
-  Builder pays off for many pieces in a loop, not for two, and never when
-  the result is converted back to bytes.
+- **`strings.Builder` followed by `[]byte(b.String())`.** Compare the costs of writing `"Hello, " + name` in this example.
+
+  | Implementation | Allocations per operation |
+  |---|---:|
+  | `strings.Builder` followed by `[]byte(b.String())` | 2 |
+  | String concatenation with `+` | 1 |
+  | Two `io.WriteString` calls | 0 |
+
+  Use a builder for many pieces in a loop. Avoid it for two pieces or when you convert the result back to bytes.
 - **`sync.Pool` of `[]byte`**: see [Pooling](#pooling).
-- **A fixed buffer that silently truncates.** `copy(buf, input)` into a
-  1024-byte buffer drops everything past byte 1024; a reused buffer grows
-  with `append(buf[:0], input...)` and keeps its capacity.
+- **A fixed buffer can truncate input.** With a 1024-byte buffer, `copy(buf, input)` drops all bytes after byte 1024.
+  Use `append(buf[:0], input...)` to reuse the buffer. It keeps the existing capacity and grows when necessary.
 - **`fmt` in a loop declared allocation-free.** `fmt.Printf("%d", n)` boxes
   `n` into `any` and allocates for values above 255.
 - **`r.URL.Query()` in a handler.** It parses the whole query into a fresh
@@ -149,4 +151,4 @@ Each was measured on 1.27 against the version it was meant to improve:
   Call it once per request, and only where the profile names it.
 - **Preallocating where the size is a guess.** An oversized capacity retains
   memory the workload never uses; the rule is in
-  [Prefer Specifying Container Capacity](../SKILL.md#prefer-specifying-container-capacity).
+  [Prefer Specifying Container Capacity](OPTIMIZATIONS.md#prefer-specifying-container-capacity).

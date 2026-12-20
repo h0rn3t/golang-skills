@@ -37,6 +37,7 @@ import (
 // must stay quiet on a positive case: firing one fails the case even when
 // every expected skill fired too.
 type triggerEval struct {
+	Notes            string   `json:"notes"`
 	Query            string   `json:"query"`
 	ShouldTrigger    []string `json:"should_trigger"`
 	ShouldNotTrigger []string `json:"should_not_trigger"`
@@ -94,12 +95,16 @@ type qualityResult struct {
 }
 
 type report struct {
-	Set     string          `json:"set"`
-	NoSkill bool            `json:"no_skill,omitempty"`
-	GoDoc   bool            `json:"go_doc,omitempty"`
-	Trigger []triggerResult `json:"trigger"`
-	Quality []qualityResult `json:"quality"`
-	CostUSD float64         `json:"cost_usd"`
+	Model      string          `json:"model,omitempty"`
+	JudgeModel string          `json:"judge_model,omitempty"`
+	Effort     string          `json:"effort,omitempty"`
+	PluginRoot string          `json:"plugin_root,omitempty"`
+	Set        string          `json:"set"`
+	NoSkill    bool            `json:"no_skill,omitempty"`
+	GoDoc      bool            `json:"go_doc,omitempty"`
+	Trigger    []triggerResult `json:"trigger"`
+	Quality    []qualityResult `json:"quality"`
+	CostUSD    float64         `json:"cost_usd"`
 	// TriggerPrecision pools precision over the trigger cases that ran
 	// without an error: expected skills fired over all go-* skills fired.
 	TriggerPrecision *float64 `json:"trigger_precision,omitempty"`
@@ -111,6 +116,7 @@ type report struct {
 }
 
 type options struct {
+	effort, pluginRoot, triggerFilter      string
 	set, kind, model, judgeModel, out, ids string
 	limit, parallel, reps                  int
 	timeout                                time.Duration
@@ -120,6 +126,9 @@ type options struct {
 
 func main() {
 	var o options
+	flag.StringVar(&o.effort, "effort", "", "Claude effort for both answers and grading")
+	flag.StringVar(&o.pluginRoot, "plugin-root", "", "trusted plugin directory to compare using this checkout's cases")
+	flag.StringVar(&o.triggerFilter, "trigger-filter", "", "select triggers containing this text in the query or notes")
 	flag.StringVar(&o.set, "set", "validation", "eval set: train, validation, or all")
 	flag.StringVar(&o.kind, "kind", "all", "which evals: trigger, quality, or all")
 	flag.IntVar(&o.limit, "limit", 0, "run at most N evals of each kind (0 = all)")
@@ -186,18 +195,39 @@ func run(o options) error {
 		return fmt.Errorf("parse evals.json: %w", err)
 	}
 
-	rep := report{Set: o.set, NoSkill: o.noSkill, GoDoc: o.goDoc}
+	if o.pluginRoot != "" && o.noSkill {
+		return exitError{2, "-plugin-root conflicts with -no-skill"}
+	}
+	if !o.noSkill {
+		if o.pluginRoot == "" {
+			o.pluginRoot = root
+		}
+		o.pluginRoot, err = filepath.Abs(o.pluginRoot)
+		if err != nil {
+			return err
+		}
+		if _, err := os.Stat(filepath.Join(o.pluginRoot, ".claude-plugin", "plugin.json")); err != nil {
+			return err
+		}
+	}
+	rep := report{Set: o.set, NoSkill: o.noSkill, GoDoc: o.goDoc, Model: o.model, JudgeModel: o.judgeModel, Effort: o.effort, PluginRoot: o.pluginRoot}
 	if o.kind == "trigger" || o.kind == "all" {
 		var selected []triggerEval
 		for _, ev := range evals.TriggerEvals {
+			if !strings.Contains(ev.Query, o.triggerFilter) && !strings.Contains(ev.Notes, o.triggerFilter) {
+				continue
+			}
 			if o.set == "all" || ev.Set == o.set {
 				selected = append(selected, ev)
 			}
 		}
+		if len(selected) == 0 && o.triggerFilter != "" {
+			return exitError{2, "no matching trigger cases"}
+		}
 		selected = capN(selected, o.limit)
 		rep.Trigger = make([]triggerResult, len(selected))
 		forEach(o.parallel, len(selected), func(i int) {
-			rep.Trigger[i] = runTrigger(o, root, selected[i])
+			rep.Trigger[i] = runTrigger(o, o.pluginRoot, selected[i])
 			printTrigger(rep.Trigger[i])
 		})
 	}
@@ -219,7 +249,7 @@ func run(o options) error {
 		}
 		if !o.noSkill {
 			rep.SkillReads = map[string]int{}
-			for _, f := range skillreads.Files(root) {
+			for _, f := range skillreads.Files(o.pluginRoot) {
 				rep.SkillReads[f] = 0
 			}
 			for _, r := range rep.Quality {
@@ -364,6 +394,9 @@ func repoRoot() (string, error) {
 func claude(o options, dir string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), o.timeout)
 	defer cancel()
+	if o.effort != "" {
+		args = append(args, "--effort", o.effort)
+	}
 	if o.restricted {
 		args = append(args, "--restricted")
 	}
@@ -521,7 +554,7 @@ func triggerPrecision(results []triggerResult) *float64 {
 // result arrives in the output's structured_output field.
 const judgeSchema = `{"type":"object","additionalProperties":false,"required":["results"],` +
 	`"properties":{"results":{"type":"array","items":{"type":"object","additionalProperties":false,` +
-	`"required":["assertion","pass","evidence"],"properties":{"assertion":{"type":"string"},` +
+	`"required":["id","pass","evidence"],"properties":{"id":{"type":"integer"},` +
 	`"pass":{"type":"boolean"},"evidence":{"type":"string"}}}}}}`
 
 // qualityToolArgs returns --tools and --allowed-tools for a quality session.
@@ -550,7 +583,7 @@ func runQuality(o options, root string, ev qualityEval) qualityResult {
 	// resultText reads like the single result and skillreads counts Reads in.
 	args := []string{"-p", ev.Prompt, "--output-format", "json", "--verbose", "--max-turns", "30"}
 	if !o.noSkill {
-		pluginDir, err := evalplugin.Copy(root, dir)
+		pluginDir, err := evalplugin.Copy(o.pluginRoot, dir)
 		if err != nil {
 			res.Err = err.Error()
 			return res
@@ -590,7 +623,7 @@ ANSWER:
 
 CHECKLIST:
 %s
-Return one result per checklist item, in checklist order; evidence is a short quote or reason.`, answer, checklist.String())
+Return each numbered item exactly once in checklist order. Use its number as id. Give a short quote or reason as evidence.`, answer, checklist.String())
 
 	jargs := []string{"-p", judgePrompt, "--output-format", "json", "--json-schema", judgeSchema,
 		"--max-turns", "2", "--tools", ""}
@@ -603,8 +636,13 @@ Return one result per checklist item, in checklist order; evidence is a short qu
 		return res
 	}
 	var graded struct {
+		IsError          bool `json:"is_error"`
 		StructuredOutput struct {
-			Results []assertionResult `json:"results"`
+			Results []struct {
+				ID       int    `json:"id"`
+				Pass     *bool  `json:"pass"`
+				Evidence string `json:"evidence"`
+			} `json:"results"`
 		} `json:"structured_output"`
 		TotalCostUSD float64 `json:"total_cost_usd"`
 	}
@@ -613,10 +651,25 @@ Return one result per checklist item, in checklist order; evidence is a short qu
 		return res
 	}
 	res.JudgeCostUSD = graded.TotalCostUSD
-	res.Assertions = graded.StructuredOutput.Results
-	res.Pass = len(res.Assertions) == len(ev.Assertions)
-	for _, a := range res.Assertions {
-		res.Pass = res.Pass && a.Pass
+	if graded.IsError {
+		res.Err = "judge: CLI reported a failed run"
+		return res
+	}
+	results := graded.StructuredOutput.Results
+	if len(results) == 0 || len(results) != len(ev.Assertions) {
+		res.Err = fmt.Sprintf("judge: got %d results for %d assertions", len(results), len(ev.Assertions))
+		return res
+	}
+	for i, a := range results {
+		if a.ID != i+1 || a.Pass == nil || strings.TrimSpace(a.Evidence) == "" {
+			res.Err = fmt.Sprintf("judge: invalid result for item %d (got id %d)", i+1, a.ID)
+			return res
+		}
+	}
+	res.Pass = true
+	for i, a := range results {
+		res.Assertions = append(res.Assertions, assertionResult{Assertion: ev.Assertions[i], Pass: *a.Pass, Evidence: a.Evidence})
+		res.Pass = res.Pass && *a.Pass
 	}
 	return res
 }

@@ -4,11 +4,11 @@
 > Authority: advisory for API choice; package documentation for semantics
 > Last verified: 2026-10-01 against go1.27.1
 
-For a package choosing its first JSON API, use `encoding/json/v2` when the
-supported build configurations include the package and its defaults fit the
-wire contract. `GOEXPERIMENT=nojsonv2` excludes the package. Use `encoding/json` when v2 is
-unavailable or v1 semantics fit the contract. Keep the package's existing API
-until a migration is requested. Check the defaults below for any new wire contract.
+- Keep the package's current API unless the user requests a migration.
+- For a first API, use `encoding/json/v2` if supported builds include it
+  and its defaults fit the wire contract. `GOEXPERIMENT=nojsonv2` excludes it.
+- Use `encoding/json` if v2 is unavailable or v1 semantics fit the contract.
+- Check the defaults below for each new wire contract.
 
 ## Choose the I/O API
 
@@ -45,10 +45,10 @@ Validate required fields and domain rules before side effects; `{}` still
 decodes successfully. A second EOF decode is unnecessary with `UnmarshalRead`.
 Keep request deadlines: waiting for EOF is part of this API's contract.
 
-Test valid input with trailing whitespace, exact and exceeded size limits,
-empty input, `null`, unknown and wrong-case names, duplicate names, invalid
-UTF-8, a second document, and trailing junk. For client response limits, use
-the complete-buffer approach in [go-http](../SKILL.md#bounded-response-bodies).
+Test valid input with trailing whitespace. Test input at the size limit and above
+it. Include empty input, `null`, unknown names, wrong-case names, duplicate names,
+and invalid UTF-8. Check for a second document and trailing junk. For client response limits, use
+the complete-buffer approach in [go-http](CLIENTS.md#bounded-response-bodies).
 
 ## Defaults that can change the contract
 
@@ -90,6 +90,7 @@ copy experimental examples using removed `format`/`unknown` tag options,
 
 Compare decoded values when formatting and order are irrelevant. When exact
 bytes are the contract, compare bytes and explicitly preserve newlines,
-escaping, and nil/empty representation. `json.Deterministic(true)` sorts map
-keys but does not promise identical bytes across toolchain versions, builds,
-or custom marshalers that ignore the option; it is not canonical JSON.
+escaping, and nil/empty representation. `json.Deterministic(true)` sorts map keys.
+It cannot guarantee identical bytes
+across toolchain versions, builds, or custom marshalers that ignore the option.
+The result is not canonical JSON.

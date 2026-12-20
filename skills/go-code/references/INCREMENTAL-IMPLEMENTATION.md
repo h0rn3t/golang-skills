@@ -36,15 +36,18 @@ cases enabled for the final gate. Report unavailable checks as gaps.
 
 ## Prove the assumption first
 
-If Export must stream and middleware may buffer, probe that boundary before
-building the exporter. Use a real HTTP client and server with the middleware
-installed. Flush one chunk and hold the producer open. Require the client
-to read that chunk before releasing the producer. Bound the wait and release
-the producer on failure too. A complete body after close proves only content.
+If Export must stream and middleware might buffer the response, test the
+middleware before implementing Export.
 
-If the probe fails, isolate the buffering layer before extending Export.
-Independent Create work can proceed. Repeat the check through the finished
-route. The probe alone cannot establish that the exporter flushes.
+1. Install the middleware on a real HTTP server. Connect a real HTTP client.
+2. Flush one chunk. Keep the producer open.
+3. Require the client to read the chunk before you release the producer.
+   Limit the wait. Release the producer even on failure.
+4. If the test fails, isolate the buffering layer before extending Export.
+   Continue independent work on Create.
+5. Repeat the test through the completed Export route. The middleware test
+   alone cannot prove that Export flushes. A complete body after close
+   proves only that the content arrived.
 
 ## Shared contracts and staged rollouts
 
@@ -63,3 +66,28 @@ When rollout requires a switch, prefer an existing flag. Preserve the current
 default unless the contract changes it. Test both states and state when
 to remove the switch. A local implementation step alone needs no flag.
 Follow [go-database](../../go-database/SKILL.md) for schema changes.
+
+## Persisted state across versions
+
+When changing stored JSON, configuration, queued events, cache entries or
+job checkpoints, identify supported versions, replay windows and the last
+safe rollback point. Use actual readers and writers on isolated data.
+Keep fixtures from the released writer with their provenance.
+
+| Writer | Reader | Evidence |
+|---|---|---|
+| Old | Old | Establish the original values and effects |
+| Old | New | Preserve meaning after upgrade, including missing fields |
+| New | Old | Check rollback or mixed deployment if supported |
+| New | New | Round-trip the new state and verify effects |
+| Interrupted | Restarted | Resume from durable state without lost or duplicate effects |
+
+For restart, interrupt before and after a durable effect, including after
+commit but before acknowledgement. Start a fresh instance against the same
+store. Replay the work and check the final record, external effects and
+checkpoint. Follow [delivery guarantees](../../go-resilience/SKILL.md#idempotency-and-delivery).
+
+For each affected format, report exercised pairs, unsupported directions
+and missing evidence separately. If an old reader cannot safely consume
+new writes, gate the writer until old readers retire and document forward
+recovery before crossing the rollback boundary.

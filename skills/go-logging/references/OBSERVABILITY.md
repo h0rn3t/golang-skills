@@ -4,64 +4,74 @@
 > Authority: advisory
 > Last verified: 2026-10-30
 
-> **Advisory**: for a production service, in the stack the project already
-> runs. The metric shapes below are Prometheus terms because that is the
-> common case — translate them for OpenTelemetry or a vendor agent rather
-> than adding a second stack, and skip the checklist for a library or CLI.
+> **Advisory**: Apply this checklist to production services. Skip libraries
+> and CLIs. Use the project's existing stack. Translate the Prometheus terms
+> for OpenTelemetry or the installed vendor agent.
 
-A feature in a service is not done until an operator can see it fail:
+Before you finish a service feature, check that operators can detect failures.
 
-- **Metrics** — counters for operations and errors, histograms for latency
-  (histograms aggregate across instances; summaries do not), buckets picked
-  from the operation's expected latency (`prometheus.ExponentialBuckets`):
-  `DefBuckets` start at 5ms and flatten a sub-millisecond p99. A counter ends
-  in `_total`, a unit in `_seconds` or `_bytes`. Exemplars reach Prometheus
-  only over OpenMetrics (`promhttp.HandlerOpts{EnableOpenMetrics: true}`).
-  Keep the query that reads a metric next to its declaration.
-- **Cardinality** — label values stay bounded (method, route pattern, status);
-  never user IDs, full URLs, or request bodies. The route label is the
-  pattern the mux will match, read before `next` with
-  `_, route := mux.Handler(r)` (`""` for a 404 or 405), labelled
-  `cmp.Or(route, "unmatched")`. The `Pattern` field of a request the
-  middleware passed on is set only when `next` is the mux itself: a wrapper in between that passes `r.WithContext(…)`, like
-  go-security's auth wrapper, leaves it empty.
-- **Logs** — structured key-value records carrying the request or trace ID,
-  which needs the enriched logger or context handler described in
-  [Request-Scoped Logging](../SKILL.md#request-scoped-logging). In an
-  OpenTelemetry stack that handler reads `sc := trace.SpanContextFromContext(ctx)`
-  and, when `sc.IsValid()`, adds `trace_id`/`span_id` from
-  `sc.TraceID().String()`/`sc.SpanID().String()`, never a key of its own, so
-  logs join the traces. `otelslog.NewHandler` writes to the global OTel
-  `LoggerProvider`, a no-op until `global.SetLoggerProvider` installs one with
-  an exporter: records sent only there vanish, so keep the stdout handler
-  beside it with `slog.NewMultiHandler`.
-- **Traces** — in an OpenTelemetry stack, `otel.SetTextMapPropagator` with
-  `propagation.TraceContext{}` beside `otel.SetTracerProvider`; with baggage,
-  one call with `propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{})`,
-  since a second `Set…` call replaces the first. The global propagator is a no-op, so
-  without it `otelhttp.NewHandler` and `otelhttp.NewTransport` neither read
-  nor send `traceparent` and each service starts its own trace. A failed span
-  gets `span.RecordError(err)` and `span.SetStatus(codes.Error, …)`, since
-  `RecordError` alone leaves it unset, and `tp.Shutdown(ctx)` at exit flushes
-  the last batch. A ratio sampler is wrapped,
-  `sdktrace.ParentBased(sdktrace.TraceIDRatioBased(r))`: a bare one ignores
-  the caller's decision, so services with different ratios or samplers split
-  the trace.
-- **Request bodies** — left out of traces. The agents default to none
-  (`otelhttp` records no body; the Elastic Go agent's
-  `ELASTIC_APM_CAPTURE_BODY` defaults to `off`), and middleware that builds a
-  request for the agent passes no body while capture is off. Capture, when
-  an operator needs it, covers small allowlisted content types on routes that
-  carry no secret, after the body cap
-  ([go-http](../../go-http/SKILL.md#middleware) owns that order): every
-  captured body is a copy in memory and in the trace store.
-- **Dashboards and alerts** — a metric nobody queries is not observability:
-  land each one in the project's dashboards and alert rules, or say plainly
-  that it shipped unwired.
-- **Profiles** — mount `net/http/pprof` on a separate internal listener,
-  never on the public mux ([go-security](../../go-security/SKILL.md#http-surface)
-  owns the rule); [go-troubleshooting](../../go-troubleshooting/SKILL.md) owns
-  reading them.
+**Metrics**
+
+- Count operations and errors. Use histograms for latency. Histograms
+  aggregate across instances. Summary quantiles do not.
+- Match buckets to expected latency (`prometheus.ExponentialBuckets`).
+  `DefBuckets` starts at 5 ms and can hide a sub-millisecond p99.
+- End counter names in `_total`. Use units such as `_seconds` or `_bytes`.
+- For Prometheus exemplars, enable OpenMetrics
+  (`promhttp.HandlerOpts{EnableOpenMetrics: true}`).
+- Keep each query beside its metric declaration.
+
+**Cardinality**
+
+- Use bounded labels such as method, route pattern and status. Exclude user
+  IDs, full URLs and request bodies.
+- Read `_, route := mux.Handler(r)` before `next`. Use
+  `cmp.Or(route, "unmatched")` for the label. A 404 or 405 gives `""`.
+- Do not rely on `r.Pattern` unless `next` is the mux itself. A wrapper
+  that passes `r.WithContext(…)` can leave the original field empty.
+
+**Logs**
+
+- Include the request or trace ID in structured records.
+  Follow [Request-Scoped Logging](../SKILL.md#request-scoped-logging).
+- In an OpenTelemetry handler, read `sc := trace.SpanContextFromContext(ctx)`.
+  If `sc.IsValid()`, set `trace_id` from `sc.TraceID().String()` and
+  `span_id` from `sc.SpanID().String()`. Never read the trace ID from a
+  context key of your own.
+- Keep the stdout handler beside `otelslog.NewHandler` with
+  `slog.NewMultiHandler`. The global OTel `LoggerProvider` discards records
+  until `global.SetLoggerProvider` installs a provider with an exporter.
+
+**Traces**
+
+- Alongside `otel.SetTracerProvider`, call `otel.SetTextMapPropagator` with
+  `propagation.TraceContext{}`. Without a propagator,
+  `otelhttp.NewHandler` and `otelhttp.NewTransport` cannot propagate
+  `traceparent`. Each service then starts its own trace.
+- For baggage, register
+  `propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{})`
+  once. A second setter call replaces the first propagator.
+- For a failed span, call `span.RecordError(err)`. Also call
+  `span.SetStatus(codes.Error, …)` to set the status.
+- Use `sdktrace.ParentBased(sdktrace.TraceIDRatioBased(r))` to respect the
+  caller's sampling decision. A bare ratio sampler can split traces.
+- At exit, call `tp.Shutdown(ctx)` to flush the last batch.
+
+**Request bodies**
+
+Keep bodies out of traces by default. `otelhttp` records none. Elastic's
+`ELASTIC_APM_CAPTURE_BODY` defaults to `off`. While capture is off, pass no
+body to the agent. If an operator needs capture, enforce the
+[body cap](../../go-http/SKILL.md#middleware) first. Allow only small bodies
+of approved content types on routes without secrets. Each capture costs
+memory and trace storage.
+
+**Dashboards and profiles**
+
+- Connect every metric to dashboards and alerts. Report any missing connections.
+- Mount `net/http/pprof` on a separate internal listener. Never expose it on
+  the public mux ([go-security](../../go-security/SKILL.md#http-surface)).
+  See [go-troubleshooting](../../go-troubleshooting/SKILL.md) to read profiles.
 
 ## Verify a service optimization
 

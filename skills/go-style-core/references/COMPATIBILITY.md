@@ -6,10 +6,9 @@
 
 Baseline for all skills in this repository: **Go 1.27**.
 
-Go 1.27 is the minimum: the toolchain and the module's `go` directive are both
-assumed to be 1.27 or later. Every API and language form these skills name is
-therefore available, so the skills carry no per-release markers, no
-"since Go 1.NN" history, and no fallback for an older toolchain or directive.
+Require Go 1.27 or later for both the toolchain and the module's `go` directive.
+The baseline provides every API and language form named in these skills.
+Omit per-release markers, release history and fallbacks for older versions.
 
 ## Contents
 
@@ -22,8 +21,7 @@ therefore available, so the skills carry no per-release markers, no
 
 ## Verifying a claim
 
-Do not guess. Every claim in this file is checkable against the installed
-toolchain:
+Verify claims against the installed toolchain.
 
 ```bash
 go version                                            # go1.27 or later
@@ -35,16 +33,19 @@ go tool vet help                                      # available vet analyzers
 
 ## Which version governs
 
-The `go` directive of the module's `go.mod` sets the language version; the
-`toolchain` line, `GOTOOLCHAIN`, and the installed Go choose the compiler only.
-The skills require `go 1.27` or later in the directive. A module with an older
-directive is outside their scope: the compiler rejects a newer language form
-with `requires go1.NN or later (-lang was set to go1.MM; check go.mod)`, and
-`go vet` (`stdversion`) reports a newer library symbol. Raise the directive
-with `go mod edit -go=1.27.0` as its own change, with the user's agreement
-(`skills/go-code-refactor/references/MODERNIZATION.md`, Tier 3), rather than
-rewriting code into older forms. The write-time idioms are the Current Go Idiom
-Card in `skills/go-style-core/SKILL.md`.
+Read the `go` directive in the module's `go.mod` to determine the language version.
+The `toolchain` line, `GOTOOLCHAIN` and the installed Go select the compiler only.
+
+If the directive is below `go 1.27`, check for two failures.
+The compiler rejects a newer language form with
+`requires go1.NN or later (-lang was set to go1.MM; check go.mod)`.
+The `go vet` analyzer `stdversion` reports a newer library symbol.
+
+Do not rewrite code into older forms. Propose `go mod edit -go=1.27.0` as
+a separate change. Get the user's agreement before raising the directive
+(`skills/go-code-refactor/references/MODERNIZATION.md`, Tier 3).
+For new or edited lines, follow the Current Go Idiom Card in
+`skills/go-style-core/SKILL.md`.
 
 ## Language features
 
@@ -107,20 +108,24 @@ scope for this repository.
 | `crypto/pbkdf2`, `crypto/hkdf`, `crypto/sha3` | `golang.org/x/crypto` for the same primitives |
 | top-level `math/rand.Seed` is a no-op (GODEBUG `randseednop`) | `rand.New(rand.NewPCG(...))` from `math/rand/v2` for a fixed sequence |
 
-Also current, and assumed everywhere without comment: `any`; `strings.Cut`,
-`CutPrefix`/`CutSuffix`, `strings.Clone`, `bytes.Clone`; `fmt.Appendf`; the
-typed atomics `atomic.Bool`, `atomic.Int64`, `atomic.Pointer[T]`;
-`errors.Join`; `context.WithCancelCause`/`Cause`, `AfterFunc`,
-`WithoutCancel`, `WithTimeoutCause`/`WithDeadlineCause`; `log/slog`;
-`cmp.Ordered`, `cmp.Compare`, `cmp.Or`; the `slices` and `maps` packages
-(`Index`, `Max`/`Min`, `Reverse`, `Compact`, `Clip`, `Concat`, `Backward`,
-`maps.DeleteFunc`) with their iterator forms (`All`, `Keys`, `Values`,
-`Collect`, `Sorted`, `AppendSeq`) and `iter.Seq`; the `strings`/`bytes` `*Seq`
-forms; `sync.OnceFunc`/`OnceValue`/`OnceValues`; `math/rand/v2` (`IntN`, `N`,
-`NewPCG`); `sql.Null[T]`; `reflect.TypeFor`; `http.ServeMux` method and
-wildcard patterns with `r.PathValue` and `r.Pattern`; `http.ServeFileFS`,
-`http.FileServerFS`; `slogtest.Run`; `debug.SetCrashOutput`; and a
-`time.Tick` ticker the garbage collector reclaims once unreferenced.
+Use these baseline features without a version note.
+
+- **Language and types** — `any`, `sql.Null[T]`, `reflect.TypeFor`.
+- **Text** — `strings.Cut`, `CutPrefix`, `CutSuffix`, `strings.Clone`,
+  `bytes.Clone`, `fmt.Appendf` and the `strings` and `bytes` `*Seq` forms.
+- **Concurrency** — `atomic.Bool`, `atomic.Int64`, `atomic.Pointer[T]`,
+  `sync.OnceFunc`, `OnceValue` and `OnceValues`. The garbage collector
+  can reclaim an unreferenced `time.Tick` ticker.
+- **Errors and context** — `errors.Join`, `context.WithCancelCause`,
+  `Cause`, `AfterFunc`, `WithoutCancel`, `WithTimeoutCause` and `WithDeadlineCause`.
+- **Collections** — `cmp.Ordered`, `cmp.Compare`, `cmp.Or` and the `slices`
+  and `maps` packages. These include `Index`, `Max`, `Min`, `Reverse`, `Compact`,
+  `Clip`, `Concat`, `Backward` and `maps.DeleteFunc`. Iterator APIs include
+  `All`, `Keys`, `Values`, `Collect`, `Sorted`, `AppendSeq` and `iter.Seq`.
+- **HTTP** — `http.ServeMux` method and wildcard patterns with `r.PathValue`
+  and `r.Pattern`, plus `http.ServeFileFS` and `http.FileServerFS`.
+- **Random numbers** — `math/rand/v2` with `IntN`, `N` and `NewPCG`.
+- **Diagnostics** — `log/slog`, `slogtest.Run` and `debug.SetCrashOutput`.
 
 ### Deprecated APIs and replacements
 
@@ -130,9 +135,9 @@ inside the skill so these rules remain available in skill-only installations.
 
 ## Fallback policy
 
-None below the baseline. Do not write "on older Go, do X", "at a `go 1.NN`
-directive", or "(Go 1.NN+)" for anything in Go 1.27 or earlier: the reader
-cannot be on such a version, so the note is noise. An API newer than the
+None below the baseline. For features available in Go 1.27 or earlier, omit version
+qualifiers. Avoid "on
+older Go, do X", "at a `go 1.NN` directive", and "(Go 1.NN+)". An API newer than the
 baseline is the one exception: mark it `(Go 1.NN+)` inline and give the
 baseline form beside it until the baseline moves.
 

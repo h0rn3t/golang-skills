@@ -4,13 +4,13 @@
 > Authority: target shapes are advisory. The dependency rules below are project policy, not requirements of the Go language. Do not change a repository's `go.mod`, toolchain, or pinned linters as a side effect of an architecture refactor.
 > Last verified: 2026-09-13.
 
-The compiler restricts access to `internal/` packages and rejects import cycles. It does not enforce service boundaries, data ownership, or transaction semantics. Those need executable checks and behavior tests.
+Use executable checks and behavior tests for service boundaries, data ownership and transactions. The compiler restricts `internal/` access and rejects import cycles but cannot enforce these contracts.
 
-Read repository conventions and measure the existing graph before choosing a target. **Keeping the current structure and repairing one boundary is a valid, often preferable result.**
+Read repository conventions and inspect the existing graph before choosing a target. **Keeping the current structure and repairing one boundary is a valid, often preferable result.**
 
-Permission to refactor a function or improve readability is not permission to reorganize the application. [go-packages](../../go-packages/SKILL.md#package-organization) owns placement of new packages.
+Require authorization for application reorganization even if a user requested local cleanup. Follow [go-packages](../../go-packages/SKILL.md#package-organization) for new package placement.
 
-Here, **business module** means an owned feature/domain package tree, not a Go module with a separate `go.mod`. Do not introduce multiple `go.mod` files merely to obtain business boundaries.
+A **business module** is an owned feature or domain package tree. Keep the existing Go module unless a separate requirement justifies another `go.mod`.
 
 ## Contents
 
@@ -29,6 +29,9 @@ Here, **business module** means an owned feature/domain package tree, not a Go m
 
 ## Package-scale rule
 
+Follow [mode selection](../SKILL.md#choose-the-mode) first. In consultations
+use existing evidence only. Measurement, commands and moves apply only in Apply.
+
 > **Normative**: Modules own the tree; layers live inside a module when they
 > earn a package. `handlers/`, `services/`, `repositories/`, `models/` may be
 > the tree of one cohesive service; several independently changing domains
@@ -36,14 +39,11 @@ Here, **business module** means an owned feature/domain package tree, not a Go m
 > no transport or database driver; cross-module code stops at a module's root
 > contract; keeping the tree and repairing one boundary is a valid result.
 
-When the smell is the import graph, this file owns the
-call: start at the named target or at recurring paths in `git log`, measure
-the graph, and propose the smallest repair as graded candidate cards; the
-chosen candidate gets a target and a staged plan, applied only as far as
-authorized. A move is High
-tier and a proposal unless the user asked for it; its first commit
-encodes the rule in `architecture.json` and runs
-`bash "<installed-skill-dir>/scripts/check-architecture.sh"`, whose `known` list a refactor never extends to make its own run pass.
+For import graph problems, start at the named target or recurring paths in `git log`. Use existing evidence in consultations. Measure the graph in Apply.
+
+1. Propose the smallest repair with graded candidate cards.
+2. Give the chosen candidate a target and staged plan. Treat a move as High tier. Keep it a proposal unless the user requests the move.
+3. For an authorized move, encode the rule in `architecture.json` in the first commit. Run `bash "<installed-skill-dir>/scripts/check-architecture.sh"`. Never extend `known` to make the refactor pass.
 
 ## When the smell is architectural
 
@@ -72,7 +72,8 @@ The names `handlers`, `services`, `repositories`, and `models` are **not** the s
 
 A smell is a reason to investigate, not an automatic migration trigger. Propose a structural move only when a concrete consequence is established and a smaller repair is insufficient. Do not use a fixed number of smells, packages, files, or imports as a migration threshold.
 
-Deletion test, for a package that looks shallow: inline it into its callers on paper. If the exported surface shrinks and its lines land once, in one owner, the package was a pass-through and folding it into that owner is the candidate. If the same lines would be pasted into several callers, the package earns its keep and is not a candidate. A package whose job is to keep a driver behind the seam in [Modules own the tree](#modules-own-the-tree-layers-live-inside-the-module) stays; one implementation is enough there.
+Deletion test, for a package that looks shallow: inline it into its callers on paper. If the exported surface shrinks and all lines move to one owner without
+duplication, the package was a pass-through. Consider merging it into that owner. If the same lines would be pasted into several callers, the package earns its keep and is not a candidate. A package whose job is to keep a driver behind the seam in [Modules own the tree](#modules-own-the-tree-layers-live-inside-the-module) stays; one implementation is enough there.
 
 ## Measure the import graph
 
@@ -122,7 +123,9 @@ cmd/server   -> app
 
 A service declares the minimal behavior it consumes; a concrete repository satisfies that interface structurally. There is no required `repositories -> services` import. Constructor wiring in `app` is already a compile-time check of compatibility. A complete compilable example is in [the companion fixture](../testdata/architecture/README.md), rather than a partial method body in this reference.
 
-**When an interface is justified:** if separate `services` and `repositories` packages must obey the inversion rule, that architectural seam justifies a consumer-side interface even with one implementation. Do not wait for an artificial second implementation. Elsewhere, use concrete types while the dependency is permitted and no useful seam exists. Do not generate an interface for every struct or mirror an entire repository API. See [Google Go interface guidance](https://google.github.io/styleguide/go/decisions.html#interfaces).
+**When an interface is justified.** If separate `services` and `repositories`
+packages must obey the inversion rule, define a consumer-side interface. This
+applies even with one implementation. Do not wait for an artificial second implementation. Elsewhere, use concrete types while the dependency is permitted and no useful seam exists. Do not generate an interface for every struct or mirror an entire repository API. See [Google Go interface guidance](https://google.github.io/styleguide/go/decisions.html#interfaces).
 
 ## The preferred layer names
 
@@ -167,9 +170,9 @@ Import acyclicity does not establish semantic independence. Check synchronous ca
 
 A package move must not change what commits together, which errors a caller
 can match, or who decides that an actor may perform an operation.
-[ARCHITECTURE-BEHAVIOR.md](ARCHITECTURE-BEHAVIOR.md) carries those three
-contracts and the behavior checks each needs; read it before moving any code
-that a use case's atomicity, error identity, or authorization passes through.
+[ARCHITECTURE-BEHAVIOR.md](ARCHITECTURE-BEHAVIOR.md) carries those three contracts
+and the behavior checks each needs. Read it before moving any code that a use
+case's atomicity, error identity, or authorization passes through.
 
 ## Target shapes
 
@@ -247,7 +250,7 @@ Start with [House Style Wins](../../go-style-core/SKILL.md#house-style-wins), th
 | One owned module has a specific adapter/testing problem | D for that module only |
 | Existing module boundaries plus concrete ownership/data/extraction pressure | E with an explicit consistency and migration decision |
 
-Not default proposals: global business `shared/common/pkg` packages, microservices to compensate for unpoliced package boundaries, DI containers when constructors suffice, generic repositories without a repeated need, or four packages and three DTOs for every CRUD operation.
+Avoid global business `shared/common/pkg` packages by default. Do not use microservices as a substitute for enforcing package boundaries. Avoid DI containers when constructors suffice. Avoid generic repositories without a repeated need. Do not assume every CRUD operation needs four packages and three DTOs.
 
 ## Staging the move
 
@@ -280,13 +283,17 @@ Strength: Strong | Worth exploring | Speculative.
 
 Strength follows the evidence:
 
-- **Strong** — a measured forbidden edge, a cycle by proxy whose third package is named, a god package whose unrelated consumers are named, or a shallow package that passes the deletion test.
+- **Strong** — a measured forbidden edge or a shallow package that passes the deletion test. A cycle by proxy qualifies if you name the third package. For a god package, name its unrelated consumers.
 - **Worth exploring** — hotspot paths recur across recent commits and one concept crosses those packages, with no forbidden edge yet.
 - **Speculative** — the only evidence is the shape of the tree, or a smell row whose evidence column is not yet collected.
 
-The card names the seam. It does not declare an interface; [Modules own the tree](#modules-own-the-tree-layers-live-inside-the-module) decides that once a candidate is chosen, and [Staging the move](#staging-the-move) gives that candidate its staged plan. End with the one candidate to apply first and why. If the user asked for the move, apply that candidate as far as authorized and leave the rest as cards; otherwise ask which candidate to apply.
+Name the seam on the card. After you select a candidate, use [Modules own the tree](#modules-own-the-tree-layers-live-inside-the-module) to decide whether it needs an interface.
+Recommend one candidate first. Explain why. See [Staging the move](#staging-the-move) for the plan.
+If the user requested the move, apply that candidate within scope. Keep the other cards for later.
+Otherwise, ask which candidate to apply.
 
-A rejection a later review would need (a constraint, not "not now") is one line under Findings in [the refactor report](../assets/refactor-report.md), with the paths. The next proposal in the session does not offer that candidate again.
+If a constraint rules out a candidate, record it in one line under Findings in [the refactor report](../assets/refactor-report.md).
+Include the affected paths. Skip temporary decisions such as "not now".
+Do not propose the rejected candidate again in this session.
 
-The measured before/after shape lives in [ARCHITECTURE-CHECKS.md](ARCHITECTURE-CHECKS.md#report-contract).
-Fewer imports or more modules are never the success criterion.
+Compare results as described in [ARCHITECTURE-CHECKS.md](ARCHITECTURE-CHECKS.md#report-contract). Fewer imports or more modules alone do not prove success.

@@ -90,6 +90,13 @@ printf '%s\n' '{"type":"result","result":"Rewrote the helper; 3 lines now."}'
 				t.Errorf("runOne(%s) harness=%v behavior=%v, want %v and %v: %s",
 					tt.name, got.HarnessFailure, got.BehaviorFailure, tt.harness, tt.behavior, firstLine(got.GoFail))
 			}
+			wantFailed := ""
+			if tt.behavior {
+				wantFailed = "TestValue"
+			}
+			if names := strings.Join(got.GoldenFailedTests, ","); names != wantFailed {
+				t.Errorf("golden failures = %q, want %q", names, wantFailed)
+			}
 			if got.Edited != tt.edited || got.EmptyDiff != !tt.edited {
 				t.Errorf("runOne(%s) edited=%v empty_diff=%v, want %v and %v", tt.name, got.Edited, got.EmptyDiff, tt.edited, !tt.edited)
 			}

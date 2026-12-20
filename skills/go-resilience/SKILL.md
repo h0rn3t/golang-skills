@@ -5,9 +5,9 @@ description: Use when handling Go dependency failures or overload with retries, 
 
 # Go Resilience
 
-Preserve operation semantics while bounding time, work, and failure impact.
-A timeout leaves the remote outcome uncertain; another attempt consumes real
-capacity and may repeat a side effect.
+Preserve operation semantics. Limit time, work and failure impact.
+After a timeout, the remote outcome can be unknown. Each new attempt
+consumes capacity and can repeat a side effect.
 
 ## Resource Routing
 
@@ -16,14 +16,12 @@ capacity and may repeat a side effect.
 
 ## Start With the Contract
 
-Identify the operation's side effects, replay guarantee, caller deadline,
-dependency capacity/quota, and required behavior when it cannot complete.
-Inspect existing SDK, transport, proxy, and queue policies before adding a
-wrapper. Defaults in different layers can multiply attempts.
-
-Implement or review the protection the task needs; a routine client does not
-need every pattern below. Preserve explicit delivery, consistency, freshness,
-and security requirements.
+1. Identify side effects, replay guarantees, the caller deadline,
+   dependency capacity or quota and required failure behavior.
+2. Inspect SDK, transport, proxy and queue policies before adding a
+   wrapper. Retries in separate layers can multiply attempts.
+3. Select only the protections the task needs. Preserve explicit delivery,
+   consistency, freshness and security requirements.
 
 ## Choose the Protection
 
@@ -43,30 +41,32 @@ library has no general circuit breaker.
 
 ## Retry Invariants
 
-- Retry only when both the failure classification and operation contract permit
-  replay. A 5xx or network timeout does not prove nothing happened; documented
-  429 handling is not forbidden merely because it is a 4xx.
-- Count **total attempts including the first**. Bound attempts, elapsed time,
-  and aggregate extra traffic; inventory unavoidable lower-layer attempts.
-- Queueing, rate admission, backoff, attempts, and response processing share the
-  caller's total budget. Each attempt derives from it and can have a shorter
-  timeout. Do not reset the total budget or detach retries after cancellation.
-- Use capped exponential backoff with jitter and a cancellation-aware wait.
-  A valid server retry delay is a lower bound under this policy: do not shrink
-  it to a local cap. If it cannot fit, stop or use an already-authorized durable
-  rescheduling path; parsing overflow is not permission to retry earlier.
-- Use a fresh replayable request body for each attempt: the Transport may still
-  be reading the previous one ([go-http](../go-http/SKILL.md#clients)).
-  Finish/close a discarded response and release attempt resources before
-  waiting. Preserve the attempt context until the accepted response body is
-  consumed or explicitly handed off with cleanup ownership; returning from
-  `Do` does not finish the body.
-- Scope retry ownership where operation semantics are known. Application, SDK,
-  mesh, and broker retries must compose to a bounded policy rather than retry
-  independently. Every real attempt passes dependency admission and breaker gates.
+1. **Classify the failure.** Retry only if the failure and the operation
+   contract permit replay. A 5xx or timeout can follow a successful write.
+   Follow documented 429 recovery even though the code is a 4xx.
+2. **Coordinate retries.** Assign one owner that knows the operation.
+   Account for application, SDK, mesh and broker retries. Count
+   **total attempts including the first** and any unavoidable lower-layer
+   attempts. Limit attempts, elapsed time and aggregate extra traffic.
+   Apply admission and breaker checks to each real attempt.
+3. **Share the caller's budget.** Include queueing, rate admission, backoff,
+   attempts and response processing. Derive each attempt from the caller.
+   You can shorten its timeout. Never reset the total budget or continue
+   after cancellation.
+4. **Isolate each request.** Use a fresh replayable body for each attempt.
+   The Transport can still read the previous body
+   ([go-http](../go-http/SKILL.md#clients)).
+5. **Handle the response.** Close discarded responses and release attempt
+   resources before waiting. For accepted responses, keep the context
+   alive until you consume the body or transfer cleanup ownership.
+   Returning from `Do` does not complete the body.
+6. **Wait with cancellation.** Use capped exponential backoff with jitter.
+   Treat a valid server delay as a minimum, even above the local cap.
+   Never retry early on parsing overflow. If the delay cannot fit, stop
+   or use an already authorized durable rescheduling path.
 
-The whole policy in one function — the caller classifies the failure, the
-loop owns the budget, the wait, and cancellation:
+Here the caller classifies failures. The loop checks the budget, waits
+and handles cancellation.
 
 ```go
 // retry makes at most attempts calls, with capped, jittered backoff between them.
@@ -108,89 +108,93 @@ func retry(ctx context.Context, attempts int, base, maxWait time.Duration,
 }
 ```
 
-`attempt` closes a discarded response before returning (closing is enough:
-[go-http](../go-http/SKILL.md#clients)), and the permit for the dependency is
-released before the wait, not held through it.
+In `attempt`, close discarded responses before returning
+([go-http](../go-http/SKILL.md#clients)). Release the dependency permit
+before the wait.
 
 ## Idempotency and Delivery
 
-A key is meaningful only when the receiver enforces it. Keep one key per logical
-operation, stable payload, and documented account/tenant scope and retention.
-A new attempt is not a new operation. For an already-sent request, recover the
-key actually sent; a newly chosen stable key cannot deduplicate an earlier one. An in-memory map is insufficient for
-cross-replica or restart-safe deduplication.
-
-Use durable atomic claims and explicit in-progress/completed/unknown states for
-duplicate delivery. A lease expiring does not prove the previous worker stopped
-or the remote operation failed. SQL can atomically bind local effects to a
-receipt; a local transaction/outbox does not atomically commit an unrelated
-remote effect. If its outcome cannot be reconciled and replay is unsafe, expose
-that limit instead of promising exactly-once completion.
-
-Deduplication is not ordering: at-least-once delivery also delivers late, and
-an older event applied second reverts the row. An event that sets state
-carries a version or source timestamp, and the write keeps the newest: the
-`UPDATE` sets the new version and matches only `WHERE id = … AND version <`
-the event's version, so an older event changes no row (the statement is in
-[RETRIES-AND-IDEMPOTENCY.md](references/RETRIES-AND-IDEMPOTENCY.md#durable-duplicate-handling)).
+- Check that the receiver enforces the key. Use one key and a stable
+  payload per logical operation. Reuse the key for every attempt: a new
+  attempt is not a new operation. Check that the key's account or tenant
+  scope and retention are documented. For a request already sent, recover the original key.
+  A new key cannot deduplicate that request.
+- For duplicate delivery, use durable atomic claims. Distinguish
+  in-progress, completed and unknown states. An in-memory map cannot
+  cover replicas or restarts. Lease expiry proves neither worker
+  termination nor remote failure.
+- Use a SQL transaction to bind local effects to a receipt. A local
+  transaction or outbox cannot commit a separate remote effect atomically.
+  If you cannot reconcile the result or replay safely, report the limit.
+  Do not promise exactly-once completion.
+- Check ordering separately. At-least-once delivery can deliver older
+  events late. Include a version or source timestamp in each state event.
+  Set the new version in `UPDATE` only where `id` matches and
+  `version` is less than the event version. An older event must change
+  no row. See [RETRIES-AND-IDEMPOTENCY.md](references/RETRIES-AND-IDEMPOTENCY.md#durable-duplicate-handling).
 
 ## Overload and Recovery
 
-Bound admission **before** spawning unbounded goroutines. Choose reject, wait,
-or durable backpressure from the caller's contract; do not silently drop work
-that must be retained. Both admission and waiting need cancellation/lifetime
-bounds. Isolate expensive tenants or dependencies without unbounded per-key state.
-A queue of side effects a request leaves behind (audit records, emails,
-notifications) states which policy it takes when full; an effect the contract
-requires is written to an outbox in the transaction of the change it records
-([durable handoff](references/RETRIES-AND-IDEMPOTENCY.md#durable-duplicate-handling)),
-not to a queue that drops it.
+Limit admission **before** starting goroutines. Follow the caller's
+contract for rejection, waiting or durable backpressure. Bound admission
+and waiting by lifetime and cancellation. Isolate expensive tenants
+or dependencies. Limit per-key state.
 
-Release a dependency's per-attempt concurrency permit during backoff; retain a
-separate bound on pending logical work. Rate tokens govern attempts over time,
-not in-flight calls. Multiple local limiters do not enforce one global quota.
+For audit records, emails and notifications, specify what happens when
+the queue fills. Never silently drop required work. Write required effects
+to an outbox in the same transaction as the recorded change
+([durable handoff](references/RETRIES-AND-IDEMPOTENCY.md#durable-duplicate-handling)).
 
-A breaker samples relevant dependency outcomes, limits half-open probes, and
-ignores stale completions from earlier state generations. Only the
-dependency's own failures count: a caller's `context.Canceled`, a local
-rejection, and a validation error leave the breaker unchanged. A
-`DeadlineExceeded` counts when the per-attempt timeout fired and not when the
-caller's context had already ended (`ctx.Err() != nil` on the caller's `ctx`).
-Coordinate recovery admission so retries cannot bypass an open breaker or flood
-the recovering dependency. Choose windows/thresholds from traffic and failure
-behavior, not universal magic numbers; with no traffic data they are
-constructor parameters, and the report names the chosen values as assumptions.
+Release per-attempt concurrency permits during backoff. Limit pending
+logical work separately. Rate tokens limit attempts over time.
+Use a separate limit for in-flight calls. Local limiters alone cannot
+enforce a global quota.
 
-Fallback is an alternate result with a contract: identity scope, freshness,
-consistency, and caller-visible degradation. Preserve security decisions and
-required side effects. Returning an empty list or cached allow on failure is
-not a neutral substitute. Route authorization rules to
-[go-security](../go-security/SKILL.md).
+For a circuit breaker, limit half-open probes and discard completions
+from earlier state generations. Apply the same admission rules to retries
+to prevent bypass or a surge during recovery.
+
+| Outcome | Count as a dependency failure? |
+|---|---|
+| Caller `context.Canceled`, local rejection or validation error | No |
+| `DeadlineExceeded` after the caller context ended (`ctx.Err() != nil`) | No |
+| Per-attempt timeout while the caller is still active | Yes |
+
+Choose windows and thresholds from traffic and failure data.
+If data is missing, expose constructor parameters. Report the chosen
+values as assumptions.
+
+Define identity scope, freshness, consistency and visible degradation
+for each fallback. Preserve security decisions and required side effects.
+An empty list or cached allow on failure is not a neutral fallback.
+Follow [go-security](../go-security/SKILL.md) for authorization.
 
 ## Verify Failure Behavior
 
-Test the selected policy, not just eventual success. Use controlled outcomes,
-recorded attempt times/counts, injected randomness/clock or `testing/synctest`
-where suitable; real network I/O still needs appropriate test seams.
+Control outcomes and record attempt times and counts. Where suitable,
+inject randomness and a clock or use `testing/synctest`. Isolate real
+network I/O separately. Test applicable cases.
 
-- Cancellation before admission, during backoff, and during the active call;
-  exhausted deadlines start no further intended attempts.
-- Nonretryable errors stop; safe transient errors recover within budget;
-  server delay is honored; request bodies replay and response cleanup occurs.
-- Concurrent duplicates, payload mismatch, and crash windows do not produce
-  unsupported guarantees; test durable constraints with the actual database.
-- Saturation bounds in-flight and queued work, preserves required delivery, and
-  contains a noisy tenant. Recovery probes remain bounded under concurrency.
-- Fallback preserves identity/freshness/error semantics; old breaker outcomes
-  cannot change a newer state. Observe logical requests separately from attempts,
-  retries exhausted/suppressed, queue wait/rejection, and degraded responses.
+- Cancel before admission, during backoff and during a call. Verify
+  that an expired deadline prevents further intended attempts.
+- Confirm that permanent errors stop retries. Exercise recovery from
+  safe transient failures within budget. Check server delays, request
+  replay and response cleanup.
+- Test concurrent duplicates, payload mismatch and crashes. Check durable
+  constraints against the actual database. Claim only demonstrated guarantees.
+- Saturate the system. Check active and queued limits, required delivery,
+  tenant isolation and concurrent recovery probe limits.
+- Check fallback identity, freshness and error semantics. Confirm that
+  old breaker results cannot change newer state.
+- Measure logical requests separately from attempts, exhausted or
+  suppressed retries, queue waits, rejections and degraded responses.
 
-Use [go-testing](../go-testing/SKILL.md) for test mechanics and
-[go-linting](../go-linting/SKILL.md) for the actual repository gate. Race tests
-can expose in-process synchronization bugs; they do not establish distributed
-idempotency. Report executed results, unrun checks, and remaining contract
-limits honestly; follow [go-style-core](../go-style-core/SKILL.md#how-much-to-say)
-for report length. A proposed policy is not evidence of outage recovery.
+Follow [go-testing](../go-testing/SKILL.md) for test mechanics and
+[go-linting](../go-linting/SKILL.md) for the repository gate. Race tests
+can expose local synchronization bugs. They cannot prove distributed
+idempotency. Report results, unrun checks and remaining contract limits.
+Follow [go-style-core](../go-style-core/SKILL.md#how-much-to-say)
+for report length. A proposed policy alone cannot prove outage recovery.
 
 ## Related Skills
 

@@ -30,20 +30,18 @@ import (
 
 ## Import Renaming
 
-Avoid renaming imports except to avoid a name collision; good package names
-should not require renaming. In the event of collision, **prefer to rename the
-most local or project-specific import**.
+Keep the original import name by default. When renaming, use the same local
+name for the same import across nearby files unless a collision prevents it.
 
-**Must rename:** collision with other imports, generated protocol buffer packages
-(remove underscores, add `pb` suffix).
-
-**May rename:** uninformative names (e.g., `v1`), collision with local variable.
+- For collisions between imports, rename the most local or project-specific
+  import when possible.
+- For generated protocol buffer packages, remove underscores and add `pb`.
+- You may rename an uninformative package (`v1`) or resolve a collision
+  with a local variable.
 
 ## Blank Imports (`import _`)
 
-Packages that are imported only for their side effects (using `import _ "pkg"`)
-should only be imported in the main package of a program, or in tests that
-require them.
+Use side-effect imports (`import _ "pkg"`) only in `main` and tests that need them.
 
 ```go
 // Good: Blank import in main package
@@ -55,9 +53,9 @@ import (
 )
 ```
 
-The one blank import a library file carries is `embed`, in a file whose
-`//go:embed` fills a `string` or `[]byte`; without it the build fails with
-`go:embed requires import "embed"`:
+In libraries, allow `import _ "embed"` in a file whose `//go:embed` fills
+a `string` or `[]byte`. Without the import, the compiler reports
+`go:embed requires import "embed"`.
 
 ```go
 // Good: a library file embedding into a string
@@ -71,9 +69,8 @@ var DDL string
 
 ## Dot Imports (`import .`)
 
-**Do not** use dot imports. They make programs much harder to read because it is
-unclear whether a name like `Quux` is a top-level identifier in the current
-package or in an imported package.
+**Do not** use dot imports. They make programs much harder to read. For example, `Quux` could name a
+top-level identifier in the current package or in an imported package.
 
 **Exception:** The `import .` form can be useful in tests that, due to circular
 dependencies, cannot be made part of the package being tested:

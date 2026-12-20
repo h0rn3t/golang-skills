@@ -4,11 +4,10 @@
 > Authority: advisory; the evidence markers and ranks stay normative in [REVIEW.md](REVIEW.md)
 > Last verified: 2026-12-10
 
-Validation is the phase of a deep audit ([AUDIT.md](AUDIT.md)) that decides
-what a candidate becomes. A vote is cast by a context that did not find the
-candidate and starts from the position that the claim is wrong. This file
-owns the vote, the candidate statuses, the rule that turns votes into a
-status, and the vocabulary a finding's fingerprint is built from.
+During validation in a deep audit ([AUDIT.md](AUDIT.md)), assign each
+vote to a context independent of discovery. Start by trying to disprove
+the claim. Use this file for votes, candidate statuses, the decision rule
+and fingerprint vocabulary.
 
 ## Contents
 
@@ -26,21 +25,21 @@ status, and the vocabulary a finding's fingerprint is built from.
 
 ## The task a validator gets
 
-For each material candidate, a validator gets the claim and its location, the
-audit scope and snapshot, and any assigned [focus](#focus). The discoverer's
-status and severity and every other vote stay out of the task; a validator
-that finds one in its prompt ignores it and says so.
+For each material candidate, give the validator the claim and location,
+audit scope, snapshot and assigned [focus](#focus). Exclude the
+discoverer's status and severity. Exclude other votes. As validator,
+ignore and report any such information in the prompt.
 
-It answers with one vote:
+Return exactly one vote for the assigned claim.
 
-- `confirm` with a rank ([REVIEW.md](REVIEW.md)'s critical to low) and the
-  path it rebuilt;
-- `refute` with the decisive control or wrong premise and its anchor
-  (file:line and symbol) — a refutation without an anchor is not a vote;
-- `unresolved` with the fact it could not settle.
+- `confirm` — Include the reconstructed path and a critical-to-low rank
+  from [REVIEW.md](REVIEW.md).
+- `refute` — Identify the decisive control or false premise. Supply
+  file:line and symbol. Without this anchor the vote is invalid.
+- `unresolved` — Name the fact you could not settle.
 
-A validator judges the claim it was given. A different defect noticed on the
-way goes back as a note for the coordinator, never as a vote or a candidate.
+Report a different defect only as a note to the coordinator.
+Never turn it into a vote or candidate.
 
 ## Procedure
 
@@ -54,15 +53,15 @@ way goes back as a note for the coordinator, never as a vote or a candidate.
    Record unknown facts about the actual deployment separately as preconditions.
 2. Rebuild *entry → control → effect* yourself: the caller role, the
    preconditions, the target resource, and whose resource it is.
-3. Look for the counterexample: sanitization, an authorization check, a
-   transaction or conditional write, a type that cannot carry the input, a
+3. Look for the counterexample: sanitization, an authorization check, a transaction
+   or conditional write. Also check for a type that cannot carry the input, a
    framework default, or a deployment assumption. Read the registered
    middleware chain. When a permission refusal blocks a decisive check, vote
    `unresolved` and record the file and the missing fact.
-4. With a permitted shell and isolation, write the local test
-   [REVIEW.md](REVIEW.md#validate-the-effect) describes, on dummy records,
-   comparing an allowed and a denied case, and check the protected state or
-   returned data, not only a status code. Without one, write the
+4. If you have shell permission and isolation, write the [local
+   test](REVIEW.md#validate-the-effect) with dummy records. Compare an allowed
+   case with a denied case. Check protected state or returned data in addition to
+   the status code. Without one, write the
    regression-test intent instead; never report a result that did not run.
 
 ## Focus
@@ -115,20 +114,21 @@ own reading of the case:
 
 1. **Check every `refute`.** The coordinator opens the cited anchor. A
    citation that does not hold there counts as `unresolved`.
-2. **A conflict goes to a `resolve` vote.** A conflict is a `refute` that
-   held in step 1 beside a `confirm` whose traced path does not pass the
-   control the `refute` cites — another route, another build variant, a
-   batch door to the same effect. The candidate stays `pending` until
-   [the resolve vote](#resolving-a-conflict) returns: control on the path
-   makes it `rejected`, control off the path removes that `refute` from the
-   count, and an `unresolved` answer leaves the candidate `plausible`,
-   ranked no higher than `medium`, with the conflict named.
+2. **A conflict goes to a `resolve` vote.** Check for a `refute` that held in step 1
+   and a `confirm` whose path bypasses the
+   cited control. This conflict can involve another route, another build variant,
+   or a batch operation with the same effect. Keep the candidate `pending` until
+   [the resolve vote](#resolving-a-conflict)
+   returns. If the control covers the path, mark the candidate `rejected`.
+   Otherwise remove that `refute` from the count if the control lies off the path.
+   For an `unresolved` vote, mark the candidate `plausible`, cap its rank at
+   `medium`, and name the conflict.
 3. **A `refute` that held, with no conflict,** makes the candidate
    `rejected`, or `not-reachable` when what it cites is build or scope
    exclusion.
-4. **Enough confirmations** — the one vote in `quick` and `full`, 2 of 3 in
-   `deep` — keep the candidate as `plausible`, or `verified` when a local
-   test ran. Its rank is the lowest rank among the confirming votes.
+4. **Enough confirmations** require one vote in `quick` and `full` or 2 of 3 in
+   `deep`. Keep the candidate `plausible`, or `verified` when a local test ran. Its
+   rank is the lowest rank among the confirming votes.
 5. **Otherwise**, with no refutation, the candidate stays `plausible`,
    ranked no higher than `medium`, with the unresolved facts named. An
    unresolved vote never becomes a rejection.
@@ -142,9 +142,9 @@ resolve vote on its own line.
 A resolve vote answers one question: does the path the `confirm` traced pass
 through the control the `refute` cited? Its task carries the claim and both
 anchors — the control, and the alternative path — and neither vote's verdict,
-rank, or reasoning. It returns `confirm` (the path reaches the effect without
-passing the control), `refute` (the control is on the path, with the anchor
-where the path enters it), or `unresolved`.
+rank, or reasoning. Return `confirm` if the path reaches the effect without passing the control. If
+the control lies on the path, return `refute` with the anchor where the path
+enters it. Otherwise return `unresolved`.
 
 The resolve vote runs in a context that cast none of the earlier votes.
 Where the host cannot start one, the coordinator answers the question itself,
@@ -153,12 +153,12 @@ marks the decision `self-review`, and ranks the candidate no higher than
 
 ## How a validation ran
 
-Record how each validation ran: `independent-contexts` (a separate context
-that saw only the claim), or `self-review` (the same context that found it;
-one vote, so step 4 needs only it). Record the agent and the model behind
-each vote, or `unknown`. `multi-model` is added only when the votes on one
-candidate came from different models; one model in several contexts is not
-`multi-model`, and it never means different providers.
+Record the validation method. Use `independent-contexts` for a separate context
+that saw only the claim. Use `self-review` when the same context found the
+candidate. For self-review, step 4 requires only one vote. Record the agent and the model behind
+each vote, or `unknown`. Use `multi-model` only if different models voted on the
+same candidate. Multiple
+contexts with one model do not qualify. The label says nothing about providers.
 
 ## Fingerprint vocabulary
 
@@ -166,9 +166,9 @@ A finding's fingerprint is computed from five fields
 (the store script in [ORCHESTRATION.md](ORCHESTRATION.md#the-run-store)
 computes it). Two audits agree only when they name the mechanism and the
 control the same way, so both come from the lists below, lower-case and
-hyphenated. Where nothing listed fits, write a new value in the same shape —
-the noun for the mechanism or the control, never the fix — and name it in the
-report's limitations so the next audit reuses it.
+hyphenated. If no value fits, add one in the same format. Use a noun for the mechanism or
+control. Never name the fix. List the new value in the report's limitations so the
+next audit can reuse it.
 
 | Field | Value |
 |---|---|

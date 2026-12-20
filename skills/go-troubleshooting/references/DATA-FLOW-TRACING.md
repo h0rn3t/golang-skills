@@ -4,18 +4,17 @@
 > Authority: project policy for evidence handling; advisory for tracing workflow
 > Last verified: 2026-09-05
 
-Follow one affected value through the actual execution path. Locate the first
-boundary where a documented invariant or expected transformation fails; a
-suspicious function name or final stack frame is only a starting point.
+Trace one affected value to the first boundary that violates a documented
+invariant or expected transformation. Use suspect function names or the
+last stack frame as starting points only.
 
 ## Find the Path
 
-Start with a route, error string, log field, job type, or symbol from the
-artifact. Use `rg` for narrow discovery, then read definitions and call sites.
-Resolve interface implementations, router registration, and build/feature
-branches for the affected deployment.
-
-Do not expand into the whole repository. At each relevant boundary record:
+1. Select a route, error string, log field, job type or symbol from the artifact.
+2. Search with `rg`. Read definitions and call sites on the affected path.
+3. Resolve interface implementations, router registration, build conditions
+   and feature flags for the affected deployment.
+4. Compare the following values only at relevant boundaries.
 
 | Boundary | What to compare |
 |---|---|
@@ -27,11 +26,11 @@ Do not expand into the whole repository. At each relevant boundary record:
 | Aggregation | Map key identity, overwrite/dedup rules, joins, order, count, pagination |
 | Serialization | DTO fields, JSON tags, omission, nil vs empty, precision, error/status mapping |
 
-Carry the same correlation ID and identity through the chain. A row for
-`tenant=B,id=7` is not evidence about `tenant=A,id=7`. Compare actual bound
-parameters with the query; a correct-looking template does not establish that
-its inputs or selected database were correct. Use scoped read-only queries on
-available fixtures; do not alter real rows to make a reproduction convenient.
+Keep one correlation ID and identity throughout the trace. A row for
+`tenant=B,id=7` proves nothing about `tenant=A,id=7`. Verify the selected
+database and actual bound parameters against the query. A template alone
+cannot verify either. Use scoped read-only queries on available fixtures.
+Leave real rows unchanged.
 
 ## Find the First Divergence
 

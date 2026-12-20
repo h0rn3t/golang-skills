@@ -57,6 +57,17 @@ licensed under Apache-2.0. The guidance and examples here are independently
 written and verified against the Go documentation and toolchain; no upstream
 files are bundled.
 
+The test audit procedure and its R/F/C/D classification in
+`skills/go-testing/references/TEST-AUDIT.md` and `TEST-AUDIT-CAMPAIGN.md`, and
+the topic selection of `skills/go-documentation/references/RUNBOOK.md`,
+`skills/go-packages/references/REPRODUCIBLE-BUILDS.md`, the network-to-local
+section of `skills/go-code-refactor/references/ARCHITECTURE-BEHAVIOR.md`, the
+service startup guidance in `go-context` and `go-defensive`, and the final
+simplification step in `go-code` were selected after reviewing
+[Djarvur/go-ultimate at `dd7d5c7`](https://github.com/Djarvur/go-ultimate/tree/dd7d5c774dd77d24c6cfd04624ffafcb62422ef4),
+licensed under MIT, copyright 2026 Djarvur. Text is this repository's own;
+no upstream files are bundled.
+
 ## Provenance Policy
 
 When updating files under `source/`:

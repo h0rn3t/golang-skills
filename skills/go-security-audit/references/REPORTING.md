@@ -20,11 +20,13 @@ with artifact revision, status, reason or missing proof, and any comparison.
 Cite direct evidence for both met and unmet. A missing record alone cannot
 establish a violation. For skipped work record the reason and next check.
 
-Group open questions by owner and retain every affected ID. Use a role
-from supplied material or leave the owner unassigned. Identify the condition
-and exactly what would settle it. For example, if a policy applies only to
-public releases and distribution is unspecified, mark applicability unknown
-and ask for the release channel record. Keep proposed fixes separate.
+Group open questions by owner. Retain every affected ID.
+Use a role from the supplied material. If no role fits, leave the owner
+unassigned. State the condition and the evidence you need.
+
+For example, a policy covers only public releases. If the distribution
+channel is unclear, mark applicability unknown. Ask for the release
+channel record. Keep proposed fixes separate.
 
 For JSON, derive counts and the owner queue from rows. Check IDs for
 uniqueness before returning the object. Schema uniqueness compares whole

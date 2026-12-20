@@ -30,8 +30,7 @@ Preserve the original left-to-right call order when introducing locals.
 
 ## Avoid Naked Parameters
 
-Naked parameters in function calls hurt readability. Add C-style comments for
-ambiguous arguments:
+If an argument is ambiguous, add a C-style comment at the call site.
 
 ```go
 // Bad: what do these booleans mean?
@@ -41,7 +40,7 @@ printInfo("foo", true, true)
 printInfo("foo", true /* isLocal */, true /* done */)
 ```
 
-Better yet, replace naked `bool` parameters with custom types:
+When you control the API, prefer a custom type for an ambiguous `bool`.
 
 ```go
 type Region int

@@ -449,15 +449,16 @@ func codexReadEvidence(ev codexEvent, inventory map[string]string) []codexSkillR
 				end := min(offset+len(expected), len(output))
 				output = output[min(offset, len(output)):end]
 			}
-			if output == expected {
+			switch {
+			case output == expected:
 				read.Status = "full_returned_output"
 				read.Reason = "captured output equals complete staged file"
 				read.MatchedBytes = len(expected)
-			} else if output != "" && (strings.HasPrefix(expected, output) || len(paths) == 1 && command == "sed" && strings.Contains(expected, output)) {
+			case output != "" && (strings.HasPrefix(expected, output) || len(paths) == 1 && command == "sed" && strings.Contains(expected, output)):
 				read.Status = "partial_returned_output"
 				read.Reason = "captured output matches a staged file fragment"
 				read.MatchedBytes = len(output)
-			} else if strings.HasPrefix(output, "---\nname: "+names[0]+"\n") {
+			case strings.HasPrefix(output, "---\nname: "+names[0]+"\n"):
 				for i := 0; i < min(len(expected), len(output)) && expected[i] == output[i]; i++ {
 					read.MatchedBytes++
 				}
@@ -468,7 +469,7 @@ func codexReadEvidence(ev codexEvent, inventory map[string]string) []codexSkillR
 					read.MatchedBytes = 0
 					read.Reason = "captured output differs from staged file"
 				}
-			} else {
+			default:
 				read.Reason = "captured output differs from staged file"
 			}
 		}

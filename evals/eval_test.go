@@ -470,7 +470,6 @@ func TestScriptSmoke(t *testing.T) {
 
 	for _, script := range scripts {
 		base := filepath.Base(script)
-		script := script
 
 		t.Run(base+"/help", func(t *testing.T) {
 			t.Parallel()
@@ -2026,7 +2025,6 @@ func TestStructure(t *testing.T) {
 
 	for _, dir := range skillDirs {
 		dirName := filepath.Base(dir)
-		dir := dir
 		t.Run(dirName, func(t *testing.T) {
 			t.Parallel()
 			skillFile := filepath.Join(dir, "SKILL.md")
@@ -2111,30 +2109,30 @@ func TestStructure(t *testing.T) {
 func TestFrontmatterDescriptionsInvariant(t *testing.T) {
 	t.Parallel()
 	want := map[string]string{
-		"go-code":                 "Use when writing or fixing Go code (a behavior-preserving refactor routes to go-code-refactor), whether or not the task has one obvious topic — it loads the go-* skills the task needs and runs the closing gate. Also use when asked to implement a Go package, function, or handler whose declarations and documentation already exist — write the bodies, fill in a stub, replace panic(\"not implemented\") — even if the request names only the package. Use it too when /go-code modifies another workflow (e.g. /opsx:apply /go-code); as a modifier it selects Go rules, not a change name or path. Use directly for a diagnosed fix.",
-		"go-database":             "Use when writing or reviewing Go SQL queries, transactions, repositories, pools, migrations, or row mapping with database/sql, pgx, or an ORM; also for slow queries and queries in loops.",
-		"go-http":                 "Use when implementing or reviewing production Go HTTP or gRPC behavior — handlers, ServeMux routing, middleware, REST or JSON endpoints, request decoding, responses, timeouts, shutdown, and clients calling external services. Test-only stubs, recorders and fake clocks belong exclusively to go-testing. Load both only when the task also covers production behavior. Request logging belongs to go-logging.",
-		"go-code-refactor":        "Use when refactoring, cleaning up, simplifying, restructuring, or modernizing existing Go code while keeping observable behavior identical — reducing nesting, splitting long functions, deleting dead code, renaming for clarity, or adopting newer Go APIs. Also use when a user hands over a Go file or package and calls it messy, hard to follow, too long, bloated, over-engineered, or outdated, even if they never say \"refactor\", and when an existing Go monolith needs an architecture proposal — layers, modules, package boundaries, a god package to split — before or instead of a rewrite. Does not cover writing new Go code or the style rules themselves (see go-style-core and the rule owners).",
+		"go-code":                 "Use when writing or fixing Go code, including diagnosed fixes, implementation from existing declarations or docs, stubs and panic(\"not implemented\"), even when only a package is named. Include persisted state upgrades and rollback. As a workflow modifier (/opsx:apply /go-code), select Go rules. Behavior-preserving changes belong to go-code-refactor.",
+		"go-database":             "Use when writing or reviewing Go SQL queries, transactions, repositories, pools, migrations, or row mapping with database/sql, pgx, or an ORM. Also use for slow queries and queries in loops.",
+		"go-http":                 "Use when implementing or reviewing production Go HTTP or gRPC behavior. This includes handlers, ServeMux routing, middleware, REST or JSON endpoints, request decoding, responses, timeouts, shutdown, and clients calling external services. Test-only stubs, recorders and fake clocks belong exclusively to go-testing. Load both only when the task also covers production behavior. Request logging belongs to go-logging.",
+		"go-code-refactor":        "Use when asked for behavior-preserving Go refactoring, cleanup, simplification, modernization, renaming, dead code, nesting, splitting functions or replacing network hops with local calls. Include messy, hard to follow, long, bloated, over-engineered or outdated code and architecture proposals for monoliths, layers, modules, package boundaries or god packages. Use go-code for new behavior.",
 		"go-code-review":          "Use when reviewing Go code, PRs, MRs or patches, including small diffs pasted inline, agent-written changes, community style checks and final self-review before submission.",
 		"go-concurrency":          "Use when writing concurrent Go code with goroutines, channels, mutexes, timers, or tickers; parallelizing work; fixing data races; or protecting shared state. Context cancellation belongs to go-context.",
 		"go-context":              "Use when handling Go context.Context, cancellation, deadlines, timeouts, or request-scoped values and parameter placement. Goroutine lifecycle and synchronization belong to go-concurrency.",
 		"go-data-structures":      "Use when creating or manipulating Go slices, maps, arrays, or sets, including new/make, append, copies, and nil versus empty JSON collections. Thread safety belongs to go-concurrency.",
-		"go-defensive":            "Use when hardening Go API boundaries or checking slice/map copies, aliasing, typed nils, cleanup/defer, narrowing overflow, float equality, nil channels, time.Time and Duration values, globals, or filesystem/crypto safety. Error strategy belongs to go-error-handling.",
-		"go-documentation":        "Use when writing or reviewing Go doc comments, or creating exported types, functions, or packages even without a documentation request. Internal code comments belong to go-style-core.",
+		"go-defensive":            "Use when hardening Go API boundaries. Also use when checking slice/map copies, aliasing, typed nils, cleanup/defer, narrowing overflow, float equality, nil channels, time.Time and Duration values, globals, or filesystem/crypto safety. Error strategy belongs to go-error-handling.",
+		"go-documentation":        "Use when writing or reviewing Go service runbooks or Go doc comments, or creating exported types, functions, or packages even without a documentation request. Internal code comments belong to go-style-core.",
 		"go-error-handling":       "Use when returning, wrapping, or handling Go errors; choosing sentinels or custom errors; using errors.Is/As or %w; or deciding whether to log or return. Panic/recover belongs to go-defensive.",
 		"go-functions":            "Use when designing or reviewing Go function APIs, parameters, returns, ordering, Printf helpers, or constructor configuration via parameters, structs, or functional options. Routine body edits alone do not qualify.",
 		"go-generics":             "Use when choosing or writing Go generics, constraints, type aliases versus definitions, or utilities for multiple types. Non-generic interface design belongs to go-interfaces.",
 		"go-interfaces":           "Use when designing or implementing Go interfaces, abstractions, mockable boundaries, embedding, assertions, type switches, pointer versus value receiver types, or interface versus concrete API types. Generics belong to go-generics.",
 		"go-linting":              "Use when configuring Go linting, golangci-lint, static analysis, or CI checks, or choosing linters for a new project. Reviewing code belongs to go-code-review. Use for requests to run the gate.",
-		"go-logging":              "Use when choosing a logging approach, configuring slog, writing structured log statements, or deciding log levels in Go. Also use when making a Go service observable — request-scoped context, trace correlation, metric shape and label cardinality, dashboards and alerts as done-criteria — or when setting up production logging or migrating from log to slog, even if the user doesn't explicitly mention logging. Does not cover error handling strategy (see go-error-handling).",
+		"go-logging":              "Use when working on Go logging, slog setup or migration, log levels, structured fields, request context, trace correlation, metrics and label cardinality, dashboards, alerts and production observability. Error strategy belongs to go-error-handling.",
 		"go-naming":               "Use when naming Go packages, types, functions, methods, variables, constants, or receiver names, including new types and exported APIs. Package organization belongs to go-packages.",
-		"go-packages":             "Use when creating or splitting Go packages, organizing imports or dependencies, or structuring a new Go project. Individual identifier naming belongs to go-naming. Include module upgrades, checksums, go:embed and CLI flags.",
+		"go-packages":             "Use when creating or splitting Go packages, organizing imports or dependencies, or structuring a new Go project. Individual identifier naming belongs to go-naming. Include module upgrades, checksums, go:embed, reproducible builds and CLI flags.",
 		"go-performance":          "Use when optimizing slow or performance-critical Go code, allocations, string concatenation in loops, or benchmarks. Also use when writing or reviewing a cache, including implementing one from a stub — its key, its expiry, and how a miss loads. Concurrent code patterns belong to go-concurrency.",
 		"go-resilience":           "Use when handling Go dependency failures or overload with retries, backoff/jitter, budgets, idempotency, duplicate delivery, circuit breakers, bulkheads, rate limits, backpressure, or degradation. Unknown root causes belong to go-troubleshooting.",
 		"go-security-audit":       "Use when explicitly asked for a defensive Go compliance review against a supplied checklist, policy, or control set and supporting evidence. Ordinary Go implementation and code review stay with their existing owners.",
-		"go-security":             "Use when writing or reviewing Go code that touches untrusted input, secrets, or credentials, or decides who may act on what — authentication, authorization, tenant isolation in handlers, exports, and background jobs, OAuth or gRPC identity — and for SQL, shell, or template injection, path traversal, SSRF, cookies and security headers, password hashing, TLS settings, token comparison, or what may appear in a log line. Also use when a handler accepts a file name, URL, or command argument from a client, or when asked to find \"vulnerabilities\", even if the user never says \"security\". Does not cover the os.Root and crypto/rand mechanics (see go-defensive) or the dependency CVE scan in the gate (see go-linting).",
-		"go-troubleshooting":      "Use when investigating a Go failure or ticket whose cause is unknown — wrong or missing results, tenant-specific behavior, a regression, stage/prod/CI differences, a panic, hang, deadlock, leak, unexplained CPU/RSS growth, or a flaky test. Also use when a build or test breaks or a user asks why an inline diff or function failed, even if the cause looks obvious. Use for pasted compiler diagnostics, assertion failures, stack traces, profiles, logs, or requests to find a Go issue's root cause, even without the word debug. Does not cover rewriting ticket text, implementing an already-diagnosed fix alone (use go-code), or optimizing a known bottleneck (see go-performance).",
-		"go-project-instructions": "Use when asked to audit, create, update, reconcile, or optimize AGENTS.md or CLAUDE.md for a Go repository, including stale commands, changed module layout, conflicting rules, repeated agent mistakes, or excessive context and tool use. Also use for moving agent guidance into checks or comparing instruction variants for task quality and cost. Ordinary Go work that only reads those files belongs to the skill for that work.",
+		"go-security":             "Use when handling Go trust boundaries and vulnerabilities, including untrusted input, secrets, credentials, authentication, authorization, tenant isolation, exports, jobs, OAuth, gRPC identity, SQL/shell/template injection, file paths, SSRF, client URLs or commands, cookies, headers, password hashing, TLS, token comparison and safe logging. See go-defensive for os.Root and crypto/rand, go-linting for dependency CVEs.",
+		"go-troubleshooting":      "Use when diagnosing Go failures or tickets with unknown cause, including wrong or missing results, tenant differences, regressions, stage/prod/CI drift, panic, hang, deadlock, leak, CPU/RSS growth, flaky tests and broken builds. Include inline diffs, compiler diagnostics, assertions, stacks, profiles and logs even when the cause looks obvious. Exclude ticket rewrites, diagnosed fixes (go-code) and known bottlenecks (go-performance).",
+		"go-project-instructions": "Use when asked to audit, create, update, rewrite, reconcile, or optimize AGENTS.md or CLAUDE.md for a Go repository. Use for plain English rewrites, stale commands, changes to module layout, conflicting rules, repeated agent mistakes, or excessive context and tool use. Also use for moving agent guidance into checks or comparing instruction variants for task quality and cost. Ordinary Go work that only reads those files belongs to the skill for that work.",
 		"go-style-core":           "Use when resolving Go style or language mechanics such as formatting, nesting, declarations, initialization, scope, shadowing, loops, switches, or enum zero values. API design, naming, errors, and tests have specialized skills.",
 		"go-testing":              "Use when writing, reviewing or explaining Go tests, including synctest, httptest, fake clocks, stub responses, table-driven tests, subtests, t.Parallel, helpers, doubles and cmp.Diff. For test setup alone use go-testing without go-http. Benchmarks belong to go-performance.",
 	}
@@ -2655,10 +2653,10 @@ func TestRestraintLadder(t *testing.T) {
 	// module, one line, minimum that works.
 	rungs := []string{
 		"Does this need to exist at all?",
-		"Already in this codebase?",
-		"Does the standard library ship it?",
+		"Can you reuse existing code?",
+		"Does the standard library provide it?",
 		"Does a language or toolchain feature cover it?",
-		"A module already in `go.mod`?",
+		"Does a module in `go.mod` provide it?",
 		"Can it be one line?",
 		"the minimum that works",
 	}
@@ -2677,9 +2675,9 @@ func TestRestraintLadder(t *testing.T) {
 
 	// Understanding is never the thing the ladder shortens.
 	for _, phrase := range []string{
-		"the problem is understood",
-		"trace the real flow",
-		"shortens the solution, never the reading",
+		"Understand the problem before you apply the ladder",
+		"Trace the execution path from start to finish",
+		"Do not shorten the investigation",
 	} {
 		if !strings.Contains(ladder, phrase) {
 			t.Errorf("restraint ladder must keep the read-first rule (%q missing)", phrase)
@@ -2690,10 +2688,11 @@ func TestRestraintLadder(t *testing.T) {
 	for _, phrase := range []string{
 		"correct on edge cases",
 		"root-cause fix",
-		"Never stall on an answer you can default",
+		"If a routine assumption fits the request, state it briefly and continue",
 		"skipped: <X>, add when <Y>",
-		"YAGNI applies to tests too",
-		"no re-arguing",
+		"Include a runnable check for nontrivial logic",
+		"Skip tests for speculative requirements",
+		"Respect the user's explicit choice the first time",
 	} {
 		if !strings.Contains(ladder, phrase) {
 			t.Errorf("restraint rules must keep the ponytail write rule (%q missing)", phrase)
@@ -2741,7 +2740,7 @@ func TestRestraintLadder(t *testing.T) {
 		"tests that fail when the",
 	} {
 		if !strings.Contains(ladder, guard) {
-			t.Errorf("restraint ladder must keep %q off the chopping block", guard)
+			t.Errorf("restraint ladder must preserve %q", guard)
 		}
 	}
 
@@ -2792,14 +2791,13 @@ func TestRestraintLadder(t *testing.T) {
 		}
 	}
 
-	// The router climbs the ladder on every task, not only on a restructuring
-	// or when a rung is in doubt.
+	// The router applies the ladder to every task.
 	goCode, err := os.ReadFile(filepath.Join(root, "skills", "go-code", "SKILL.md"))
 	if err != nil {
 		t.Fatalf("read go-code SKILL.md: %v", err)
 	}
-	if !strings.Contains(strings.Join(strings.Fields(string(goCode)), " "), "Every task — new code, a fix, a restructuring — climbs the restraint ladder") {
-		t.Error("go-code step 5 must climb the restraint ladder on every task: new code, a fix, and a restructuring")
+	if !strings.Contains(strings.Join(strings.Fields(string(goCode)), " "), "Apply the restraint ladder to new code, fixes, and restructuring") {
+		t.Error("go-code step 5 must apply the restraint ladder to new code, fixes, and restructuring")
 	}
 }
 
@@ -3187,7 +3185,6 @@ func TestCrossRefs(t *testing.T) {
 
 	for _, dir := range skillDirs {
 		dirName := filepath.Base(dir)
-		dir := dir
 		t.Run(dirName+"/links", func(t *testing.T) {
 			t.Parallel()
 			content, err := os.ReadFile(filepath.Join(dir, "SKILL.md"))
@@ -3441,7 +3438,7 @@ func TestBoundsRulesNameTheirCheck(t *testing.T) {
 	}{
 		{"skills/go-security/references/RESOURCES.md", "## Decoder bounds",
 			[]string{"readall-decompressed", "readall-response-body", "csv-readall", "xlsx-getrows", "xlsx-unzip-limit", "make-unchecked-size"}},
-		{"skills/go-http/SKILL.md", "### Bounded Response Bodies", []string{"readall-response-body"}},
+		{"skills/go-http/references/CLIENTS.md", "### Bounded Response Bodies", []string{"readall-response-body"}},
 		{"skills/go-concurrency/SKILL.md", "### Core Rules", []string{"errgroup-unbounded", "goroutine-per-request"}},
 		{"skills/go-code/SKILL.md", "## Close With The Gate", nil},
 	} {

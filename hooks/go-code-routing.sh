@@ -236,7 +236,8 @@ PreToolUse)
     # The gate runs on Claude Code only: it exports CLAUDE_PROJECT_DIR and sends
     # Skill|Read. Codex sets PLUGIN_ROOT (and CLAUDE_PLUGIN_ROOT). A host with
     # Edit but without those events would otherwise block every edit, and the
-    # third attempt would stop the session.
+    # third attempt would stop the session. The opencode adapter
+    # (hooks/helper/opencode.go) sends both events and sets it.
     [[ -n "${CLAUDE_PROJECT_DIR:-}" && -z "${PLUGIN_ROOT:-}" ]] || exit 0
     routers=""
     for r in go-code go-code-refactor go-code-review; do
@@ -327,7 +328,8 @@ PreToolUse)
         if (( attempt == 1 )) && [[ -n "$fresh" ]]; then
             cat <<'EOF'
 The gate reads the edited text and recognizes some owners only: tests, error
-wrapping, goroutines, context creation, SQL, slog, exec and templates,
+wrapping, goroutines, context creation, SQL, slog, exec, templates,
+mail recipients, CSV and multipart readers, uploads, HTTP request bodies, patch maps,
 deferred closures, type parameters, interfaces, main, retries, HTTP. The routing table in
 go-code/SKILL.md decides, including the owners the gate cannot see, and the
 gate's silence is not a passing result.

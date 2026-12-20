@@ -35,7 +35,8 @@ func TestParseOpencodeStream(t *testing.T) {
 {"type":"step_finish","part":{"type":"step
 `
 
-	skills, final, cost := parseOpencodeStream([]byte(transcript))
+	turn := parseOpencodeStream([]byte(transcript))
+	skills, final, cost := turn.skills, turn.final, turn.cost
 	if want := []string{"go-code-refactor"}; !reflect.DeepEqual(skills, want) {
 		t.Errorf("parseOpencodeStream skills = %v, want %v", skills, want)
 	}
@@ -44,6 +45,21 @@ func TestParseOpencodeStream(t *testing.T) {
 	}
 	if cost != 0.03 {
 		t.Errorf("parseOpencodeStream cost = %v, want 0.03", cost)
+	}
+}
+
+func TestParseOpencodeStreamCompletedSkills(t *testing.T) {
+	// OpenCode 2.5.1 uses input.id. Older transcripts use input.name.
+	transcript := `{"type":"tool_use","part":{"tool":"skill","state":{"status":"completed","input":{"id":"go-code-refactor"}}}}
+{"type":"tool_use","part":{"tool":"skill","state":{"status":"completed","input":{"name":"go-style-core"}}}}
+{"type":"tool_use","part":{"tool":"skill","state":{"status":"completed","input":{"id":"go-style-core"}}}}
+{"type":"tool_use","part":{"tool":"skill","state":{"status":"error","input":{"id":"go-testing"}}}}
+{"type":"tool_use","part":{"tool":"skill","state":{"status":"error","input":{"name":"go-linting"}}}}
+{"type":"tool_use","part":{"tool":"skill","state":{"status":"running","input":{"id":"go-code"}}}}`
+
+	skills := parseOpencodeStream([]byte(transcript)).skills
+	if want := []string{"go-code-refactor", "go-style-core"}; !slices.Equal(skills, want) {
+		t.Errorf("completed skills = %v, want %v", skills, want)
 	}
 }
 
@@ -288,7 +304,91 @@ func TestOpencodeCommands(t *testing.T) {
 {"type":"text","part":{"type":"text","text":"bash"}}
 not json
 `
-	if got, want := opencodeCommands([]byte(transcript)), 2; got != want {
-		t.Errorf("opencodeCommands(transcript) = %d, want %d", got, want)
+	if got, want := parseOpencodeStream([]byte(transcript)).commands, 2; got != want {
+		t.Errorf("command count = %d, want %d", got, want)
+	}
+}
+
+func TestInstallOpencodePlugin(t *testing.T) {
+	t.Parallel()
+	arm, home := t.TempDir(), t.TempDir()
+	if err := installOpencodePlugin(home, arm); err == nil {
+		t.Fatal("installOpencodePlugin on an arm without the plugin = nil, want an error")
+	}
+	src := filepath.Join(arm, opencodePlugin)
+	if err := os.MkdirAll(filepath.Dir(src), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(src, []byte("export default {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := installOpencodePlugin(home, arm); err != nil {
+		t.Fatalf("installOpencodePlugin() error = %v, want nil", err)
+	}
+	// The plugin finds its tree through the link, so it must point at the arm.
+	got, err := os.Readlink(filepath.Join(home, ".config", "opencode", "plugins", "golang-skills.ts"))
+	if err != nil || got != src {
+		t.Fatalf("plugin link = %q, %v; want %q", got, err, src)
+	}
+}
+
+func TestOpencodeRoutingAndSteps(t *testing.T) {
+	out := []byte(`{"type":"tool_use","part":{"tool":"skill","callID":"s","state":{"status":"completed","input":{"id":"go-code"}}}}
+{"type":"tool_use","part":{"tool":"skill","callID":"s","state":{"status":"completed","input":{"id":"go-code"}}}}
+{"type":"tool_use","part":{"tool":"skill","state":{"status":"completed","input":{"name":"go-testing"}}}}
+{"type":"tool_use","part":{"tool":"skill","state":{"status":"error","input":{"id":"go-style-core"}}}}
+{"type":"step_finish","part":{"cost":0.02}}
+{"type":"tool_use","part":{"tool":"write","state":{"status":"error","input":{"path":"p_test.go"}}}}
+{"type":"step_finish","part":{}}
+{"type":"tool_use","part":{"tool":"skill","state":{"status":"completed","input":{"name":"go-security"}}}}
+{"type":"step_finish","part":{}}
+{"type":"tool_use","part":{"tool":"edit","state":{"status":"completed","input":{"filePath":"p.go"}}}}
+{"type":"step_finish","part":{}}`)
+	turn := parseOpencodeStream(out)
+	if s := turn.steps; s == nil || s.Turns != 4 || s.Tools["skill"] != 4 || s.BeforeFirstGoEdit == nil || *s.BeforeFirstGoEdit != 3 {
+		t.Fatalf("steps = %+v", s)
+	}
+	st := turn.routing
+	if st == nil || st.ContractFirst == nil || !*st.ContractFirst || st.Confirmed == nil {
+		t.Fatalf("routing = %+v", st)
+	}
+	e := st.Confirmed
+	if e.ToolEvidence != "observed" || e.HookEvidence != "unmeasured" || e.GoEditAttempts != 2 || e.SuccessfulGoEdits != 1 || !slices.Equal(e.LoadsBeforeFirstGoEdit, []string{"go-code", "go-testing"}) || !*e.RouterBeforeFirstGoEdit || *e.StyleCoreBeforeFirstGoEdit {
+		t.Errorf("evidence = %+v", e)
+	}
+	rep := report{Runner: runnerOpencode, Corpus: corpusImplement, Arms: []arm{{Name: "baseline"}}, Results: []result{
+		{Arm: "baseline", Routing: st, Steps: turn.steps, Edited: true, Build: true, Golden: true, Cost: turn.cost},
+		{Arm: "baseline", Edited: true, Build: true, Cost: 0.01},
+	}}
+	got := captureRoutingSummary(t, rep)
+	for _, want := range []string{"go-testing 1/1", "go-security 0/1", "$0.0300/valid run", "4.0 turns"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "legacy attempts") {
+		t.Errorf("unexpected Claude counts: %s", got)
+	}
+}
+
+func TestOpencodeEditOrder(t *testing.T) {
+	for _, tc := range []struct {
+		name, skillTime string
+		want            string
+		loaded          bool
+	}{
+		{"completed earlier", `"start":1,"end":9`, "observed", true},
+		{"concurrent", `"start":1,"end":11`, "observed", false},
+		{"missing times", "", "partial", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			turn := parseOpencodeStream([]byte(`{"type":"tool_use","part":{"tool":"write","state":{"status":"completed","input":{"path":"main.go"},"time":{"start":10,"end":20}}}}
+{"type":"tool_use","part":{"tool":"skill","state":{"status":"completed","input":{"id":"go-code"},"time":{` + tc.skillTime + `}}}}
+{"type":"step_finish","part":{}}`))
+			e := turn.routing.Confirmed
+			if e.BeforeFirstGoEditEvidence != tc.want || (tc.want == "partial" && e.RouterBeforeFirstGoEdit != nil) || (tc.want == "observed" && (e.RouterBeforeFirstGoEdit == nil || *e.RouterBeforeFirstGoEdit != tc.loaded)) {
+				t.Errorf("routing evidence = %+v", e)
+			}
+		})
 	}
 }

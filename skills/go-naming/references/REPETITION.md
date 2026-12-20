@@ -4,8 +4,8 @@
 > Authority: advisory
 > Last verified: 2026-09-10
 
-This reference covers how to avoid redundant naming in Go by considering the context
-where names appear—package, receiver type, and surrounding code.
+Read each name with its package, receiver and surrounding code.
+Remove words that repeat the same information.
 
 ## Package vs. Exported Symbol
 

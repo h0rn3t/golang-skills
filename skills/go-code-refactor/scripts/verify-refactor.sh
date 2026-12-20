@@ -13,6 +13,8 @@ USAGE
 
 DESCRIPTION
     Captures build, vet, test, and race results, with informational lint findings.
+    Both baseline and after use the project's golangci-lint config when
+    present and the bundled go-linting config otherwise.
     Matching records alone do not prove that observable behavior is unchanged.
     A race check the toolchain refuses to run here (no cgo outside macOS, or a
     GOOS/GOARCH without the race detector) is recorded as "race: skip (cgo
@@ -784,6 +786,34 @@ elif [[ -n "$FIX_ERR" ]]; then
     printf '=== go fix -diff ===\n%s\n' "$FIX_ERR" >>"$LOG"
 fi
 
+run_refactor_lint() {
+    local dir config status skills_dir
+    local args=(run --allow-parallel-runners --issues-exit-code=1)
+    # Match the linter's search from the working directory and the target.
+    # A personal config in HOME is outside the project.
+    for dir in . "${TARGET%/...}"; do
+        [[ -d "$dir" ]] || continue
+        status=0
+        config="$(CDPATH= cd "$dir" && golangci-lint config path 2>&1)" || status=$?
+        case "$status:$config" in
+            1:|1:*"No config file detected"*|6:*"No config file detected"*) continue ;;
+            0:*) ;;
+            *)  # Keep configuration errors visible in the lint log.
+                printf '%s\n' "$config" >&2
+                return "$status"
+                ;;
+        esac
+        [[ "$config" == /* ]] || config="$dir/$config"
+        if [[ -n "${HOME:-}" && "$config" -ef "$HOME/${config##*/}" ]]; then
+            continue
+        fi
+        golangci-lint "${args[@]}" "$TARGET"
+        return $?
+    done
+    skills_dir="$(CDPATH= cd -P "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)" || return 2
+    golangci-lint "${args[@]}" --config "$skills_dir/go-linting/assets/golangci.yml" "$TARGET"
+}
+
 # Printed when golangci-lint is missing, never run: the version is the one CI
 # pins (GOLANGCI_LINT_VERSION in validate-skills.yml).
 LINT_INSTALL="go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0"
@@ -794,7 +824,7 @@ LINT_LOG=""
 if command -v golangci-lint &>/dev/null; then
     LINT_LOG="$OUT_DIR/$MODE.lint.raw"
     LINT_EXIT_CODE=0
-    golangci-lint run "$TARGET" >"$LINT_LOG" 2>&1 || LINT_EXIT_CODE=$?
+    run_refactor_lint >"$LINT_LOG" 2>&1 || LINT_EXIT_CODE=$?
     cat "$LINT_LOG" >>"$LOG"
     LINT_COUNT="$(grep -cE '\.go:[0-9]+:[0-9]+:' "$LINT_LOG" 2>/dev/null || true)"
     if [[ "$LINT_EXIT_CODE" -eq 0 ]]; then

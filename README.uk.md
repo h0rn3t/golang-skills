@@ -1,455 +1,357 @@
-# Agent Skills для Go
+<h1 align="center">Agent Skills для Go</h1>
 
-**Українська** | [English](README.md)
+<p align="center">
+  <strong>26 <a href="https://agentskills.io/">скілів</a>, що допомагають агенту писати, налагоджувати й перевіряти код на Go.</strong><br>
+  Claude Code · Codex · Cursor · GitHub Copilot · OpenCode
+</p>
 
-Набір [Agent Skills](https://agentskills.io/) для ідіоматичного та
-production-ready коду на Go 1.27. Пакет містить **26 модульних скілів**,
-**96 довідкових файлів**, **13 вбудованих скриптів** і **7 шаблонів-ассетів**.
-Плагін Claude Code також містить агента `go-verify`, read-only агентів
-безпеки для глибокого аудиту (mapper, auditor, validator, attack-path,
-business-logic, supply-chain і judge), двох opt-in агентів, що тестують і
-виправляють дозволені вами знахідки, та хуки маршрутизації й перевірки після
-редагування.
+<p align="center">
+  <a href="README.md">English</a> · <strong>Українська</strong>
+  &nbsp; | &nbsp;
+  <a href="#встановлення">Встановлення</a> ·
+  <a href="#вибір-скіла">Скіли</a> ·
+  <a href="#інструкції-для-проєкту">Хуки</a> ·
+  <a href="#аудит-безпеки">Аудит безпеки</a> ·
+  <a href="#оновлення">Оновлення</a> ·
+  <a href="#бенчмарки">Бенчмарки</a>
+</p>
 
-Настанови походять із [Google Go Style Guide](https://google.github.io/styleguide/go/),
-[Effective Go](https://go.dev/doc/effective_go), [Uber Go Style Guide](https://github.com/uber-go/guide/blob/master/style.md)
-і [Go Wiki CodeReviewComments](https://github.com/golang/go/wiki/CodeReviewComments).
+## Швидкий старт
 
-## Скіли
-
-Пакет охоплює маршрутизацію, рефакторинг, рев'ю, HTTP, бази даних,
-безпеку, стійкість, діагностику, стиль, імена, помилки, тестування,
-конкурентність, generics, логування, документацію, продуктивність і структуру
-пакетів. Актуальні назви — це директорії `skills/go-*/`.
-
-### Вибір скіла
-
-Почніть із найближчої мети користувача. Підключайте наступні скіли, коли дійдете до відповідного етапу.
-
-| Запит | З чого почати | Наступний крок |
-|---|---|---|
-| Реалізувати функцію або виправити відомий дефект | `go-code` | Вибрати скіли за [таблицею](skills/go-code/SKILL.md#route-before-the-first-edit) |
-| Спростити код зі збереженням поведінки | `go-code-refactor` | Зіставити поведінку до і після змін |
-| Пояснити збій, витік чи незрозуміле уповільнення | `go-troubleshooting` | Підтвердити причину перед виправленням |
-| Оптимізувати відоме вузьке місце | `go-code` з `go-performance` | Перевірити коректність і виміряти результат |
-| Перевірити зміни | `go-code-review` | Описати підтверджені проблеми |
-| Усунути вже відомі зауваження | `go-code` або `go-code-refactor` | Повторно перевірити кожне зауваження |
-| Оновити залежності чи лише `go.mod`, `go.sum` або `go.work` | `go-code` з `go-packages` | Перевірити вибір залежностей |
-| Звірити надані вимоги й докази, порівняти звіти або отримати JSON | [`go-security-audit`](skills/go-security-audit/SKILL.md) | Лише за явним запитом, без агентів і сканування |
-| Провести поглиблений аудит безпеки | `go-security` | Виконати процедуру аудиту нижче |
-| Оновити інструкції проєкту | `go-project-instructions` | Звірити команди з CI |
-
-Для запиту «знайди й усунь витік» спочатку підтвердьте причину. Якщо горутина
-ігнорує скасування, перейдіть до `go-code` з `go-concurrency`, `go-context`
-і `go-testing`. Відтворіть витік і повторіть перевірку після виправлення.
-Для «зроби рев’ю й виправ» завершіть рев’ю, усуньте підтверджені проблеми
-та перевірте їх повторно. Якщо запит лише на аналіз, завершіть звітом.
-
-[`go-project-instructions`](skills/go-project-instructions/SKILL.md) звіряє
-`AGENTS.md` і `CLAUDE.md` зі структурою Go-модулів, командами збірки та CI.
-Приклад запиту «Оптимізуй обидва файли для цього Go-проєкту. Звір команди
-з CI та об’єднай спільні правила в AGENTS.md. У CLAUDE.md залиш лише
-імпорт і специфічні для Claude інструкції».
-
-Для глибокого security-аудиту замість рев'ю попросіть його явно, наприклад
-«Run a deep security audit of this Go module with the security agents.
-Read-only.» Сесія Claude Code координує аудит за
-[`AUDIT.md`](skills/go-security/references/AUDIT.md) зі скіла `go-security`
-з агентами, які називає
-[`ORCHESTRATION.md`](skills/go-security/references/ORCHESTRATION.md):
-`go-security-mapper` будує карту застосунку, окремий контекст перевіряє цю
-карту на пропущені точки входу, воркери `go-security-auditor` шукають по
-одному сімейству й повертають кандидатів без статусу
-(`go-business-logic-auditor` бере бізнес-інваріанти,
-`go-supply-chain-auditor` — довіру збірки до залежностей, CI й образів), а
-`go-security-validator` віддає кожен голос із позиції, що твердження хибне.
-Координатор вирішує долю кожного кандидата за
-[`VALIDATION.md`](skills/go-security/references/VALIDATION.md); після dedup
-`go-security-attack-path` шукає знахідки, які разом перетинають межу, якої
-жодна не перетинає сама. Записи запуску лишаються поза перевірюваним
-деревом через `audit-store.sh`, пізніший аудит можна порівняти з попереднім
-за fingerprint знахідки, а звіт подає `result` і `completion` разом з усіма
-перевірками, які не запускалися; далі `go-security-judge` звіряє звіт із
-записами запуску й просить подивитися ще раз там, де твердження не має
-доказів. Інші хости виконують ті самі references в одному контексті.
-
-### Як запустити security-аудит
-
-Встановіть плагін ([Встановлення](#встановлення)), відкрийте Claude Code у
-модулі й назвіть у запиті scope і режим. Режим задає бюджет з
-[`AUDIT.md`](skills/go-security/references/AUDIT.md#modes-and-budgets); без
-нього аудит іде в `full`.
-
-| Режим | Попросіть, наприклад | Що запускається |
-|---|---|---|
-| `quick` | «Run a quick security audit of the diff against main. Read-only.» | лише високоризикові точки входу, 1 голос на кандидата |
-| `full` | «Run a full security audit of ./internal/api with the security agents. Read-only.» | усі застосовні сімейства, coverage ledger, 1 голос на кандидата |
-| `deep` | «Run a security audit of this module in deep mode with the security agents; cast one vote per candidate on a different model. Read-only.» | `full` плюс варіанти збірки й зворотне трасування, 3 голоси на кандидата |
-
-`deep` запускає найбільше агентів (до 72 задач валідації), здебільшого на
-Opus; почніть із `quick` або `full` на одному пакеті, а не на всьому модулі.
-Звіт починається з `result`, `completion`, `mode`, `execution` (моделі, що
-працювали, і `multi-model`, коли голоси за одного кандидата дали різні
-моделі) та `coverage`.
-
-Сховище запуску лежить у
-`${XDG_STATE_HOME:-~/.local/state}/golang-skills/security-audit/`, ніколи не
-в перевірюваному дереві, і звіт називає його шлях. Звірте звіт зі сховищем,
-продовжте перерваний запуск або порівняйте з попереднім аудитом (скрипт
-лежить у `skills/go-security/scripts/` плагіна):
+**1. Встановіть скіли.** Виконайте команду в корені проєкту й виберіть агента.
+Потрібен [Go 1.27 або новіший](skills/go-style-core/references/COMPATIBILITY.md). У директиві `go` файлу `go.mod` також має бути версія 1.27 або новіша.
 
 ```bash
-bash audit-store.sh status --store <store>              # coverage і completion
-bash audit-store.sh resume --store <store> --target .   # що ще відкрито
-bash audit-store.sh diff --store <store> --baseline <old-store>/baseline.jsonl
+npx skills add h0rn3t/golang-skills --skill '*'
 ```
 
-Аудит не змінює жодного файлу, і запит на аудит не є запитом на
-виправлення. Щоб виправити знахідки, попросіть про це окремо й назвіть їх,
-наприклад «Fix findings F1 and F3 from the audit.» Тоді
-[`REMEDIATION.md`](skills/go-security/references/REMEDIATION.md) запускає
-власний workflow: `go-security-test-engineer` пише тест, що показує ефект,
-в ізольованій копії, `go-security-remediator` виправляє root cause і його
-variants через `go-code`, не чіпаючи контрактів і сусіднього коду, а
-валідатор, який не бачив міркувань remediator, перевіряє, чи ефект досі
-досяжний.
+**2. Відкрийте нову сесію** в Go-проєкті й попросіть агента перевірити локальні зміни.
 
-## Вбудовані скрипти
+> Перевір зміни відносно `main` за допомогою `go-code-review`. Для кожної помилки
+> вкажи файл, рядок і вхідні дані, які її спричиняють. Не змінюй файлів.
 
-**13 скриптів автоматизують** типові перевірки. Вони підтримують `--help`,
-структурований вивід `--json` і задокументовані коди завершення; аналітичні
-скрипти також мають `--limit`, а скрипти, що пишуть файли, вимагають `--force`.
+**3. Виберіть, що виправити.** Якщо агент знайшов помилку в обробці порожнього запиту, уточніть завдання.
 
-Плагін містить `agents/go-verify.md`, агентів безпеки поруч із ним у `agents/`, хуки в `hooks/` і маніфести в
-`.claude-plugin/`. У Go-проєкті хуки виводять драбину стриманості на старті
-сесії та в кожного сабагента, крім `go-verify`, read-only агентів безпеки (test engineer і remediator пишуть Go, тож отримують драбину й лишаються під routing gate) і хостових Explore,
-claude-code-guide та statusline-setup; `/go-code ultra <задача>` або `lite mode`
-змінює її рівень до кінця сесії, `GOLANG_SKILLS_LADDER=lite|ultra` задає
-рівень на старті сесії, а `off` вимикає її. Коли Claude Fable 5.2 або Mythos 5.2
-завантажує `go-code-refactor`, хук маршрутизації додає речення про власника коду
-з гайда Anthropic щодо промптів для Fable 5.2, щоб модель об'єднувала
-дубльований код, а не дописувала поруч; `GOLANG_SKILLS_OWNERSHIP=off` вимикає це.
+> Виправ лише обробку порожнього запиту. Додай регресійний тест і запусти тести пакета.
 
 ## Встановлення
 
-### npx skills
+Швидкий старт встановлює **лише скіли**. Якщо потрібні автоматичні перевірки
+або правила редактора, виберіть плагін. Плагіни Claude Code, Codex і Cursor уже містять скіли.
 
-З кореня виконайте `rtk go -C evals run ./cmd/skilldrift` для порівняння з `~/.agents/skills` або вкажіть `-installed DIR`. Команда лише читає файли. Перевірте різницю й збережіть локальні зміни перед повторним встановленням у тій самій області командою нижче. Звірте версію ще раз. Зібрана програма повертає 0 за збігу, 1 за розбіжності й 2 за помилки.
+| Варіант | Як агент добирає скіли | Автоматичні перевірки після змін у Go |
+|---|---|---|
+| Лише скіли | За запитом чи інструкціями проєкту | Немає |
+| Плагін Claude Code | Вимагає завантажити потрібні скіли до редагування | `Edit`, `Write`, `MultiEdit` |
+| Плагін Codex | Підказує скіли на початку сесії та під час запиту | `apply_patch` після схвалення хуків |
+| Плагін Cursor | Завжди застосовує правило добору скілів для Go | Немає |
+| OpenCode 2 з адаптером | Вимагає завантажити потрібні скіли до редагування | `edit`, `write` |
 
-```bash
-npx skills add h0rn3t/golang-skills --all
-```
+> [!IMPORTANT]
+> Для хуків потрібні Bash і Go. Тести пакета автоматично виконують код репозиторію,
+> зокрема `init` і `TestMain`. Якщо ви не довіряєте репозиторію, встановіть лише скіли
+> або задайте `GOLANG_SKILLS_EDIT_TESTS=off` і `GOLANG_SKILLS_EDIT_LINT=off` до початку сесії.
 
-### bun
+<details>
+<summary><strong>npx skills або Bun</strong> · Вибір агента й каталогу встановлення</summary>
 
-`bunx` запускає той самий CLI без встановлення, або встановіть його один раз
-глобально (`bun add -g skills` додає `skills` у `PATH`):
-
-```bash
-# запустити без встановлення
-bunx skills add h0rn3t/golang-skills --all
-
-# або встановити CLI один раз і користуватися ним
-bun add -g skills
-skills add h0rn3t/golang-skills --all
-```
-
-Оновлення працює так само: `bunx skills update` (додайте `-g` для глобальної
-області).
-
-### Codex, Copilot і Cursor
-
-Той самий CLI встановлює скіли в кожен агент, який виявить; назвіть цілі
-прапорцем `-a`, якщо встановлено кілька. Усі три читають проєктну директорію
-`.agents/skills/`, а `-g` встановлює для користувача:
+Вкажіть агента через `-a`. Додайте `-g`, щоб скіли були доступні в усіх ваших проєктах.
+Наприклад, так можна встановити всі Go-скіли для GitHub Copilot.
 
 ```bash
-bunx skills add h0rn3t/golang-skills --all -a codex -a github-copilot -a cursor -g
+npx skills add h0rn3t/golang-skills --skill '*' -a github-copilot -g
 ```
 
-| Агент | `--agent` | Глобальний шлях |
-| --- | --- | --- |
-| Codex | `codex` | `~/.codex/skills/` |
-| GitHub Copilot | `github-copilot` | `~/.copilot/skills/` |
-| Cursor | `cursor` | `~/.cursor/skills/` |
+| Агент | `-a` | Проєкт | Користувач (`-g`) |
+|---|---|---|---|
+| Claude Code | `claude-code` | `.claude/skills/` | `~/.claude/skills/` |
+| Codex | `codex` | `.agents/skills/` | `~/.codex/skills/` |
+| Cursor | `cursor` | `.agents/skills/` | `~/.cursor/skills/` |
+| GitHub Copilot | `github-copilot` | `.agents/skills/` | `~/.copilot/skills/` |
+| OpenCode | `opencode` | `.agents/skills/` | `~/.config/opencode/skills/` |
 
-Після встановлення відкрийте нову сесію агента.
+Якщо користуєтеся Bun, замініть `npx` на `bunx`. Щоб встановити CLI один раз, виконайте `bun add -g skills`.
+Прапорець `--all` встановлює всі скіли для **всіх агентів** без додаткових запитань.
+Перед повторним встановленням [перевірте локальні зміни](#оновлення).
 
-### Нативні плагіни Codex і Cursor
+</details>
 
-Codex може встановити повний плагін із підказками маршрутизації та
-перевірками після правок через `apply_patch`:
+<details>
+<summary><strong>Claude Code</strong> · Хуки, go-verify та агенти безпеки</summary>
 
-```bash
-codex plugin marketplace add h0rn3t/golang-skills
-codex plugin add golang-skills@golang-skills
-```
-
-У новій сесії Codex перегляньте й підтвердьте довіру до хуків через `/hooks`.
-У Cursor імпортуйте `h0rn3t/golang-skills` через
-**Customize → From GitHub Repository**, потім встановіть плагін. Cursor
-отримає скіли та правило маршрутизації Go з `alwaysApply: true`.
-[Інструкція для хостів](docs/HOST_PLUGINS.md) описує оновлення, локальне
-встановлення, перевірку інтеграції та межі роботи хуків.
-
-### Плагін Claude Code
+Виконайте обидві команди в Claude Code і перезапустіть його.
 
 ```text
 /plugin marketplace add h0rn3t/golang-skills
 /plugin install golang-skills@golang-skills
 ```
 
-### Ручне встановлення
+Плагін реєструє скіли у форматі `golang-skills:<назва>`, наприклад
+`golang-skills:go-code-review`. До нього також входять [`go-verify`](agents/go-verify.md)
+та [агенти безпеки](agents/).
 
-Копіюйте повні директорії скілів разом із `references/`, `scripts/` і `assets/`:
+</details>
+
+<details>
+<summary><strong>Codex</strong> · Підказки щодо скілів і перевірки для apply_patch</summary>
 
 ```bash
+codex plugin marketplace add h0rn3t/golang-skills
+codex plugin add golang-skills@golang-skills
+```
+
+У новій сесії Codex відкрийте `/hooks` і схваліть хуки, яким довіряєте.
+[Хуки Codex](hooks/codex.json) перевіряють Go-файли після `apply_patch`.
+Агент сам вирішує, які скіли завантажити.
+
+</details>
+
+<details>
+<summary><strong>Cursor</strong> · Правило добору скілів для Go</summary>
+
+Відкрийте **Customize → From GitHub Repository**, введіть `h0rn3t/golang-skills`
+і встановіть `golang-skills`. У новому чаті перевірте [правило для Go](rules/go-skills.mdc).
+
+</details>
+
+<details>
+<summary><strong>OpenCode 2</strong> · Підключення адаптера хуків</summary>
+
+Виконайте команди з кореня локальної копії цього репозиторію. Залиште її
+на місці, щоб символічне посилання працювало.
+
+```bash
+mkdir -p ~/.config/opencode/skills ~/.config/opencode/plugins
+cp -R skills/go-* ~/.config/opencode/skills/
+ln -s "$PWD/hooks/opencode/golang-skills.ts" ~/.config/opencode/plugins/
+```
+
+[Адаптер](hooks/opencode/golang-skills.ts) викликає `go-hook-helper.sh opencode`
+([реалізація на Go](hooks/helper/opencode.go)). Він додає підказки до системного
+промпту, а результати перевірок — до відповіді інструмента. В OpenCode немає події
+`Stop` для перевірки останнього повідомлення. Для замірів із хуками використовуйте `abrun -runner opencode -opencode-hooks`.
+
+</details>
+
+<details>
+<summary><strong>Ручне встановлення</strong> · Копіювання скілів із локального репозиторію</summary>
+
+Копіюйте каталоги скілів разом із `references/`, `scripts/` і `assets/`.
+Для Claude Code виконайте ці команди з кореня цього репозиторію.
+
+```bash
+mkdir -p ~/.claude/skills
 cp -R skills/go-* ~/.claude/skills/
 ```
 
-## Оновлення
+</details>
 
-### Claude Code
+## Вибір скіла
 
-Оновіть знімок маркетплейсу, потім сам плагін і перезапустіть Claude Code, щоб
-підхопити нову версію:
+Опишіть завдання своїми словами або вкажіть назву скіла. Почніть з найближчої
+мети. Якщо запит стосується лише аналізу, завершіть роботу звітом.
 
-```bash
-claude plugin marketplace update golang-skills
-claude plugin update golang-skills@golang-skills
-claude plugin list   # показує встановлену версію
-```
+| Завдання | З чого почати | Що перевірити |
+|---|---|---|
+| Додати функцію або виправити відому помилку | [`go-code`](skills/go-code/SKILL.md) | Нову поведінку й регресійні тести |
+| Спростити код | [`go-code-refactor`](skills/go-code-refactor/SKILL.md) | Чи збереглася поведінка |
+| Знайти причину збою, витоку чи сповільнення | [`go-troubleshooting`](skills/go-troubleshooting/SKILL.md) | Як відтворити проблему та що її спричинило |
+| Перевірити зміни | [`go-code-review`](skills/go-code-review/SKILL.md) | Докази для кожного зауваження |
+| Усунути зауваження після рев’ю | `go-code` або `go-code-refactor` | Чи усунено кожну з проблем |
+| Оптимізувати відоме вузьке місце | `go-code` + [`go-performance`](skills/go-performance/SKILL.md) | Коректність і заміри до та після змін |
+| Оновити залежності, `go.mod`, `go.sum` чи `go.work` | `go-code` + [`go-packages`](skills/go-packages/SKILL.md) | Які версії залежностей вибрано |
+| Оновити `AGENTS.md` чи `CLAUDE.md` | [`go-project-instructions`](skills/go-project-instructions/SKILL.md) | Чи відповідають команди структурі модулів і CI |
+| Провести аудит безпеки коду | [`go-security`](skills/go-security/SKILL.md) | [Межі й повноту аудиту](#аудит-безпеки) |
+| Звірити надані докази з вимогами | [`go-security-audit`](skills/go-security-audit/SKILL.md) | Звіт про відповідність, зміни або JSON. Без правок, сканування й додаткових агентів. |
 
-### Codex, Copilot і Cursor
+**«Знайди й усунь витік горутин».** Відтворіть проблему за допомогою `go-troubleshooting`.
+Якщо горутина ігнорує скасування, перейдіть до `go-code` разом із `go-concurrency`,
+`go-context` і `go-testing`. Після виправлення повторіть той самий сценарій.
 
-Оновіть глобальну інсталяцію і відкрийте нову сесію агента:
+**«Зроби рев’ю та виправ зауваження».** Спершу завершіть рев’ю. Для зміни поведінки
+використайте `go-code`, для спрощення зі збереженням поведінки — `go-code-refactor`.
 
-```bash
-bunx skills update -g
-```
+<details>
+<summary><strong>Усі 26 скілів за темами</strong></summary>
 
-Повторний `bunx skills add h0rn3t/golang-skills --all -g` теж працює і додає
-скіли, що з'явилися після попереднього встановлення.
+| Тема | Скіли |
+|---|---|
+| Щоденні завдання | [`go-code`](skills/go-code/SKILL.md) · [`go-code-refactor`](skills/go-code-refactor/SKILL.md) · [`go-code-review`](skills/go-code-review/SKILL.md) · [`go-troubleshooting`](skills/go-troubleshooting/SKILL.md) |
+| Ідіоми Go | [`go-style-core`](skills/go-style-core/SKILL.md) · [`go-naming`](skills/go-naming/SKILL.md) · [`go-error-handling`](skills/go-error-handling/SKILL.md) · [`go-defensive`](skills/go-defensive/SKILL.md) |
+| Проєктування API | [`go-functions`](skills/go-functions/SKILL.md) · [`go-interfaces`](skills/go-interfaces/SKILL.md) · [`go-generics`](skills/go-generics/SKILL.md) · [`go-data-structures`](skills/go-data-structures/SKILL.md) |
+| Сервіси | [`go-http`](skills/go-http/SKILL.md) · [`go-database`](skills/go-database/SKILL.md) · [`go-logging`](skills/go-logging/SKILL.md) · [`go-resilience`](skills/go-resilience/SKILL.md) |
+| Конкурентність і швидкодія | [`go-concurrency`](skills/go-concurrency/SKILL.md) · [`go-context`](skills/go-context/SKILL.md) · [`go-performance`](skills/go-performance/SKILL.md) |
+| Тестування й безпека | [`go-testing`](skills/go-testing/SKILL.md) · [`go-linting`](skills/go-linting/SKILL.md) · [`go-security`](skills/go-security/SKILL.md) · [`go-security-audit`](skills/go-security-audit/SKILL.md) |
+| Підтримка проєкту | [`go-packages`](skills/go-packages/SKILL.md) · [`go-documentation`](skills/go-documentation/SKILL.md) · [`go-project-instructions`](skills/go-project-instructions/SKILL.md) |
 
-### Ручне встановлення
-
-Оновіть checkout і замініть директорії скілів, а не копіюйте поверх них, щоб
-видалені в апстрімі файли не залишалися:
-
-```bash
-git pull
-rm -rf ~/.claude/skills/go-* && cp -R skills/go-* ~/.claude/skills/
-```
-
-Для Codex цільова директорія — `~/.codex/skills/` (глобальний шлях із таблиці вище) або `.agents/skills/` проєкту.
+</details>
 
 ## Інструкції для проєкту
 
-Скіл завантажується, коли його обирає matcher хоста або модель. Для робочого
-проєкту, де кожна правка Go має починатися з router, вставте короткий блок із
-[`docs/PROJECT_INSTRUCTIONS.md`](docs/PROJECT_INSTRUCTIONS.md) у його
-`CLAUDE.md` або `AGENTS.md`: спершу router, потім `go-style-core` з його
-карткою ідіом, потім лише ті owner-скіли, які потрібні задачі. У плагіні
-Claude Code routing gate до того ж тримає кожну правку `.go` через Edit,
-Write або MultiEdit, доки ці завантаження не зафіксовано, а після
-автокомпакції — доки їх не зроблено знову; правку з shell
-(`sed -i`, `gofmt -w`) він не тримає, а без `go` у PATH вимкнений і раз за
-сесію про це повідомляє (`GOLANG_SKILLS_ROUTING_GATE=off` його вимикає). Хукам
-не потрібно нічого, крім bash і Go: їхній парсер — невелика програма на
-стандартній бібліотеці в `hooks/helper`, що збирається при першому запуску в
-кеш-каталог користувача. Скіли, встановлені через
-`npx skills` або скопійовані, хуків не мають, тож там працює лише інструкція.
-Нативний плагін Codex використовує `hooks/codex.json` і адаптує `apply_patch`
-до post-edit перевірки; його skill-load gate вимкнений. Нативний плагін
-Cursor встановлює правило маршрутизації автоматично й не запускає хуків.
+Щоб агент щоразу дотримувався одного порядку роботи, скопіюйте [блок для свого агента](docs/PROJECT_INSTRUCTIONS.md)
+в `AGENTS.md` чи `CLAUDE.md`. Спочатку агент завантажить `go-code` або
+`go-code-refactor`, потім `go-style-core` і добере
+[тематичні скіли](skills/go-code/SKILL.md#route-before-the-first-edit) для конкретної зміни.
 
-Після кожної правки `.go` post-edit хук без запиту запускає gofmt,
-`check-bounds.sh` зі skill go-security (робота, розмір якої задає запит без
-межі: тіло відповіді, прочитане цілком, errgroup без ліміту, горутина на
-кожен запит), `go vet`, `go fix -diff`, тести пакета (`go test -short`) і
-golangci-lint з конфігом репозиторію: виконується код репозиторію
-(`TestMain`, `init`). Неперевірену зміну переглядайте з
-`GOLANG_SKILLS_EDIT_TESTS=off` і `GOLANG_SKILLS_EDIT_LINT=off`;
-`GOLANG_SKILLS_EDIT_BOUNDS=off` вимикає перевірку меж. Конфіг лінтера, що завантажує плагіни
-`custom:`, хук замінює бандловим baseline. У git-репозиторії хук також
-відзначає кожну функцію зміненого файлу, яку робота від HEAD підняла вище
-цикломатичної складності 10 або яка зросла, вже бувши вище: це порада, а не
-провалена перевірка. `GOLANG_SKILLS_EDIT_COMPLEXITY` задає поріг або `off`.
+<details>
+<summary><strong>Хуки</strong> · Що відбувається до та після редагування</summary>
 
-Хуки ведуть локальний журнал використання, `usage.jsonl` у каталозі даних
-плагіна (`~/.claude/plugins/data/golang-skills-*/`): один рядок на кожне
-завантаження скіла зі способом завантаження (інструмент Skill, читання
-`SKILL.md` або slash-команда), на кожне блокування routing gate зі скілами,
-які він назвав, і на кожен запуск post-edit хука зі статусом кожної перевірки
-та, якщо lint упав, з лінтерами й правилами, що спрацювали. Кожен рядок має ще
-час, версію плагіна та id сесії, який пов'язує його з транскриптом цієї сесії
-на тій самій машині. Крім них, у журналі лише назви скілів, статуси й назви
-лінтерів і правил (без шляхів до файлів, промптів чи коду), і він нікуди не
-надсилається. `bash <plugin-root>/hooks/go-hook-helper.sh stats` підсумовує
-його: які скіли сесії завантажують, а які ніколи, як часто й через які скіли
-блокує gate і в скількох сесіях спрацював кожен лінтер. `--days N` обмежує
-вікно, `--json` друкує один об'єкт на журнал. Із термінала команда шукає
-журнали в каталозі конфігурації Claude Code (`CLAUDE_CONFIG_DIR`, інакше
-`~/.claude`); інший хост тримає дані плагіна деінде, тож файл треба назвати:
-`stats <data-dir>/usage.jsonl`. Хуки, підключені без каталогу даних плагіна,
-пишуть журнал у `$TMPDIR/golang-skills-hooks/`, і він живе, доки живе
-тимчасовий каталог. Журнал ротується на 4 МБ; `GOLANG_SKILLS_USAGE_LOG=off`
-його вимикає.
+- **До редагування.** Claude Code й адаптер OpenCode можуть призупинити зміну файлу `.go`,
+  доки агент не завантажить потрібні скіли. Claude Code повторює перевірку після
+  автоматичного стиснення контексту. Правки через оболонку оминають цю перевірку.
+  Під час першого запуску допоміжна програма компілюється в кеші користувача. Без `go` у `PATH` блокування не працює.
+- **Після редагування.** Хук перевіряє форматування через `gofmt`, шукає необмежене
+  споживання ресурсів через `check-bounds.sh` і запускає `go vet`, `go fix -diff`,
+  `go test -short` та `golangci-lint`, якщо вони доступні. Хук показує пропозиції
+  `go fix` без зміни файлів. Якщо проєкт підключає плагіни через `custom:`, хук
+  використовує [вбудовану конфігурацію](skills/go-linting/assets/golangci.yml).
+- **У Git.** Хук повідомляє, якщо відносно `HEAD` цикломатична складність функції
+  перевищила 10 або зросла ще більше. Це попередження не впливає на результат перевірки.
 
-## Перевірка
+Докладніше про [перевірку налаштувань Codex і Cursor](docs/HOST_PLUGINS.md).
 
-`evals/` містить структурні Go-тести, fixtures, golden-тести та опційні
-раннери `evalrun`/`abrun`. У робочій ревізії від 2026-12-12 (база `46d5bcc`) є **149 eval'ів на тригери** і
-**124 eval'ів на якість**; `evalrun -kind quality -ids 65,66 -n 3 -no-skill`
-повторює вибрані кейси без плагіна — це контроль, з яким звіряють новий кейс;
-`-go-doc` дозволяє сесіям перевірити API через `go doc`.
-Результати модельних прогонів — локальні тимчасові
-артефакти й не зберігаються в репозиторії. Набір також перевіряє кожен
-`SKILL.md` на відповідність специфікації Agent Skills
-(`TestStructure`), тож для перевірок потрібен Go, а Node.js — ні.
+</details>
 
-Основні перевірки:
+<details>
+<summary><strong>Налаштування</strong> · Керування перевірками й обсягом змін</summary>
+
+Команда `/go-code ultra <завдання>` допомагає обмежити зміни явно вказаними вимогами.
+Щоб повернутися до звичайного режиму, вкажіть `full mode`, а щоб послабити обмеження — `lite mode`.
+[Режим](skills/go-code/references/INTENSITY.md) діє до кінця сесії або до наступного перемикання.
+
+| Змінна середовища | Дія |
+|---|---|
+| `GOLANG_SKILLS_LADDER` | Задає початковий режим `lite`, `full` (типово), `ultra` або `off` |
+| `GOLANG_SKILLS_ROUTING_GATE=off` | Дозволяє редагування до завантаження скілів |
+| `GOLANG_SKILLS_EDIT_TESTS=off` | Вимикає тести пакета |
+| `GOLANG_SKILLS_EDIT_LINT=off` | Вимикає `golangci-lint` |
+| `GOLANG_SKILLS_EDIT_BOUNDS=off` | Вимикає `check-bounds.sh` |
+| `GOLANG_SKILLS_EDIT_COMPLEXITY` | Задає поріг складності або вимикає перевірку через `off` |
+| `GOLANG_SKILLS_OWNERSHIP=off` | Прибирає додаткову підказку для рефакторингу у Fable 5.2 та Mythos 5.2 |
+| `GOLANG_SKILLS_USAGE_LOG=off` | Вимикає локальний журнал |
+
+</details>
+
+<details>
+<summary><strong>Локальний журнал</strong> · Які скіли й перевірки спрацювали</summary>
+
+Хуки записують завантаження скілів, заблоковані правки, результати перевірок і назви правил лінтера в
+`usage.jsonl`. Кожен запис містить час, версію плагіна й ідентифікатор сесії.
+Журнал зберігається локально, не містить шляхів, запитів чи коду й оновлюється після досягнення 4 МБ.
+
+Ця команда показує статистику сесій Claude Code за тиждень. Запустіть її з кореня плагіна.
 
 ```bash
-(cd evals && go test -count=1 -race -shuffle=on ./...)
-bash -n hooks/*.sh
-golangci-lint config verify --config skills/go-linting/assets/golangci.yml
+bash hooks/go-hook-helper.sh stats --days 7
 ```
 
-Набір release-перевірок описаний у
-[`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md).
+`stats` шукає журнали в `~/.claude/plugins/data/golang-skills-*/` або у відповідному каталозі
+`CLAUDE_CONFIG_DIR`. Для інших клієнтів вкажіть шлях до `usage.jsonl` після `stats`.
+Якщо плагін не має каталогу даних, хуки використовують `$TMPDIR/golang-skills-hooks/`.
+Додайте `--json`, щоб отримати окремий об’єкт для кожного журналу.
 
-`plugin-evals/` містить кейси для `claude plugin eval`: він завантажує плагін
-в ізольованій сесії `claude -p` і порівнює прогони з плагіном і без нього.
-Прогони витрачають токени й запускаються лише вручну; деталі в
-[`plugin-evals/README.md`](plugin-evals/README.md).
+</details>
+
+## Аудит безпеки
+
+Явно попросіть про **аудит без змін у коді** та вкажіть, що перевірити — зміни, пакет або модуль.
+
+> Проведи аудит безпеки змін відносно `main` у режимі `quick`. Вкажи, що вдалося
+> перевірити й що довелося пропустити. Залиш код без змін.
+
+| Режим | Що охоплює | Голосів на одну знахідку |
+|---|---|---|
+| `quick` | Найризикованіші точки входу в змінах або пакеті | 1 голос |
+| `full` (типово) | Усі доречні категорії проблем і журнал перевірок | 1 голос |
+| `deep` | Повний аудит, варіанти збірки й аналіз викликів у зворотному напрямку | 3 голоси |
+
+Почніть з одного пакета. [Режим deep](skills/go-security/references/AUDIT.md#modes-and-budgets)
+може потребувати до 72 завдань для перевірки знахідок. Перегляньте `completion` і `coverage`
+разом із `result`, щоб оцінити повноту звіту. **Виправлення потребують окремого запиту**,
+наприклад «Виправ лише F1 і F3 зі звіту».
+
+<details>
+<summary><strong>Процедура аудиту</strong> · Перевірка знахідок, історія та виправлення</summary>
+
+Плагін Claude Code залучає [спеціалізованих агентів](skills/go-security/references/ORCHESTRATION.md),
+які складають карту точок входу, аналізують бізнес-логіку й залежності, звіряють
+твердження з [доказами](skills/go-security/references/VALIDATION.md) і перевіряють звіт.
+Інші клієнти виконують [ті самі кроки в одному контексті](skills/go-security/references/ORCHESTRATION.md#one-context).
+
+Звіт містить шлях до каталогу аудиту за межами перевіреного проєкту, зазвичай у
+`${XDG_STATE_HOME:-~/.local/state}/golang-skills/security-audit/`. Вкажіть цей
+каталог у `STORE`, шлях до проєкту в `TARGET`, а каталог попереднього аудиту в `PREVIOUS`.
+З кореня цього репозиторію можна переглянути охоплення, незавершені завдання й відмінності між звітами.
+
+```bash
+audit=skills/go-security/scripts/audit-store.sh
+bash "$audit" status --store "$STORE"
+bash "$audit" resume --store "$STORE" --target "$TARGET"
+bash "$audit" diff --store "$STORE" --baseline "$PREVIOUS/baseline.jsonl"
+```
+
+Для [виправлень за запитом](skills/go-security/references/REMEDIATION.md) агент спершу
+відтворює проблему тестом в ізольованій копії, усуває причину й перевіряє,
+чи можна досі відтворити проблему.
+
+</details>
+
+## Оновлення
+
+Оновлюйте скіли тим самим способом і в тому самому каталозі, а потім відкрийте нову сесію.
+
+| Спосіб встановлення | Як оновити |
+|---|---|
+| npx або Bun | `npx skills update -p` для проєкту або `npx skills update -g` для користувача. З Bun замініть `npx` на `bunx`. |
+| Claude Code | `claude plugin marketplace update golang-skills`, потім `claude plugin update golang-skills@golang-skills`. Звірте версію через `claude plugin list`. |
+| Codex | `codex plugin marketplace upgrade golang-skills`, потім `codex plugin add golang-skills@golang-skills`. Перегляньте змінені хуки через `/hooks`. |
+| Cursor | Оновіть плагін у **Customize**. |
+| Вручну або через адаптер OpenCode | Оновіть локальний репозиторій. Збережіть власні правки й замініть лише каталоги скілів із цього набору. |
+
+<details>
+<summary><strong>Як перевірити локальні зміни перед повторним встановленням</strong></summary>
+
+З кореня цього репозиторію порівняйте скіли з копією в `~/.agents/skills` або вкажіть
+інший каталог через `-installed DIR`. Команда лише читає файли.
+
+```bash
+go -C evals run ./cmd/skilldrift
+```
+
+Скомпільована утиліта повертає `0` за повного збігу, `1` за наявності відмінностей і `2`
+у разі помилки. Збережіть власні зміни й повторіть команду встановлення, щоб додати нові скіли.
+
+</details>
 
 ## Бенчмарки
 
-`abrun` міряє, що скіл робить із кодом, який модель пише, а не що вона про
-нього говорить. Кожен fixture містить задокументовані, але нереалізовані
-декларації та прихований golden-тест; сесія редагує справжні файли в
-тимчасовому модулі, і harness оцінює результат. Дві arms відповідають на одне
-питання: `baseline` завантажує це дерево скілів з ізольованого `HOME`, а
-`no-skill` — порожній, тож різниця — це скіли і більше нічого.
+На 15 завданнях із написання коду всі три моделі Claude пройшли перевірку лінтером
+без зауважень у **93% запусків із плагіном** проти 53–67% без нього. Приховані тести
+пройшли у 97–100% запусків в обох групах. Сесії з плагіном коштували приблизно у 2–7 разів більше.
 
-### Claude Code: Haiku, Sonnet і Opus 5.5
+**Без плагіна → з плагіном** · Claude Code 2.1.311 · Плагін 1.45.0 · 2026-10-27
 
-Прогони 2026-10-27 провели всі corpus і обидва набори eval'ів через Claude
-Code 2.1.311 з `--effort medium` на плагіні 1.45.0. `abrun` виконав по два
-повтори кожного fixture в обох arms: 15 implement, 5 refactor, 11 review і 9
-perf, perf з `-shell go`. `evalrun` прогнав 110 trigger- і 75 quality-кейсів
-один раз, а quality-кейси ще раз із `-no-skill`. Кожен графік ставить поруч
-одну модель без скілів і зі скілами.
+| Показник | Haiku 5.5 | Sonnet 5.5 | Opus 5.5 |
+|---|---:|---:|---:|
+| Без зауважень лінтера | 66.7% → 93.3% | 53.3% → 93.3% | 60.0% → 93.3% |
+| Додано рядків на реалізацію | 66.3 → 42.7 | 60.6 → 41.5 | 67.2 → 46.1 |
+| Видалено рядків за рефакторинг | 2.4 → 16.9 | 10.4 → 18.5 | 9.4 → 19.7 |
+| Виявлено закладених помилок | 92.3% → 94.1% | 90.0% → 96.8% | 93.2% → 95.5% |
 
-Golden-тести проходять у 97–100% в обох arms, тож на цих fixtures скіли не
-змінюють того, чи працює код, — вони змінюють його форму. Зі скілами кожна
-модель пише реалізацію без lint-знахідок у 93% прогонів (без скілів 53–67%),
-приблизно на 30% менше рядків production-коду, а refactor видаляє 17–20
-рядків там, де сесія без скілів видаляє 2–10. Recall у review зростає на 2–7
-пунктів від бази 90–93%, quality-eval'и — на 10–13 пунктів. Trigger-eval'и
-проходять на 62% (Haiku), 76% (Sonnet) і 75% (Opus). Сесія зі скілами коштує
-у 2–7 разів більше, переважно через текст скілів, записаний у prompt cache.
-Perf-задачі проходять на 67% → 82% (Haiku), 89% → 100% (Sonnet) і 83% → 89%
-(Opus), а скіли частіше змушують сесію виміряти до правки (39–67% →
-83–89%). Perf для Opus прогнано з `--effort low`; решта прогонів Opus —
-medium.
+Це історичні результати на власних прикладах проєкту. Кожен приклад виконували
+двічі в кожній групі. Невеликі відмінності можуть бути випадковими.
 
-#### Як проводилися прогони
+<details>
+<summary><strong>Claude Code</strong> · Усі результати, вартість і критерії оцінювання</summary>
 
-Кожна сесія — headless-запуск `claude -p` з `--restricted`, тож налаштування,
-hooks і встановлені плагіни оператора в неї не потрапляють. Arm `baseline`
-отримує свіжу копію цього плагіна через `--plugin-dir` (скіли й hooks, тож
-routing gate і перевірки після правки працюють так само, як у користувача);
-arm `no-skill` не отримує ні плагіна, ні інструмента `Skill`. Обидві arms
-бачать той самий fixture, prompt, модель і effort і працюють у тимчасовому
-модулі, де є тільки пакет fixture. Сесії мають `Read`, `Glob`, `Grep`, `Edit`
-і `Write` (review — лише читання) і не мають shell, крім perf, де `-shell go`
-дозволяє Go toolchain, `golangci-lint` і скрипти плагіна.
+`abrun` запускав однакові запити в ізольованих Go-модулях. У групі `baseline`
+працював плагін із хуками. У групі `no-skill` не було ані плагіна, ані інструмента
+`Skill`. Сесії запускали через `claude -p --restricted` із рівнем зусиль `medium`.
+Виняток — `low` для завдань Opus на швидкодію. Лише для завдань на швидкодію
+дозволяли `-shell go`. Вартість взято з `total_cost_usd`. Запуски з помилками CLI виключено.
 
-- **implement** (15 fixtures): кожен пакет містить задокументовані декларації
-  з тілами `panic("not implemented")`; prompt просить написати тіла, не
-  змінюючи сигнатур. Після сесії harness перейменовує власні тести моделі на
-  `*_test.go.model`, копіює прихований golden-тест, якого модель не бачила, і
-  запускає його. *Без lint-знахідок* — прогін без жодної знахідки за
-  `golangci.yml` плагіна; *написано рядків* — додані рядки production-коду.
-- **refactor** (5 fixtures): робочі, але роздуті пакети; prompt просить
-  refactor зі збереженням поведінки. Прихований characterization-тест фіксує
-  exported API, тексти помилок і вивід; *видалено рядків* — рядки
-  production-коду, які сесія прибрала, а тест лишився зеленим.
-- **review** (11 fixtures): пакети із закладеними дефектами з прихованого
-  ключа, плюс baits (правильний код, що виглядає неправильним). Сесія пише
-  review з посиланнями `file.go:NN` і нічого не редагує; дефект знайдено,
-  якщо знахідка вказує на його рядок, тож *знайдено* — це recall за ключем.
-- **perf** (9 fixtures): задачі на прискорення і задачі, де треба відмовитися
-  (код уже добрий або запит зламав би контракт). Harness бенчмаркає пакет до
-  і після; задача на прискорення пройдена, коли golden-тест тримається,
-  вердикт бенчмарку — *keep* з виграшем не менше мінімуму fixture і жоден bait
-  не змінено; задача на відмову — коли поведінка та сама і ціль не зачеплено.
-- **trigger-eval'и** (110 запитів, 1.45.0 від 2026-10-27): лише інструмент `Skill`, три ходи; кейс
-  пройдено, коли спрацювали всі очікувані скіли, а негативний — коли не
-  спрацював жоден Go-скіл.
-- **quality-eval'и** (75 запитів, 1.45.0 від 2026-10-27): інструменти лише для читання і файли
-  fixture; друга сесія Claude без плагіна оцінює відповідь за assertions
-  кейсу, і кейс пройдено лише тоді, коли пройдено всі. Стовпчики `no-skill`
-  повторюють ті самі кейси без плагіна.
-
-Обмеження: двох повторів на fixture досить, щоб побачити великі розриви вище,
-і замало для малих (recall у review, одиничний провал golden); fixtures
-написані цим проєктом, тож скіл можна під них підігнати; вартість — це
-`total_cost_usd` самого CLI. Сесія, яку CLI завершив власною помилкою (ліміт
-використання), — це помилка прогону: її не оцінюють, а відкидають.
-
-```mermaid
-xychart-beta
-  title "implement: прогони без жодної lint-знахідки, %"
-  x-axis ["Haiku, без скілів", "Haiku, зі скілами", "Sonnet, без скілів", "Sonnet, зі скілами", "Opus, без скілів", "Opus, зі скілами"]
-  y-axis 0 --> 100
-  bar [66.7, 93.3, 53.3, 93.3, 60.0, 93.3]
-```
-
-```mermaid
-xychart-beta
-  title "implement: написано рядків коду (менше = щільніше)"
-  x-axis ["Haiku, без скілів", "Haiku, зі скілами", "Sonnet, без скілів", "Sonnet, зі скілами", "Opus, без скілів", "Opus, зі скілами"]
-  y-axis 0 --> 80
-  bar [66.3, 42.7, 60.6, 41.5, 67.2, 46.1]
-```
-
-```mermaid
-xychart-beta
-  title "refactor: видалено рядків зі збереженою поведінкою"
-  x-axis ["Haiku, без скілів", "Haiku, зі скілами", "Sonnet, без скілів", "Sonnet, зі скілами", "Opus, без скілів", "Opus, зі скілами"]
-  y-axis 0 --> 25
-  bar [2.4, 16.9, 10.4, 18.5, 9.4, 19.7]
-```
-
-```mermaid
-xychart-beta
-  title "review: знайдено закладених дефектів, %"
-  x-axis ["Haiku, без скілів", "Haiku, зі скілами", "Sonnet, без скілів", "Sonnet, зі скілами", "Opus, без скілів", "Opus, зі скілами"]
-  y-axis 0 --> 100
-  bar [92.3, 94.1, 90.0, 96.8, 93.2, 95.5]
-```
-
-```mermaid
-xychart-beta
-  title "quality-eval'и пройдено, %"
-  x-axis ["Haiku, без скілів", "Haiku, зі скілами", "Sonnet, без скілів", "Sonnet, зі скілами", "Opus, без скілів", "Opus, зі скілами"]
-  y-axis 0 --> 100
-  bar [57.3, 70.7, 62.7, 74.7, 68.0, 78.7]
-```
-
-```mermaid
-xychart-beta
-  title "perf: задач пройдено (прискорення або обґрунтована відмова), %"
-  x-axis ["Haiku, без скілів", "Haiku, зі скілами", "Sonnet, без скілів", "Sonnet, зі скілами", "Opus, без скілів", "Opus, зі скілами"]
-  y-axis 0 --> 100
-  bar [66.7, 82.4, 88.9, 100.0, 83.3, 88.9]
-```
-
-| Модель | Корпус | Golden / pass | Lint clean | $/прогін |
-|---|---|---|---|---|
+| Модель | Завдання | Результат | Без зауважень лінтера | USD за запуск |
+|---|---|---:|---:|---:|
 | Haiku 5.5 | implement | 100.0% → 96.7% | 66.7% → 93.3% | 0.0045 → 0.0301 |
 | Haiku 5.5 | refactor | 100.0% → 100.0% | 60.0% → 80.0% | 0.0039 → 0.0171 |
 | Haiku 5.5 | review | 92.3% → 94.1% | — | 0.0058 → 0.0141 |
@@ -469,104 +371,98 @@ xychart-beta
 | Opus 5.5 | quality evals | 68.0% → 78.7% | — | 0.0652 → 0.2599 |
 | Opus 5.5 | trigger evals | — → 74.5% | — | — |
 
-Колонка golden / pass — це пройдені golden-тести для implement і refactor,
-знайдені закладені дефекти для review і пройдені задачі для perf; $/прогін —
-вартість сесії, яку повідомляє CLI. Відтворити з тими самими прапорцями:
+- **implement (15)** і **refactor (5)** оцінювали прихованими тестами для нового коду
+  та перевірками збереження поведінки. Рядки тестів не враховували.
+- **review (11)** враховував закладені помилки, для яких агент назвав файл і рядок.
+- **perf (9)** вимагав виміряного прискорення зі збереженням поведінки або обґрунтованої
+  відмови від зміни коду.
+- **trigger (110)** перевіряв вибір скілів. Для **quality (75)** окрема сесія Claude
+  мала підтвердити виконання кожної вимоги. Кожен сценарій виконували один раз на групу.
 
-```bash
-cd evals
-go run ./cmd/abrun -corpus implement -arms no-skill,baseline -n 2 -j 3 \
-  -effort medium -model claude-sonnet-5-5 -out implement.json
-go run ./cmd/evalrun -set all -kind all -model claude-sonnet-5-5 -out evals.json
-go run ./cmd/evalrun -set all -kind quality -no-skill -model claude-sonnet-5-5 -out control.json
-```
+</details>
 
-### Grok Build: Grok 4.7
+<details>
+<summary><strong>Grok Build та OpenCode</strong> · Рефакторинг і написання коду</summary>
 
-Прогін 2026-10-27 провів корпус refactor через Grok Build
-(`-runner grok -model grok-4.7`) з `--reasoning-effort medium` на цьому
-дереві 1.45.0. `abrun` виконав по два повтори кожного з 5 fixtures в обох
-arms. Golden-тести пройшли в кожній сесії, тож стовпці — це видалені рядки
-зі збереженою поведінкою. Раннер Grok не ставить хуки цього плагіна; скіл
-зараховується, коли сесія прочитала його `SKILL.md` цілком, і baseline зробив
-це в кожному прогоні.
+**Grok Build** · 2026-10-27 · П’ять завдань із рефакторингу, два запуски на групу,
+версія 1.45.0 без хуків. Grok видаляв у середньому **1.4 → 14.1 рядка**
+зі збереженням поведінки. У кожному запуску зі скілами модель повністю читала `SKILL.md`.
 
-```mermaid
-xychart-beta
-  title "refactor: видалено рядків зі збереженою поведінкою"
-  x-axis ["Grok 4.7, без скілів", "Grok 4.7, зі скілами"]
-  y-axis 0 --> 25
-  bar [1.4, 14.1]
-```
-
-| Модель | Корпус | Golden / pass | Lint clean | $/прогін |
-|---|---|---|---|---|
+| Модель | Завдання | Пройдено тестів | Без зауважень лінтера | USD за запуск |
+|---|---|---:|---:|---:|
 | Grok 4.7 | refactor | 100.0% → 100.0% | 60.0% → 70.0% | 0.1548 → 0.9430 |
 
-Відтворити з тими самими прапорцями:
+**OpenCode 2.1.1** · 2026-10-24 · Дванадцять завдань із написання коду, три запуски
+на групу з Go 1.27 і `--standalone`. Обидві моделі пройшли приховані тести в усіх
+36 запусках у кожній групі. Ці заміри показують вплив доступності скілів.
+Встановити, які саме скіли викликала модель, за ними неможливо.
+
+| Модель | Додано рядків | Без зауважень лінтера | USD за запуск |
+|---|---:|---:|---:|
+| DeepSeek V4.1 Flash | 77.5 → 58.2 | 23/36 → 32/36 | 0.0068 → 0.0136 |
+| Muse Spark 1.3 | 76.0 → 52.7 | 21/36 → 29/36 | 0.0034 → 0.0075 |
+
+</details>
+
+<details>
+<summary><strong>Локальне порівняння</strong> · За бажанням, використовує платні сесії моделей</summary>
+
+Запускайте з кореня цього репозиторію. Команди використовують поточну локальну версію
+й зберігають звіти в тимчасовому каталозі. Від часу цих замірів набір завдань збільшився.
 
 ```bash
 cd evals
+out=$(mktemp -d)
+go run ./cmd/abrun -corpus implement -arms no-skill,baseline -n 2 -j 3 \
+  -effort medium -model claude-sonnet-5-5 -out "$out/implement.json"
+go run ./cmd/evalrun -set all -kind all -model claude-sonnet-5-5 -out "$out/evals.json"
+go run ./cmd/evalrun -set all -kind quality -no-skill -model claude-sonnet-5-5 -out "$out/control.json"
 go run ./cmd/abrun -corpus refactor -runner grok -model grok-4.7 \
-  -effort medium -arms no-skill,baseline -n 2 -j 3 -out refactor.json
-```
-
-Прогони 2026-10-24 нижче виконували corpus через CLI opencode, який віддає
-обидві моделі з одного провайдера. Усі прогони зібралися й пройшли свій
-golden-тест в обох arms, тож різниця — у формі, а не в коректності:
-
-| Corpus | Модель | Δlines baseline → no-skill | Lint clean | Golden | $/run baseline → no-skill |
-|---|---|---|---|---|---|
-| implement (12) | DeepSeek V4.1 Flash | 58.2 → 77.5 (−25%) | 32/36 → 23/36 | 36/36 → 36/36 | 0.0136 → 0.0068 |
-| implement (12) | Muse Spark 1.3 | 52.7 → 76.0 (−31%) | 29/36 → 21/36 | 36/36 → 36/36 | 0.0075 → 0.0034 |
-
-Δlines — це кількість production-рядків, які сесія залишила, мінус stub-пакет,
-з якого вона стартувала, тому менше число означає щільнішу реалізацію того
-самого контракту. Lint clean рахує прогони без findings під бандловим
-`golangci.yml`. Обидва прогони використовували `-corpus implement -arms
-baseline,no-skill -n 3 -j 4`: 12 fixtures × 2 arms × 3 повтори = 72 сесії
-кожен, на Go 1.27 і opencode 2.1.1 з `--standalone`.
-
-Колонку `skill` у локальному звіті на цьому раннері читайте обережно:
-opencode не емітить виклик `skill`, який рахує `abrun`, тож trigger rate і
-routing там незмірені. Ці числа порівнюють home зі скілами і home без них —
-вони не доводять, що модель викликала конкретний скіл. Виклики скілів
-звітує раннер Claude Code.
-
-Звіти — локальні тимчасові артефакти; відтворюйте їх тими самими флагами,
-а не покладайтеся на збережену копію:
-
-```bash
-cd evals
+  -effort medium -arms no-skill,baseline -n 2 -j 3 -out "$out/refactor.json"
 go run ./cmd/abrun -corpus implement -runner opencode \
   -model opencode-go/muse-spark-1.3-contributor \
-  -arms baseline,no-skill -n 3 -j 4 -out ab.json
+  -arms baseline,no-skill -n 3 -j 4 -out "$out/ab.json"
 ```
+
+</details>
 
 ## Структура проєкту
 
-```text
-skills/       Директорії runtime-скілів.
-hooks/        Хуки маршрутизації та перевірки після редагування.
-agents/       Опційні агенти плагіна.
-evals/        Структурні тести, fixtures, golden-тести та раннери.
-plugin-evals/ Кейси для `claude plugin eval`.
-source/       Знімки upstream-настанов із provenance і ліцензіями.
-docs/         Політика авторингу, власності правил, скриптів і release.
+У [`skills/`](skills/) є **26 модульних скілів**, **106 довідкових файлів**,
+**13 вбудованих скриптів** і **7 шаблонів-ассетів**.
+
+| Каталог | Вміст |
+|---|---|
+| [`hooks/`](hooks/) · [`rules/`](rules/) · [`agents/`](agents/) | Інтеграції з клієнтами й агенти Claude Code |
+| [`evals/`](evals/) · [`plugin-evals/`](plugin-evals/README.md) | Структурні тести, приклади завдань і порівняння моделей |
+| [`docs/`](docs/) | [Відповідальність за правила](docs/RULE_OWNERSHIP.md), [створення скілів](docs/SKILL_AUTHORING_TEMPLATE.md) і [випуски](docs/RELEASE_CHECKLIST.md) |
+| [`source/`](source/) | Ліцензовані копії першоджерел |
+
+### Вбудовані скрипти
+
+**13 скриптів автоматизують** перевірки, зокрема пошук відсутніх коментарів до коду
+й порівняння бенчмарків. Параметр `--help` показує довідку, а `--json` надає
+[структуровані результати](docs/SCRIPT_JSON_CONTRACTS.md).
+
+### Перевірка
+
+Запустіть перевірки з кореня репозиторію. `TestStructure` перевіряє кожен `SKILL.md`.
+
+```bash
+(cd evals && go test -count=1 -race -shuffle=on ./...)
+(cd hooks/helper && go test -count=1 -race -shuffle=on ./...)
+bash -n hooks/*.sh
+golangci-lint config verify --config skills/go-linting/assets/golangci.yml
 ```
 
-[`COMPATIBILITY.md`](skills/go-style-core/references/COMPATIBILITY.md) — джерело правди для версієзалежних настанов Go.
-`docs/RULE_OWNERSHIP.md` фіксує власника кожного правила, а
-`docs/SCRIPT_JSON_CONTRACTS.md` — контракти виводу скриптів.
-
-## Go 1.27
-
-Скіли орієнтовані на Go 1.27 і потребують щонайменше Go 1.27; Go 1.26 не підтримується. Перевіряйте
-версієзалежні твердження встановленим toolchain і оновлюйте
-[`COMPATIBILITY.md`](skills/go-style-core/references/COMPATIBILITY.md) при зміні baseline.
+[Набір для оцінювання](docs/EVALUATION.md) містить **170 eval’ів на тригери** й
+**142 eval’и на якість**. Запуски моделей необов’язкові й витрачають токени. Зберігайте звіти поза репозиторієм.
 
 ## Ліцензія
 
-Файли, написані для проєкту, мають ліцензію Apache-2.0. Upstream-знімки та
-похідні настанови перелічені в
-[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Власні матеріали проєкту поширюються за ліцензією [Apache-2.0](LICENSE). Настанови спираються на
+[Effective Go](https://go.dev/doc/effective_go),
+[Google Go Style Guide](https://google.github.io/styleguide/go/),
+[Uber Go Style Guide](https://github.com/uber-go/guide/blob/master/style.md) і
+[Go Code Review Comments](https://github.com/golang/go/wiki/CodeReviewComments).
+Авторів і ліцензії вказано в [переліку сторонніх матеріалів](THIRD_PARTY_NOTICES.md).

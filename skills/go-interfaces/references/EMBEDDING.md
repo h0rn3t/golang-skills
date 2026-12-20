@@ -32,7 +32,7 @@ func (m *SMap) Get(k string) string {
 }
 ```
 
-Exception: Embedding is acceptable in test types and internal structs where
-API stability is not a concern — but never a mutex: an embedded `sync.Mutex`
-puts `Lock` and `Unlock` in the method set of an unexported type too
-([SYNC-PRIMITIVES.md](../../go-concurrency/references/SYNC-PRIMITIVES.md#dont-embed-mutexes)).
+In tests and internal structs, you can embed a type if API stability does
+not matter. Never embed a mutex. An embedded `sync.Mutex` exposes `Lock`
+and `Unlock` even on an unexported type.
+See [SYNC-PRIMITIVES.md](../../go-concurrency/references/SYNC-PRIMITIVES.md#dont-embed-mutexes).

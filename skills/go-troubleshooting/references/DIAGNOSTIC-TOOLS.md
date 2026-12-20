@@ -4,15 +4,15 @@
 > Authority: normative for flags and env vars; advisory for the workflows
 > Last verified: 2026-10-01
 
-Commands to run, grouped by what they capture. Every example assumes
-an existing, access-controlled `net/http/pprof` listener on `127.0.0.1:6060`
-for the HTTP forms. Enabling a listener is a configuration/code change, not a
-read-only diagnostic step. Capture one profile at a time with bounded duration;
-[profiling overhead](https://go.dev/doc/diagnostics) depends on the workload.
-The commands leave files in the working directory — `*.out`, `*.pb.gz`,
-`dlv.init`, and the `pkg.test` binary `go test` keeps beside a profile or
-trace: run them from a scratch directory, or delete the files before the
-report; none belongs in the diff.
+For HTTP examples, use an existing access-controlled `net/http/pprof`
+listener on `127.0.0.1:6060`. Enabling a listener changes code or configuration. It is not a read-only
+diagnostic step.
+Capture one profile at a time. Limit each capture because
+[profiling overhead](https://go.dev/doc/diagnostics) varies by workload.
+
+Keep outputs out of the diff. Run from a scratch directory or remove the
+generated files before reporting. Check for `*.out`, `*.pb.gz`, `dlv.init`
+and the `pkg.test` binary that `go test` keeps beside a profile or trace.
 
 ## Contents
 
@@ -45,12 +45,12 @@ report; none belongs in the diff.
 | `GOMEMLIMIT=500MiB` | Soft limit on Go runtime-managed memory | Tuning memory/GC tradeoffs; excludes native allocations and is not an RSS cap or leak diagnosis |
 | `GOFLAGS=-race` | Race detector on for every build in the shell | CI parity locally |
 
-`GODEBUG` accepts a comma-separated list. The Go-version-compat settings
-(`GODEBUG=panicnil=1`, `httpmuxgo121=1`, ...) and the release that changed
-each default are in `$(go env GOROOT)/doc/godebug.md`; the defaults a build
-carries show in `go version -m <binary>` (`build DefaultGODEBUG=…`) or
-`go list -f '{{.DefaultGODEBUG}}' ./cmd/app`. A stale one in a Dockerfile is a
-finding for [go-security](../../go-security/SKILL.md).
+Separate `GODEBUG` settings with commas. Check `$(go env GOROOT)/doc/godebug.md`
+for compatibility settings such as `GODEBUG=panicnil=1` or `httpmuxgo121=1`
+and the release that changed each default. Inspect binary defaults with
+`go version -m <binary>` (`build DefaultGODEBUG=…`) or
+`go list -f '{{.DefaultGODEBUG}}' ./cmd/app`. Report stale settings in a
+Dockerfile to [go-security](../../go-security/SKILL.md).
 
 ---
 
@@ -60,12 +60,12 @@ finding for [go-security](../../go-security/SKILL.md).
 curl -fsS --max-time 10 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=1' # grouped counts
 ```
 
-In the `goroutineleak` profile, `debug=1` lists leaked stacks only; `debug=2` falls back to dumping every goroutine, the leaked ones
-marked `(leaked)`; the plain endpoint returns a pprof profile for
-`go tool pprof`. Every read runs a leak-detecting GC cycle first, so capture it
-deliberately rather than scraping it on an interval, and `Profile.Count()`
-reports the last cycle's number and stays at zero until the profile has been
-read once — take the total from the output.
+In the `goroutineleak` profile, `debug=1` lists leaked stacks only. By contrast,
+`debug=2` falls back to dumping every goroutine, the leaked ones marked
+`(leaked)`. The plain endpoint returns a pprof profile for `go tool pprof`. Each
+read triggers a leak-detecting GC cycle. Capture the profile deliberately.
+Avoid periodic scraping. `Profile.Count()` reports the last cycle's count and
+stays at zero until the first read. Take the total from the output.
 
 Programmatic (requires existing instrumentation or an authorized code change):
 
@@ -107,17 +107,17 @@ go tool pprof -sample_index=alloc_objects -top mem.out   # object count: small-o
 go tool pprof -base heap1.pb.gz heap2.pb.gz         # what grew between two snapshots
 ```
 
-Heap profiles are as of the last GC and sampled (`runtime.MemProfileRate`,
-512 KiB by default); `?gc=1` or `runtime.GC()` before a programmatic
+Heap profiles are as of the last GC and sampled (`runtime.MemProfileRate`, 512 KiB
+by default). Using `?gc=1` or `runtime.GC()` before a programmatic
 `WriteHeapProfile` gives the current live set, still sampled.
 
 ---
 
 ## Execution trace
 
-The trace shows *time*: when each goroutine ran, blocked, was scheduled, and
-what the GC did — the tool for latency spikes and "the CPU is idle but the
-request is slow".
+The trace shows *time*: when each goroutine ran, blocked, was scheduled, and what
+the GC did. Use it for latency spikes and "the CPU is idle but the request is
+slow".
 
 ```bash
 curl -fsS --max-time 15 -o trace.out 'http://localhost:6060/debug/pprof/trace?seconds=5'
@@ -156,10 +156,10 @@ Report anatomy: two stacks (`Write at` / `Previous read at`), each with the
 goroutine that did it and, below, where that goroutine was **created**. The
 creation stacks only identify the goroutines; the fix is a happens-before edge
 (mutex, channel, atomic) between the two racing accesses —
-[go-concurrency](../../go-concurrency/SKILL.md) owns it. The detector only
-sees executed paths: a race in an untested branch stays hidden until a test
-executes that branch; `-count=N` repeats the same paths and only varies their
-interleaving.
+[go-concurrency](../../go-concurrency/SKILL.md) owns it. The detector only sees
+executed paths. A race in an untested branch stays hidden
+until a test executes that branch. The flag `-count=N` repeats the same paths and
+only varies their interleaving.
 
 ---
 

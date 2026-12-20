@@ -23,14 +23,15 @@
 | Fake   | Working but simplified implementation | Yes | No |
 | Spy    | Records calls for later inspection | Yes | Yes |
 
-**Prefer fakes over mocks.** Fakes are more readable and don't require mock
-frameworks. Reserve spies for verifying side effects (e.g., an analytics event).
+Prefer fakes over mocks for readability and to avoid mock frameworks.
+Use spies only for side effects such as an analytics event.
 
-A fake keeps the real contract: the same sentinel errors (`ErrNotFound`
-below, never `nil, nil`), the fields the real store fills (an ID, a
-`CreatedAt`) even when this test reads none of them, and the same copy and
-ordering semantics. A fake looser than the implementation it stands in for
-passes tests that the integration fails.
+Match the real store's contract in each fake. A weaker fake can hide an
+integration failure.
+
+- Return the same sentinel errors (`ErrNotFound` below, never `nil, nil`).
+- Populate fields such as ID and `CreatedAt` even if this test ignores them.
+- Preserve copy and ordering semantics.
 
 ```go
 // Fake: Working in-memory implementation
@@ -103,9 +104,11 @@ db := &dbtest.Stub{Balance: 100}
 
 ## Standalone Test Helper Packages
 
-Create a standalone test helper package when multiple packages need the same
-double, the helper has enough logic to warrant its own tests, or you want to
-provide an acceptance test suite for interface implementers.
+Create a standalone test helper package if any condition applies.
+
+- Several packages use the same double.
+- The helper contains enough logic to need its own tests.
+- Interface implementers need a shared acceptance suite.
 
 | Pattern | When to use | Example |
 |---------|-------------|---------|
@@ -145,10 +148,10 @@ Use `TestMain` only as a last resort (see [INTEGRATION.md](INTEGRATION.md)).
 ## Assertion Objects in Subtests
 
 An `assert.New(t)` or `require.New(t)` bound to the parent `t` and used inside `t.Run` fails the
-wrong test. Through `assert` the failure lands on the parent and the subtest
-stays green; the tell in `-v` output is a parent FAIL over subtests that all
-PASS. A `require` through it calls `FailNow` on the parent from the
-subtest's goroutine; the tell is `subtest may have called FailNow on a
-parent test`; under `t.Parallel` subtests the binary dies instead with
-`panic: test executed panic(nil) or runtime.Goexit`. Build it from the
+wrong test. Through `assert` the failure lands on the parent and the subtest stays green.
+Check `-v` output for a parent FAIL over subtests that all PASS. A `require` through
+it calls `FailNow` on the parent from the subtest's goroutine.
+Look for `subtest may have called FailNow on a parent test`. Under `t.Parallel`
+subtests the binary dies instead with `panic: test executed panic(nil) or
+runtime.Goexit`. Build it from the
 subtest's own `t`.

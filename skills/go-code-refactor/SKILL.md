@@ -1,44 +1,54 @@
 ---
 name: go-code-refactor
-description: Use when refactoring, cleaning up, simplifying, restructuring, or modernizing existing Go code while keeping observable behavior identical — reducing nesting, splitting long functions, deleting dead code, renaming for clarity, or adopting newer Go APIs. Also use when a user hands over a Go file or package and calls it messy, hard to follow, too long, bloated, over-engineered, or outdated, even if they never say "refactor", and when an existing Go monolith needs an architecture proposal — layers, modules, package boundaries, a god package to split — before or instead of a rewrite. Does not cover writing new Go code or the style rules themselves (see go-style-core and the rule owners).
+description: Use when asked for behavior-preserving Go refactoring, cleanup, simplification, modernization, renaming, dead code, nesting, splitting functions or replacing network hops with local calls. Include messy, hard to follow, long, bloated, over-engineered or outdated code and architecture proposals for monoliths, layers, modules, package boundaries or god packages. Use go-code for new behavior.
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 ---
 
 # Go Refactoring
 
-Improve readability while preserving observable behavior. Establish evidence
-for that promise; compilation alone does not establish equivalent behavior.
+## Choose the mode
+
+Choose the mode from the requested outcome. Invoking this skill grants no edit permission.
+
+- **Analysis** — Trace dependencies and consequences, for example for
+  "Is this worth splitting?". Then recommend a change or keeping the
+  current structure. For a cut list use the ranked format in
+  [OVER-ENGINEERING.md](references/OVER-ENGINEERING.md). Reply and stop.
+- **Proposal** — Compare alternatives. Use one [candidate card](references/ARCHITECTURE.md#report-contract)
+  per alternative. Give tradeoffs, unverified assumptions and migration order.
+  Reply and stop.
+- **Apply** — Only on authorization to change code. Start fresh even after a
+  proposal. Preserve observable behavior within scope.
+
+Keep Analysis and Proposal read-only. Use existing code and evidence only.
+No scripts, edits, output directories, report files, baselines, LOC counts
+or benchmarks in either mode. These limits apply even when a reference describes those steps.
 
 ## Resource Routing
 
-Resolve resources from this installed skill directory; run scripts from the
-target project using the resolved absolute script path.
+Only Apply runs the Workflow. Within one package without exported changes,
+this file and go-style-core are enough. Open a file below only when its
+trigger matches your next step.
 
-- `../go-style-core/SKILL.md` - Load on every refactor before the first edit; it carries the idiom card.
-- `../go-testing/SKILL.md` - Load with go-style-core before the first edit; a refactor often edits tests.
-- `../go-linting/SKILL.md` - With a shell, load with go-style-core before edits; select the final gate and attempt receipt verification at step 5.
-- `references/BEHAVIOR-TRAPS.md` - Its Pre-commit checklist before every refactor; a section when a transform moves a `defer`, nil versus empty, goroutine or channel shape, or struct layout.
-- `references/PLAYBOOK.md` - The concrete transformations, ordered by payoff, and the `Kept:` marker for what a refactor leaves alone.
-- `references/POLICY-TABLES.md` - When repeated selection reads fields of one shared policy record.
-- `references/CATALOG.md` - When a move crosses a function, type, or package boundary: the tool and the risk tier.
-- `references/SAFETY-NET.md` - When the blast radius has thin or no tests.
-- `references/MECHANICAL.md` - When the same edit recurs across many sites.
-- `references/ARCHITECTURE.md` - Only when the smell is package-scale (a god package, shared global layers, drivers in services, a cycle) or the ask names architecture, layers, modules, or a monolith.
-- `references/ARCHITECTURE-BEHAVIOR.md` - Before moving code a use case's atomicity, error identity, or authorization passes through.
+- `references/BEHAVIOR-TRAPS.md` — Read before moving a `defer`, goroutine, channel, lock or numeric conversion. Include changes to struct layout or nil versus empty values.
+- `references/PLAYBOOK.md` — When the audit names no transformation, and for Kept markers.
+- `references/POLICY-TABLES.md` — Repeated selection from one policy.
+- `references/CATALOG.md` — Moves across function, type or package boundaries.
+- `references/SAFETY-NET.md` — Thin or missing tests on a concurrent, I/O or package-crossing path.
+- `references/MECHANICAL.md` — Repeated edits across sites.
+- `references/ARCHITECTURE.md` — Proposal or package-scale issues.
+- `references/ARCHITECTURE-BEHAVIOR.md` - When replacing network calls with local calls or before moving code a use case's atomicity, error identity, or authorization passes through.
 - `references/ARCHITECTURE-CHECKS.md` - When installing or reading the architecture checker.
 - `testdata/architecture/README.md` - When a staged plan needs a compilable layered example.
-- `scripts/check-architecture.sh` - Run from the module root to check `internal/` imports against `architecture.json`; exit 1 on a violation or a stale `known` entry, 2 when a package fails to load or the policy is missing.
+- `scripts/check-architecture.sh` - Run from the module root to check `internal/` imports against `architecture.json`. Exit 1 indicates a violation or stale `known` entry. Exit 2 indicates a missing policy or a package load failure.
 - `scripts/check-architecture.go` - The checker the wrapper builds and runs; `scripts/check-architecture_test.go` holds its unit tests. Neither is run or read directly.
 - `references/STRUCTURAL.md` - Before moving a type between packages, breaking an import cycle, or changing an exported API.
 - `references/MODERNIZATION.md` - When a hunk adopts a newer API or `go fix -diff` proposes one: safe, conditional, report-only.
-- `references/LADDER.md` - When a step adds a helper, type, layer, option, or import, unless `## The Restraint Ladder` is already in context (the session-start hook prints from that heading to the end of the file).
+- `references/LADDER.md` — Before adding a helper, type, layer, option or import, unless the hook supplied the restraint ladder.
 - `references/OVER-ENGINEERING.md` - When the ask is "what can we delete", or a simpler stdlib API is sought.
 - `scripts/verify-refactor.sh` - Baseline and final check results, and production LOC before and after.
 - `scripts/check-debt.sh` - Harvest `Kept:` markers and flag the ones naming no ceiling and no fix.
-- `assets/refactor-report.md` - The final report structure.
-
-The commands below need a shell tool; Workflow step 1 says how to write their
-path.
+- `assets/refactor-report.md` - Final Apply report only.
 
 ## Workflow
 
@@ -48,128 +58,82 @@ Run scripts from the target project. Substitute the full directory containing
 this SKILL.md for `<installed-skill-dir>` in each call. On exit 127 check
 stderr for a missing script, interpreter or nested command.
 
-Where the plugin hook runs, reuse only the
-[current matching receipts](../go-linting/SKILL.md#verification-gate).
-With no shell tool, run nothing and read no script: observed
-[edit hook receipts](../go-style-core/SKILL.md#the-edit-hook-record) are
-observed results, not verified gate credit; unconfirmed required checks remain unavailable.
+- With no shell tool, skip commands and measurements. Leave scripts unread.
+  Treat [edit hook receipts](../go-style-core/SKILL.md#the-edit-hook-record)
+  as observations only. Report unconfirmed required checks as unavailable.
+- With the plugin hook, reuse only [current matching receipts](../go-linting/SKILL.md#verification-gate).
 
-Load the skills before the first edit (a read of `../<name>/SKILL.md` where
-there is no `Skill` tool): [go-style-core](../go-style-core/SKILL.md) and
-[go-testing](../go-testing/SKILL.md) on every refactor and, with a shell,
-[go-linting](../go-linting/SKILL.md), then the owner of each
-decision the diff moves, from
-[Related Skills](#related-skills), go-code's
-[Route Before The First Edit](../go-code/SKILL.md#route-before-the-first-edit),
-or the host's routing note when it names them. No edit before every selected
-skill is in context.
+Before the first edit, load [go-style-core](../go-style-core/SKILL.md) via
+Skill or its file. Load the [owner](../go-code/SKILL.md#route-before-the-first-edit)
+for each decision the diff changes. Skip go-error-handling if error text and
+wrapping stay unchanged. Load [go-testing](../go-testing/SKILL.md) before any
+`_test.go` edit, including a table test that only checks outputs.
+Batch independent reads and loads in one message. Wait for successful loads.
+Skip incidental generated files. With a shell, check other platforms with
+`GOOS=<os> GOARCH=<arch> go vet -tags=<tags> ./...`. Report unexecuted tests.
 
-Flag two file classes before editing: **generated** files (exclude silently
-when incidental; a generated target changes through its generator, below) and **build-tagged** files for
-another GOOS/GOARCH, which never compile here — run
-`GOOS=<os> GOARCH=<arch> go vet -tags=<tags> ./...` (`go build` skips their
-`_test.go` files) and
-say in the report that their tests did not run.
-
-Record the baseline in one shell call; the second line runs even when a red
-baseline exits 1. `<pattern>` is one package pattern covering the refactor
-(`./internal/cache/...`), the same in step 5:
+Before editing, use the shell to capture tests and production LOC together.
+Run both commands even if the baseline run fails. Use one `<pattern>` for the refactor
+(e.g. `./internal/cache/...`). Reuse it in step 5.
 
 ```bash
 bash "<installed-skill-dir>/scripts/verify-refactor.sh" baseline <pattern>
 bash "<installed-skill-dir>/scripts/verify-refactor.sh" loc-baseline <pattern>
 ```
 
-When a `Benchmark*` covers a function the refactor touches, save its baseline
-now and compare at step 5; a slowdown `benchstat` calls significant goes in
-the findings list with its row:
+When a `Benchmark*` covers a function you will change, save its baseline now.
+Compare it in step 5. If `benchstat` reports a significant slowdown, include
+the row in the findings list.
 
 ```bash
 bash "<installed-skill-dir>/../go-performance/scripts/bench-compare.sh" --save .refactor-verify/bench.txt ./path/to/pkg
-bash "<installed-skill-dir>/../go-performance/scripts/bench-compare.sh" --baseline .refactor-verify/bench.txt ./path/to/pkg
 ```
 
-If characterization tests are needed, run them against unchanged production
-code, then capture a new baseline with those tests included. Retain the earlier
-results for known failures. Use existing authorization and continue work that
-does not depend on an answer:
+If tests are missing, add characterization tests within scope unless prohibited.
+Write one table test per exported entry point. Check full output and error
+text ([SAFETY-NET.md](references/SAFETY-NET.md)). Run on unchanged code.
+Keep earlier failures and recapture the baseline. Report limitations.
 
-- **If the baseline is red** — record the failing command and isolate
-  pre-existing or environmental failures. Continue inspection and independently
-  verifiable changes; do not claim behavior preservation without evidence.
-- **If the package has zero tests** — add a small characterization test when
-  the authorized refactor needs it; [SAFETY-NET.md](references/SAFETY-NET.md)
-  sizes it. Missing tests alone do not require another approval. Honor an
-  explicit prohibition on new tests and report the limitation.
-- **If the target is generated** — trace its generator and source inputs;
-  update those and regenerate when within scope. Do not hand-edit generated
-  output; ask only if the real source cannot be determined.
-- **If two readings change the contract or scope** — ask a focused question
-  only if the request and repository do not resolve it; continue independent
-  work meanwhile.
+Isolate environment and baseline failures. Continue independent work.
+Leave equivalence unconfirmed where evidence is missing. Regenerate targets
+through authorized inputs. Ask only if the generator, contract or scope is unclear.
 
 ### 2. Audit before rewriting
 
-Name what makes the code hard to follow *before* proposing fixes. The naming is
-what produces a real transformation; jumping to edits produces cosmetic churn —
-renamed variables, shuffled lines, same confusion. Record location, what is
-hard to read, and the intended transformation.
-
-When the ask is a cut list rather than a rewrite — "what can we delete", a repo
-handed over as bloated — the audit *is* the deliverable: use the tags and
-ranked format in `references/OVER-ENGINEERING.md` and stop there.
-
-You will notice actual bugs while auditing — races, ignored errors, leaks,
-off-by-ones. **Record each one in the findings list and leave the code as it
-is**: a diff that mixes "reads better" with "behaves differently" cannot be
-reviewed as a refactor. Report every severity; the user triages faster than
-you can filter.
+Record location, readability cost and intended change. For shared code,
+identify each distinct caller contract and the case
+that exercises it. Include error paths and observable effects. Report
+unrelated defects of every severity without fixing them.
 
 ### 3. Scope mechanical modernization
 
-When modernization helps the requested refactor, preview it for the affected
-packages, for example `go fix -diff ./internal/cache`. Use `./...` only for a
-module-wide scope. Apply `go fix` only when every proposed edit is in scope;
-for a function-only task, apply relevant hunks manually if the preview also
-changes neighboring functions. A neighbor's older form is not a reason to keep
-it in the touched lines, and an untouched neighbor is not a reason to widen
-the scope. A broader verification gate does not widen the edit scope. If no
-relevant modernization helps, proceed to the hand edits. Four default hunks
-can change behavior and are never applied unread: `hostport`, `omitzero`,
-`waitgroupgo` where an early `return` skips `wg.Done()`, and `slicessort` on
-floats that can hold NaN.
-
-Keep mechanical edits attributable and respect `go.mod` and the risk tiers in
-`references/MODERNIZATION.md`; Tier 3 items go in the findings list.
+Preview useful changes with `go fix -diff <affected packages>`. Apply only
+authorized hunks, manually when needed. Verification scope grants no extra
+edits. Respect go.mod and [modernization tiers](references/MODERNIZATION.md).
+List Tier 3 as findings without applying them. Inspect hostport, omitzero, waitgroupgo with early
+returns and slicessort with NaNs for behavior changes.
 
 ### 4. Refactor in verifiable steps
 
-Use small, attributable transformations with focused checks between meaningful
-steps. Work in dependency order, shared helpers first. Check that each
-affected package builds before moving to its callers.
-Reuse unchanged passing results and finish with the required repository gate.
-For independent packages, follow the host's delegation policy and
-[go-style-core](../go-style-core/SKILL.md#how-much-to-say).
-
-`references/PLAYBOOK.md` has the transformations, ordered by payoff. Before a
-rename or an extraction, search its uses by text: the build catches the static
-ones, not reflection, templates, string lookups, or a type matched only
-through an assertion or a type switch.
-
-Three cases leave the playbook. A move that crosses a function, type, or package
-boundary is in `references/CATALOG.md`, with its tool and tier. The same edit
-recurring across many sites is a generated rewrite, not thirty hand-edits
-(`references/MECHANICAL.md`). A type changing packages is a staged alias
-migration, never one atomic commit (`references/STRUCTURAL.md`).
+Work in small steps, dependencies first. Build and test before moving to
+callers. Reuse unchanged results, respect host delegation and finish the gate.
+Use [risk tiers](#risk-tiers) before each move. Search text before renames
+or extraction for reflection, templates, string lookups and type assertions.
+Stage cross-package type moves through aliases ([structural moves](references/STRUCTURAL.md)).
 
 ### 5. Verify
 
-Run the [Reader Pass](../go-code/SKILL.md#workflow). With a shell, use the
-already loaded `go-linting` gate.
+Run the [Reader Pass](../go-code/SKILL.md#workflow). For an authorized PR cleanup,
+compare the whole change with its merge base. Report production and test
+deltas separately from savings since the previous revision. Name the
+responsibility removed and what still protects its behavior.
+Compare the cases from
+step 2 against their original results. Load `go-linting` only to interpret
+a failing or unavailable check.
 For plugin receipts follow [the verifier](../go-linting/references/RECEIPTS.md#the-verifier)
 before direct checks. Otherwise run the check or report it unavailable.
 
-In one shell call:
+With a shell repeat tests and LOC on the same scope. Compare any saved benchmark from step 1.
 
 ```bash
 bash "<installed-skill-dir>/scripts/verify-refactor.sh" after <pattern>
@@ -177,29 +141,30 @@ bash "<installed-skill-dir>/scripts/verify-refactor.sh" diff
 bash "<installed-skill-dir>/scripts/verify-refactor.sh" loc-diff <pattern>
 ```
 
-`after` ran the gate's gofmt, build, vet, test, and race rows, `diff` its
-`go fix` row (a hunk new since baseline fails); finish lint and apply go-linting's
-conditional `govulncheck` and `go mod tidy -diff` per affected module for
+Only for a saved benchmark:
+
+```bash
+bash "<installed-skill-dir>/../go-performance/scripts/bench-compare.sh" --baseline .refactor-verify/bench.txt ./path/to/pkg
+```
+
+`after` runs gofmt, build, vet, test, race and lint. Check lint separately
+from `passed`. Inspect `after.lint.raw` and every `go fix -diff` hunk in
+`after.fix.diff`, even when `diff` finds no new hunks. In rewritten logic,
+resolve findings that can be fixed without changing behavior, including
+pre-existing ones. Rerun affected checks after corrections. Report findings
+that require API or behavior changes separately.
+[Never suppress findings](../go-linting/SKILL.md#holding-the-bar) to reach zero.
+
+Run `govulncheck` and `go mod tidy -diff` per affected module for
 dependency changes (including staged changes), release, or explicit requests.
 Report both skipped otherwise. A tidy diff fails. Ignore vendor/ and testdata/
 for gofmt. Each test run needs its own per-test PASS (-json or -v) and exit zero.
 
-The diff compares recorded check results, not program behavior. An empty diff
-can include the same failures or skipped checks; a nonempty diff can include
-new passing tests or resolved failures. Inspect each difference and the actual
-baseline/after statuses. Attribute new failures before changing code; undo only
-your own failing transformation, preserving pre-existing user changes.
-
-Keep assertions about observable behavior unchanged. Mechanical updates to
-references after an authorized rename and new characterization tests are
-allowed; weakening expectations to make the refactor pass is not. If a
-toolchain change was authorized, `references/MODERNIZATION.md` lists failures
-that may need attribution to that change. Passing checks support only the
-behavior they exercise; report what remains unverified.
-
-Watch tests that assert on error strings or JSON output — they catch the
-invisible breakages compilation misses.
-[go-linting](../go-linting/SKILL.md) owns what the individual checks mean.
+Inspect actual statuses and each difference. Equal records can hide failures.
+Attribute new failures, including toolchain changes. Undo only your own
+failing transformation. Preserve user edits and observable assertions,
+including error text and JSON. Update renamed references mechanically.
+Report unverified behavior beyond exercised cases.
 
 ### 6. Report
 
@@ -207,65 +172,52 @@ Use `assets/refactor-report.md`; report skipped checks as skipped.
 
 ## What "Identical Behavior" Means
 
-> **Normative**: Anything an outside observer could notice must not move.
+> **Normative**: Preserve everything an outside observer can detect.
 
-Exported names and signatures; struct tags and serialization order; error
-text, `%w` chains, sentinels, exit and HTTP codes; the order and count of side
-effects (I/O, logs, queries, locks, sends, `defer`); concurrency shape; numeric
-types and overflow points; nil versus empty collections on the wire.
-[BEHAVIOR-TRAPS.md](references/BEHAVIOR-TRAPS.md) has the mechanism behind each.
-Internal names, function boundaries, control-flow shape, and comments are fair
-game — that is where the readability gain lives.
+Check each affected path for changes to these properties.
+
+- Exported names and signatures, struct tags, serialization order and receiver kinds.
+- Error text, `%w` chains, sentinels, exit codes and HTTP status codes.
+- Order and count of I/O, logs, queries, locks, sends and `defer` calls.
+- Concurrency, timeouts, numeric types, overflow points and nil versus empty collections on the wire.
+- `defer` arguments, evaluation order, `&&`/`||` short-circuiting and package initialization order.
+
+See [BEHAVIOR-TRAPS.md](references/BEHAVIOR-TRAPS.md) for examples.
+Improve readability through internal names, function boundaries, control flow and comments.
 
 ## Delete Before You Restructure
 
 > **Normative**: Line count is the instrument; readability is the goal. The win
 > comes from code that stops existing, not code that gets rearranged.
 
-Work in that order — delete, then shorten, then restructure — and read the net
-line count after each step. Growth is a new declaration, layer, indirection,
-file, or dependency, and it needs a reason in the report; a guard clause or a
-named constant is a name, not growth.
+Use this order — delete, then shorten, then restructure. Check net lines
+after each step. Justify each new declaration, layer, indirection, file or
+dependency in the report. Exclude guard clauses and named constants from growth.
 
-Trace the same scenario before and after. Which states, modes, implicit
-dependencies and invariants must a reader remember across layer boundaries?
-Where would the next case need edits? If a split scatters the same decisions,
-show which branch or handoff can disappear. Even for a small diff, check
-whether the resulting file takes on an unrelated responsibility. Suggest a
-natural boundary when it does. File length alone proves nothing.
+Trace affected scenarios across files before and after each change.
+Compare state, assumptions, handoffs and the sites a future change would touch.
+Identify new responsibilities even in small diffs. File length alone proves nothing.
 
-A helper the refactor adds meets one of the four
-[Declaration Budget](../go-code/SKILL.md#declaration-budget) rules — two call
-sites in the final code, a caller outside the function that names it, a
-distinct algorithm, or a step at another level of abstraction than its
-caller — or it is not added. A few-line `writeHeader`, `writeRow`, and
-`writeTotal` that `Render` calls once each are not added: they only rename its
-steps at its own level. The report names the rule each kept helper meets.
-Count the helper and its call sites when comparing complexity. The rules cut
-both ways: an existing helper that meets one stays, even with one caller;
-inlining is for a wrapper that meets none.
+Before you write code, apply the restraint ladder. Stop at the first sufficient rung.
+Add a helper only if it meets a [Declaration Budget](../go-code/references/NEW-CODE.md#declaration-budget) criterion.
+The criteria are two call sites, an external caller, a distinct algorithm or a different level of abstraction.
+For each helper you keep, name the criterion in the report.
+Keep qualifying existing helpers. Inline trivial wrappers.
+Suppose `Render` calls `writeHeader`, `writeRow` and `writeTotal` once each.
+If they only rename its steps, keep those few lines in `Render`.
 
-Before writing any new line — helper, wrapper, interface — climb the restraint
-ladder in `references/LADDER.md` and stop at the first rung that
-holds; on a refactor the top one usually does.
-
-Delete only what is **provably** unreachable — "looks unused" is a finding, not
-a licence. A reachable line that only looks redundant — a second check, a
-defensive copy, a lock around a read, a sleep — gets
-`git log -S'<the line>' --oneline -- <file>` before it goes: when the commit
-that added it fixed a bug, removing it is a finding unless a test reproduces
-that bug and stays green without the line. With no shell, it is a finding.
-Apply the shorter form only where it reads as well; never golf.
-
-**Never simplify away** input validation at trust boundaries, error handling
-that prevents data loss, or security checks. A "simplification" that drops a
-bounds check is a bug, not laziness. These stay even when the diff gets uglier.
+Prove unreachability before deletion. For apparently redundant live checks,
+copies, locks or waits inspect `git log -S'<line>' --oneline -- <file>`.
+Removing a bug fix requires a reproducer that still passes. Without history
+or evidence report the candidate. Preserve readability, never golf.
+Keep validation, data-loss handling and security controls.
 
 ## Risk Tiers
 
-The tier sets what has to be true *before* the step, and pairs with the coverage
-tiers in [SAFETY-NET.md](references/SAFETY-NET.md): low coverage on the blast
-radius pushes every transform up a tier except those its Low / zero row allows.
+The tier sets what must be true before each step. Check coverage across the
+blast radius (changed lines and the callers they affect) in
+[SAFETY-NET.md](references/SAFETY-NET.md). For low coverage raise the risk
+one tier unless the Low / zero row permits the transformation.
 
 | Tier | Transforms | Required before the step |
 |---|---|---|
@@ -273,98 +225,58 @@ radius pushes every transform up a tier except those its Low / zero row allows.
 | **Medium** | Extract function or method, inline across packages, adding or removing one parameter, introducing generics, a bulk rewrite ([MECHANICAL.md](references/MECHANICAL.md)) | Tests that provably reach the touched lines |
 | **High** | Signature change across many callers, cross-package moves, package split or merge, breaking an import cycle, a module or layer boundary move (`references/ARCHITECTURE.md`), any exported API change | Full net, and it is a findings-list item unless the user asked for it |
 
-`go fix` inline keeps behavior or leaves the call alone. A rename that
-compiles is not proven safe: rename may introduce dynamic errors through
-reflection, templates, serialization conventions, or indirect interface
-assertions.
+`go fix` inline keeps behavior or leaves the call alone.
+A rename may introduce dynamic errors even when the code compiles.
+Check reflection, templates, serialization conventions and indirect interface assertions.
 
 ## When Not to Refactor
 
-> **Normative**: A refactor is an investment repaid by a future change. With no
-> change coming to spend it on, it is churn carrying a nonzero chance of
-> breaking something that works.
-
-Two cases can make the honest deliverable a sentence rather than a diff. Say
-which one applies and stop only when the requested refactor has no concrete
-readability cost or future change to repay it.
-
-| Case | What to do instead |
-|---|---|
-| The code works and nothing planned will touch it again | Name it and stop; a stable, rarely-read package earns nothing from being restructured for its own sake |
-| No purpose behind "refactor this" — no upcoming feature, no bug class, no smell a review flagged | Name the purpose you inferred and refactor to *that*; if there is none, say so in the report |
-
-Two other cases change the sequence, not cancel the work:
-
-- **Critical path with no tests** — add characterization coverage first
-  ([SAFETY-NET.md](references/SAFETY-NET.md)); continue once the net can support
-  the behavior promise, otherwise report exactly what remains unproved.
-- **Minimal change under time pressure** — make the minimal safe change the
-  user requested and propose the larger refactor separately.
-
-None of these is a licence to skip authorized work that has a concrete purpose.
-Deliver the refactor asked for at the scope intended: "while I'm here" fixes and
-a modernization that quietly becomes a migration dilute the guarantee — every
-line the refactor touches takes the current form
-([Write Current Go](../go-style-core/SKILL.md#write-current-go)); the untouched
-rest is proposed, not rewritten. A structural problem a readability pass
-cannot solve gets one sentence in the report.
+Name the concrete purpose or future change. Stop with a reason only when
+neither exists. Safety prerequisites change the sequence, not cancel the work.
+Characterize untested critical paths first. Honor minimal
+scope under time pressure and propose larger repairs separately. Apply
+[current idioms](../go-style-core/SKILL.md#write-current-go) to touched lines only.
 
 ## Remove Duplication to the End
 
-When branches repeat one policy or computation and differ only in its values,
-separate **selection** (which case applies) from **computation** (what is done
-with the selected values). Within that shared operation, aim to represent each
-policy fact, selection, and condition ladder once. Replacing literals with
-constants or changing `if` to `switch` alone does not remove repeated logic.
+When branches differ only in values, select the values once and share the
+computation. Extracting constants or changing `if` to `switch` leaves repeated
+conditions intact. Define each policy fact once. Combine only fields of one
+record. Equal literals or matching keys alone don't imply a shared policy.
+A folded branch keeps its exact output: widths, padding, separators and
+spacing are values too. Before folding, a test pins each branch's full
+output, not a substring. A fold already in the code stays folded: never
+unfold it to keep the output.
 
-Equal literals and matching switch keys do not establish a shared policy: a
-retry limit of 3 and a grace period of 3 days stay independent facts. Combine
-values only when they belong to one record and the final code reads better;
-stop when another fold adds more coupling than it removes, and name a material
-remaining duplication in the report.
+Reuse an existing exported accessor before adding a helper. Use a `switch`
+for logic or a directly indexed [map or slice literal](references/POLICY-TABLES.md)
+for values. If the lookup needs a search helper or a method, keep the `switch`.
+Keep it also if a loop would rebuild an existing literal.
 
-Pick the shape by the final code, call sites included: an exported accessor
-that already performs the selection, before a new unexported helper; a
-`switch` when the cases carry logic; a `map` or slice literal indexed by the
-key when they carry only values. A table exists to delete the branches, not
-to be serviced — no search helper, no method, no loop to rebuild a list that
-was already a literal. If the lookup needs those, the `switch` was shorter.
-Map iteration order is not source order, so an ordered literal stays a
-literal. Error texts and the point where an unknown key fails do not move.
-`references/POLICY-TABLES.md` shows the fold.
+Map iteration order is unspecified. Keep ordered literals even when they
+repeat map keys. Preserve error text and where unknown keys fail. Stop when
+readability no longer improves across callers or coupling outweighs the
+benefit. Report any significant duplication that remains.
 
 ## Architecture at Package Scale
 
-When the smell is the import graph (a god package, shared global layers,
-drivers in services, a cycle), [ARCHITECTURE.md](references/ARCHITECTURE.md#package-scale-rule)
-owns the call: the layering rule, candidate cards, and the High-tier move.
+For a god package, shared global layers, drivers in services or an import cycle,
+read [ARCHITECTURE.md](references/ARCHITECTURE.md#package-scale-rule).
+Apply its layering, candidate cards and High-tier moves.
 
 ## Concision Gate
 
-Keep a transformation only when behavior is preserved and a reader can trace
-decisions, errors, and side effects from the entry point without chasing
-trivial wrappers. Measure both production LOC counts, physical and code (the
-script's `--help` defines them); growth in either needs the reason
-[Delete Before You Restructure](#delete-before-you-restructure) requires.
-Record both starting counts before the first edit, and compare after `gofmt` on
-the same path, with the counter this skill ships: `loc-baseline` in step 1 of
-the [Workflow](#workflow), `loc-diff` in step 5.
+Preserve behavior. Make decisions, errors and effects traceable from the entry point.
+Use [Workflow](#workflow) steps 1 and 5 on the same path before editing and
+after gofmt. Report both production counts (physical and code) from
+`loc-diff` or explain why unavailable. Check records alone cannot show size.
 
-`loc-diff` exits 0 when neither count grew, 1 when one did, and 2 when the
-recorded path differs. Exit 1 is a signal, not a verdict: name the declaration,
-layer, or dependency that grew and why — a doc comment added to an exported
-symbol is its own reason; unjustified growth is a finding. The
-report carries only the two counts `loc-diff` printed, physical and code; when
-it could not run, that sentence stands where the numbers would. The `baseline`,
-`after` and `diff` modes compare check records and say nothing about size.
+- Exit 0 indicates no growth. An empty diff is valid.
+- On exit 1 justify each increase. Flag unjustified growth.
+- On exit 2 check for a path mismatch.
 
-Keep documentation that explains a decision or contract. Removing comments
-or blank lines cannot compensate for added code; do not compress statements
-onto one line to meet the limit. An empty diff is successful when no
-qualifying improvement exists.
-
-Something ugly kept because changing it would change behavior gets a
-`Kept:` / `Ceiling:` / `Fix:` marker in the code
+Preserve useful comments and formatting. If an improvement would change
+behavior, mark the retained code with `Kept:` / `Ceiling:` / `Fix:`
 ([PLAYBOOK.md](references/PLAYBOOK.md#10-mark-what-you-deliberately-left-alone)).
 
 ## Related Skills

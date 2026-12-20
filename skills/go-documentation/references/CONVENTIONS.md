@@ -54,8 +54,8 @@ func Sprintf(format string, data ...any) string
 
 > **Advisory**: Don't restate implied context behavior; document exceptions.
 
-Context cancellation is implied to interrupt the function and return
-`ctx.Err()`. Don't document this.
+Omit the standard cancellation behavior. Callers expect cancellation to
+interrupt the function and return `ctx.Err()`.
 
 ```go
 // Bad: Restates implied behavior
@@ -90,8 +90,8 @@ func NewReceiver(ctx context.Context) *Receiver
 
 > **Advisory**: Document non-obvious thread safety characteristics.
 
-Read-only operations are assumed safe; mutating operations are assumed unsafe.
-Don't restate this.
+Assume concurrent reads are safe and mutations are unsafe.
+Document exceptions to these assumptions.
 
 **Document when:**
 
@@ -207,10 +207,10 @@ Don't name results just to enable naked returns. Clarity > brevity.
 
 > **Advisory**: Use the `// Deprecated:` comment to mark symbols as deprecated.
 
-The `Deprecated:` paragraph must appear in the doc comment immediately before
-the symbol, after a summary line. It should state what to use instead. A
-comment that holds only the `Deprecated:` paragraph, or only directives, counts
-as missing for revive `exported` and `check-docs.sh`.
+Put the doc comment immediately before the symbol. Start with a summary.
+Add a separate `Deprecated:` paragraph that names the replacement.
+Both revive `exported` and `check-docs.sh` treat a comment with only directives
+or only a `Deprecated:` paragraph as missing.
 
 **Standard format:**
 
@@ -232,10 +232,10 @@ easy to spot.
 func EstimateSize(r io.Reader) (int64, error)
 ```
 
-A deprecated function whose body is one call to its replacement also carries
-`//go:fix inline`, so `go fix -inline ./...` rewrites every caller;
-[CATALOG.md](../../go-code-refactor/references/CATALOG.md#inline-function) owns
-what the inliner keeps and leaves:
+If the deprecated function only calls its replacement, add `//go:fix inline`.
+Use `go fix -inline ./...` to rewrite callers. Check
+[CATALOG.md](../../go-code-refactor/references/CATALOG.md#inline-function) for
+the limits of the inliner.
 
 ```go
 // Square returns x*x.

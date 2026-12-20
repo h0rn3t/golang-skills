@@ -6,16 +6,15 @@
 
 ## 1. Clarity
 
-The code's purpose and rationale must be clear to the reader.
+Make the purpose of the code and the reasons for each decision clear.
 
 ## 2. Simplicity
 
-Code should accomplish goals in the simplest way possible.
+Choose the simplest implementation that meets the requirements.
 
 ### Least Mechanism
 
-Where there are several ways to express the same idea, prefer the most standard
-tool:
+Use the first suitable option in this order.
 
 1. Core language constructs (channel, slice, map, loop, struct)
 2. Standard library (HTTP client, template engine)
@@ -23,7 +22,7 @@ tool:
 
 ## 3. Concision
 
-Code should have high signal-to-noise ratio.
+Use familiar idioms. Draw attention to an unusual condition.
 
 ```go
 // Good: Common idiom, high signal
@@ -39,16 +38,11 @@ if err := doSomething(); err == nil { // if NO error
 
 ## 4. Maintainability
 
-Code is edited many more times than written.
+Make the next change easy to understand and review.
 
 ## 5. Consistency
 
-Code should look and behave like similar code in the codebase.
-
-- Package-level consistency is most important
-- When ties occur, break in favor of consistency
-- Never override documented style principles for consistency
-- Consistency keeps conventions, not Go versions: an idiom the module's `go`
-  directive has superseded is written in its current form beside the older
-  neighbor ([Write Current Go](../SKILL.md#write-current-go); project policy,
-  2026-09-13)
+When two choices satisfy the preceding principles equally, use the local
+convention. Give package conventions priority. Never override documented style rules for consistency.
+Use the [current Go form](../SKILL.md#write-current-go) for the module's
+`go` directive even beside older code (project policy, 2026-09-13).

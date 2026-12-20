@@ -30,7 +30,8 @@ import (
 
 ## Import Renaming
 
-Keep the original import name by default.
+Keep the original import name by default. When renaming, use the same local
+name for the same import across nearby files unless a collision prevents it.
 
 - For collisions between imports, rename the most local or project-specific
   import when possible.

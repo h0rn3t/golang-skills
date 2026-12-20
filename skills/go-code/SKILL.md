@@ -1,6 +1,6 @@
 ---
 name: go-code
-description: Use when writing or fixing Go code, even if the task has no single obvious topic. For a behavior-preserving refactor, use go-code-refactor. This skill loads the go-* skills the task needs and runs the closing gate. Also use when asked to implement a Go package, function, or handler whose declarations and documentation already exist. This includes requests to write the bodies, fill in a stub, or replace panic("not implemented"). Use it even if the request names only the package. Use it too when /go-code modifies another workflow (e.g. /opsx:apply /go-code); as a modifier it selects Go rules, not a change name or path. Use directly for a diagnosed fix.
+description: Use when writing or fixing Go code, including diagnosed fixes, implementation from existing declarations or docs, stubs and panic("not implemented"), even when only a package is named. Include persisted state upgrades and rollback. As a workflow modifier (/opsx:apply /go-code), select Go rules. Behavior-preserving changes belong to go-code-refactor.
 ---
 
 # Go Code Profile
@@ -14,7 +14,7 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
 - `references/NEW-CODE.md` - Read for new implementations and stub bodies only.
 - `references/NEW-CODE-EXAMPLES.md` - Read when you need examples of tables, helpers, or rule chains.
 - `references/INTENSITY.md` - Read for lite or ultra.
-- `references/INCREMENTAL-IMPLEMENTATION.md` - Read for uncertain dependencies, shared contracts, or staged rollout.
+- `references/INCREMENTAL-IMPLEMENTATION.md` - Read for uncertain dependencies, shared contracts, persisted state, restart, rollback or staged rollout.
 - `../go-code-refactor/references/LADDER.md` - Before the first edit, read this file unless the session hook supplied the ladder.
 - `../go-code-refactor/references/OVER-ENGINEERING.md` - Read when you need a simpler replacement.
 
@@ -71,6 +71,11 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
      Pause dependent work until you resolve the failure. Continue independent work. Report gaps.
 6. **Reader Pass.** Trace the diff from the entry point.
    Follow callers, decisions, errors, and effects in execution order. Then verify the change and report the result.
+   - **Final simplification.** Check the full task diff against the goal.
+     Question new APIs, options, duplicate state, parallel paths and test-only
+     hooks. Reuse owners only when lifetime, authority and atomicity fit.
+     Preserve migrations, contracts and unrelated edits. Keep justified
+     code regardless of line count.
    - Keep one-use names for domain boundaries or state. Keep helpers that clarify
      decisions. Inline other wrappers within scope.
    - Rerun cases for changed and preserved paths. Change an expected result only
@@ -94,6 +99,8 @@ A local or unexported name alone needs neither `go-naming` nor `go-documentation
 | Task touches | Skill | Also load |
 |---|---|---|
 | errors, wrapping, `errors.Is`/`errors.AsType` | [go-error-handling](../go-error-handling/SKILL.md) | — |
+| service startup, partial initialization | [go-context](../go-context/SKILL.md#service-startup) | [go-defensive](../go-defensive/SKILL.md#partial-initialization) for owned resources |
+| new production service or recovery documentation | [go-documentation](../go-documentation/references/RUNBOOK.md) | [go-logging](../go-logging/SKILL.md) for operational signals |
 | goroutines, channels, mutexes, races, timers and tickers | [go-concurrency](../go-concurrency/SKILL.md) | [go-context](../go-context/SKILL.md) if anything is cancelled or a context controls worker lifetime |
 | `context.Context`, timeouts, cancellation | [go-context](../go-context/SKILL.md) | [go-concurrency](../go-concurrency/SKILL.md) if goroutines are started |
 | tests, table-driven cases, `synctest`, `httptest` stubs and recorders | [go-testing](../go-testing/SKILL.md) | — |
@@ -107,8 +114,8 @@ A local or unexported name alone needs neither `go-naming` nor `go-documentation
 | `slog`, log levels, request-scoped fields, metrics and trace correlation | [go-logging](../go-logging/SKILL.md) | [go-security](../go-security/SKILL.md) if a secret or PII could reach a log line |
 | panic/recover and `Must` helpers, a deferred closure or a written file's `Close`, boundary copies, mutable globals, nil/aliasing/overflow traps, `time.Time`/`Duration` values | [go-defensive](../go-defensive/SKILL.md) | — |
 | a cache, hot paths, allocations, benchmarks | [go-performance](../go-performance/SKILL.md) | [go-troubleshooting](../go-troubleshooting/SKILL.md) if the cause of slowness is unknown |
-| package layout, imports, dependencies and their APIs, `go.mod`, `go.sum`, `go.work`; CLI entry point, flags, `main`/`run` | [go-packages](../go-packages/SKILL.md) | — |
-| restructuring or deleting code while preserving behavior (use go-code for behavior changes) | [go-code-refactor](../go-code-refactor/SKILL.md) | — |
+| package layout, imports, dependencies and their APIs, `go.mod`, `go.sum`, `go.work`; reproducible builds, CLI entry point, flags, `main`/`run` | [go-packages](../go-packages/SKILL.md) | — |
+| network-to-local calls, restructuring or deleting code while preserving behavior (use go-code for behavior changes) | [go-code-refactor](../go-code-refactor/SKILL.md) | — |
 | linter config, CI checks | [go-linting](../go-linting/SKILL.md) | — |
 | Production HTTP handlers, routing, middleware, servers and clients, or gRPC services and clients (exclude test scaffolding) | [go-http](../go-http/SKILL.md) ([GRPC.md](../go-http/references/GRPC.md) for gRPC) | [go-security](../go-security/SKILL.md) for new or changed entry points or when input reaches a file, shell, URL, or template |
 | SQL queries, transactions, repositories, migrations | [go-database](../go-database/SKILL.md) | [go-security](../go-security/SKILL.md) if a request value picks a row by ID or names a column, table, or sort order |

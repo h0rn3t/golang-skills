@@ -15,6 +15,23 @@ description: Use when hardening Go API boundaries. Also use when checking slice/
 - `references/TIME-ON-THE-WIRE.md` - Read when a `time.Duration` or `time.Time` field crosses JSON or another wire format.
 - `../go-http/references/JSON-V2.md` - Read when JSON v2 changes nil collections, tags, accepted input, or compatibility at an API boundary.
 
+## Partial initialization
+
+Track each owned resource immediately after acquisition. Leave borrowed
+resources with the caller. Start workers after setup succeeds when possible.
+On failure, cancel started workers. Unblock I/O that ignores cancellation
+before joining. For example, close an owned listener to release Accept.
+Use a borrowed resource's agreed interrupt mechanism or arrange one before
+starting work. Join workers before releasing dependencies they still use.
+Release remaining owned resources once in reverse dependency order.
+Continue after a close error and preserve the startup error alongside cleanup
+errors. On success, transfer cleanup to the application shutdown path.
+
+Inject failure at each acquisition and during close. Check the order and
+count of releases, including a failure before the first acquisition.
+Check that success keeps resources usable until shutdown. Follow
+[startup deadlines](../go-context/SKILL.md#service-startup).
+
 ## Common Pitfalls
 
 | Pitfall | Rule |

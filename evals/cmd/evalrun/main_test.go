@@ -171,3 +171,47 @@ func TestQualityToolArgs(t *testing.T) {
 		})
 	}
 }
+
+func TestQualityChecklist(t *testing.T) {
+	bin := t.TempDir()
+	const script = `#!/bin/sh
+case "$*" in
+ *"--effort medium"*) ;;
+ *) exit 2 ;;
+esac
+case "$*" in
+ *--json-schema*) printf '{"structured_output":{"results":%s}}' "$GRADES" ;;
+ *) echo '{"type":"result","subtype":"success","result":"No edits."}' ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	const first = `{"id":1,"pass":true,"evidence":"domain"}`
+	const second = `{"id":2,"pass":true,"evidence":"ledger"}`
+	for _, tc := range []struct {
+		name, grades string
+		valid, pass  bool
+	}{
+		{"all", first + "," + second, true, true},
+		{"failed", first + `,{"id":2,"pass":false,"evidence":"missing"}`, true, false},
+		{"duplicate", first + "," + first, false, false},
+		{"out of order", second + "," + first, false, false},
+		{"missing", first, false, false},
+		{"unknown", first + `,{"id":3,"pass":true,"evidence":"wrong"}`, false, false},
+		{"empty evidence", first + `,{"id":2,"pass":true,"evidence":" "}`, false, false},
+		{"missing verdict", first + `,{"id":2,"evidence":"ledger"}`, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("GRADES", "["+tc.grades+"]")
+			got := runQuality(options{timeout: time.Minute, noSkill: true, effort: "medium"}, "", qualityEval{Prompt: "Audit", Assertions: []string{"domain", "ledger"}})
+			if (got.Err == "") != tc.valid || got.Pass != tc.pass {
+				t.Fatalf("unexpected grade %+v", got)
+			}
+			if tc.valid && got.Assertions[1].Assertion != "ledger" {
+				t.Fatalf("lost assertion: %+v", got)
+			}
+		})
+	}
+}

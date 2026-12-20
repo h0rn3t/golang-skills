@@ -188,7 +188,8 @@ var (
 	readOnlyRequest = regexp.MustCompile(`(?i)(^\s*read[- ]only\s*[:,.]|\b(?:do not edit|without editing|no edits)\b)`)
 	questionStart   = regexp.MustCompile(`(?i)^\s*(?:explain|find|locate|where|who|how|show|trace|understand|` +
 		strings.ReplaceAll(`поясн\w*|объясн\w*|знайд\w*|найд\w*|покаж\w*|`, `\w`, w) + `(?:де|где|хто|кто|як|как)` + we + `)`)
-	review = words(`review\w*|audit\w*|рев['ʼ’]?[ьи]?ю\w*`)
+	instructionReview = regexp.MustCompile("(?i)^\\s*(?:please\\s+)?(?:audit|review|check)\\s+(?:our\\s+|the\\s+|go\\s+|these\\s+)*[`\"]?(?:agents|claude)\\.md\\b")
+	review            = words(`review\w*|audit\w*|рев['ʼ’]?[ьи]?ю\w*`)
 	// A review asked for, not one mentioned: the word opens the prompt or
 	// follows the verb that asks, and no path or longer name runs on from it
 	// (review-2026-10-22.md, review/audit, reviewer).
@@ -525,6 +526,8 @@ func promptParse() {
 	case panicLine.MatchString(prompt) && goroutineN.MatchString(prompt) && !work:
 		emit("go-troubleshooting", "a pasted Go panic or goroutine trace", "note")
 	case question || (!isReview && readOnlyRequest.MatchString(prompt)):
+	case instructionReview.MatchString(prompt) && !strings.Contains(strings.ToLower(prompt), ".go") && !goPatch.MatchString(prompt):
+		emit("go-project-instructions", "an audit of Go project instructions", "note")
 	case subtract.MatchString(prompt):
 		emit("go-code-refactor", "a behavior-preserving refactor", "note")
 	case isReview:

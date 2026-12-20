@@ -14,6 +14,8 @@ description: Use when writing concurrent Go code with goroutines, channels, mute
 
 ## Goroutine Lifetimes
 
+For workers started during setup, check [startup deadlines](../go-context/SKILL.md#service-startup) and [partial cleanup](../go-defensive/SKILL.md#partial-initialization).
+
 > **Normative**: When you spawn goroutines, make it clear when or whether they
 > exit.
 

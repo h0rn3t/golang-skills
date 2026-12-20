@@ -1,6 +1,6 @@
 ---
 name: go-code-refactor
-description: Use when refactoring, cleaning up, simplifying, restructuring, or modernizing existing Go code while keeping observable behavior identical. Examples include reducing nesting, splitting long functions, deleting dead code, renaming for clarity, or adopting newer Go APIs. Also use when a user calls a Go file or package messy, hard to follow, too long, bloated, over-engineered, or outdated. The user need not say "refactor". Use when an existing Go monolith needs an architecture proposal before or instead of a rewrite. This includes layers, modules, package boundaries and a god package to split. Does not cover writing new Go code or the style rules themselves (see go-style-core and the rule owners).
+description: Use when asked for behavior-preserving Go refactoring, cleanup, simplification, modernization, renaming, dead code, nesting, splitting functions or replacing network hops with local calls. Include messy, hard to follow, long, bloated, over-engineered or outdated code and architecture proposals for monoliths, layers, modules, package boundaries or god packages. Use go-code for new behavior.
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 ---
 
@@ -37,7 +37,7 @@ trigger matches your next step.
 - `references/SAFETY-NET.md` — Thin or missing tests on a concurrent, I/O or package-crossing path.
 - `references/MECHANICAL.md` — Repeated edits across sites.
 - `references/ARCHITECTURE.md` — Proposal or package-scale issues.
-- `references/ARCHITECTURE-BEHAVIOR.md` - Before moving code a use case's atomicity, error identity, or authorization passes through.
+- `references/ARCHITECTURE-BEHAVIOR.md` - When replacing network calls with local calls or before moving code a use case's atomicity, error identity, or authorization passes through.
 - `references/ARCHITECTURE-CHECKS.md` - When installing or reading the architecture checker.
 - `testdata/architecture/README.md` - When a staged plan needs a compilable layered example.
 - `scripts/check-architecture.sh` - Run from the module root to check `internal/` imports against `architecture.json`. Exit 1 indicates a violation or stale `known` entry. Exit 2 indicates a missing policy or a package load failure.
@@ -66,9 +66,8 @@ stderr for a missing script, interpreter or nested command.
 Before the first edit, load [go-style-core](../go-style-core/SKILL.md) via
 Skill or its file. Load the [owner](../go-code/SKILL.md#route-before-the-first-edit)
 for each decision the diff changes. Skip go-error-handling if error text and
-wrapping stay unchanged. Load [go-testing](../go-testing/SKILL.md) for tests
-with helpers, fakes, fixtures, golden files, fuzzing or concurrency.
-A table test that only checks outputs needs no extra load.
+wrapping stay unchanged. Load [go-testing](../go-testing/SKILL.md) before any
+`_test.go` edit, including a table test that only checks outputs.
 Batch independent reads and loads in one message. Wait for successful loads.
 Skip incidental generated files. With a shell, check other platforms with
 `GOOS=<os> GOARCH=<arch> go vet -tags=<tags> ./...`. Report unexecuted tests.
@@ -124,7 +123,11 @@ Stage cross-package type moves through aliases ([structural moves](references/ST
 
 ### 5. Verify
 
-Run the [Reader Pass](../go-code/SKILL.md#workflow). Compare the cases from
+Run the [Reader Pass](../go-code/SKILL.md#workflow). For an authorized PR cleanup,
+compare the whole change with its merge base. Report production and test
+deltas separately from savings since the previous revision. Name the
+responsibility removed and what still protects its behavior.
+Compare the cases from
 step 2 against their original results. Load `go-linting` only to interpret
 a failing or unavailable check.
 For plugin receipts follow [the verifier](../go-linting/references/RECEIPTS.md#the-verifier)

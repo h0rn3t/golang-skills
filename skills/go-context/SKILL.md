@@ -9,6 +9,19 @@ description: Use when handling Go context.Context, cancellation, deadlines, time
 
 - `references/PATTERNS.md` - Read when deriving contexts, checking cancellation, handling HTTP request contexts, or using typed context-value keys.
 
+## Service startup
+
+Derive a short startup deadline from the application context for connecting
+and checking dependencies. Cancel the startup context as soon as setup returns
+on success or failure. Pass the application context to long-lived workers.
+Check whether a constructor retains its context for background work before
+passing a startup deadline. Bound the initial probe separately in that case.
+
+Verify both lifetimes with explicit synchronization. Cancel startup after
+successful setup and verify a worker still serves a request. Cancel the
+application and wait for the worker to exit. Force a timeout during setup
+and check [partial cleanup](../go-defensive/SKILL.md#partial-initialization).
+
 ## Context as First Parameter
 
 Pass `ctx context.Context` as the **first parameter** of each function or

@@ -1,5 +1,29 @@
 # Maintainer guide
 
+## Source Watch
+
+[Source Watch](../.github/workflows/source-watch.yml) runs monthly on the
+fifth at 08:17 UTC or on manual dispatch. For a local check, install Bash,
+jq and authenticated GitHub CLI and run `bash scripts/check-source-versions.sh`
+from the repository root. No model or write permission is required.
+
+The [manifest](../scripts/source-versions.json) lists reviewed GitHub files,
+full commit IDs and skills to inspect first. The script compares each file's
+blob at that revision with its blob on the default branch. The job summary
+links to both file revisions and the repository comparison.
+Changes elsewhere in the repository do not trigger a report for that file.
+
+| Exit | Meaning | Action |
+|---|---|---|
+| 0 | All files match | No review needed |
+| 1 | Content changed | Review the differences and affected rules |
+| 2 | Incomplete check | Check API access, rate limits and moved files. Also review any reported changes |
+
+A nonzero exit flags the scheduled run for attention. Advance a manifest
+revision only after review. Keep snapshot provenance in
+[Third-party notices](../THIRD_PARTY_NOTICES.md) intact. The watch never
+rewrites snapshots, updates skills or opens a pull request.
+
 ## Skill checks
 
 Run focused checks from the repository root.
@@ -161,6 +185,14 @@ go run ./cmd/abrun -corpus implement -reference-root ../../golang-skills-before 
 
 `evalrun` uses `claude --plugin-dir` in an empty scratch directory.
 It reads `trigger_evals` and `quality_evals` from `evals.json`.
+For a paired comparison, keep the same cases and pass `-plugin-root` with
+a trusted snapshot of the other plugin. Use `-effort medium` for both the
+answer and judge. Set both model flags explicitly. The option
+`-trigger-filter "Check direct selection"` selects the new trigger cases.
+The judge returns one ordered, numbered result per assertion. Missing evidence,
+a duplicate ID or a missing verdict invalidates the run. Quality scores measure
+the answer. Use trigger cases to check skill selection and the implementation
+fixtures `startup` and `replay` for executable checks.
 Trigger cases can use Skill. Quality cases also get read-only tools.
 The runner records skill selection. A second model grades quality answers.
 

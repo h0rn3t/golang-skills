@@ -112,15 +112,19 @@ promises against code and tests → [go-documentation](../go-documentation/SKILL
 ## Concurrency
 
 - [ ] Trace each [goroutine](../go-concurrency/SKILL.md) to its exit. Require documentation for unclear lifetimes.
+- [ ] For service startup, trace [worker lifetime](../go-context/SKILL.md#service-startup) and [cleanup after each failed step](../go-defensive/SKILL.md#partial-initialization).
 - [ ] Check that [context](../go-context/SKILL.md) comes first and reaches every blocking or cancellable call. Report a `ctx` field (`containedctx`) or custom Context type.
 
 ## Resilience
 
+- [ ] For stored formats or checkpoints, check [upgrade, restart and rollback](../go-code/references/INCREMENTAL-IMPLEMENTATION.md#persisted-state-across-versions).
 - [ ] Check [replay safety](../go-resilience/SKILL.md#retry-invariants) under the shared deadline and total attempt budget.
 - [ ] Verify that the receiver enforces [one key per logical operation](../go-resilience/SKILL.md#idempotency-and-delivery). Each retry must reuse the original key.
 
 ## Testing
 
+- [ ] Probe [weak assertions](../go-testing/references/TEST-AUDIT.md#check-assertions) with a no-op and a partial result. For a suite audit use the [campaign](../go-testing/references/TEST-AUDIT-CAMPAIGN.md).
+- [ ] For overlapping or removed tests, check [surviving evidence](../go-testing/references/TEST-AUDIT.md) at each affected layer.
 - [ ] Prioritize mutation probes by consequence and likelihood. Report untested branches and why. Check [which error each assertion reaches](../go-testing/SKILL.md#test-error-semantics).
 - [ ] Check [regression proof](../go-troubleshooting/SKILL.md#fix-and-regression-proof).
   - For a reachable mechanism, a missing test is a Should Fix. Name the condition
@@ -135,16 +139,28 @@ promises against code and tests → [go-documentation](../go-documentation/SKILL
 - [ ] Is time guessing readiness? Only the test goroutine calls synctest.Sleep. Workers may use time.Sleep → [go-testing](../go-testing/SKILL.md).
 
 If local execution is permitted, run each selected probe once on a copy.
+The Bash example needs jq. Stop the probe on setup or baseline failure.
 Require a passing baseline. Count a probe only if the test reaches the
 inverted condition and fails because of the mutation. Ignore unrelated failures.
 
 ```bash
-m=$(mktemp -d); f=$PWD/internal/pay/check.go       # the changed file
-go test -count=1 ./internal/pay/ || echo "red before the mutation: the probe proves nothing"
-sed '14s/!=/==/' "$f" > "$m/check.go"              # invert one condition
-cmp -s "$f" "$m/check.go" && echo "mutation did not apply: a green run proves nothing"
-printf '{"Replace":{"%s":"%s"}}' "$f" "$m/check.go" > "$m/overlay.json"
-go test -count=1 -overlay="$m/overlay.json" ./internal/pay/   # which test fails, and why
+(
+    set -eu
+    m=$(mktemp -d)
+    trap 'rm -rf "$m"' EXIT
+    f=$PWD/internal/pay/check.go
+    go test -count=1 ./internal/pay/ || exit 2
+    sed '14s/!=/==/' "$f" > "$m/check.go"
+    if cmp -s "$f" "$m/check.go"; then
+        echo "mutation did not apply" >&2
+        exit 2
+    else
+        [[ $? == 1 ]] || exit 2
+    fi
+    jq -n --arg from "$f" --arg to "$m/check.go" \
+        '{Replace: {($from): $to}}' > "$m/overlay.json"
+    go test -count=1 -overlay="$m/overlay.json" ./internal/pay/
+)
 ```
 
 ## Data Structures
@@ -165,6 +181,7 @@ go test -count=1 -overlay="$m/overlay.json" ./internal/pay/   # which test fails
 
 ## Design
 
+- [ ] When removing a network hop, compare [local and remote behavior](../go-code-refactor/references/ARCHITECTURE-BEHAVIOR.md#network-to-in-process-calls).
 - [ ] Trace responsibilities and state across files. Keep [logic with its invariant](../go-code-refactor/references/ARCHITECTURE.md#when-the-smell-is-architectural). At a third synchronized switch consider a [table or interface](../go-code-refactor/references/CATALOG.md#replace-repeated-switch-with-polymorphism).
 - [ ] Separate behavior changes and [refactoring](../go-code-refactor/SKILL.md#what-identical-behavior-means) or identify and verify preserving hunks.
 
@@ -181,6 +198,7 @@ go test -count=1 -overlay="$m/overlay.json" ./internal/pay/   # which test fails
 
 ## Dependencies
 
+- [ ] For release builds, check [revision and reproducibility evidence](../go-packages/references/REPRODUCIBLE-BUILDS.md).
 - [ ] Require [one module per bump](../go-packages/SKILL.md#adding-and-auditing-dependencies). Require a justification for each changed `require`. Check indirect changes in `go.mod` and `go.sum`. Compare release notes with used APIs even for patches. Flag bulk `go get -u` updates for splitting.
 - [ ] Require a separate change for a [higher `go` directive](../go-code-refactor/references/MODERNIZATION.md#tier-3--report-dont-apply). It changes both language semantics and `GODEBUG` defaults.
 

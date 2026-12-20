@@ -1,12 +1,13 @@
 ---
 name: go-packages
-description: Use when creating or splitting Go packages, organizing imports or dependencies, or structuring a new Go project. Individual identifier naming belongs to go-naming. Include module upgrades, checksums, go:embed and CLI flags.
+description: Use when creating or splitting Go packages, organizing imports or dependencies, or structuring a new Go project. Individual identifier naming belongs to go-naming. Include module upgrades, checksums, go:embed, reproducible builds and CLI flags.
 ---
 
 # Go Packages and Imports
 
 ## Resource Routing
 
+- `references/REPRODUCIBLE-BUILDS.md` - Read to identify a release binary or verify reproducible builds.
 - `references/IMPORTS.md` - Read when grouping imports, using blank imports, dot imports, or import aliases.
 - `references/PACKAGE-SIZE.md` - Read when splitting packages, avoiding `init`, structuring `main`, or designing CLI flags/subcommands.
 - `references/DEPENDENCIES.md` - Read to check which API a build or workspace selects. Include `go mod init`, the `go` directive, new modules, `replace`, `exclude`, tool pinning, tidying and pre-release scans.

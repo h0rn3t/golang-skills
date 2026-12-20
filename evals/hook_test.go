@@ -1203,6 +1203,16 @@ func TestPromptRouting(t *testing.T) {
 		return dir
 	}
 
+	t.Run("project instructions audit", func(t *testing.T) {
+		code, out := promptEvent(t, t.TempDir(), "audit-docs", t.TempDir(), "Audit AGENTS.md and CLAUDE.md for this Go monorepo. Do the documented commands still match CI? Show me the issues before editing.")
+		if code != 0 || !strings.Contains(out, "golang-skills:go-project-instructions") || strings.Contains(out, "go-code-review") {
+			t.Fatalf("unexpected routing %d: %s", code, out)
+		}
+		_, mixed := promptEvent(t, t.TempDir(), "mixed", t.TempDir(), "Review Go changes in main.go against AGENTS.md")
+		if !strings.Contains(mixed, "go-code-review") {
+			t.Fatalf("lost code review: %s", mixed)
+		}
+	})
 	t.Run("implement prompt names go-code", func(t *testing.T) {
 		t.Parallel()
 		code, out := promptEvent(t, t.TempDir(), "p1", t.TempDir(), implement)

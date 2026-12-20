@@ -428,7 +428,7 @@ go run ./cmd/abrun -corpus implement -runner opencode \
 
 ## Project structure
 
-[`skills/`](skills/) contains **26 modular skills**, **102 reference files**,
+[`skills/`](skills/) contains **26 modular skills**, **106 reference files**,
 **13 bundled scripts** and **7 asset templates**.
 
 | Directory | Contents |
@@ -455,8 +455,8 @@ bash -n hooks/*.sh
 golangci-lint config verify --config skills/go-linting/assets/golangci.yml
 ```
 
-The [evaluation suite](docs/EVALUATION.md) contains **160 trigger evals** and
-**132 quality evals**. Model runs are optional and consume tokens. Keep reports outside the repository.
+The [evaluation suite](docs/EVALUATION.md) contains **170 trigger evals** and
+**142 quality evals**. Model runs are optional and consume tokens. Keep reports outside the repository.
 
 ## License
 

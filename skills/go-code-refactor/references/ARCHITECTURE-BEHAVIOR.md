@@ -60,3 +60,26 @@ Never expose raw database details to a client. See
 - Verify that a CLI, worker or second handler cannot bypass authorization.
   Preserve identity and tenant propagation. Keep unrelated authorization
   frameworks out of the package move.
+
+## Network to in-process calls
+
+When replacing HTTP or RPC with a local call, trace the actual client,
+codec, middleware and handler. List the guarantees each supplied and the
+new owner of each retained guarantee. Record intentional changes explicitly.
+
+- Check authenticated identity, tenant isolation, authorization, validation,
+  admission limits and tracing. Do not trust caller-supplied identity fields.
+  Preserve cancellation and deadline budgets. Check for new call cycles.
+- Compare omitted, null, empty and default values after the old codec with
+  the local inputs. Compare error categories and retry decisions. Check
+  transaction boundaries and partial failure after a write.
+- Serialization used to isolate memory. Check both inputs and results for
+  shared pointers, maps and slice backing arrays. Mutate a nested value on
+  one side and verify the other side stays unchanged when isolation matters.
+  Copy only to the depth required by the contract.
+
+Run paired cases through the original transport and local entry point.
+Include success, cross-tenant denial, cancellation and dependency failure.
+Compare results, durable effects and rejected writes. Exercise concurrent
+access under the race detector. If the old path is unavailable, identify
+recorded fixtures and list any middleware behavior they cannot establish.

@@ -10,6 +10,8 @@ description: Use when writing, reviewing or explaining Go tests, including synct
 
 ## Resource Routing
 
+- `references/TEST-AUDIT-CAMPAIGN.md` - Read for a whole suite, package or subsystem audit.
+- `references/TEST-AUDIT.md` - Read when auditing tests, consolidating cases or checking overlap across layers.
 - `references/TEST-PATTERNS.md` — Read for golden files, parallel comparisons or fake time examples.
 - `references/TEST-ORGANIZATION.md` - Read for test double selection and naming, package structure, black-box tests or large suites. Also read when a parent test fails despite passing subtests.
 - `references/VALIDATION-APIS.md` - Read when designing an exported validation function or a `*test` package that other packages' tests call.
@@ -19,6 +21,8 @@ description: Use when writing, reviewing or explaining Go tests, including synct
 ## What Earns a Test
 
 For each new case, name a plausible change that would make the case fail.
+Ask which existing test would miss that change and why. Extend its table
+when possible. Across layers, name the distinct risk each case covers.
 Omit cases without one. Preserve existing tests unless asked
 ([Holding the Bar](../go-linting/SKILL.md#holding-the-bar)).
 
@@ -36,6 +40,8 @@ Omit cases without one. Preserve existing tests unless asked
 5. Skip trivial assignments, forwarding, generated code and compiler guarantees.
    Inspect uncovered lines for missing bugs. Coverage alone earns no case.
 
+For a check that can pass without the intended effect, probe
+[weak or vacuous assertions](references/TEST-AUDIT.md#check-assertions).
 Ask which cases would catch wrong comparisons, constants or branches,
 dropped effects, zero returns and missing input or access checks.
 Add cases for plausible defects that escape detection
@@ -198,6 +204,7 @@ Presence alone fits only a function with one error path.
 
 ## Related Skills
 
+- For upgrade and restart tests, use the [state compatibility matrix](../go-code/references/INCREMENTAL-IMPLEMENTATION.md#persisted-state-across-versions).
 - [go-error-handling](../go-error-handling/SKILL.md): designing the sentinels and error types a test matches.
 - [go-interfaces](../go-interfaces/SKILL.md): test doubles implemented at the consumer side; their names are [TEST-ORGANIZATION.md](references/TEST-ORGANIZATION.md#test-double-naming-conventions)'s.
 - [go-naming](../go-naming/SKILL.md): the identifiers a test declares.

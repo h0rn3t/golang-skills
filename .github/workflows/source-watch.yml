@@ -1,0 +1,23 @@
+name: Source Watch
+
+on:
+  schedule:
+    - cron: '17 8 5 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Compare upstream guidance with reviewed files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/check-source-versions.sh | tee -a "$GITHUB_STEP_SUMMARY"

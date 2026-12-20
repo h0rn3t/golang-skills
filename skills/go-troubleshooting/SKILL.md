@@ -1,6 +1,6 @@
 ---
 name: go-troubleshooting
-description: Use when investigating a Go failure or ticket whose cause is unknown. Examples include wrong or missing results, tenant-specific behavior, a regression, stage/prod/CI differences, a panic, hang, deadlock, leak, unexplained CPU/RSS growth, or a flaky test. Also use when a build or test breaks or a user asks why an inline diff or function failed, even if the cause looks obvious. Use for pasted compiler diagnostics, assertion failures, stack traces, profiles, logs, or requests to find a Go issue's root cause, even without the word debug. Does not cover rewriting ticket text, implementing an already-diagnosed fix alone (use go-code), or optimizing a known bottleneck (see go-performance).
+description: Use when diagnosing Go failures or tickets with unknown cause, including wrong or missing results, tenant differences, regressions, stage/prod/CI drift, panic, hang, deadlock, leak, CPU/RSS growth, flaky tests and broken builds. Include inline diffs, compiler diagnostics, assertions, stacks, profiles and logs even when the cause looks obvious. Exclude ticket rewrites, diagnosed fixes (go-code) and known bottlenecks (go-performance).
 ---
 
 # Go Troubleshooting
@@ -190,6 +190,7 @@ and the [first divergence](references/DATA-FLOW-TRACING.md).
 
 ## Related Skills
 
+- For operator recovery steps, follow the [service runbook](../go-documentation/references/RUNBOOK.md).
 - [go-resilience](../go-resilience/SKILL.md): retries, overload, fallback.
 - [go-database](../go-database/SKILL.md): query, tenant-filter, pool fixes.
 - [go-http](../go-http/SKILL.md): request, response, client, server fixes.

@@ -1,6 +1,6 @@
 ---
 name: go-logging
-description: Use when choosing a logging approach, configuring slog, writing structured log statements, or deciding log levels in Go. Also use when making a Go service observable. This includes request-scoped context, trace correlation, metric shape and label cardinality, dashboards and alerts as done-criteria. Also use when setting up production logging or migrating from log to slog, even if the user doesn't explicitly mention logging. Does not cover error handling strategy (see go-error-handling).
+description: Use when working on Go logging, slog setup or migration, log levels, structured fields, request context, trace correlation, metrics and label cardinality, dashboards, alerts and production observability. Error strategy belongs to go-error-handling.
 ---
 
 # Go Logging
@@ -193,6 +193,7 @@ before-send hook.
 
 ## Related Skills
 
+- For operator recovery steps, follow the [service runbook](../go-documentation/references/RUNBOOK.md).
 - [go-error-handling](../go-error-handling/SKILL.md): log or return, the handle-once pattern.
 - [go-context](../go-context/SKILL.md): which request-scoped values a context may carry.
 - [go-performance](../go-performance/SKILL.md): hot-path logging and allocations in log calls.

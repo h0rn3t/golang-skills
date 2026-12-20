@@ -1,6 +1,6 @@
 ---
 name: go-security
-description: Use when writing or reviewing Go code that touches untrusted input, secrets, or credentials. Use it for decisions about who may act on what. This includes authentication, authorization, tenant isolation in handlers, exports, and background jobs, OAuth or gRPC identity. Also use for SQL, shell, or template injection, path traversal, SSRF, cookies and security headers. Use it for password hashing, TLS settings, token comparison, or what may appear in a log line. Also use when a handler accepts a file name, URL, or command argument from a client. Use it when asked to find "vulnerabilities", even if the user never says "security". Does not cover the os.Root and crypto/rand mechanics (see go-defensive) or the dependency CVE scan in the gate (see go-linting).
+description: Use when handling Go trust boundaries and vulnerabilities, including untrusted input, secrets, credentials, authentication, authorization, tenant isolation, exports, jobs, OAuth, gRPC identity, SQL/shell/template injection, file paths, SSRF, client URLs or commands, cookies, headers, password hashing, TLS, token comparison and safe logging. See go-defensive for os.Root and crypto/rand, go-linting for dependency CVEs.
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 ---
 

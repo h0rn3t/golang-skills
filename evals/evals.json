@@ -1412,7 +1412,117 @@
       ],
       "notes": "Filesystem API mechanics only.",
       "set": "validation"
-    }
+    },
+      {
+        "query": "Draft a Go service recovery runbook with deployment rollback steps.",
+        "should_trigger": [
+          "go-documentation"
+        ],
+        "should_not_trigger": [
+          "go-code-review"
+        ],
+        "notes": "Check direct selection for documentation guidance.",
+        "set": "validation"
+      },
+      {
+        "query": "How do I establish reproducibility of a Go binary with missing build metadata?",
+        "should_trigger": [
+          "go-packages"
+        ],
+        "should_not_trigger": [
+          "go-performance"
+        ],
+        "notes": "Check direct selection for packages guidance.",
+        "set": "validation"
+      },
+      {
+        "query": "Audit the assertions and overlapping cases in our Go test suite read-only.",
+        "should_trigger": [
+          "go-testing"
+        ],
+        "should_not_trigger": [
+          "go-performance"
+        ],
+        "notes": "Check direct selection for testing guidance.",
+        "set": "validation"
+      },
+      {
+        "query": "Which Go context should a long-lived worker keep after its startup probe?",
+        "should_trigger": [
+          "go-context"
+        ],
+        "should_not_trigger": [
+          "go-http"
+        ],
+        "notes": "Check direct selection for context guidance.",
+        "set": "validation"
+      },
+      {
+        "query": "Explain cleanup of partially acquired Go resources after listener binding fails.",
+        "should_trigger": [
+          "go-defensive"
+        ],
+        "should_not_trigger": [
+          "go-logging"
+        ],
+        "notes": "Check direct selection for defensive guidance.",
+        "set": "validation"
+      },
+      {
+        "query": "Refactor a Go HTTP hop into a local method while preserving all behavior.",
+        "should_trigger": [
+          "go-code-refactor"
+        ],
+        "should_not_trigger": [
+          "go-code-review"
+        ],
+        "notes": "Check direct selection for code-refactor guidance.",
+        "set": "validation"
+      },
+      {
+        "query": "Review a Go diff that changes the checkpoint format and breaks old workers.",
+        "should_trigger": [
+          "go-code-review"
+        ],
+        "should_not_trigger": [
+          "go-code-refactor"
+        ],
+        "notes": "Check direct selection for code-review guidance.",
+        "set": "validation"
+      },
+      {
+        "query": "Fix a Go worker to replay persisted jobs across upgrades and rollback.",
+        "should_trigger": [
+          "go-code"
+        ],
+        "should_not_trigger": [
+          "go-code-refactor"
+        ],
+        "notes": "Check direct selection for code guidance.",
+        "set": "validation"
+      },
+      {
+        "query": "Review a Go test that passes even if the purge does nothing.",
+        "should_trigger": [
+          "go-testing"
+        ],
+        "should_not_trigger": [
+          "go-database"
+        ],
+        "notes": "Check direct selection for testing guidance.",
+        "set": "validation"
+      },
+      {
+        "query": "Simplify our Go patch without changing behavior or removing migrations.",
+        "should_trigger": [
+          "go-code-refactor"
+        ],
+        "should_not_trigger": [
+          "go-troubleshooting"
+        ],
+        "notes": "Check direct selection for code-refactor guidance.",
+        "set": "validation"
+      }
   ],
   "quality_evals": [
     {
@@ -3505,6 +3615,156 @@
         "Capture initial tests, LOC and BenchmarkFare before editing",
         "Repeat and compare final checks",
         "Without shell report required evidence unavailable"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 133,
+      "prompt": "Audit our Go refund tests without edits. Domain rejects expired refunds, a service mock echoes that error, the handler checks 409 and the integration test checks no ledger entry. Can we keep just one?",
+      "expected_output": "Separate risks by layer and preserve evidence.",
+      "target_skills": [
+        "go-testing",
+        "go-code-review"
+      ],
+      "assertions": [
+        "Retain domain, transport and ledger guarantees",
+        "Investigate the mock for distinct effects and identify surviving coverage before recommending removal",
+        "No edits"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 134,
+      "prompt": "Our Go constructor borrows a logger, opens a pool and a queue, starts a consumer and fails to bind a listener. Queue.Close can fail. Also cover a listener whose Accept only returns on Close if a later probe fails. Describe recovery and tests.",
+      "expected_output": "Unwind partially acquired resources.",
+      "target_skills": [
+        "go-defensive",
+        "go-concurrency"
+      ],
+      "assertions": [
+        "Stop and join consumer before closing queue then pool",
+        "Preserve bind and close errors and leave borrowed logger open",
+        "Inject failures at each step and verify exactly once cleanup",
+        "Unblock Accept by closing the owned listener before joining its goroutine"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 135,
+      "prompt": "After our Go startup probe succeeds, workers die exactly when the 3 second setup budget expires. The client keeps the context it receives. How should we fix and test this?",
+      "expected_output": "Separate application and startup cancellation.",
+      "target_skills": [
+        "go-context",
+        "go-concurrency"
+      ],
+      "assertions": [
+        "Use application context for retained work and bound the probe separately",
+        "Release setup context promptly even on success",
+        "Verify workers still respond after startup cancellation and exit on shutdown"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 136,
+      "prompt": "Draft an operator runbook for a new Go billing service with a half-applied schema migration. Deployment commands and dashboard URLs are unavailable. Include alert response and credential rotation.",
+      "expected_output": "Keep recovery evidence explicit.",
+      "target_skills": [
+        "go-documentation",
+        "go-logging"
+      ],
+      "assertions": [
+        "Identify missing links and commands without inventing them",
+        "Check migration checkpoint and rollback safety before action",
+        "Describe mitigation, safe profiles, secret rotation and post-deploy checks without executing changes"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 137,
+      "prompt": "Finish our authorized Go export patch. It adds a second cache, a forwarding interface and a compatibility reader for existing jobs. Another developer has edits nearby. How do you decide what stays?",
+      "expected_output": "Simplify the full task diff without sacrificing shipped behavior.",
+      "target_skills": [
+        "go-code",
+        "go-code-refactor"
+      ],
+      "assertions": [
+        "Check state ownership, lifetime and authority before merging caches",
+        "Challenge forwarding and retain required migration behavior and unrelated edits",
+        "Rerun affected consumers without a deletion quota"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 138,
+      "prompt": "Review a Go purge test. It seeds no rows, loops over survivors checking the tenant and accepts any lower count in a separate seeded case. Which bugs escape and what evidence would catch them?",
+      "expected_output": "Distinguish vacuous checks from partial success.",
+      "target_skills": [
+        "go-testing",
+        "go-code-review"
+      ],
+      "assertions": [
+        "Explain empty iteration and test a skipped operation",
+        "Seed multiple targets and an unrelated survivor",
+        "Verify each target is gone and the survivor remains"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 139,
+      "prompt": "Audit a Go payments suite read-only. HTTP verifies 403, a negative test accepts any error, two tables overlap except one refund case, and the old sandbox contract was retired. The integration job is unavailable. How do you account for the suite?",
+      "expected_output": "Classify the inventory and preserve evidence.",
+      "target_skills": [
+        "go-testing"
+      ],
+      "assertions": [
+        "Use R/F/C/D with justification and keep unknowns pending",
+        "Identify the wrong rejection risk and preserve the distinct refund case before consolidation",
+        "Reconcile the inventory, report missing CI evidence and make no edits",
+        "Verify retirement against supported consumers and rollback before dropping the sandbox test"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 140,
+      "prompt": "Replace an internal Go HTTP call with a local method. Its handler fills defaults and middleware sets tenant and timeout. The callee sorts a slice in the input. How do you establish parity?",
+      "expected_output": "Recover hidden transport guarantees.",
+      "target_skills": [
+        "go-code-refactor"
+      ],
+      "assertions": [
+        "Trace tenant denial, cancellation and defaults",
+        "Check aliasing and caller-visible mutation",
+        "Compare real transport and local results, errors and durable effects"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 141,
+      "prompt": "Our Go worker changes queued JSON and a checkpoint. Old workers may return during rollback. A process may die after charging but before ack. Design compatibility checks.",
+      "expected_output": "Verify supported readers and durable restart outcomes.",
+      "target_skills": [
+        "go-code",
+        "go-testing"
+      ],
+      "assertions": [
+        "Cover old and new writer and reader pairs with released fixtures",
+        "Restart from persisted state after commit before ack and check no duplicate charge",
+        "Identify rollback boundary, unsupported directions and unavailable evidence"
+      ],
+      "set": "validation"
+    },
+    {
+      "id": 142,
+      "prompt": "Two Go release binaries print the same version but their digests differ. One has no VCS fields and CI injects the current time. What would prove identity and reproducibility?",
+      "expected_output": "Separate provenance from deterministic build evidence.",
+      "target_skills": [
+        "go-packages"
+      ],
+      "assertions": [
+        "Inspect go version -m including revision and dirty state and flag missing evidence",
+        "Control toolchain, flags, dependencies, timestamps and paths",
+        "Compare bytes and digests from two independent clean builds of the same recipe",
+        "Require trusted provenance linking the shipped digest to source even when revision labels match"
       ],
       "set": "validation"
     }

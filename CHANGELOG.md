@@ -6,6 +6,17 @@ All notable changes to this repository are documented here.
 
 ### Added
 
+- Ten trigger cases and two executable implementation tasks cover new routing,
+  blocking worker shutdown and replay after a committed charge.
+- `evalrun` accepts a plugin snapshot, trigger filter and Claude effort level
+  for paired comparisons with the same prompts.
+- The Reader Pass now checks the full diff for unnecessary complexity.
+  Test audits cover weak assertions, whole suites and overlapping cases
+  across layers. New guidance covers local calls replacing network hops,
+  persisted state across releases, reproducible Go binaries, partial startup
+  cleanup, worker lifetimes and service runbooks. Ten validation cases
+  exercise these decisions.
+- A monthly read-only Source Watch reports changes to upstream guidance.
 - opencode 2 plugin `hooks/opencode/golang-skills.ts` runs the Claude Code
   hooks through `go-hook-helper.sh opencode`: routing note, ladder,
   skill-load gate, edit checks and receipts. `abrun -opencode-hooks`
@@ -19,6 +30,8 @@ All notable changes to this repository are documented here.
 
 ### Changed
 
+- Shorter descriptions cover five skills. Source Watch links both file versions.
+  Plugin versions again match the latest tag until the next release.
 - The bundled `golangci.yml` enables `asciicheck`, `bidichk`, `copyloopvar`
   and `gocritic`. It adds the `nilness` and `unusedwrite` checks to `govet`
   and sets `run.timeout: 5m`. `go-linting` and `go-verify` advise the user
@@ -79,6 +92,12 @@ All notable changes to this repository are documented here.
 
 ### Fixed
 
+- Quality grading rejects duplicate, missing and invalid checklist results.
+  Go instruction audits route to go-project-instructions. Refactoring loads
+  go-testing before any test edit. Mutation probes stop on setup failure.
+- Startup cleanup interrupts blocking I/O before the join. Test removals
+  distinguish duplication from retired contracts. Binary checks verify the
+  shipped digest against trusted provenance.
 - `verify-refactor.sh` uses the project lint config or explicitly selects
   the bundled config for both `baseline` and `after`. This catches findings
   the default linters missed.

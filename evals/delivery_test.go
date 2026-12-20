@@ -272,6 +272,8 @@ func TestGoOwnerRoutes(t *testing.T) {
 	// trigger independent of the text being checked, including ownerless rows.
 	want := map[string]string{
 		"errors, wrapping":         "error-handling",
+		"service startup":          "context defensive",
+		"recovery documentation":   "documentation logging",
 		"goroutines, channels":     "concurrency context",
 		"context.Context":          "context concurrency",
 		"`synctest`, `httptest`":   "testing",

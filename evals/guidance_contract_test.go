@@ -309,7 +309,7 @@ func TestGuidanceHoldouts(t *testing.T) {
 	}
 	seen := map[int]bool{}
 	for _, x := range corpus.Quality {
-		if x.ID < 125 || x.ID > 132 {
+		if x.ID < 125 || x.ID > 142 {
 			continue
 		}
 		seen[x.ID] = true
@@ -318,7 +318,7 @@ func TestGuidanceHoldouts(t *testing.T) {
 			t.Errorf("invalid or duplicated holdout %d", x.ID)
 		}
 	}
-	if len(seen) != 8 {
+	if len(seen) != 18 {
 		t.Fatalf("missing guidance holdouts: %v", seen)
 	}
 }
@@ -461,5 +461,31 @@ func TestSkillCommandsSurvive(t *testing.T) {
 				t.Errorf("%s: missing command %q", path, command)
 			}
 		}
+	}
+}
+
+func TestAuditStartupAndChangeGuidance(t *testing.T) {
+	for file, terms := range map[string][]string{
+		"go-testing/SKILL.md":                                  {"TEST-AUDIT.md", "distinct risk", "TEST-AUDIT-CAMPAIGN.md", "#check-assertions", "#persisted-state-across-versions"},
+		"go-testing/references/TEST-AUDIT.md":                  {"explicitly authorized", "surviving test", "CI job", "persistence check", "transport check", "Skip the operation", "only part of the operation", "unrelated record survives", "valid control"},
+		"go-testing/references/TEST-AUDIT-CAMPAIGN.md":         {"Start read-only", "| R | Retain", "| F | Fix", "| C | Consolidate", "| D | Delete candidate", "explicit permission for removals", "R + F + C + D + pending"},
+		"go-code-review/SKILL.md":                              {"TEST-AUDIT.md", "#partial-initialization", "#service-startup", "#check-assertions", "TEST-AUDIT-CAMPAIGN.md", "#network-to-in-process-calls", "#persisted-state-across-versions", "REPRODUCIBLE-BUILDS.md"},
+		"go-context/SKILL.md":                                  {"application context to long-lived workers", "success or failure", "worker still serves", "worker to exit"},
+		"go-defensive/SKILL.md":                                {"borrowed resources", "Unblock I/O", "release Accept", "Join workers", "reverse dependency order", "Continue after a close error", "Inject failure"},
+		"go-concurrency/SKILL.md":                              {"#partial-initialization", "#service-startup"},
+		"go-documentation/SKILL.md":                            {"RUNBOOK.md"},
+		"go-documentation/references/RUNBOOK.md":               {"unverified", "mitigation", "private access", "rollback command", "partial migrations", "credential rotation", "stop condition"},
+		"go-logging/SKILL.md":                                  {"RUNBOOK.md"},
+		"go-troubleshooting/SKILL.md":                          {"RUNBOOK.md"},
+		"go-code/SKILL.md":                                     {"Final simplification", "full task diff", "unrelated edits", "Rerun cases", "persisted state", "reproducible builds"},
+		"go-code-refactor/SKILL.md":                            {"merge base", "production and test deltas", "network calls with local calls"},
+		"go-code-refactor/references/ARCHITECTURE-BEHAVIOR.md": {"middleware", "slice backing arrays", "original transport and local entry point", "cross-tenant denial", "cancellation"},
+		"go-code/references/INCREMENTAL-IMPLEMENTATION.md":     {"| Old | Old |", "| Old | New |", "| New | Old |", "| New | New |", "| Interrupted | Restarted |", "commit but before acknowledgement", "last safe rollback point"},
+		"go-packages/SKILL.md":                                 {"REPRODUCIBLE-BUILDS.md"},
+		"go-packages/references/REPRODUCIBLE-BUILDS.md":        {"vcs.revision", "vcs.modified", "revision identity unverified", "empty build caches", "-trimpath", "wall-clock timestamps", "byte for byte"},
+	} {
+		t.Run(file, func(t *testing.T) {
+			requireGuidance(t, guidanceText(t, "skills/"+file), terms...)
+		})
 	}
 }

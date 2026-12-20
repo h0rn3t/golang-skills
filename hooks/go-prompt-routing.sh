@@ -157,6 +157,10 @@ if [[ -n "${CLAUDE_PLUGIN_ROOT:-}" && -f "$manifest" ]]; then
     ns="$("$helper" plugin-name "$manifest")" || ns=""
 fi
 q() { printf '%s%s' "${ns:+$ns:}" "$1"; }
+if [[ "$skill" == go-project-instructions ]]; then
+    printf 'For this instructions audit, load the `%s` skill and keep the audit read-only.\n' "$(q "$skill")"
+    exit 0
+fi
 owners=""
 if [[ -n "${files[*]-}" ]]; then
     owners="$(bash "$(dirname "${BASH_SOURCE[0]}")/go-code-routing.sh" --hints "${files[@]}" 2>/dev/null)" || owners=""

@@ -1,6 +1,6 @@
 ---
 name: go-documentation
-description: Use when writing or reviewing Go doc comments, or creating exported types, functions, or packages even without a documentation request. Internal code comments belong to go-style-core.
+description: Use when writing or reviewing Go service runbooks or Go doc comments, or creating exported types, functions, or packages even without a documentation request. Internal code comments belong to go-style-core.
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 ---
 
@@ -8,6 +8,7 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 
 ## Resource Routing
 
+- `references/RUNBOOK.md` - Read for production service runbooks and recovery instructions.
 - `scripts/check-docs.sh` - Run when checking exported functions, types, methods, constants, and packages for missing doc comments.
 - `scripts/check-docs-ast.go` - Implementation helper built and run by `check-docs.sh`; not run or read directly.
 - `assets/doc-template.go` - Use when starting a documented package or exported API.

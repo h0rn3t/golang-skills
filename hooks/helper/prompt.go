@@ -199,6 +199,12 @@ var (
 	conceptQuestion = regexp.MustCompile(`(?i)^\s*(?:explain|how|which|what|why|when|should|` +
 		strings.ReplaceAll(`поясн\w*|объясн\w*|`, `\w`, w) + `(?:як|как|який|яка|какой|какая|чому|почему|що|что|коли|когда))` + we)
 	locateQuestion = words(`find|locate|where|who|show|trace|знайд\w*|найд\w*|покаж\w*|де|где|хто|кто`)
+	// A document written beside the code, not a doc comment: Haiku 5.5 drafted
+	// a runbook with no skill in 3 of 6 runs (trigger set, 2026-12-20).
+	docDraft = regexp.MustCompile(`(?i)` + wb + `(?:draft|write|prepare|compose|create|update|` +
+		strings.ReplaceAll(`напиш\w*|напис\w*|склад\w*|состав\w*|підгот\w*|подгот\w*|створ\w*|созда\w*|онов\w*|обнов\w*`, `\w`, w) +
+		`)[^\pL\pN_](?:.*[^\pL\pN_])?(?:runbooks?|playbooks?|readme|design\s+docs?|adrs?|post-?mortems?|` +
+		strings.ReplaceAll(`ранбук\w*|регламент\w*|інструкці\w*|инструкци\w*`, `\w`, w) + `)` + we)
 	// "this function", "our package": a question about the repository's code.
 	pointsAtCode = words(`this|these|our|my|эт[аоиу]\w*|наш\w*|мо[йяеи]\w*|цей|ця|ці|ць\w*`)
 	// A review asked for, not one mentioned: the word opens the prompt or
@@ -540,7 +546,9 @@ func promptParse() {
 	case !isReview && !wantsEdit && !subtract.MatchString(prompt) &&
 		!locateQuestion.MatchString(prompt) && !pointsAtCode.MatchString(prompt) &&
 		(conceptQuestion.MatchString(prompt) || strings.HasSuffix(strings.TrimSpace(prompt), "?")):
-		emit("go-question", "a question about Go", "note")
+		emit("go-topic", "a question about Go", "note")
+	case !isReview && docDraft.MatchString(prompt):
+		emit("go-topic", "a Go document to write", "note")
 	case question || (!isReview && readOnlyRequest.MatchString(prompt)):
 	case instructionReview.MatchString(prompt) && !strings.Contains(strings.ToLower(prompt), ".go") && !goPatch.MatchString(prompt):
 		emit("go-project-instructions", "an audit of Go project instructions", "note")

@@ -136,7 +136,7 @@ if [[ "$mode" == "slash" ]]; then
     mkdir -p "$state" && printf '%s\n' "$skill" >> "$state/loaded"
     # The same usage-log line go-code-routing.sh writes for a Skill or Read load.
     hook_usage load "${session:-default}" "$skill" slash
-elif [[ "$skill" != go-question ]]; then
+elif [[ "$skill" != go-topic ]]; then
     has "$state/prompted" "$skill" && exit 0
     mkdir -p "$state" && printf '%s\n' "$skill" >> "$state/prompted"
 fi
@@ -157,9 +157,9 @@ if [[ -n "${CLAUDE_PLUGIN_ROOT:-}" && -f "$manifest" ]]; then
     ns="$("$helper" plugin-name "$manifest")" || ns=""
 fi
 q() { printf '%s%s' "${ns:+$ns:}" "$1"; }
-# Every question gets the line: each may have a different owner.
-if [[ "$skill" == go-question ]]; then
-    printf 'golang-skills: this prompt looks like %s. Before answering, load the go-* skill whose description owns its topic (Skill tool, name `%s`); answer without one only if none does.\n' "$kind" "$(q 'go-<topic>')"
+# Every question or document gets the line: each may have a different owner.
+if [[ "$skill" == go-topic ]]; then
+    printf 'golang-skills: this prompt looks like %s. Before you answer or write it, load the go-* skill whose description owns its topic (Skill tool, name `%s`); go without one only if none does.\n' "$kind" "$(q 'go-<topic>')"
     exit 0
 fi
 if [[ "$skill" == go-project-instructions ]]; then

@@ -1390,10 +1390,12 @@ func TestPromptRouting(t *testing.T) {
 		}
 	})
 
-	// A question about Go itself asks for the skill that owns its topic: without
-	// the line Haiku 5.5 loaded no skill in 30 of 30 runs (trigger set,
-	// 2026-12-20). A question about the repository's code stays silent.
-	t.Run("question about Go names the topic owner", func(t *testing.T) {
+	// A question about Go itself, or a document written beside the code, asks
+	// for the skill that owns its topic: without the line Haiku 5.5 loaded no
+	// skill for questions in 30 of 30 runs and for a runbook in 3 of 6
+	// (trigger set, 2026-12-20). A question about the repository's code stays
+	// silent, and a doc comment is Go code to write.
+	t.Run("question or document names the topic owner", func(t *testing.T) {
 		t.Parallel()
 		for _, tt := range []struct {
 			prompt string
@@ -1404,9 +1406,12 @@ func TestPromptRouting(t *testing.T) {
 			{"How do I establish reproducibility of a Go binary with missing build metadata?", true},
 			{"Explain what this Go function does and why it uses a mutex", false},
 			{"Where is CreateUser implemented in Go?", false},
+			{"Draft a Go service recovery runbook with deployment rollback steps.", true},
+			{"Напиши README для Go-сервісу", true},
+			{"Write doc comments for the exported Go API", false},
 		} {
 			_, out := promptEvent(t, t.TempDir(), "p25", t.TempDir(), tt.prompt)
-			if got := strings.Contains(out, "looks like a question about Go"); got != tt.want {
+			if got := strings.Contains(out, "owns its topic"); got != tt.want {
 				t.Errorf("%q: question note = %t, want %t:\n%s", tt.prompt, got, tt.want, out)
 			}
 		}

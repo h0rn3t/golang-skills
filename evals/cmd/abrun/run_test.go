@@ -161,6 +161,7 @@ fi
 		{name: "passing", test: `package task; import "testing"; func TestValue(t *testing.T) { if Value()!=1 { t.Fatal("wrong value") } }`, keep: true, valid: true},
 		{name: "failing", test: `package task; import "testing"; func TestValue(t *testing.T) { t.Fatal("model assertion failed") }`, keep: true},
 		{name: "uncompilable", test: `package task; import "testing"; func TestValue(t *testing.T) { missing() }`, keep: true},
+		{name: "all skipped", test: `package task; import "testing"; func TestValue(t *testing.T) { t.Skip("not run") }`, valid: true},
 		{name: "absent", keep: true, valid: true},
 		{name: "cleanup", valid: true},
 	} {
@@ -189,7 +190,7 @@ fi
 				t.Errorf("runOne(%s) valid=%v, want %v", tt.name, valid, tt.valid)
 			}
 			wantTests := "pass"
-			if tt.test == "" {
+			if tt.test == "" || tt.name == "all skipped" {
 				wantTests = "skipped"
 			} else if !tt.valid {
 				wantTests = "fail"

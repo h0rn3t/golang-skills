@@ -220,13 +220,51 @@ The runner renames model tests to `*_test.go.model` before it copies in
 `_golden/`. The model never sees the hidden tests. Keep raw JSON with
 published results. Treat model runs as exploratory.
 
-By default, abrun sessions have no shell or MCP server. Use `-shell go` for
+Claude sessions default to no shell. OpenCode keeps its default shell permissions.
+Use `-shell go` for
 Go tools and bundled scripts. The `commands` field counts calls.
 For gopls, use `-gopls mcp` with its own `--mcp-config` or `-gopls cli` with
 `Bash(gopls:*)`. Check `gopls_calls` per result.
 With `-keep`, the runner prints the directory under `$TMPDIR/abrun-keep-*`.
 
+### OpenCode checks
+
+Use `-runner opencode -opencode-hooks` to install the adapter in each skill
+arm. The control has no plugin. A new implementation prompt requests one
+batch of skill loads. The first production Go read can add one contract
+reminder per session. After a Go edit the next request includes checks
+that need attention. This is advice. OpenCode has no final Stop check.
+
+The adapter handles Edit, Write, MultiEdit, patch destinations and simple
+literal `cat` heredocs under the workspace. It skips dynamic shell paths.
+A patch runs file checks on each Go destination and package checks on
+the last destination in each package. Only the normal receipt verifier
+can grant credit. Run `bun test evals/testdata/opencode-hooks.test.ts`
+to exercise the adapter with scripted callbacks and real helper scripts.
+
 ### Read the results
+
+- OpenCode `routing.confirmed` separates first attempts from
+  `router_before_first_success` and `test_first_success`. These describe
+  observed tools. A test file alone cannot prove contract coverage.
+  Overlap, opaque execution and patches can leave order unknown.
+  `hook_events` counts adapter replies, `hook_contexts` counts notes
+  appended to tool results, and `attributed_gate_blocks` excludes
+  `verification_blocks`. The optional log holds event categories only.
+  Missing telemetry stays unmeasured. A process in the session can affect
+  this log, so never use it to grant verification credit.
+- `steps.session_ms` measures OpenCode CLI time including hooks. Token
+  means cover runs where every step reported positive input and output.
+  Read `metered_turns` before comparing totals. Cache usage is excluded.
+- `new_lint` matches production diagnostics by file, rule, text, column and
+  source lines, falling back to line number without source. Repeated
+  findings count individually. Identical code in the same file can be
+  ambiguous. Keep absolute lint counts and suppression changes alongside it.
+- For all 23 implementation tasks, omit `-tasks`. Add `-race-tests` to run
+  the original model suite and hidden contracts under the race detector.
+  A suite with no passing test events is skipped if it exits successfully.
+  Mutation probes run separately without race instrumentation. A nonzero
+  exit without a failing test event leaves the mutation score unmeasured.
 
 - `-mutants N` injects up to N changes such as a flipped comparison or a
   missing condition. Read `mutation` to see how many the model's tests caught.

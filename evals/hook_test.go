@@ -2781,3 +2781,14 @@ func TestGuidancePromptRouting(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenCodeAdapter(t *testing.T) {
+	_, err := exec.LookPath("bun")
+	if err != nil {
+		t.Skip("Bun is required for the OpenCode adapter test")
+	}
+	cmd := exec.CommandContext(t.Context(), "bun", "test", "testdata/opencode-hooks.test.ts")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}

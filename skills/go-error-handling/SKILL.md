@@ -36,6 +36,11 @@ For example, use a default for `errors.Is(err, ErrUserNotFound)`.
 If you discard an error, explain why on the same line
 (`n, _ := b.Write(p) // never returns a non-nil error`). Flag a bare `_`.
 
+When cleanup can invalidate the result, check its error even after a
+successful operation. Preserve the primary failure if cleanup also fails.
+For best-effort cleanup, explain why its failure cannot change the result.
+Never silence an unchecked read or close solely to satisfy a linter.
+
 To report all independent failures, use `errors.Join`. This applies to
 field validation and resource cleanup. Both `errors.Is` and `errors.AsType`
 can inspect the joined errors.

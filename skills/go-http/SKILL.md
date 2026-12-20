@@ -84,6 +84,8 @@ Reuse clients and transports. Use request contexts and a finite timeout
 for ordinary requests, cancellation and an idle policy for streams.
 Keep upload bytes immutable across independent retry readers. Close every
 response, check status and bound the entire body before decoding.
+For retries, close each body before the next attempt. Follow the
+[client cleanup rule](references/CLIENTS.md#clients) for rejected responses.
 
 ## Partial Updates
 

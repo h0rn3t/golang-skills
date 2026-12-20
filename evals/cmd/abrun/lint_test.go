@@ -186,3 +186,15 @@ cp "$ABRUN_TEST_SOURCE/task.go" task/task.go
 		})
 	}
 }
+
+func TestNewLintIssues(t *testing.T) {
+	original := lintKey{File: "legacy.go", Rule: "errcheck", Text: "ignored", Source: "f()"}
+	moved := original
+	moved.File = "new.go"
+	if got := newLintIssues([]lintKey{original, original}, []lintKey{original, moved}); got != 1 {
+		t.Fatal(got)
+	}
+	if got := newLintIssues([]lintKey{original}, []lintKey{original, original}); got != 1 {
+		t.Fatal(got)
+	}
+}

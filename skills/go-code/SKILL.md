@@ -154,6 +154,10 @@ before editing and on the final diff. Report the result in step 6.
 
 Use [go-linting](../go-linting/SKILL.md#verification-gate) to select the scope.
 Use the repository gate when available. Otherwise, use the defaults.
+After the last edit, verify receipts once per affected package. Run only
+missing checks at the selected scope. An edit invalidates earlier evidence
+for changed inputs. Confirm the contract tests remain and ran. Resolve new
+lint findings and report unrelated existing ones separately.
 Run the applicable scripts for evidence the gate lacks.
 
 - Error handling: `bash <installed-skill-dir>/../go-error-handling/scripts/check-errors.sh ./...`.

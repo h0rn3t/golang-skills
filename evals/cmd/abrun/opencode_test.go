@@ -392,3 +392,64 @@ func TestOpencodeEditOrder(t *testing.T) {
 		})
 	}
 }
+
+func TestOpencodeRetryEvidence(t *testing.T) {
+	turn := parseOpencodeStream([]byte(`{"type":"tool_use","part":{"tool":"edit","state":{"status":"error","input":{"path":"app.go"}}}}
+{"type":"step_finish"}
+{"type":"tool_use","part":{"tool":"skill","state":{"status":"completed","input":{"id":"go-code"}}}}
+{"type":"step_finish"}
+{"type":"tool_use","part":{"tool":"multiedit","state":{"status":"completed","input":{"filePath":"app_test.go"}}}}`))
+	turn.recordHooks("before\nroute-block\nafter\ncontext\n")
+	e := turn.routing.Confirmed
+	if *e.RouterBeforeFirstGoEdit || !*e.RouterBeforeFirstSuccess || !*e.TestFirstSuccess || e.AttributedGateBlocks != 1 || e.HookContexts != 1 || e.HookEvidence != "observed" {
+		t.Fatalf("%+v", e)
+	}
+}
+func TestOpencodeUnknownEvidence(t *testing.T) {
+	turn := parseOpencodeStream([]byte(`{"type":"tool_use","part":{"tool":"execute","state":{"status":"completed","input":{}}}}
+{"type":"tool_use","part":{"tool":"write","state":{"status":"completed","input":{"path":"x.go"}}}}`))
+	turn.recordHooks("invalid\n")
+	if e := turn.routing.Confirmed; e.TestFirstSuccess != nil || e.HookEvidence != "partial" || e.ToolEvidence != "partial" {
+		t.Fatalf("%+v", e)
+	}
+}
+
+func TestOpencodeHookLogPerArm(t *testing.T) {
+	bin := t.TempDir()
+	cli := filepath.Join(bin, "opencode")
+	if err := os.WriteFile(cli, []byte(`#!/bin/sh
+if [ -n "$GOLANG_SKILLS_AB_EVENTS" ]; then
+ printf 'before\nroute-block\n' >> "$GOLANG_SKILLS_AB_EVENTS"
+fi
+echo '{"type":"step_finish"}'
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(cli, 0o700); err != nil { //nolint:gosec // G302: only the owner can execute this temporary CLI fixture.
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	for _, name := range []string{controlArm, "baseline", "baseline"} {
+		turn := runOpencodeTurn(options{opencodeHooks: true, timeout: time.Minute}, arm{Name: name, home: t.TempDir()}, t.TempDir(), "probe")
+		if turn.err != nil {
+			t.Fatal(turn.err)
+		}
+		e := turn.routing.Confirmed
+		if name == controlArm && e.HookEvidence != "unmeasured" || name != controlArm && (e.HookEvidence != "observed" || e.AttributedGateBlocks != 1) {
+			t.Fatalf("%s: %+v", name, e)
+		}
+	}
+}
+
+func TestOpencodeMeteredSteps(t *testing.T) {
+	turn := parseOpencodeStream([]byte(`{"type":"step_finish","part":{"tokens":{"input":45,"output":18,"reasoning":3}}}
+{"type":"step_finish","part":{"tokens":{"input":0,"output":0}}}`))
+	s := turn.steps
+	if s.MeteredTurns != 1 || s.InputTokens != 45 || s.OutputTokens != 18 || s.ThinkingTokens != 3 {
+		t.Fatalf("%+v", s)
+	}
+	line := stepsLine(report{Runner: runnerOpencode, Results: []result{{Steps: s}}}, "")
+	if strings.Contains(line, "tokens") {
+		t.Fatal(line)
+	}
+}

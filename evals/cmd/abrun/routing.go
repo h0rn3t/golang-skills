@@ -29,6 +29,12 @@ type routingStats struct {
 // Before-first поля належать першому CLI turn, лічильники складаються;
 // Turns зберігає незалежний контекст кожного нового CLI invocation.
 type routingEvidence struct {
+	RouterBeforeFirstSuccess *bool `json:"router_before_first_success,omitempty"`
+	TestFirstSuccess         *bool `json:"test_first_success,omitempty"`
+	HookEvents               int   `json:"hook_events,omitempty"`
+	HookContexts             int   `json:"hook_contexts,omitempty"`
+	VerificationBlocks       int   `json:"verification_blocks,omitempty"`
+
 	Version                              int      `json:"version"`
 	ToolEvidence                         string   `json:"tool_evidence"`
 	HookEvidence                         string   `json:"hook_evidence"`
@@ -367,6 +373,9 @@ func (st *routingStats) add(t routingStats) {
 	st.Confirmed.GoEditAttempts += t.Confirmed.GoEditAttempts
 	st.Confirmed.SuccessfulGoEdits += t.Confirmed.SuccessfulGoEdits
 	st.Confirmed.SuccessfulGoEditsAttemptedBeforeLoad += t.Confirmed.SuccessfulGoEditsAttemptedBeforeLoad
+	st.Confirmed.HookEvents += t.Confirmed.HookEvents
+	st.Confirmed.HookContexts += t.Confirmed.HookContexts
+	st.Confirmed.VerificationBlocks += t.Confirmed.VerificationBlocks
 	st.Confirmed.AttributedGateBlocks += t.Confirmed.AttributedGateBlocks
 	if st.Confirmed.ToolEvidence != t.Confirmed.ToolEvidence {
 		st.Confirmed.ToolEvidence = "partial"
@@ -402,6 +411,7 @@ func printRoutingSummary(rep report, armName string) {
 	owners := map[string]int{}
 	var attempts, successful, early, blocks, hookTurns int
 	var partialAttempts, partialSuccessful, partialEarly, partialBlocks int
+	var successfulMeasured, successfulRouter, contractMeasured, contractSuccess, contexts, verificationBlocks int
 	var completed, commands, refused, handed int
 	for _, r := range rep.Results {
 		if r.Arm != armName {
@@ -457,6 +467,20 @@ func printRoutingSummary(rep report, armName string) {
 				hookStatus["unmeasured"]++
 				continue
 			}
+			if turn.RouterBeforeFirstSuccess != nil {
+				successfulMeasured++
+				if *turn.RouterBeforeFirstSuccess {
+					successfulRouter++
+				}
+			}
+			if turn.TestFirstSuccess != nil {
+				contractMeasured++
+				if *turn.TestFirstSuccess {
+					contractSuccess++
+				}
+			}
+			contexts += turn.HookContexts
+			verificationBlocks += turn.VerificationBlocks
 			if turn.GoEditAttempts > 0 && (turn.ToolEvidence == "partial" || turn.BeforeFirstGoEditEvidence == "partial") {
 				beforeFirstPartial++
 			}
@@ -502,6 +526,15 @@ func printRoutingSummary(rep report, armName string) {
 		}
 	}
 	fmt.Printf("%-24s   routing (Skill tool-result evidence): tool turns observed %d, partial %d, unmeasured %d; hook turns observed %d, partial %d, unmeasured %d\n", "", toolStatus["observed"], toolStatus["partial"], toolStatus["unmeasured"], hookStatus["observed"], hookStatus["partial"], hookStatus["unmeasured"])
+	if successfulMeasured > 0 {
+		fmt.Printf("%-24s   router before first successful Go edit %d/%d\n", "", successfulRouter, successfulMeasured)
+	}
+	if contractMeasured > 0 {
+		fmt.Printf("%-24s   first successful Go edit targeted tests %d/%d\n", "", contractSuccess, contractMeasured)
+	}
+	if contexts+verificationBlocks > 0 {
+		fmt.Printf("%-24s   delivered hook contexts %d, verification blocks %d\n", "", contexts, verificationBlocks)
+	}
 	if openings > 0 {
 		fmt.Printf("%-24s   go-style-core in first confirmed batch %d/%d opening turns\n", "", firstStyle, openings)
 	}

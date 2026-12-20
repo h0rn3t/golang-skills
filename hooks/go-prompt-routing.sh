@@ -122,6 +122,13 @@ state="${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/golang-skills-hooks}/routing/${sess
 has() { # has <file> <skill>
     [[ -f "$1" ]] && grep -qx -- "$2" "$1"
 }
+if [[ "$session" =~ ^[A-Za-z0-9_-]+$ ]]; then
+    if [[ "$skill" == go-code && "$newcode" == new ]]; then
+        mkdir -p "$state" && touch "$state/contract-requested"
+    else
+        rm -f "$state/contract-requested"
+    fi
+fi
 # A load before the last compaction no longer counts (compacted holds the line
 # count of loaded then; go-code-routing.sh reads it the same way): a slash
 # command after it inserts the router again, and that insert is recorded.
@@ -266,6 +273,7 @@ if [[ "$speed" == "speed" && " $owners " != *" go-performance "* ]]; then
 fi
 if [[ "$skill" == "go-code" && "$newcode" == "new" ]]; then
     line+="${sep}$tt too, since new code starts with its contract test"
+    line+=". Batch all these loads in one message. Wait for results. Write or extend the package contract test first and keep it in the final diff unless the user excludes tests"
 elif [[ "$skill" == "go-code-refactor" ]]; then
     line+="${sep}$tt too, since a refactor often edits tests"
 elif [[ "$tested" == "tests" ]]; then

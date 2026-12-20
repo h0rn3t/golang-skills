@@ -215,6 +215,11 @@ PostToolUse)
         fi
         ;;
     Read)
+        if [[ "$path" == *.go && "$path" != *_test.go && -f "$state/contract-requested" ]] &&
+            mkdir "$state/contract-reminded" 2>/dev/null; then
+            printf '%s' 'For a new body, first write or extend the smallest missing contract case. Keep it after verification. Respect existing coverage and explicit test exclusions.' |
+                "$helper" context-json PostToolUse
+        fi
         case "$path" in
         */go-*/SKILL.md) record "$(basename "$(dirname "$path")")" Read ;;
         esac

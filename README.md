@@ -128,7 +128,8 @@ ln -s "$PWD/hooks/opencode/golang-skills.ts" ~/.config/opencode/plugins/
 
 The [adapter](hooks/opencode/golang-skills.ts) calls `go-hook-helper.sh opencode`
 ([Go helper](hooks/helper/opencode.go)). It adds routing guidance to the system
-prompt and check results to tool output. OpenCode has no `Stop` event for the
+prompt and check results to tool output. After edits, the next request lists
+checks needing attention. OpenCode has no `Stop` event for the
 final message check. To measure sessions with hooks, use `abrun -runner opencode -opencode-hooks`.
 
 </details>
@@ -325,90 +326,33 @@ an error. Save local edits before repeating the install command to pick up new s
 
 ## Benchmarks
 
-On 15 implementation tasks, all three Claude models produced lint-clean code
-in **93% of runs with the plugin**, up from 53–67%. Hidden tests passed in
-97–100% of runs in both groups. Sessions with the plugin cost about 2–7× as much.
+**OpenCode 2.6.4 with hooks** · DeepSeek V4.1 Flash · 2026-12-21 · Twelve
+implementation tasks, three runs per group on Go 1.27. The `skill` group had
+the skills and the hook plugin (`-opencode-hooks`). The `no-skill` group had neither.
 
-**Without → with** · Claude Code 2.1.311 · Plugin 1.45.0 · 2026-10-27
+| Metric | no-skill | skill |
+|---|---:|---:|
+| Lines added per implementation | 69.5 | 56.4 |
+| Runs with no lint findings | 23/36 | 31/36 |
+| Hidden tests passed | 36/36 | 36/36 |
+| Runs that loaded a skill | 0/36 | 35/36 |
+| Runs with passing tests written by the model | 0/36 | 30/36 |
+| Model steps per run | 5.7 | 11.4 |
 
-| Metric | Haiku 5.5 | Sonnet 5.5 | Opus 5.5 |
-|---|---:|---:|---:|
-| Runs with no lint findings | 66.7% → 93.3% | 53.3% → 93.3% | 60.0% → 93.3% |
-| Lines added per implementation | 66.3 → 42.7 | 60.6 → 41.5 | 67.2 → 46.1 |
-| Lines removed per refactor | 2.4 → 16.9 | 10.4 → 18.5 | 9.4 → 19.7 |
-| Seeded bugs found in review | 92.3% → 94.1% | 90.0% → 96.8% | 93.2% → 95.5% |
+Without hooks, the model loaded a skill in only 3 of 36 runs.
+It then added 73.0 lines on average, and 25 of 36 runs had no lint findings.
 
-These are historical results on this project’s own examples. Each example ran
-twice per group. Small differences may be noise.
+Across the two groups in the hook experiment, 26/36 and 34/36 runs respectively
+left no new lint findings. Both groups had 36 findings in total. Unchanged
+legacy code accounted for 18 per group. One `fetch` run with hooks added 17.
+The mean increase in branch count was 12 versus 10.
 
-<details>
-<summary><strong>Claude Code</strong> · Full results, costs and scoring</summary>
-
-`abrun` ran the same prompts in isolated Go modules. The `baseline` group loaded
-the plugin with hooks. The `no-skill` group had neither the plugin nor the
-`Skill` tool. Runs used `claude -p --restricted` at medium effort, except Opus
-performance tasks at low effort. Only performance tasks had shell access
-(`-shell go`). Costs come from `total_cost_usd`. CLI errors were excluded.
-
-| Model | Task | Score | Lint clean | USD/run |
-|---|---|---:|---:|---:|
-| Haiku 5.5 | implement | 100.0% → 96.7% | 66.7% → 93.3% | 0.0045 → 0.0301 |
-| Haiku 5.5 | refactor | 100.0% → 100.0% | 60.0% → 80.0% | 0.0039 → 0.0171 |
-| Haiku 5.5 | review | 92.3% → 94.1% | — | 0.0058 → 0.0141 |
-| Haiku 5.5 | perf | 66.7% → 82.4% | — | 0.01 → 0.0438 |
-| Haiku 5.5 | quality evals | 57.3% → 70.7% | — | 0.002 → 0.0085 |
-| Haiku 5.5 | trigger evals | — → 61.8% | — | — |
-| Sonnet 5.5 | implement | 100.0% → 100.0% | 53.3% → 93.3% | 0.0478 → 0.2355 |
-| Sonnet 5.5 | refactor | 100.0% → 100.0% | 40.0% → 80.0% | 0.0456 → 0.1977 |
-| Sonnet 5.5 | review | 90.0% → 96.8% | — | 0.0705 → 0.1836 |
-| Sonnet 5.5 | perf | 88.9% → 100.0% | — | 0.0785 → 0.4048 |
-| Sonnet 5.5 | quality evals | 62.7% → 74.7% | — | 0.0226 → 0.1294 |
-| Sonnet 5.5 | trigger evals | — → 76.4% | — | — |
-| Opus 5.5 | implement | 96.7% → 100.0% | 60.0% → 93.3% | 0.1084 → 0.6364 |
-| Opus 5.5 | refactor | 100.0% → 100.0% | 80.0% → 80.0% | 0.0976 → 0.4331 |
-| Opus 5.5 | review | 93.2% → 95.5% | — | 0.1546 → 0.3525 |
-| Opus 5.5 | perf | 83.3% → 88.9% | — | 0.1619 → 0.7344 |
-| Opus 5.5 | quality evals | 68.0% → 78.7% | — | 0.0652 → 0.2599 |
-| Opus 5.5 | trigger evals | — → 74.5% | — | — |
-
-- **implement (15)** and **refactor (5)** score hidden tests for new code and
-  preserved behavior. Line counts exclude tests.
-- **review (11)** counts seeded defects the agent identified by file and line.
-- **perf (9)** requires a measured speedup with behavior preserved or a justified
-  decision to leave code unchanged.
-- **trigger (110)** checks skill selection. **quality (75)** requires every
-  assertion to pass in a separate Claude grading session. Each case ran once per group.
-
-</details>
-
-<details>
-<summary><strong>Grok Build and OpenCode</strong> · Refactoring and implementation</summary>
-
-**Grok Build** · 2026-10-27 · Five refactoring tasks, two runs per group,
-version 1.45.0 without hooks. Grok removed an average of **1.4 → 14.1 lines**
-while preserving behavior. It read `SKILL.md` in full in every run with skills.
-
-| Model | Task | Tests passed | Lint clean | USD/run |
-|---|---|---:|---:|---:|
-| Grok 4.7 | refactor | 100.0% → 100.0% | 60.0% → 70.0% | 0.1548 → 0.9430 |
-
-**OpenCode 2.1.1** · 2026-10-24 · Twelve implementation tasks, three runs per
-group on Go 1.27 with `--standalone`. Both models passed all 36 hidden test
-runs in each group. These runs measured skill availability. They could not
-confirm which skills the model invoked.
-
-| Model | Lines added | Lint clean | USD/run |
-|---|---:|---:|---:|
-| DeepSeek V4.1 Flash | 77.5 → 58.2 | 23/36 → 32/36 | 0.0068 → 0.0136 |
-| Muse Spark 1.3 | 76.0 → 52.7 | 21/36 → 29/36 | 0.0034 → 0.0075 |
-
-</details>
 
 <details>
 <summary><strong>Run comparisons locally</strong> · Optional, uses paid model sessions</summary>
 
 Run from this repository. These examples use the checked-out version and save
-reports in a temporary directory. The current evaluation set has grown since the runs above.
+reports in a temporary directory.
 
 ```bash
 cd evals
@@ -420,9 +364,15 @@ go run ./cmd/evalrun -set all -kind quality -no-skill -model claude-sonnet-5-5 -
 go run ./cmd/abrun -corpus refactor -runner grok -model grok-4.7 \
   -effort medium -arms no-skill,baseline -n 2 -j 3 -out "$out/refactor.json"
 go run ./cmd/abrun -corpus implement -runner opencode \
-  -model opencode-go/muse-spark-1.3-contributor \
-  -arms baseline,no-skill -n 3 -j 4 -out "$out/ab.json"
+  -model opencode-go/deepseek-v4.1-flash -opencode-hooks \
+  -tasks account,catalog,feed,fetch,gateway,ledger,lintfix,pool,profile,purge,roster,signup \
+  -arms no-skill,baseline -n 3 -j 4 -out "$out/ab.json"
 ```
+
+For the full implementation corpus (23 tasks), omit `-tasks` from the OpenCode
+command. Add `-mutants 8 -race-tests` to probe the model's tests with up to
+eight injected defects and run original and hidden tests under the race detector.
+These additional checks were outside the reported comparison.
 
 </details>
 

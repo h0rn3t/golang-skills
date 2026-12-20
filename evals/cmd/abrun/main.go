@@ -243,7 +243,8 @@ type options struct {
 	remediate bool
 	// mutants caps the bugs injected into the code a run leaves, to count how
 	// many the run's own tests catch (mutate.go); 0 leaves the score out.
-	mutants int
+	mutants   int
+	raceTests bool
 }
 
 func main() {
@@ -261,6 +262,7 @@ func main() {
 	flag.StringVar(&o.gopls, "gopls", "", "give each claude session gopls: mcp (the gopls MCP server) or cli (Bash allowed for gopls only); default neither")
 	flag.StringVar(&o.shell, "shell", "", "give each claude or opencode session a shell: go (Bash allowed for go, gofmt, golangci-lint, govulncheck, cd, and bash for the bundled scripts); default: none for claude, opencode's own unrestricted bash for opencode")
 	flag.StringVar(&o.rescore, "rescore", "", "re-score the review results of this saved JSON report against the current keys and print the summary; -out writes the re-scored report")
+	flag.BoolVar(&o.raceTests, "race-tests", false, "implement corpus: run model and hidden tests with the race detector")
 	flag.IntVar(&o.mutants, "mutants", 0, "inject up to this many small bugs into the code each run leaves and count how many the run's own tests catch (default 0: not scored)")
 	flag.IntVar(&o.reps, "n", 2, "repetitions per fixture per arm")
 	flag.IntVar(&o.parallel, "j", 2, "runs to execute concurrently")
@@ -501,6 +503,7 @@ type result struct {
 	// w.Write survives every session and no other column can see it. Both are
 	// absent when the reading could not be taken and LintUnmeasured says why;
 	// a package that does not type-check is unmeasured, never clean.
+	NewLint        *int   `json:"new_lint,omitempty"`
 	LintBefore     *int   `json:"lint_before,omitempty"`
 	Lint           *int   `json:"lint,omitempty"`
 	LintUnmeasured string `json:"lint_unmeasured,omitempty"`
@@ -570,6 +573,8 @@ type report struct {
 	Prompt        string    `json:"prompt"`
 	Corpus        string    `json:"corpus"`
 	Runner        string    `json:"runner"`
+	RaceTests     bool      `json:"race_tests,omitempty"`
+	MutantLimit   int       `json:"mutant_limit,omitempty"`
 	OpencodeHooks bool      `json:"opencode_hooks,omitempty"`
 	Model         string    `json:"model,omitempty"`
 	Effort        string    `json:"effort,omitempty"`
@@ -717,7 +722,7 @@ func run(o options) error {
 		fmt.Printf("scratch trees kept under %s\n\n", o.keepRoot)
 	}
 
-	rep := report{Prompt: o.prompt, Corpus: o.corpus, Runner: o.runner, OpencodeHooks: o.opencodeHooks, Model: o.model, Effort: o.effort, Gopls: o.gopls, Shell: o.shell, Audit: o.auditMode(), Remediate: o.remediate, Reps: o.reps, Seed: o.seed, Arms: arms, Results: make([]result, len(jobs))}
+	rep := report{Prompt: o.prompt, Corpus: o.corpus, Runner: o.runner, OpencodeHooks: o.opencodeHooks, RaceTests: o.raceTests, MutantLimit: o.mutants, Model: o.model, Effort: o.effort, Gopls: o.gopls, Shell: o.shell, Audit: o.auditMode(), Remediate: o.remediate, Reps: o.reps, Seed: o.seed, Arms: arms, Results: make([]result, len(jobs))}
 	var mu sync.Mutex
 	forEach(o.parallel, len(jobs), func(i int) {
 		res := runOne(o, abDir, jobs[i].arm, jobs[i].task, jobs[i].rep)
@@ -765,6 +770,9 @@ func run(o options) error {
 }
 
 func validateOptions(o options) error {
+	if o.raceTests && o.corpus != corpusImplement {
+		return errors.New("-race-tests requires -corpus implement")
+	}
 	if o.corpus != corpusRefactor && o.corpus != corpusImplement && o.corpus != corpusReview && o.corpus != corpusPerf {
 		return exitError{2, fmt.Sprintf("-corpus must be %s, %s, %s or %s", corpusRefactor, corpusImplement, corpusReview, corpusPerf)}
 	}
@@ -1146,7 +1154,7 @@ func runOne(o options, abDir string, a arm, taskName string, rep int) (res resul
 	}
 	lintBefore, lintBeforeErr := lintFindings(o.timeout, work, taskName, o.lintConfig)
 	if lintBeforeErr == nil {
-		res.LintBefore = &lintBefore
+		res.LintBefore = new(len(lintBefore))
 	}
 	beforeDigest, err := fixtureDigest(pkgDir)
 	if err != nil {
@@ -1194,16 +1202,27 @@ func runOne(o options, abDir string, a arm, taskName string, rep int) (res resul
 			res.FixHunks = &hunks
 		}
 		res.FixUnmeasured = unmeasuredNote(fixBeforeErr, fixErr)
-		res.Lint = nil
+		res.Lint, res.NewLint = nil, nil
 		findings, lintErr := lintFindings(o.timeout, work, taskName, o.lintConfig)
 		if lintErr == nil {
-			res.Lint = &findings
+			res.Lint = new(len(findings))
+			if lintBeforeErr == nil {
+				res.NewLint = new(newLintIssues(lintBefore, findings))
+			}
 		}
 		res.LintUnmeasured = unmeasuredNote(lintBeforeErr, lintErr)
 		res.ModelTests, res.ModelTestFail = "skipped", ""
 		if after.TestFiles > 0 {
 			res.ModelTests = "pass"
-			if err := goCmd(o.timeout, work, "test", "-count=1", "./..."); err != nil {
+			args := []string{"test", "-json", "-count=1", "./..."}
+			if o.raceTests {
+				args = []string{"test", "-json", "-race", "-count=1", "./..."}
+			}
+			out, err := goOutput(o.timeout, work, args...)
+			if err == nil && !testAction(out, "pass") {
+				res.ModelTests = "skipped"
+			}
+			if err != nil {
 				res.ModelTests = "fail"
 				res.ModelTestFail = err.Error()
 			}
@@ -1288,7 +1307,7 @@ func runOne(o options, abDir string, a arm, taskName string, rep int) (res resul
 		return res
 	}
 	goldenArgs := []string{"test", "./" + taskName + "/..."}
-	if o.corpus == corpusPerf {
+	if o.corpus == corpusPerf || o.raceTests {
 		// A speedup made by dropping a lock passes a plain run of the same test.
 		goldenArgs = []string{"test", "-race", "./" + taskName + "/..."}
 	}
@@ -1374,9 +1393,7 @@ func runSession(o options, a arm, work, prompt string) sessionTurn {
 	var t sessionTurn
 	switch o.runner {
 	case runnerOpencode:
-		out, err := opencodeSession(o, a.home, work, prompt)
-		t = parseOpencodeStream(out)
-		t.err = err
+		t = runOpencodeTurn(o, a, work, prompt)
 	case runnerCopilot:
 		t.out, t.err = copilotSession(o, a, work, prompt)
 		t.skills, t.final, t.cost = parseCopilotStream(t.out)
@@ -2035,12 +2052,12 @@ func countFixHunks(diff []byte) int {
 // are readings; any other exit is a failure. A package that does not
 // type-check reports typecheck issues rather than findings, and countLintIssues
 // keeps that distinguishable from a clean package.
-func lintFindings(timeout time.Duration, work, pkg, config string) (int, error) {
+func lintFindings(timeout time.Duration, work, pkg, config string) ([]lintKey, error) {
 	if config == "" {
-		return 0, errors.New("golangci-lint: no configuration given")
+		return nil, errors.New("golangci-lint: no configuration given")
 	}
 	if _, err := exec.LookPath("golangci-lint"); err != nil {
-		return 0, errors.New("golangci-lint not found on PATH")
+		return nil, errors.New("golangci-lint not found on PATH")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
@@ -2056,12 +2073,12 @@ func lintFindings(timeout time.Duration, work, pkg, config string) (int, error) 
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if ctx.Err() != nil {
-		return 0, fmt.Errorf("golangci-lint timed out after %s", timeout)
+		return nil, fmt.Errorf("golangci-lint timed out after %s", timeout)
 	}
 	if exit, ok := errors.AsType[*exec.ExitError](err); err != nil && (!ok || exit.ExitCode() != 1) {
-		return 0, fmt.Errorf("golangci-lint: %w: %s", err, firstLine(strings.TrimSpace(stderr.String())))
+		return nil, fmt.Errorf("golangci-lint: %w: %s", err, firstLine(strings.TrimSpace(stderr.String())))
 	}
-	return countLintIssues(out)
+	return parseLintIssues(out)
 }
 
 // countLintIssues counts the production-file issues in a golangci-lint JSON
@@ -2070,26 +2087,63 @@ func lintFindings(timeout time.Duration, work, pkg, config string) (int, error) 
 // about the compiler rather than the code: it comes back as an error so the
 // run reads as unmeasured instead of as a package with one finding.
 func countLintIssues(data []byte) (int, error) {
+	issues, err := parseLintIssues(data)
+	return len(issues), err
+}
+
+type lintKey struct {
+	File, Rule, Text, Source string
+	Line, Column             int
+}
+
+// Match repeated diagnostics as a multiset. Prefer the source over line
+// numbers so inserting unrelated lines does not turn old debt into new.
+func newLintIssues(before, after []lintKey) int {
+	remaining := map[lintKey]int{}
+	for _, k := range before {
+		remaining[k]++
+	}
+	count := 0
+	for _, k := range after {
+		if remaining[k] > 0 {
+			remaining[k]--
+			continue
+		}
+		count++
+	}
+	return count
+}
+
+func parseLintIssues(data []byte) ([]lintKey, error) {
 	var report struct {
 		Issues []struct {
 			FromLinter string
 			Text       string
-			Pos        struct{ Filename string }
+			Pos        struct {
+				Filename     string
+				Line, Column int
+			}
+			SourceLines []string
 		}
 	}
 	if err := json.Unmarshal(data, &report); err != nil {
-		return 0, fmt.Errorf("golangci-lint: unreadable report: %w", err)
+		return nil, fmt.Errorf("golangci-lint: unreadable report: %w", err)
 	}
-	count := 0
+	var issues []lintKey
 	for _, issue := range report.Issues {
 		if issue.FromLinter == "typecheck" {
-			return 0, fmt.Errorf("golangci-lint: %s: %s", filepath.Base(issue.Pos.Filename), firstLine(issue.Text))
+			return nil, fmt.Errorf("golangci-lint: %s: %s", filepath.Base(issue.Pos.Filename), firstLine(issue.Text))
 		}
 		if !strings.HasSuffix(issue.Pos.Filename, "_test.go") {
-			count++
+			k := lintKey{File: issue.Pos.Filename, Rule: issue.FromLinter, Text: issue.Text, Line: issue.Pos.Line, Column: issue.Pos.Column}
+			if len(issue.SourceLines) > 0 {
+				k.Source = strings.TrimSpace(strings.Join(issue.SourceLines, "\n"))
+				k.Line = 0
+			}
+			issues = append(issues, k)
 		}
 	}
-	return count, nil
+	return issues, nil
 }
 
 func lineCount(data []byte) int {
@@ -2469,16 +2523,32 @@ func commandOutput(cmd *exec.Cmd) ([]byte, error) {
 	return out, err
 }
 
+func testAction(data []byte, action string) bool {
+	for line := range bytes.Lines(data) {
+		var e struct{ Action, Test string }
+		if json.Unmarshal(line, &e) == nil && e.Action == action && e.Test != "" {
+			return true
+		}
+	}
+	return false
+}
+
 func goCmd(timeout time.Duration, dir string, args ...string) error {
+	_, err := goOutput(timeout, dir, args...)
+	return err
+}
+
+func goOutput(timeout time.Duration, dir string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "go", args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOFLAGS=-mod=mod")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("go %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return out, fmt.Errorf("go %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
 	}
-	return nil
+	return out, nil
 }
 
 func repoRoot() (string, error) {
@@ -2680,10 +2750,11 @@ type armSummary struct {
 	FixClean    int
 	// LintBefore, LintAfter, LintMeasured and LintClean are the same four
 	// readings for the bundled golangci-lint configuration.
-	LintBefore   int
-	LintAfter    int
-	LintMeasured int
-	LintClean    int
+	LintBefore                 int
+	LintAfter                  int
+	LintMeasured               int
+	LintClean                  int
+	NoNewLint, NewLintMeasured int
 	// Cost covers every session that reported one, including the invalid runs:
 	// a failed session still spends money, so excluding it would understate
 	// what the corpus costs to replay.
@@ -2859,6 +2930,12 @@ func summarizeArm(rep report, name string) armSummary {
 			}
 		}
 		if r.LintBefore != nil && r.Lint != nil {
+			if r.NewLint != nil {
+				summary.NewLintMeasured++
+				if *r.NewLint == 0 {
+					summary.NoNewLint++
+				}
+			}
 			summary.LintMeasured++
 			summary.LintBefore += *r.LintBefore
 			summary.LintAfter += *r.Lint
@@ -2947,6 +3024,9 @@ func printSummary(rep report) {
 			fixMean := func(sum int) float64 { return float64(sum) / float64(summary.FixMeasured) }
 			fmt.Printf("%-24s   go fix pending %.2f -> %.2f hunk(s)/run, nothing left to propose in %d/%d\n",
 				"", fixMean(summary.FixBefore), fixMean(summary.FixAfter), summary.FixClean, summary.FixMeasured)
+		}
+		if summary.NewLintMeasured > 0 {
+			fmt.Printf("%-24s   no new lint findings in %d/%d\n", "", summary.NoNewLint, summary.NewLintMeasured)
 		}
 		if summary.LintMeasured > 0 {
 			lintMean := func(sum int) float64 { return float64(sum) / float64(summary.LintMeasured) }

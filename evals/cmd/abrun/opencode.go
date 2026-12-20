@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -396,10 +397,47 @@ func warmOpencodeHome(home string) error {
 // opencode's plugin dependencies into a fresh HOME.
 const opencodeSetupTimeout = 5 * time.Minute
 
+func runOpencodeTurn(o options, a arm, work, prompt string) sessionTurn {
+	var events string
+	var log *os.File
+	if o.opencodeHooks && a.Name != controlArm {
+		f, err := os.CreateTemp("", "abrun-hooks-")
+		if err != nil {
+			return sessionTurn{err: err}
+		}
+		log = f
+		events = f.Name()
+		defer func() {
+			_ = log.Close()       // read-only handle after the adapter exits
+			_ = os.Remove(events) // best-effort cleanup of the event log
+		}()
+	}
+	start := time.Now()
+	out, err := opencodeSession(o, a.home, work, prompt, events)
+	elapsed := time.Since(start)
+	t := parseOpencodeStream(out)
+	if t.steps != nil {
+		t.steps.SessionMillis = elapsed.Milliseconds()
+	}
+	t.err = err
+	if log != nil {
+		// Read the original descriptor even if the workspace process replaced
+		// the path. Treat telemetry as observational, never as verification.
+		const limit = 1 << 20
+		data, readErr := io.ReadAll(io.LimitReader(log, limit+1))
+		if readErr != nil || len(data) > limit {
+			t.recordHooks("unavailable")
+		} else {
+			t.recordHooks(string(data))
+		}
+	}
+	return t
+}
+
 // opencodeSession runs one headless refactoring session in work under the arm's
 // home. --auto approves the edits the prompt asks for, the same role
 // --permission-mode acceptEdits plays for the claude runner.
-func opencodeSession(o options, home, work, prompt string) ([]byte, error) {
+func opencodeSession(o options, home, work, prompt, events string) ([]byte, error) {
 	args := []string{"run", "--standalone", "--format", "json", "--auto"}
 	if o.model != "" {
 		args = append(args, "--model", o.model)
@@ -408,7 +446,7 @@ func opencodeSession(o options, home, work, prompt string) ([]byte, error) {
 		args = append(args, "--variant", o.effort)
 	}
 	args = append(args, prompt)
-	return opencodeCmd(o.timeout, work, home, args...)
+	return opencodeRun(o.timeout, work, home, events, args...)
 }
 
 // checkOpencodeVariant confirms the model declares variant. opencode accepts
@@ -470,6 +508,10 @@ func opencodeVariants(listing []byte, model string) ([]string, bool) {
 // cost lines. The truncation is silent and still parses as NDJSON, so nothing
 // downstream would notice.
 func opencodeCmd(timeout time.Duration, dir, home string, args ...string) ([]byte, error) {
+	return opencodeRun(timeout, dir, home, "", args...)
+}
+
+func opencodeRun(timeout time.Duration, dir, home, events string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	stdout, err := os.CreateTemp("", "abrun-transcript-")
@@ -484,6 +526,9 @@ func opencodeCmd(timeout time.Duration, dir, home string, args ...string) ([]byt
 	cmd := exec.CommandContext(ctx, "opencode", args...)
 	cmd.Dir = dir
 	cmd.Env = opencodeEnv(home, dir)
+	if events != "" {
+		cmd.Env = append(cmd.Env, "GOLANG_SKILLS_AB_EVENTS="+events)
+	}
 	cmd.Stdout = stdout
 	cmd.Stderr = &stderr
 	runErr := cmd.Run()
@@ -572,10 +617,11 @@ func opencodeEnv(home, dir string) []string {
 type opencodeEvent struct {
 	Type string `json:"type"`
 	Part struct {
-		CallID string  `json:"callID"`
-		Tool   string  `json:"tool"`
-		Text   string  `json:"text"`
-		Cost   float64 `json:"cost"`
+		CallID string                                 `json:"callID"`
+		Tool   string                                 `json:"tool"`
+		Text   string                                 `json:"text"`
+		Cost   float64                                `json:"cost"`
+		Tokens struct{ Input, Output, Reasoning int } `json:"tokens"`
 		State  struct {
 			Time   struct{ Start, End int64 } `json:"time"`
 			Status string                     `json:"status"`
@@ -616,6 +662,12 @@ func parseOpencodeStream(out []byte) sessionTurn {
 			}
 		case "step_finish":
 			steps.Turns++
+			if p.Tokens.Input > 0 && p.Tokens.Output > 0 {
+				steps.MeteredTurns++
+				steps.InputTokens += p.Tokens.Input
+				steps.OutputTokens += p.Tokens.Output
+				steps.ThinkingTokens += p.Tokens.Reasoning
+			}
 			t.cost += p.Cost
 		case "tool_use":
 			if p.State.Status != "completed" && p.State.Status != "error" || seen[p.CallID] {
@@ -628,6 +680,12 @@ func parseOpencodeStream(out []byte) sessionTurn {
 			c := opencodeCall{step: steps.Turns, start: p.State.Time.Start, end: p.State.Time.End, success: p.State.Status == "completed"}
 			var in struct{ ID, Name, Path, FilePath string }
 			switch p.Tool {
+			case "execute":
+				partial = true // opaque code may invoke other tools
+				var input struct{ Command string }
+				if json.Unmarshal(p.State.Input, &input) == nil && input.Command != "" {
+					t.commands++
+				}
 			case "bash", "shell":
 				t.commands++
 			case "skill", "edit", "write", "multiedit", "read":
@@ -722,6 +780,9 @@ func opencodeRouting(calls []opencodeCall, steps *stepStats, partial bool) *rout
 	if first < 0 {
 		return st
 	}
+	if !partial {
+		firstSuccessfulEdit(calls, loads, &e)
+	}
 	before := 0
 	orderKnown, countKnown := !partial, !partial
 	for i, c := range calls {
@@ -775,4 +836,82 @@ func opencodeRouting(calls []opencodeCall, steps *stepStats, partial bool) *rout
 		}
 	}
 	return st
+}
+
+// Order successful operations by start time, skipping rejected attempts.
+// Overlapping writes cannot establish a test-first contract.
+func firstSuccessfulEdit(calls, loads []opencodeCall, e *routingEvidence) {
+	var first *opencodeCall
+	for i, c := range calls {
+		if c.edit == "" || !c.success {
+			continue
+		}
+		if first == nil || c.step < first.step || c.step == first.step && c.start < first.start {
+			first = &calls[i]
+		}
+	}
+	if first == nil {
+		return
+	}
+	for i, c := range calls {
+		if &calls[i] == first || c.edit == "" || !c.success {
+			continue
+		}
+		if earlier, known := first.earlier(c, true); !known || !earlier {
+			return
+		}
+	}
+	e.TestFirstSuccess = new(strings.HasSuffix(first.edit, "_test.go"))
+	loaded, unknown := false, false
+	for _, l := range loads {
+		switch l.skill {
+		case "go-code", "go-code-refactor", "go-code-review":
+			earlier, known := l.earlier(*first, true)
+			loaded = loaded || known && earlier
+			unknown = unknown || !known
+		}
+	}
+	if loaded || !unknown {
+		e.RouterBeforeFirstSuccess = new(loaded)
+	}
+}
+
+// Use the separate adapter log. Never infer a block from
+// an error message or a tool result supplied by the model.
+func (t *sessionTurn) recordHooks(log string) {
+	if log == "" {
+		return
+	}
+	if t.routing == nil {
+		t.routing = opencodeRouting(nil, &stepStats{}, false)
+	}
+	e := t.routing.Confirmed
+	e.HookEvidence = "observed"
+	for line := range strings.Lines(log) {
+		switch strings.TrimSpace(line) {
+		case "before", "after", "prompt", "start":
+			e.HookEvents++
+		case "shell-go":
+			e.ToolEvidence = "partial"
+			e.BeforeFirstGoEditEvidence = "partial"
+			e.TestFirstSuccess, e.RouterBeforeFirstSuccess = nil, nil
+			e.RouterBeforeFirstGoEdit, e.StyleCoreBeforeFirstGoEdit = nil, nil
+			e.LoadsBeforeFirstGoEdit = nil
+			t.routing.ContractFirst = nil
+			if t.steps != nil {
+				t.steps.BeforeFirstGoEdit = nil
+			}
+		case "route-block":
+			e.AttributedGateBlocks++
+		case "verify-block":
+			e.VerificationBlocks++
+		case "context":
+			e.HookContexts++
+		default:
+			e.HookEvidence = "partial"
+		}
+	}
+	if e.HookEvents == 0 {
+		e.HookEvidence = "partial"
+	}
 }

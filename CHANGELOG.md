@@ -6,6 +6,14 @@ All notable changes to this repository are documented here.
 
 ### Added
 
+- OpenCode routes multi-edit and patch operations, groups package checks
+  within a patch and reminds agents about contract tests and final checks.
+  Optional benchmark telemetry separates rejected edits from successful ones.
+- `abrun` reports new production lint findings separately and accepts
+  `-race-tests` for implementation tasks. Mutation scoring distinguishes
+  test failures from missing evidence. Go guidance covers test overlap,
+  response cleanup and verification after edits.
+
 - Ten trigger cases and two executable implementation tasks cover new routing,
   blocking worker shutdown and replay after a committed charge.
 - `evalrun` accepts a plugin snapshot, trigger filter and Claude effort level
@@ -30,6 +38,9 @@ All notable changes to this repository are documented here.
 
 ### Changed
 
+- README: the old benchmark results are replaced with the 2026-12-21 OpenCode run
+  of DeepSeek V4.1 Flash with hooks. Without hooks, the model loaded a skill
+  in only 3 of 36 runs.
 - The prompt hook names `go-testing` beside `go-code-review` for a review of
   tests. For a general Go question or a standalone document (runbook, README,
   design doc, ADR), it asks the agent to load the skill that owns the topic.

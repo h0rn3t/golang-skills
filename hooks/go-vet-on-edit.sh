@@ -73,7 +73,7 @@ findings=""
 notes=""
 export GOLANG_SKILLS_HOOK_DEADLINE="$(( $(date +%s) + 135 ))"
 receipt_dir=""
-if [[ -n "$helper" ]]; then
+if [[ -n "$helper" && "${GOLANG_SKILLS_PATCH_FILE_ONLY:-}" != 1 ]]; then
     receipt_base="${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/golang-skills-hooks}/checks"
     if mkdir -p "$receipt_base"; then
         receipt_dir="$(mktemp -d "$receipt_base/run.XXXXXX")" || receipt_dir=""
@@ -154,7 +154,9 @@ else
 fi
 
 # go vet and go fix need a module; receipts distinguish skips from success.
-if has_module; then
+if [[ "${GOLANG_SKILLS_PATCH_FILE_ONLY:-}" == 1 ]]; then
+    : # The final file in this package runs package checks.
+elif has_module; then
     if ! vet_out="$(run_check vet 0 go vet . 2>&1)"; then
         findings+="$(section "go vet $pkg:" "$vet_out")"$'\n'
     fi
@@ -274,8 +276,13 @@ if has_module; then
                 # hooks/helper match the same shape.
                 lint_issue='^/.*:[0-9]+(:[0-9]+)?: '
                 issues="$(printf '%s\n' "$lint_out" | grep -E "$lint_issue" || true)"
-                mine="$(printf '%s\n' "$issues" | grep -F -e "$file:" -e "$real:" || true)"
-                others="$(printf '%s\n' "$issues" | grep -E "$lint_issue" | grep -vF -e "$file:" -e "$real:" | wc -l | tr -d ' ')"
+                paths=("$file:" "$real:")
+                while IFS= read -r name; do
+                    [[ -z "$name" ]] || paths+=("$name")
+                done <<< "${GOLANG_SKILLS_PATCH_FILES:-}"
+                patterns="$(printf '%s\n' "${paths[@]}")"
+                mine="$(printf '%s\n' "$issues" | grep -F -e "$patterns" || true)"
+                others="$(printf '%s\n' "$issues" | grep -E "$lint_issue" | grep -vF -e "$patterns" | wc -l | tr -d ' ')"
                 if [[ -n "$mine" ]]; then
                     findings+="$(section "golangci-lint $pkg:" "$mine")"$'\n'
                 fi
@@ -314,6 +321,17 @@ if [[ -n "$helper" && "$complexity_limit" =~ ^[0-9]+$ ]] && git -C "$dir" rev-pa
     grown="$("$helper" complexity "$complexity_limit" "$file" "$base_dir" 2>/dev/null)" || grown=""
     rm -rf "$base_dir"
     [[ -n "$grown" ]] && notes+="$grown"$'\n'
+fi
+
+# For a multi-file OpenCode patch the last file in each package owns
+# the package checks and receipts. Keep diagnostics from every file.
+if [[ "${GOLANG_SKILLS_PATCH_FILE_ONLY:-}" == 1 ]]; then
+    if [[ -n "$findings" ]]; then
+        printf '%s' "$findings$notes" >&2
+        exit 2
+    fi
+    printf '%s' "$notes"
+    exit 0
 fi
 
 if [[ -n "$receipt_dir" ]]; then

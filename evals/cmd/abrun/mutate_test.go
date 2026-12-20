@@ -222,7 +222,7 @@ func TestGoldenClamp(t *testing.T) {
 			writeTestFile(t, filepath.Join(model, "task.go"), clampSource)
 			writeTestFile(t, filepath.Join(model, "task_test.go"), clampTests)
 
-			got := runOne(options{runner: runnerClaude, prompt: "Implement %s", timeout: time.Minute, mutants: tt.mutants}, corpus, arm{Name: "baseline"}, "task", 0)
+			got := runOne(options{runner: runnerClaude, prompt: "Implement %s", timeout: time.Minute, mutants: tt.mutants, raceTests: tt.mutants > 0}, corpus, arm{Name: "baseline"}, "task", 0)
 
 			if status := resultStatus(got); status != "ok " {
 				t.Fatalf("runOne(mutants %d) status = %q, want ok: %s %s", tt.mutants, status, got.Err, got.GoFail)

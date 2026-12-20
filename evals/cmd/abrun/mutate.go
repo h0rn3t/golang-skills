@@ -142,17 +142,20 @@ func scoreMutants(timeout time.Duration, work, taskName string, limit int, hasTe
 	}
 	// A dropped break condition loops forever. go test's own timeout stops the
 	// test binary, which the context that kills the go command would orphan.
-	args = append(args, "-timeout="+(3*time.Since(start)+10*time.Second).Round(time.Second).String())
+	args = append(args, "-json", "-timeout="+(3*time.Since(start)+10*time.Second).Round(time.Second).String())
 	for _, m := range all {
 		path := filepath.Join(root, taskName, m.file)
 		if err := os.WriteFile(path, m.src, 0o600); err != nil {
 			return nil, err
 		}
-		missed := goCmd(timeout, root, args...) == nil
+		output, testErr := goOutput(timeout, root, args...)
 		if err := os.WriteFile(path, []byte(sources[m.file]), 0o600); err != nil {
 			return nil, err
 		}
-		if missed {
+		if testErr != nil && !testAction(output, "fail") {
+			return nil, fmt.Errorf("mutant %s:%d lacks test failure evidence: %w", m.file, m.line, testErr)
+		}
+		if testErr == nil {
 			score.Survived = append(score.Survived, fmt.Sprintf("%s:%d %s", m.file, m.line, m.kind))
 			continue
 		}

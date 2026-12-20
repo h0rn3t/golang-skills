@@ -25,7 +25,12 @@ type stepStats struct {
 	// Write, or MultiEdit of a .go file was attempted, skill loads included;
 	// nil when the run attempted none.
 	BeforeFirstGoEdit *int `json:"before_first_go_edit,omitempty"`
-	// OutputTokens includes ThinkingTokens. Both are totals over every model
+	// OpenCode usage is reported as received. A zero-token step can mean
+	// the provider did not report usage. Keep that denominator visible.
+	InputTokens   int   `json:"input_tokens,omitzero"`
+	MeteredTurns  int   `json:"metered_turns,omitzero"`
+	SessionMillis int64 `json:"session_ms,omitzero"`
+	// For Claude, OutputTokens includes ThinkingTokens. Both are totals over every model
 	// the session used, and absent when it ended without a result event.
 	OutputTokens   int `json:"output_tokens,omitzero"`
 	ThinkingTokens int `json:"thinking_tokens,omitzero"`
@@ -107,6 +112,9 @@ func (s *stepStats) add(t stepStats) {
 		s.BeforeFirstGoEdit = new(earlier + *t.BeforeFirstGoEdit)
 	}
 	s.Turns += t.Turns
+	s.InputTokens += t.InputTokens
+	s.MeteredTurns += t.MeteredTurns
+	s.SessionMillis += t.SessionMillis
 	s.OutputTokens += t.OutputTokens
 	s.ThinkingTokens += t.ThinkingTokens
 	if s.Tools == nil {
@@ -127,7 +135,8 @@ func (s *stepStats) add(t stepStats) {
 // carry steps. The edit and token clauses count only the runs with that
 // reading, and are left out when no run has it.
 func stepsLine(rep report, armName string) string {
-	var runs, turns, total, edited, beforeEdit, metered, output, thinking int
+	var runs, turns, total, edited, beforeEdit, metered, output, thinking, input, timed int
+	var millis int64
 	tools := map[string]int{}
 	agents := map[string]int{}
 	for _, r := range rep.Results {
@@ -147,7 +156,12 @@ func stepsLine(rep report, armName string) string {
 			edited++
 			beforeEdit += *r.Steps.BeforeFirstGoEdit
 		}
-		if r.Steps.OutputTokens > 0 {
+		if r.Steps.SessionMillis > 0 {
+			timed++
+			millis += r.Steps.SessionMillis
+		}
+		if r.Steps.OutputTokens > 0 && (rep.Runner != runnerOpencode || r.Steps.MeteredTurns == r.Steps.Turns) {
+			input += r.Steps.InputTokens
 			metered++
 			output += r.Steps.OutputTokens
 			thinking += r.Steps.ThinkingTokens
@@ -169,7 +183,12 @@ func stepsLine(rep report, armName string) string {
 	if edited > 0 {
 		line += fmt.Sprintf("; %.1f calls before the first Go edit (%d run(s))", mean(beforeEdit, edited), edited)
 	}
-	if metered > 0 {
+	if timed > 0 {
+		line += fmt.Sprintf("; %.1f s/session (%d run(s))", float64(millis)/1000/float64(timed), timed)
+	}
+	if metered > 0 && rep.Runner == runnerOpencode {
+		line += fmt.Sprintf("; input %.0f, output %.0f, reasoning %.0f tokens (%d fully metered run(s))", mean(input, metered), mean(output, metered), mean(thinking, metered), metered)
+	} else if metered > 0 {
 		line += fmt.Sprintf("; output %.0f tokens, %.0f of them thinking (%d run(s))", mean(output, metered), mean(thinking, metered), metered)
 	}
 	if len(agents) > 0 {

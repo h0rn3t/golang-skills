@@ -105,10 +105,48 @@ func TestRunOpencodeScript(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(root, "hooks", name), []byte(tt.script+"\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			block, ctx := runOpencodeScript(opencodeScript{name, ladderPrompt.timeout}, []byte("{}"), "/work", tt.pre)
+			block, ctx := runOpencodeScript(opencodeScript{name, ladderPrompt.timeout}, []byte("{}"), "/work", tt.pre, "", false)
 			if block != tt.block || ctx != tt.ctx {
 				t.Errorf("runOpencodeScript = (%q, %q), want (%q, %q)", block, ctx, tt.block, tt.ctx)
 			}
 		})
+	}
+}
+
+func TestOpencodeGroupedPatch(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"a.go", "b.go", "c.go"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte("package p"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d := event{"cwd": root, "tool": "apply_patch", "event": "after", "tool_input": map[string]any{"patchText": "*** Begin Patch\n*** Update File: a.go\n*** Update File: b.go\n*** Update File: ../outside.go\n*** Update File: old.go\n*** Move to: c.go\n*** End Patch"}}
+	edits := opencodeEdits(d)
+	if len(edits) != 3 || edits[0]["file_only"] != true || edits[1]["file_only"] != true || edits[2]["file_only"] == true {
+		t.Fatalf("%v", edits)
+	}
+}
+func TestOpencodeNestedEdits(t *testing.T) {
+	p, s := opencodePayload(event{"event": "before", "tool": "multiedit", "cwd": "/work", "tool_input": map[string]any{"filePath": "app.go", "edits": []any{map[string]any{"newString": "abc"}}}})
+	if len(s) != 1 || p.toolInput().str("file_path") != "/work/app.go" || p.toolInput()["edits"].([]any)[0].(map[string]any)["new_string"] != "abc" {
+		t.Fatal(p)
+	}
+}
+
+func TestOpencodeHeredoc(t *testing.T) {
+	for _, tc := range []struct {
+		command string
+		want    int
+	}{
+		{"cat > a.go <<'EOF'\npackage a\nEOF", 2},
+		{"cat <<EOF > ./a.go\npackage a\nEOF", 2},
+		{"cat > ../other.go <<EOF\nEOF", 1},
+		{"echo 'cat > x.go'\n", 1},
+		{"cat > $TARGET <<EOF\nEOF", 1},
+	} {
+		edits := opencodeEdits(event{"event": "before", "tool": "shell", "cwd": "/work", "tool_input": map[string]any{"command": tc.command}})
+		if len(edits) != tc.want {
+			t.Errorf("%q: %v", tc.command, edits)
+		}
 	}
 }

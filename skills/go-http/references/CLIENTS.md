@@ -44,7 +44,12 @@
   body to close.
 - Bound untrusted bodies. Close on every path. `Close` drains up to
   256 KiB and 50 ms of unread HTTP/1 data for connection reuse.
-  Manual reads to EOF only improve reuse beyond those bounds.
+  For a rejected response, avoid copying an unbounded body to
+  `io.Discard`. Close it in the function handling one attempt. If the
+  contract requires reading error details, limit the read and handle its
+  error. Keep cleanup in one place across status branches.
+  Follow [cleanup error handling](../../go-error-handling/SKILL.md)
+  when a close fails.
 - Check `resp.StatusCode` before decoding. A 5xx body can have another format.
 - Use [go-resilience](../../go-resilience/SKILL.md) for retry eligibility,
   `Retry-After`, replay safety and coordinated budgets. Status alone

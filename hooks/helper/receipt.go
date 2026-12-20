@@ -87,6 +87,8 @@ func receiptCommand(args []string) (int, error) {
 		return run(args)
 	case op == "begin" && len(args) == 4:
 		return 0, begin(args[0], args[1], args[2], args[3])
+	case op == "finish" && len(args) == 2:
+		return finishPackage(args[0], args[1])
 	case op == "verify-gate" && len(args) == 2:
 		return verifyGate(args[0], args[1])
 	case op == "current-credits" && len(args) >= 1:

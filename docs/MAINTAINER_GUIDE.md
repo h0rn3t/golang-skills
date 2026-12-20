@@ -237,12 +237,58 @@ that need attention. This is advice. OpenCode has no final Stop check.
 
 The adapter handles Edit, Write, MultiEdit, patch destinations and simple
 literal `cat` heredocs under the workspace. It skips dynamic shell paths.
-A patch runs file checks on each Go destination and package checks on
-the last destination in each package. Only the normal receipt verifier
-can grant credit. Run `bun test evals/testdata/opencode-hooks.test.ts`
+OpenCode queues successive Go writes until the next model request or
+shell command. It checks each distinct file and runs package checks once
+per group. Patch destinations share the same package grouping. Pending
+packages stay visible across requests. The adapter warns once per observed
+loss of a named test, including in a file that still has other tests.
+
+After the final edit, use the displayed `--gate` command to verify receipts.
+Run `bash hooks/go-check-receipt.sh --finish <receipt-dir> <package-dir>`
+for the optional package baseline. This explicit command checks formatting,
+build, vet, race tests with passing test events and the bundled lint policy.
+Only current, matching vet and lint checks can be reused. A missing check,
+a failed check or a changed snapshot leaves the package unconfirmed.
+A subsequent edit can invalidate evidence across packages in the same
+module. Complete any wider project gates separately. If the project uses
+different rules, report the actual checks and any outstanding baseline
+items. A reminder cannot block a final answer.
+
+ Run `bun test evals/testdata/opencode-hooks.test.ts`
 to exercise the adapter with scripted callbacks and real helper scripts.
 
+### Compare skill bodies
+
+To assess one skill, use `-corpus implement -arms baseline,without-go-testing`
+with the same runner, model and tasks. Replace `go-testing` with any installed
+Go skill name. Select more variants by listing more `without-go-…` arms.
+Each arm adds a complete set of model calls. The harness replaces the body
+in a temporary copy and keeps discovery metadata, references, scripts and
+hooks. This measures the effect of entry instructions while shared rules
+remain active. It cannot isolate the whole skill or prove causation.
+
+Read `skill_contributions` for paired baseline minus variant differences in
+valid runs, retained passing tests and mean turns. Pairs share task and
+repetition and exclude CLI errors. Check `baseline_loaded` before drawing
+conclusions about a rarely selected skill. Inspect `efficiency` for first
+pass results and spend, input plus output tokens and CLI time per valid
+run. Numerators include unsuccessful attempts. Missing measurements or
+zero valid runs leave the corresponding ratios absent.
+
 ### Read the results
+
+- `contracts` tracks named top-level Test functions in the target package.
+  Counts distinguish retained additions, changed bodies, removed tests
+  and passing events for added or changed tests. `assertion_changes`
+  flags edits to common assertion calls for review. It cannot recognize
+  every helper or tell whether an assertion got weaker. The adapter counts
+  observed test disappearance and package confirmation events separately.
+- Add `-prove-tests` to replay retained test files against original code in
+  a disposable module. A named failure followed logically by a pass on
+  the implementation is evidence that the test distinguishes versions.
+  Replay occurs after the session and cannot prove chronological test order.
+  Missing fixtures, incompatible APIs or a compile error can leave the
+  result unmeasured.
 
 - OpenCode `routing.confirmed` separates first attempts from
   `router_before_first_success` and `test_first_success`. These describe
@@ -263,12 +309,14 @@ to exercise the adapter with scripted callbacks and real helper scripts.
 - For all 23 implementation tasks, omit `-tasks`. Add `-race-tests` to run
   the original model suite and hidden contracts under the race detector.
   A suite with no passing test events is skipped if it exits successfully.
-  Mutation probes run separately without race instrumentation. A nonzero
-  exit without a failing test event leaves the mutation score unmeasured.
-
-- `-mutants N` injects up to N changes such as a flipped comparison or a
-  missing condition. Read `mutation` to see how many the model's tests caught.
-  The runner prints a summary for each arm.
+  Mutation probes run separately without race instrumentation.
+- `-mutants N` samples changed production lines only. Operators flip
+  comparisons or Boolean returns, change boundaries, drop branches,
+  replace a returned `err` with nil or skip a standalone call.
+  Build failures appear under `mutation.excluded`. A nonzero exit without
+  build or test failure evidence leaves the score unmeasured. Review the
+  surviving sites manually for semantic equivalence and missing coverage.
+  A session without tests earns zero detections without executing probes.
 - For Claude, `steps` counts turns, calls by tool, calls before the first
   Go edit, output tokens and thinking tokens. Each arm prints `steps/run`.
 - Review results include `precision`, `recall`, `f1`, `fp_rate` for baits,

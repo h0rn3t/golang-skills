@@ -17,6 +17,7 @@
 Before the first production edit, derive tests from the documentation and the
 request. Add them to an existing test file in the package or create
 `<pkg>_contract_test.go`. Use tables only for cases with the same structure.
+Keep the file in the final diff. Do not delete a contract test after it passes.
 
 1. Write a case for each observable clause, including prohibited effects.
    Follow [go-testing](../../go-testing/SKILL.md#what-earns-a-test) to select

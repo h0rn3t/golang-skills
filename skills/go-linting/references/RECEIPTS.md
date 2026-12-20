@@ -11,7 +11,7 @@ target, config, toolchain and inputs.
 ## The Verifier
 
 If the plugin hook runs and a shell is available, load go-linting.
-After each Go edit, run the command from the last edit hook first.
+After the latest edit or group of edits, run the latest verifier first.
 
 `bash .../go-check-receipt.sh --gate <receipt-dir> <package-dir>`
 
@@ -28,8 +28,19 @@ For example, select `go vet .` in `/project/pkg` with
   directly or report it unavailable. State-only `valid=true` cannot grant credit.
 
 The plugin requires a current verifier attempt before direct verification.
-Repeat the attempt after each Go edit. `GOLANG_SKILLS_VERIFICATION_GATE=off`
+Repeat the attempt before verification if another Go edit intervenes. `GOLANG_SKILLS_VERIFICATION_GATE=off`
 disables this workflow guard without granting credit or restricting the shell.
+
+### OpenCode package confirmation
+
+For grouped writes, use the last receipt directory for each affected package.
+When the adapter offers `--finish`, run it separately after `--gate` if the
+package baseline applies. It checks formatting, build, vet, race tests and
+bundled lint. It can reuse current matching vet and lint receipts. A package
+without a passing test event remains unconfirmed. Inspect the exit status
+and report unresolved findings. Run the repository gate and any required
+checks outside this scope separately. Do not repeat a matching successful
+check until its inputs change.
 
 ## What A Receipt Never Covers
 

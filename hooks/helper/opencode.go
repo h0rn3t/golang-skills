@@ -22,6 +22,13 @@ func opencodeHook() int {
 	if !ok {
 		return 0
 	}
+	if d.str("event") == "status" {
+		if _, err := os.Stdout.WriteString(encode(object{{"handled", true}, {"packages", []packageState{packageStatus(d)}}}) + "\n"); err != nil {
+			return 1
+		}
+		return 0
+	}
+	var packages []packageState
 	var block, ctx []string
 	var goEdit bool
 	var routeBlock bool
@@ -38,6 +45,12 @@ func opencodeHook() int {
 		if d.str("event") == "after" && scripts[0] == vetOnEdit && strings.HasSuffix(payload.toolInput().str("file_path"), ".go") {
 			goEdit = true
 		}
+		if payload.str("tool_name") == "Edit" || payload.str("tool_name") == "Write" {
+			if path := payload.toolInput().str("file_path"); d.str("event") == "before" && strings.HasSuffix(path, ".go") {
+				dir := filepath.Dir(resolve(path))
+				packages = append(packages, packageState{Dir: dir, Tests: packageTests(dir)})
+			}
+		}
 		pre := payload.str("hook_event_name") == "PreToolUse"
 		for _, s := range scripts {
 			b, c := runOpencodeScript(s, body, d.str("cwd"), pre, item.str("patch_files"), item["file_only"] == true)
@@ -48,13 +61,19 @@ func opencodeHook() int {
 			ctx = appendNonEmpty(ctx, c)
 		}
 		if goEdit && scripts[0] == vetOnEdit && item["file_only"] != true {
-			pending = append(pending, opencodePending(d.sessionID(), payload.toolInput().str("file_path"))...)
+			pkg := editState(d.sessionID(), payload.toolInput().str("file_path"))
+			packages = append(packages, pkg)
+			pending = append(pending, pkg.Pending...)
+			if pkg.Run != "" {
+				recipe := shellJoin([]string{"bash", filepath.Join(os.Getenv("GOLANG_SKILLS_HOOK_ROOT"), "hooks/go-check-receipt.sh"), "--finish", pkg.Run, pkg.Dir})
+				ctx = append(ctx, "After --gate, confirm package formatting, build, vet, race tests and bundled lint with "+recipe+". Run additional project checks separately.")
+			}
 		}
 		if len(block) > 0 {
 			break
 		}
 	}
-	reply := object{{"handled", true}, {"goEdit", goEdit}, {"routeBlock", routeBlock}, {"pending", dedupe(pending)}}
+	reply := object{{"packages", packages}, {"handled", true}, {"goEdit", goEdit}, {"routeBlock", routeBlock}, {"pending", dedupe(pending)}}
 	if len(block) > 0 {
 		reply = append(reply, field{"block", strings.Join(block, "\n")})
 	}
@@ -221,6 +240,17 @@ func opencodeEdits(d event) []event {
 		}
 		paths = []string{match[1]}
 		patch = body
+	case "go_batch":
+		if d.str("event") != "after" {
+			return nil
+		}
+		list, _ := in["paths"].([]any)
+		for _, v := range list {
+			if path, ok := v.(string); ok && !strings.ContainsAny(path, "\r\n\x00") {
+				paths = append(paths, path)
+			}
+		}
+		paths = dedupe(paths)
 	case "apply_patch":
 		if patch == "" {
 			patch = in.str("patch")

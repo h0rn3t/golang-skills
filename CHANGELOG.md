@@ -6,6 +6,12 @@ All notable changes to this repository are documented here.
 
 ### Added
 
+- The skill audit documents which rules take priority during simplification.
+  OpenCode groups successive writes, warns about removed tests and keeps
+  package checks pending until the optional `--finish` baseline is confirmed.
+- Implementation comparisons support `without-go-*` arms, test replay with
+  `-prove-tests`, changed-line mutation probes and cost per valid result.
+
 - OpenCode routes multi-edit and patch operations, groups package checks
   within a patch and reminds agents about contract tests and final checks.
   Optional benchmark telemetry separates rejected edits from successful ones.
@@ -39,8 +45,8 @@ All notable changes to this repository are documented here.
 ### Changed
 
 - README: the old benchmark results are replaced with the 2026-12-21 OpenCode run
-  of DeepSeek V4.1 Flash with hooks. Without hooks, the model loaded a skill
-  in only 3 of 36 runs.
+  of DeepSeek V4.1 Flash and Muse Ember 1.1 with hooks. Without hooks,
+  DeepSeek V4.1 Flash loaded a skill in only 3 of 36 runs.
 - The prompt hook names `go-testing` beside `go-code-review` for a review of
   tests. For a general Go question or a standalone document (runbook, README,
   design doc, ADR), it asks the agent to load the skill that owns the topic.

@@ -203,6 +203,17 @@ fi
 # the hints already tie to it: in the 2026-10-19 review corpus run (Sonnet 5.5
 # medium, gatekeeper, vault, partner, n=3 per arm) go-code-review's own step 2
 # loaded it in 0 of 18 sessions, on fixtures whose keys are mostly its defects.
+# OpenCode exposes bare skill IDs. Give each ID once.
+if [[ "${GOLANG_SKILLS_HOST:-}" == opencode && "$skill" == go-code && "$newcode" == new && "$mode" == note ]]; then
+    batch="go-code go-style-core go-testing"
+    for owner in $owners; do
+        [[ " $batch " == *" $owner "* ]] || batch+=" $owner"
+    done
+    if [[ "$speed" == speed && " $batch " != *" go-performance "* ]]; then batch+=" go-performance"; fi
+    printf 'For Go implementation, load these Skill IDs together before editing and wait for results: %s. Include go-linting with shell access. Check go-code for additional owners. Write contract tests first and keep them unless excluded. Verify receipts after the last edit.
+' "$batch"
+    exit 0
+fi
 tt="\`$(q go-testing)\` (Skill tool, name \`$(q go-testing)\`$(read_alt go-testing))"
 if [[ "$skill" == "go-code-review" && "$mode" != "slash" ]]; then
     if [[ "$mode" == "mention" ]]; then

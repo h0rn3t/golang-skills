@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -14,9 +15,7 @@ import (
 
 // The -mutants score asks what the tests a session wrote are worth: small bugs
 // are injected into the production code it left, one at a time, and its own
-// tests run against each. The three operators keep every type and the
-// statement structure as they were, so a mutant always compiles and a failing
-// run means a test noticed the bug.
+// tests run against each. Compilation failures earn no detection credit.
 var (
 	// flipped negates a comparison.
 	flipped = map[token.Token]token.Token{
@@ -35,7 +34,7 @@ var (
 type mutant struct {
 	file string // relative to the package directory
 	line int
-	kind string // flip, boundary or drop-if
+	kind string
 	src  []byte // the whole file with the bug in place
 }
 
@@ -45,6 +44,7 @@ type mutationScore struct {
 	Total    int      `json:"total"`
 	Caught   int      `json:"caught"`
 	Tests    bool     `json:"tests"`
+	Excluded []string `json:"excluded,omitempty"`
 	Survived []string `json:"survived,omitempty"` // file:line kind
 }
 
@@ -72,7 +72,28 @@ func mutants(name string, src []byte) ([]mutant, error) {
 			if op, ok := boundary[n.Op]; ok {
 				add("boundary", n.OpPos, end, op.String())
 			}
+		case *ast.ReturnStmt:
+			for _, value := range n.Results {
+				if id, ok := value.(*ast.Ident); ok {
+					switch id.Name {
+					case "true", "false":
+						add("flip-return", id.Pos(), id.End(), "!"+id.Name)
+					case "err":
+						add("drop-error", id.Pos(), id.End(), "nil")
+					}
+				}
+			}
+		case *ast.ExprStmt:
+			if _, ok := n.X.(*ast.CallExpr); ok {
+				text := string(src[tf.Offset(n.Pos()):tf.Offset(n.End())])
+				add("drop-call", n.Pos(), n.End(), "if false { "+text+" }")
+			}
 		case *ast.IfStmt:
+			// For an empty then branch without else, forcing the condition to
+			// false preserves evaluation and all effects. Exclude that no-op.
+			if len(n.Body.List) == 0 && n.Else == nil {
+				return true
+			}
 			// The condition is still evaluated, so what it declares and calls
 			// stays used; only the body stops running.
 			cond := src[tf.Offset(n.Cond.Pos()):tf.Offset(n.Cond.End())]
@@ -81,6 +102,31 @@ func mutants(name string, src []byte) ([]mutant, error) {
 		return true
 	})
 	return out, nil
+}
+
+func changedMutants(name, before, after string) ([]mutant, error) {
+	if before == after {
+		return nil, nil
+	}
+	if before == "" {
+		return mutants(name, []byte(after))
+	}
+	a, b := splitLines(before), splitLines(after)
+	if len(a) > 0 && len(b) > 4_000_000/len(a) {
+		return nil, fmt.Errorf("diff budget exceeded for %s", name)
+	}
+	changed := map[int]bool{}
+	line := 0
+	for _, row := range lineDiff(a, b) {
+		if row[0] != '-' {
+			line++
+		}
+		if row[0] == '+' {
+			changed[line] = true
+		}
+	}
+	ms, err := mutants(name, []byte(after))
+	return slices.DeleteFunc(ms, func(m mutant) bool { return !changed[m.line] }), err
 }
 
 // pickMutants returns at most limit of ms, evenly spaced, so a cap samples the
@@ -102,14 +148,14 @@ func pickMutants(ms []mutant, limit int) []mutant {
 // is whether the run left any test: without one every mutant is missed and
 // nothing is executed. Tests that fail before any bug is injected are an
 // error, since a red suite catches every mutant for no reason.
-func scoreMutants(timeout time.Duration, work, taskName string, limit int, hasTests bool) (*mutationScore, error) {
+func scoreMutants(timeout time.Duration, work, taskName string, limit int, hasTests bool, original map[string]string) (*mutationScore, error) {
 	sources, err := productionSources(filepath.Join(work, taskName))
 	if err != nil {
 		return nil, err
 	}
 	var all []mutant
 	for _, name := range slices.Sorted(maps.Keys(sources)) {
-		ms, err := mutants(name, []byte(sources[name]))
+		ms, err := changedMutants(name, original[name], sources[name])
 		if err != nil {
 			return nil, err
 		}
@@ -151,6 +197,11 @@ func scoreMutants(timeout time.Duration, work, taskName string, limit int, hasTe
 		output, testErr := goOutput(timeout, root, args...)
 		if err := os.WriteFile(path, []byte(sources[m.file]), 0o600); err != nil {
 			return nil, err
+		}
+		if testErr != nil && bytes.Contains(output, []byte(`"Action":"build-fail"`)) {
+			score.Excluded = append(score.Excluded, fmt.Sprintf("%s:%d %s build failure", m.file, m.line, m.kind))
+			score.Total--
+			continue
 		}
 		if testErr != nil && !testAction(output, "fail") {
 			return nil, fmt.Errorf("mutant %s:%d lacks test failure evidence: %w", m.file, m.line, testErr)

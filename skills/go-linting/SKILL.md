@@ -62,7 +62,7 @@ go mod tidy -diff     # go.mod/go.sum drift; prints the change, writes nothing
 ### Collect evidence
 
 - If the plugin hook runs, follow [receipt verification](references/RECEIPTS.md)
-  after each Go edit, before direct checks. Require exit zero and
+  after the latest Go edit or group of edits, before direct checks. Require exit zero and
   `hook_credit=true` for the exact scope. Hook output alone earns no credit.
   Without a verifier, run the checks directly or report them unavailable.
 - Preserve each exit status. Run unpiped or use `set -o pipefail`.

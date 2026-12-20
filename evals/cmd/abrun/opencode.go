@@ -889,7 +889,11 @@ func (t *sessionTurn) recordHooks(log string) {
 	e.HookEvidence = "observed"
 	for line := range strings.Lines(log) {
 		switch strings.TrimSpace(line) {
-		case "before", "after", "prompt", "start":
+		case "test-removed":
+			e.TestRemovals++
+		case "confirmed":
+			e.Confirmations++
+		case "before", "after", "prompt", "start", "status":
 			e.HookEvents++
 		case "shell-go":
 			e.ToolEvidence = "partial"

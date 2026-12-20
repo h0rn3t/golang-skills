@@ -5,12 +5,15 @@ description: Use when writing or fixing Go code, including diagnosed fixes, impl
 
 # Go Code Profile
 
-Load the skills that own each Go decision. Verify the change before reporting.
+Follow the requested scope and project requirements first. Preserve contracts,
+security controls and regression tests before reducing files, lines or runtime.
+Apply the owner of each decision. Verify the change before reporting.
 
 ## Resource Routing
 
 Load via Skill or read sibling SKILL.md files. Report missing resources.
 
+- `../go-linting/references/RECEIPTS.md` - Read when verifying edit-hook receipts.
 - `references/NEW-CODE.md` - Read for new implementations and stub bodies only.
 - `references/NEW-CODE-EXAMPLES.md` - Read when you need examples of tables, helpers, or rule chains.
 - `references/INTENSITY.md` - Read for lite or ultra.
@@ -154,7 +157,7 @@ before editing and on the final diff. Report the result in step 6.
 
 Use [go-linting](../go-linting/SKILL.md#verification-gate) to select the scope.
 Use the repository gate when available. Otherwise, use the defaults.
-After the last edit, verify receipts once per affected package. Run only
+After the last edit, follow [receipt verification](../go-linting/references/RECEIPTS.md) per affected package. Run only
 missing checks at the selected scope. An edit invalidates earlier evidence
 for changed inputs. Confirm the contract tests remain and ran. Resolve new
 lint findings and report unrelated existing ones separately.

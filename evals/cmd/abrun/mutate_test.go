@@ -171,7 +171,7 @@ func TestScoreMutants(t *testing.T) {
 				writeTestFile(t, filepath.Join(work, "task", "task_test.go"), tt.tests)
 			}
 
-			got, err := scoreMutants(time.Minute, work, "task", tt.limit, tt.tests != "")
+			got, err := scoreMutants(time.Minute, work, "task", tt.limit, tt.tests != "", nil)
 
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("scoreMutants(limit %d) error = %v, wantErr %v", tt.limit, err, tt.wantErr)
@@ -250,5 +250,33 @@ func TestMutationSum(t *testing.T) {
 	const want = "mutants caught: 30% (3/10) over 2 run(s); where the run left tests: 50% (3/6) over 1"
 	if got := sum.line(); got != want {
 		t.Errorf("mutationSum.line() = %q, want %q", got, want)
+	}
+}
+
+func TestChangedMutationSites(t *testing.T) {
+	old := "package p\nfunc old() bool {return true}\n"
+	src := old + "func f(err error) (bool,error){println(1);return false,err}\n"
+	ms, err := changedMutants("x.go", old, src)
+	if err != nil || len(ms) != 3 {
+		t.Fatal(len(ms), err)
+	}
+	for _, m := range ms {
+		if m.line != 3 {
+			t.Fatal(m)
+		}
+	}
+	if ms, err = changedMutants("x.go", src, src); err != nil || len(ms) != 0 {
+		t.Fatal(ms, err)
+	}
+}
+
+func TestInvalidMutationDoesNotEarnCredit(t *testing.T) {
+	work := t.TempDir()
+	writeTestFile(t, filepath.Join(work, "go.mod"), "module abeval\n\ngo 1.27\n")
+	writeTestFile(t, filepath.Join(work, "task", "x.go"), "package task\nfunc F() error{var err error; return err}\n")
+	writeTestFile(t, filepath.Join(work, "task", "x_test.go"), `package task;import "testing";func TestF(t *testing.T){if F()!=nil{t.Fatal()}}`)
+	score, err := scoreMutants(time.Minute, work, "task", 2, true, nil)
+	if err != nil || score.Caught != 0 || score.Total != 0 || len(score.Excluded) != 1 {
+		t.Fatalf("%+v %v", score, err)
 	}
 }

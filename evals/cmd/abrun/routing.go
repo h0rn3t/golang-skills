@@ -29,6 +29,8 @@ type routingStats struct {
 // Before-first поля належать першому CLI turn, лічильники складаються;
 // Turns зберігає незалежний контекст кожного нового CLI invocation.
 type routingEvidence struct {
+	TestRemovals             int   `json:"test_removal_events,omitempty"`
+	Confirmations            int   `json:"package_confirmations,omitempty"`
 	RouterBeforeFirstSuccess *bool `json:"router_before_first_success,omitempty"`
 	TestFirstSuccess         *bool `json:"test_first_success,omitempty"`
 	HookEvents               int   `json:"hook_events,omitempty"`
@@ -373,6 +375,8 @@ func (st *routingStats) add(t routingStats) {
 	st.Confirmed.GoEditAttempts += t.Confirmed.GoEditAttempts
 	st.Confirmed.SuccessfulGoEdits += t.Confirmed.SuccessfulGoEdits
 	st.Confirmed.SuccessfulGoEditsAttemptedBeforeLoad += t.Confirmed.SuccessfulGoEditsAttemptedBeforeLoad
+	st.Confirmed.TestRemovals += t.Confirmed.TestRemovals
+	st.Confirmed.Confirmations += t.Confirmed.Confirmations
 	st.Confirmed.HookEvents += t.Confirmed.HookEvents
 	st.Confirmed.HookContexts += t.Confirmed.HookContexts
 	st.Confirmed.VerificationBlocks += t.Confirmed.VerificationBlocks

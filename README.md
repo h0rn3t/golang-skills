@@ -326,23 +326,23 @@ an error. Save local edits before repeating the install command to pick up new s
 
 ## Benchmarks
 
-**OpenCode 2.6.4 with hooks** · DeepSeek V4.1 Flash · 2026-12-21 · Twelve
-implementation tasks, three runs per group on Go 1.27. The `skill` group had
-the skills and the hook plugin (`-opencode-hooks`). The `no-skill` group had neither.
+**OpenCode 2.6.4 with hooks** · 2026-12-21 · Twelve implementation tasks,
+three runs per group on Go 1.27. The `skill` group had the skills and the hook
+plugin (`-opencode-hooks`). The `no-skill` group had neither.
 
-| Metric | no-skill | skill |
-|---|---:|---:|
-| Lines added per implementation | 69.5 | 56.4 |
-| Runs with no lint findings | 23/36 | 31/36 |
-| Hidden tests passed | 36/36 | 36/36 |
-| Runs that loaded a skill | 0/36 | 35/36 |
-| Runs with passing tests written by the model | 0/36 | 30/36 |
-| Model steps per run | 5.7 | 11.4 |
+| Metric | DeepSeek V4.1 Flash, no-skill | DeepSeek V4.1 Flash, skill | Muse Ember 1.1, no-skill | Muse Ember 1.1, skill |
+|---|---:|---:|---:|---:|
+| Lines added per implementation | 69.5 | 56.4 | 87.7 | 60.3 |
+| Runs with no lint findings | 23/36 | 31/36 | 24/36 | 33/36 |
+| Hidden tests passed | 36/36 | 36/36 | 36/36 | 36/36 |
+| Runs that loaded a skill | 0/36 | 35/36 | 0/36 | 36/36 |
+| Runs with passing tests written by the model | 0/36 | 30/36 | 0/36 | 1/36 |
+| Model steps per run | 5.7 | 11.4 | 15.2 | 21.8 |
 
-Without hooks, the model loaded a skill in only 3 of 36 runs.
+Without hooks, DeepSeek V4.1 Flash loaded a skill in only 3 of 36 runs.
 It then added 73.0 lines on average, and 25 of 36 runs had no lint findings.
 
-Across the two groups in the hook experiment, 26/36 and 34/36 runs respectively
+Across the two DeepSeek groups in the hook experiment, 26/36 and 34/36 runs respectively
 left no new lint findings. Both groups had 36 findings in total. Unchanged
 legacy code accounted for 18 per group. One `fetch` run with hooks added 17.
 The mean increase in branch count was 12 versus 10.
@@ -372,6 +372,8 @@ go run ./cmd/abrun -corpus implement -runner opencode \
 For the full implementation corpus (23 tasks), omit `-tasks` from the OpenCode
 command. Add `-mutants 8 -race-tests` to probe the model's tests with up to
 eight injected defects and run original and hidden tests under the race detector.
+Use `-prove-tests` to replay retained tests on the original code. Compare
+`-arms baseline,without-go-testing` to [measure one skill’s instructions](docs/MAINTAINER_GUIDE.md#compare-skill-bodies).
 These additional checks were outside the reported comparison.
 
 </details>

@@ -20,6 +20,10 @@ description: Use when writing, reviewing or explaining Go tests, including synct
 
 ## What Earns a Test
 
+Keep contract and regression tests with the implementation unless the user
+excludes them. Temporary diagnostic probes and isolated audit proofs have a
+different scope. A passing test still protects the next change.
+
 For each new case, name a plausible change that would make the case fail.
 Ask which existing test would miss that change and why. Extend its table
 when possible. Across layers, name the distinct risk each case covers.

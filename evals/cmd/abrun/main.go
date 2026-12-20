@@ -243,8 +243,9 @@ type options struct {
 	remediate bool
 	// mutants caps the bugs injected into the code a run leaves, to count how
 	// many the run's own tests catch (mutate.go); 0 leaves the score out.
-	mutants   int
-	raceTests bool
+	mutants    int
+	raceTests  bool
+	proveTests bool
 }
 
 func main() {
@@ -262,6 +263,7 @@ func main() {
 	flag.StringVar(&o.gopls, "gopls", "", "give each claude session gopls: mcp (the gopls MCP server) or cli (Bash allowed for gopls only); default neither")
 	flag.StringVar(&o.shell, "shell", "", "give each claude or opencode session a shell: go (Bash allowed for go, gofmt, golangci-lint, govulncheck, cd, and bash for the bundled scripts); default: none for claude, opencode's own unrestricted bash for opencode")
 	flag.StringVar(&o.rescore, "rescore", "", "re-score the review results of this saved JSON report against the current keys and print the summary; -out writes the re-scored report")
+	flag.BoolVar(&o.proveTests, "prove-tests", false, "implement corpus: replay retained tests against original stubs")
 	flag.BoolVar(&o.raceTests, "race-tests", false, "implement corpus: run model and hidden tests with the race detector")
 	flag.IntVar(&o.mutants, "mutants", 0, "inject up to this many small bugs into the code each run leaves and count how many the run's own tests catch (default 0: not scored)")
 	flag.IntVar(&o.reps, "n", 2, "repetitions per fixture per arm")
@@ -303,12 +305,13 @@ func (e exitError) Error() string { return e.msg }
 // all and carries an empty dir. home is set only by the opencode runner, which
 // loads skills from HOME rather than from a plugin flag.
 type arm struct {
-	Name   string `json:"name"`
-	Text   string `json:"text,omitempty"`
-	Source string `json:"source,omitempty"`
-	Digest string `json:"sha256,omitempty"`
-	dir    string
-	home   string
+	Ablated string `json:"ablated_skill,omitempty"`
+	Name    string `json:"name"`
+	Text    string `json:"text,omitempty"`
+	Source  string `json:"source,omitempty"`
+	Digest  string `json:"sha256,omitempty"`
+	dir     string
+	home    string
 }
 
 // controlArm is the run with no skills loaded. It answers the question a
@@ -423,16 +426,17 @@ func (m *metrics) sub(o metrics) metrics {
 
 // result is one (arm, fixture, repetition) run.
 type result struct {
-	Arm               string   `json:"arm"`
-	Task              string   `json:"task"`
-	Rep               int      `json:"rep"`
-	Skills            []string `json:"skills"`
-	Before            metrics  `json:"before"`
-	After             metrics  `json:"after"`
-	Delta             metrics  `json:"delta"`
-	Build             bool     `json:"build"`
-	Golden            bool     `json:"golden"`
-	GoldenFailedTests []string `json:"golden_failed_tests,omitempty"`
+	Contracts         *contractStats `json:"contracts,omitempty"`
+	Arm               string         `json:"arm"`
+	Task              string         `json:"task"`
+	Rep               int            `json:"rep"`
+	Skills            []string       `json:"skills"`
+	Before            metrics        `json:"before"`
+	After             metrics        `json:"after"`
+	Delta             metrics        `json:"delta"`
+	Build             bool           `json:"build"`
+	Golden            bool           `json:"golden"`
+	GoldenFailedTests []string       `json:"golden_failed_tests,omitempty"`
 	// CodexSkillEvidence фіксує captured output; nil означає старий звіт або інший runner.
 	CodexSkillEvidence *codexSkillEvidence `json:"codex_skill_evidence,omitempty"`
 	// Review is the review corpus's score; nil on the other corpora. A review
@@ -570,17 +574,20 @@ type result struct {
 }
 
 type report struct {
-	Prompt        string    `json:"prompt"`
-	Corpus        string    `json:"corpus"`
-	Runner        string    `json:"runner"`
-	RaceTests     bool      `json:"race_tests,omitempty"`
-	MutantLimit   int       `json:"mutant_limit,omitempty"`
-	OpencodeHooks bool      `json:"opencode_hooks,omitempty"`
-	Model         string    `json:"model,omitempty"`
-	Effort        string    `json:"effort,omitempty"`
-	Gopls         string    `json:"gopls,omitempty"`
-	Shell         string    `json:"shell,omitempty"`
-	Audit         auditMode `json:"audit,omitempty"`
+	Contributions map[string]contribution `json:"skill_contributions,omitempty"`
+	ProveTests    bool                    `json:"prove_tests,omitempty"`
+	Efficiency    map[string]efficiency   `json:"efficiency,omitempty"`
+	Prompt        string                  `json:"prompt"`
+	Corpus        string                  `json:"corpus"`
+	Runner        string                  `json:"runner"`
+	RaceTests     bool                    `json:"race_tests,omitempty"`
+	MutantLimit   int                     `json:"mutant_limit,omitempty"`
+	OpencodeHooks bool                    `json:"opencode_hooks,omitempty"`
+	Model         string                  `json:"model,omitempty"`
+	Effort        string                  `json:"effort,omitempty"`
+	Gopls         string                  `json:"gopls,omitempty"`
+	Shell         string                  `json:"shell,omitempty"`
+	Audit         auditMode               `json:"audit,omitempty"`
 	// Remediate позначає звіт режиму -remediate; RemediationRates — його
 	// частки за arm.
 	Remediate        bool                        `json:"remediate,omitempty"`
@@ -722,7 +729,7 @@ func run(o options) error {
 		fmt.Printf("scratch trees kept under %s\n\n", o.keepRoot)
 	}
 
-	rep := report{Prompt: o.prompt, Corpus: o.corpus, Runner: o.runner, OpencodeHooks: o.opencodeHooks, RaceTests: o.raceTests, MutantLimit: o.mutants, Model: o.model, Effort: o.effort, Gopls: o.gopls, Shell: o.shell, Audit: o.auditMode(), Remediate: o.remediate, Reps: o.reps, Seed: o.seed, Arms: arms, Results: make([]result, len(jobs))}
+	rep := report{Prompt: o.prompt, Corpus: o.corpus, Runner: o.runner, OpencodeHooks: o.opencodeHooks, ProveTests: o.proveTests, RaceTests: o.raceTests, MutantLimit: o.mutants, Model: o.model, Effort: o.effort, Gopls: o.gopls, Shell: o.shell, Audit: o.auditMode(), Remediate: o.remediate, Reps: o.reps, Seed: o.seed, Arms: arms, Results: make([]result, len(jobs))}
 	var mu sync.Mutex
 	forEach(o.parallel, len(jobs), func(i int) {
 		res := runOne(o, abDir, jobs[i].arm, jobs[i].task, jobs[i].rep)
@@ -736,6 +743,18 @@ func run(o options) error {
 		measurePerfResults(o, root, rep.Results)
 	}
 	rep.Finished = time.Now()
+	if o.corpus == corpusImplement {
+		rep.Efficiency = map[string]efficiency{}
+		for _, a := range arms {
+			rep.Efficiency[a.Name] = outcomes(rep.Results, a.Name)
+			if a.Ablated != "" {
+				if rep.Contributions == nil {
+					rep.Contributions = map[string]contribution{}
+				}
+				rep.Contributions[a.Ablated] = compareBody(rep.Results, a)
+			}
+		}
+	}
 	switch {
 	case o.remediate:
 		rep.RemediationRates = remediationSummary(rep)
@@ -770,6 +789,9 @@ func run(o options) error {
 }
 
 func validateOptions(o options) error {
+	if o.proveTests && o.corpus != corpusImplement {
+		return errors.New("-prove-tests requires -corpus implement")
+	}
 	if o.raceTests && o.corpus != corpusImplement {
 		return errors.New("-race-tests requires -corpus implement")
 	}
@@ -988,6 +1010,12 @@ func buildArms(root, referenceRoot, variantsDir, only string) ([]arm, func(), er
 		}
 		arms = append(arms, arm{Name: strings.TrimSuffix(e.Name(), ".md"), Text: strings.TrimSpace(string(text)), Source: root})
 	}
+	for name := range strings.SplitSeq(only, ",") {
+		name = strings.TrimSpace(name)
+		if skill, ok := strings.CutPrefix(name, "without-"); ok && strings.HasPrefix(skill, "go-") && filepath.Base(skill) == skill {
+			arms = append(arms, arm{Name: name, Source: root, Ablated: skill})
+		}
+	}
 	arms, err = selectArms(arms, only)
 	if err != nil {
 		return nil, cleanup, err
@@ -1009,6 +1037,11 @@ func buildArms(root, referenceRoot, variantsDir, only string) ([]arm, func(), er
 			}
 			if err := os.CopyFS(filepath.Join(dir, sub), os.DirFS(src)); err != nil {
 				return nil, cleanup, fmt.Errorf("copy %s: %w", sub, err)
+			}
+		}
+		if a.Ablated != "" {
+			if err := maskSkill(dir, a.Ablated); err != nil {
+				return nil, cleanup, err
 			}
 		}
 		if a.Text != "" {
@@ -1212,6 +1245,7 @@ func runOne(o options, abDir string, a arm, taskName string, rep int) (res resul
 		}
 		res.LintUnmeasured = unmeasuredNote(lintBeforeErr, lintErr)
 		res.ModelTests, res.ModelTestFail = "skipped", ""
+		var testOutput []byte
 		if after.TestFiles > 0 {
 			res.ModelTests = "pass"
 			args := []string{"test", "-json", "-count=1", "./..."}
@@ -1219,6 +1253,7 @@ func runOne(o options, abDir string, a arm, taskName string, rep int) (res resul
 				args = []string{"test", "-json", "-race", "-count=1", "./..."}
 			}
 			out, err := goOutput(o.timeout, work, args...)
+			testOutput = out
 			if err == nil && !testAction(out, "pass") {
 				res.ModelTests = "skipped"
 			}
@@ -1226,6 +1261,13 @@ func runOne(o options, abDir string, a arm, taskName string, rep int) (res resul
 				res.ModelTests = "fail"
 				res.ModelTestFail = err.Error()
 			}
+		}
+		if o.corpus == corpusImplement {
+			var probe time.Duration
+			if o.proveTests && res.ModelTests == "pass" {
+				probe = o.timeout
+			}
+			res.Contracts = inspectContracts(filepath.Join(abDir, taskName), pkgDir, taskName, testOutput, probe)
 		}
 		return true
 	}
@@ -1342,7 +1384,10 @@ func runOne(o options, abDir string, a arm, taskName string, rep int) (res resul
 	// The run's tests are still in the tree here, and the mutants go into a
 	// copy of it, so the golden overlay below lands on what the session left.
 	if o.mutants > 0 && res.Build && res.ModelTests != "fail" {
-		if res.Mutation, err = scoreMutants(o.timeout, work, taskName, o.mutants, res.ModelTests == "pass"); err != nil {
+		original, readErr := productionSources(filepath.Join(abDir, taskName))
+		if readErr != nil {
+			res.MutationUnmeasured = readErr.Error()
+		} else if res.Mutation, err = scoreMutants(o.timeout, work, taskName, o.mutants, res.ModelTests == "pass", original); err != nil {
 			res.MutationUnmeasured = err.Error()
 		}
 	}
@@ -3012,6 +3057,9 @@ func printSummary(rep report) {
 			fmt.Printf("%-24s   checker suppressions added %+d over %d valid run(s)\n", "", summary.Suppressions, summary.Valid)
 		}
 		printRoutingSummary(rep, a.Name)
+		if m, ok := rep.Efficiency[a.Name]; ok {
+			fmt.Printf("%-24s   first-pass successes %d/%d, retained and executed new tests %d/%d\n", "", m.FirstPass, m.Runs, m.Tested, m.Runs)
+		}
 		if first, measured := contractFirst(rep, a.Name); measured > 0 {
 			fmt.Printf("%-24s   contract first: first attempted Go edit targeted a test file in %d/%d runs\n", "", first, measured)
 		}

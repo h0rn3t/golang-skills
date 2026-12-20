@@ -113,7 +113,7 @@ parsed="$(printf '%s' "$input" | "$helper" prompt-parse)" || exit 0
 # A read loop, not mapfile: macOS ships bash 3.2, which has no mapfile.
 files=()
 {
-    read -r session; read -r skill; read -r kind; read -r mode; read -r newcode; read -r speed; read -r tested; read -r modules
+    read -r session; read -r skill; read -r kind; read -r mode; read -r newcode; read -r speed; read -r tested; read -r modules; read -r subject
     while IFS= read -r f; do [[ -n "$f" ]] && files+=("$f"); done
 } <<< "$parsed"
 [[ -n "$skill" ]] || exit 0
@@ -136,7 +136,7 @@ if [[ "$mode" == "slash" ]]; then
     mkdir -p "$state" && printf '%s\n' "$skill" >> "$state/loaded"
     # The same usage-log line go-code-routing.sh writes for a Skill or Read load.
     hook_usage load "${session:-default}" "$skill" slash
-else
+elif [[ "$skill" != go-question ]]; then
     has "$state/prompted" "$skill" && exit 0
     mkdir -p "$state" && printf '%s\n' "$skill" >> "$state/prompted"
 fi
@@ -157,6 +157,11 @@ if [[ -n "${CLAUDE_PLUGIN_ROOT:-}" && -f "$manifest" ]]; then
     ns="$("$helper" plugin-name "$manifest")" || ns=""
 fi
 q() { printf '%s%s' "${ns:+$ns:}" "$1"; }
+# Every question gets the line: each may have a different owner.
+if [[ "$skill" == go-question ]]; then
+    printf 'golang-skills: this prompt looks like %s. Before answering, load the go-* skill whose description owns its topic (Skill tool, name `%s`); answer without one only if none does.\n' "$kind" "$(q 'go-<topic>')"
+    exit 0
+fi
 if [[ "$skill" == go-project-instructions ]]; then
     printf 'For this instructions audit, load the `%s` skill and keep the audit read-only.\n' "$(q "$skill")"
     exit 0
@@ -191,6 +196,7 @@ fi
 # the hints already tie to it: in the 2026-10-19 review corpus run (Sonnet 5.5
 # medium, gatekeeper, vault, partner, n=3 per arm) go-code-review's own step 2
 # loaded it in 0 of 18 sessions, on fixtures whose keys are mostly its defects.
+tt="\`$(q go-testing)\` (Skill tool, name \`$(q go-testing)\`$(read_alt go-testing))"
 if [[ "$skill" == "go-code-review" && "$mode" != "slash" ]]; then
     if [[ "$mode" == "mention" ]]; then
         printf 'golang-skills: this prompt names the `%s` skill; naming a skill does not load it.\n' "$(q "$skill")"
@@ -200,6 +206,10 @@ if [[ "$skill" == "go-code-review" && "$mode" != "slash" ]]; then
     security=""
     if [[ " $owners " == *" go-http "* || " $owners " == *" go-security "* ]]; then
         security=" and the \`$(q go-security)\` skill (Skill tool, name \`$(q go-security)\`$(read_alt go-security)), since this code sits on a trust boundary"
+    fi
+    # A review of tests names go-testing too, like go-security above.
+    if [[ "$subject" == tests ]]; then
+        security+=" and $tt, since the review is of tests"
     fi
     printf 'Before the first finding, load the `%s` skill (Skill tool, name `%s`%s)%s; %s.\n' "$(q "$skill")" "$(q "$skill")" "$(read_alt "$skill")" "$security" "$what"
     [[ "$mode" == "mention" ]] || printf 'If the task is not Go work, ignore this note.\n'
@@ -226,7 +236,6 @@ fi
 #     v1.27.1's level (n=3).
 # A slash command has already inserted the router, so its line starts at
 # go-style-core.
-tt="\`$(q go-testing)\` (Skill tool, name \`$(q go-testing)\`$(read_alt go-testing))"
 if [[ "$mode" == "slash" ]]; then
     line="Load \`$(q go-style-core)\` (Skill tool, name \`$(q go-style-core)\`$(read_alt go-style-core))"
     sep="; "

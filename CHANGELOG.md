@@ -30,6 +30,9 @@ All notable changes to this repository are documented here.
 
 ### Changed
 
+- The prompt hook names `go-testing` beside `go-code-review` for a review of
+  tests. For a general Go question, it asks the agent to load the skill that
+  owns the topic. Questions about the repository's code stay silent.
 - Shorter descriptions cover five skills. Source Watch links both file versions.
   Plugin versions again match the latest tag until the next release.
 - The bundled `golangci.yml` enables `asciicheck`, `bidichk`, `copyloopvar`

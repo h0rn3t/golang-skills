@@ -1365,6 +1365,53 @@ func TestPromptRouting(t *testing.T) {
 		}
 	})
 
+	// A review of tests names go-testing beside go-code-review: with
+	// go-code-review alone Haiku 5.5 left go-testing out in 7 of 12 runs
+	// (trigger set, 2026-12-20). A review of other code names neither.
+	t.Run("review of tests names go-testing", func(t *testing.T) {
+		t.Parallel()
+		for _, tt := range []struct {
+			prompt string
+			want   bool
+		}{
+			{"Review a Go test that passes even if the purge does nothing.", true},
+			{"Audit the assertions and overlapping cases in our Go test suite read-only.", true},
+			{"Review a Go diff that changes the checkpoint format and breaks old workers.", false},
+		} {
+			_, out := promptEvent(t, t.TempDir(), "p24", t.TempDir(), tt.prompt)
+			_, rest, ok := strings.Cut(out, "Before the first finding")
+			if !ok {
+				t.Fatalf("%q: no review line in:\n%s", tt.prompt, out)
+			}
+			line, _, _ := strings.Cut(rest, "\n")
+			if got := strings.Contains(line, "(Skill tool, name `golang-skills:go-testing`"); got != tt.want {
+				t.Errorf("%q: go-testing in the review line = %t, want %t:\n%s", tt.prompt, got, tt.want, out)
+			}
+		}
+	})
+
+	// A question about Go itself asks for the skill that owns its topic: without
+	// the line Haiku 5.5 loaded no skill in 30 of 30 runs (trigger set,
+	// 2026-12-20). A question about the repository's code stays silent.
+	t.Run("question about Go names the topic owner", func(t *testing.T) {
+		t.Parallel()
+		for _, tt := range []struct {
+			prompt string
+			want   bool
+		}{
+			{"Which Go context should a long-lived worker keep after its startup probe?", true},
+			{"Explain cleanup of partially acquired Go resources after listener binding fails.", true},
+			{"How do I establish reproducibility of a Go binary with missing build metadata?", true},
+			{"Explain what this Go function does and why it uses a mutex", false},
+			{"Where is CreateUser implemented in Go?", false},
+		} {
+			_, out := promptEvent(t, t.TempDir(), "p25", t.TempDir(), tt.prompt)
+			if got := strings.Contains(out, "looks like a question about Go"); got != tt.want {
+				t.Errorf("%q: question note = %t, want %t:\n%s", tt.prompt, got, tt.want, out)
+			}
+		}
+	})
+
 	// A review asked for in bare words names neither Go nor a code element,
 	// so the facts say whether its subject is Go: a Go module around the
 	// session, or a changed .go file when the prompt speaks of changes. In

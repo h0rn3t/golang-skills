@@ -190,6 +190,17 @@ var (
 		strings.ReplaceAll(`поясн\w*|объясн\w*|знайд\w*|найд\w*|покаж\w*|`, `\w`, w) + `(?:де|где|хто|кто|як|как)` + we + `)`)
 	instructionReview = regexp.MustCompile("(?i)^\\s*(?:please\\s+)?(?:audit|review|check)\\s+(?:our\\s+|the\\s+|go\\s+|these\\s+)*[`\"]?(?:agents|claude)\\.md\\b")
 	review            = words(`review\w*|audit\w*|рев['ʼ’]?[ьи]?ю\w*`)
+	// A review whose subject is tests: go-code-review alone left go-testing
+	// out in 7 of 12 Haiku 5.5 runs (trigger set, 2026-12-20).
+	testSubject = words(`tests?|test suite|assertions?|тест\w*`)
+	// A question about Go itself, not where something is in the repository.
+	// Haiku 5.5 loaded no skill for such questions in 30 of 30 runs
+	// (trigger set, 2026-12-20).
+	conceptQuestion = regexp.MustCompile(`(?i)^\s*(?:explain|how|which|what|why|when|should|` +
+		strings.ReplaceAll(`поясн\w*|объясн\w*|`, `\w`, w) + `(?:як|как|який|яка|какой|какая|чому|почему|що|что|коли|когда))` + we)
+	locateQuestion = words(`find|locate|where|who|show|trace|знайд\w*|найд\w*|покаж\w*|де|где|хто|кто`)
+	// "this function", "our package": a question about the repository's code.
+	pointsAtCode = words(`this|these|our|my|эт[аоиу]\w*|наш\w*|мо[йяеи]\w*|цей|ця|ці|ць\w*`)
 	// A review asked for, not one mentioned: the word opens the prompt or
 	// follows the verb that asks, and no path or longer name runs on from it
 	// (review-2026-10-22.md, review/audit, reviewer).
@@ -469,6 +480,7 @@ func promptParse() {
 		files := targetFiles(prompt, cwd, false)
 		fmt.Println(pick(hasTests(files), "tests", ""))
 		fmt.Println(pick(modules, "modules", ""))
+		fmt.Println(pick(testSubject.MatchString(prompt), "tests", ""))
 		for _, p := range files[:min(len(files), 40)] {
 			fmt.Println(p)
 		}
@@ -525,6 +537,10 @@ func promptParse() {
 		emit("go-troubleshooting", "a Go failure to diagnose", "note")
 	case panicLine.MatchString(prompt) && goroutineN.MatchString(prompt) && !work:
 		emit("go-troubleshooting", "a pasted Go panic or goroutine trace", "note")
+	case !isReview && !wantsEdit && !subtract.MatchString(prompt) &&
+		!locateQuestion.MatchString(prompt) && !pointsAtCode.MatchString(prompt) &&
+		(conceptQuestion.MatchString(prompt) || strings.HasSuffix(strings.TrimSpace(prompt), "?")):
+		emit("go-question", "a question about Go", "note")
 	case question || (!isReview && readOnlyRequest.MatchString(prompt)):
 	case instructionReview.MatchString(prompt) && !strings.Contains(strings.ToLower(prompt), ".go") && !goPatch.MatchString(prompt):
 		emit("go-project-instructions", "an audit of Go project instructions", "note")

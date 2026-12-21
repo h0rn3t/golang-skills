@@ -1,6 +1,6 @@
 ---
 name: go-code-review
-description: Use when reviewing Go code, PRs, MRs or patches, including small diffs pasted inline, agent-written changes, community style checks and final self-review before submission.
+description: Use when reviewing Go code, PRs, MRs or patches, including small diffs pasted inline, agent-written changes, community style checks and requested self-review before a pull request.
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
 ---
 

@@ -163,7 +163,7 @@ the immediate task. For a read-only request, stop at the report.
 | Update dependencies, `go.mod`, `go.sum` or `go.work` | `go-code` + [`go-packages`](skills/go-packages/SKILL.md) | Resolved dependency versions |
 | Update `AGENTS.md` or `CLAUDE.md` | [`go-project-instructions`](skills/go-project-instructions/SKILL.md) | Commands match the module layout and CI |
 | Audit code for security issues | [`go-security`](skills/go-security/SKILL.md) | [Scope and coverage](#running-a-security-audit) |
-| Compare supplied evidence against a policy | [`go-security-audit`](skills/go-security-audit/SKILL.md) | Read-only compliance report, changes or JSON. No scans or agents. |
+| Compare supplied evidence against a policy | [`go-compliance-review`](skills/go-compliance-review/SKILL.md) | Read-only compliance report, changes or JSON. No scans or agents. |
 
 **“Find and fix the goroutine leak.”** Reproduce it with `go-troubleshooting`.
 If a worker ignores cancellation, use `go-code` with `go-concurrency`,
@@ -182,7 +182,7 @@ changes and `go-code-refactor` for cleanups that preserve behavior.
 | API design | [`go-functions`](skills/go-functions/SKILL.md) · [`go-interfaces`](skills/go-interfaces/SKILL.md) · [`go-generics`](skills/go-generics/SKILL.md) · [`go-data-structures`](skills/go-data-structures/SKILL.md) |
 | Services | [`go-http`](skills/go-http/SKILL.md) · [`go-database`](skills/go-database/SKILL.md) · [`go-logging`](skills/go-logging/SKILL.md) · [`go-resilience`](skills/go-resilience/SKILL.md) |
 | Concurrency and speed | [`go-concurrency`](skills/go-concurrency/SKILL.md) · [`go-context`](skills/go-context/SKILL.md) · [`go-performance`](skills/go-performance/SKILL.md) |
-| Testing and security | [`go-testing`](skills/go-testing/SKILL.md) · [`go-linting`](skills/go-linting/SKILL.md) · [`go-security`](skills/go-security/SKILL.md) · [`go-security-audit`](skills/go-security-audit/SKILL.md) |
+| Testing and security | [`go-testing`](skills/go-testing/SKILL.md) · [`go-linting`](skills/go-linting/SKILL.md) · [`go-security`](skills/go-security/SKILL.md) · [`go-compliance-review`](skills/go-compliance-review/SKILL.md) |
 | Project maintenance | [`go-packages`](skills/go-packages/SKILL.md) · [`go-documentation`](skills/go-documentation/SKILL.md) · [`go-project-instructions`](skills/go-project-instructions/SKILL.md) |
 
 </details>
@@ -400,7 +400,7 @@ These additional checks were outside the reported comparison.
 
 ## Project structure
 
-[`skills/`](skills/) contains **26 modular skills**, **106 reference files**,
+[`skills/`](skills/) contains **26 modular skills**, **105 reference files**,
 **13 bundled scripts** and **7 asset templates**.
 
 | Directory | Contents |

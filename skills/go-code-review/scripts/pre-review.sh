@@ -301,7 +301,7 @@ LINT_STATUS="unavailable"
 LINT_REASON="not installed"
 # Reported for a missing linter, never run: the version CI pins
 # (GOLANGCI_LINT_VERSION in validate-skills.yml).
-LINT_HINT="install: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 (this script does not run it)"
+LINT_HINT="install: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 (this script does not run it)"
 LINT_OUTPUT=""
 LINT_BASELINE=false
 LINT_CONFIG=""

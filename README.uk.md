@@ -163,7 +163,7 @@ cp -R skills/go-* ~/.claude/skills/
 | Оновити залежності, `go.mod`, `go.sum` чи `go.work` | `go-code` + [`go-packages`](skills/go-packages/SKILL.md) | Які версії залежностей вибрано |
 | Оновити `AGENTS.md` чи `CLAUDE.md` | [`go-project-instructions`](skills/go-project-instructions/SKILL.md) | Чи відповідають команди структурі модулів і CI |
 | Провести аудит безпеки коду | [`go-security`](skills/go-security/SKILL.md) | [Межі й повноту аудиту](#аудит-безпеки) |
-| Звірити надані докази з вимогами | [`go-security-audit`](skills/go-security-audit/SKILL.md) | Звіт про відповідність, зміни або JSON. Без правок, сканування й додаткових агентів. |
+| Звірити надані докази з вимогами | [`go-compliance-review`](skills/go-compliance-review/SKILL.md) | Звіт про відповідність, зміни або JSON. Без правок, сканування й додаткових агентів. |
 
 **«Знайди й усунь витік горутин».** Відтворіть проблему за допомогою `go-troubleshooting`.
 Якщо горутина ігнорує скасування, перейдіть до `go-code` разом із `go-concurrency`,
@@ -182,7 +182,7 @@ cp -R skills/go-* ~/.claude/skills/
 | Проєктування API | [`go-functions`](skills/go-functions/SKILL.md) · [`go-interfaces`](skills/go-interfaces/SKILL.md) · [`go-generics`](skills/go-generics/SKILL.md) · [`go-data-structures`](skills/go-data-structures/SKILL.md) |
 | Сервіси | [`go-http`](skills/go-http/SKILL.md) · [`go-database`](skills/go-database/SKILL.md) · [`go-logging`](skills/go-logging/SKILL.md) · [`go-resilience`](skills/go-resilience/SKILL.md) |
 | Конкурентність і швидкодія | [`go-concurrency`](skills/go-concurrency/SKILL.md) · [`go-context`](skills/go-context/SKILL.md) · [`go-performance`](skills/go-performance/SKILL.md) |
-| Тестування й безпека | [`go-testing`](skills/go-testing/SKILL.md) · [`go-linting`](skills/go-linting/SKILL.md) · [`go-security`](skills/go-security/SKILL.md) · [`go-security-audit`](skills/go-security-audit/SKILL.md) |
+| Тестування й безпека | [`go-testing`](skills/go-testing/SKILL.md) · [`go-linting`](skills/go-linting/SKILL.md) · [`go-security`](skills/go-security/SKILL.md) · [`go-compliance-review`](skills/go-compliance-review/SKILL.md) |
 | Підтримка проєкту | [`go-packages`](skills/go-packages/SKILL.md) · [`go-documentation`](skills/go-documentation/SKILL.md) · [`go-project-instructions`](skills/go-project-instructions/SKILL.md) |
 
 </details>
@@ -388,7 +388,7 @@ go run ./cmd/abrun -corpus implement -runner opencode \
 
 ## Структура проєкту
 
-У [`skills/`](skills/) є **26 модульних скілів**, **106 довідкових файлів**,
+У [`skills/`](skills/) є **26 модульних скілів**, **105 довідкових файлів**,
 **13 вбудованих скриптів** і **7 шаблонів-ассетів**.
 
 | Каталог | Вміст |

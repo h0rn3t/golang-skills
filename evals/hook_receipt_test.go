@@ -270,6 +270,7 @@ func TestPromptStubHints(t *testing.T) {
 		{"ctx parameter alone", "package stub\nimport \"context\"\n// Run stores the record.\nfunc Run(c context.Context) error { panic(\"not implemented\") }\n", nil, []string{"go-context"}},
 		{"context result", "package stub\nimport \"context\"\nfunc WithTenant(c context.Context, tenant string) context.Context { panic(\"not implemented\") }\n", []string{"go-context"}, nil},
 		{"errors alias", "package stub\nimport e \"errors\"\nvar ErrInvalid = e.New(\"invalid\")\nfunc Run() error { panic(\"not implemented\") }\n", []string{"go-error-handling"}, nil},
+		{"error result", "package stub\n// Run stores the record.\nfunc Run() error { panic(\"not implemented\") }\n", []string{"go-error-handling"}, nil},
 		{"blank and unused imports", "package stub\nimport (_ \"sync\"; _ \"context\"; \"errors\"; \"log/slog\")\nfunc Run() { panic(\"not implemented\") }\n", nil, []string{"go-context", "go-concurrency", "go-error-handling", "go-logging"}},
 		{"dot signature", "package stub\nimport . \"context\"\n// Run gives up at the deadline of c.\nfunc Run(c Context) { panic(\"not implemented\") }\n", []string{"go-context"}, nil},
 		{"comments and strings are not imports", "package stub\n// import \"sync\"\n// context.WithCancel and errors.New are examples, not this contract.\nvar text = `import \"log/slog\"; sync.Mutex; go func`\nfunc Run() { panic(\"not implemented\") }\n", nil, []string{"go-context", "go-concurrency", "go-error-handling", "go-logging"}},

@@ -816,7 +816,7 @@ run_refactor_lint() {
 
 # Printed when golangci-lint is missing, never run: the version is the one CI
 # pins (GOLANGCI_LINT_VERSION in validate-skills.yml).
-LINT_INSTALL="go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0"
+LINT_INSTALL="go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0"
 LINT_FINDINGS="n/a"
 LINT_STATUS="unavailable"
 LINT_EXIT_CODE=null

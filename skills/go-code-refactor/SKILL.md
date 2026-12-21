@@ -200,7 +200,7 @@ If you move state transitions, preserve [domain invariants](../go-code/reference
 Identify new responsibilities even in small diffs. File length alone proves nothing.
 
 Before you write code, apply the restraint ladder. Stop at the first sufficient rung.
-Add a helper only if it meets a [Declaration Budget](../go-code/references/NEW-CODE.md#declaration-budget) criterion.
+Add a helper only if it meets a [Declaration Budget](../go-code/SKILL.md#declaration-budget) criterion.
 The criteria are two call sites, an external caller, a distinct algorithm or a different level of abstraction.
 For each helper you keep, name the criterion in the report.
 Keep qualifying existing helpers. Inline trivial wrappers.
@@ -288,4 +288,4 @@ behavior, mark the retained code with `Kept:` / `Ceiling:` / `Fix:`
 - [go-error-handling](../go-error-handling/SKILL.md): wrapping, sentinels, handle-once rewrites.
 - [go-concurrency](../go-concurrency/SKILL.md): goroutine lifetimes, channels, locks in the diff.
 - [go-packages](../go-packages/SKILL.md): a refactor that crosses package boundaries; where a new package goes once `references/ARCHITECTURE.md` has named the target.
-- [go-code-review](../go-code-review/SKILL.md): the finished diff against the checklist.
+- [go-code-review](../go-code-review/SKILL.md): the checklist on request or before a pull request.

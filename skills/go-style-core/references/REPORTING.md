@@ -1,12 +1,8 @@
-# Reporting and hook evidence
+# Hook evidence
 
 > Sources: project workflow, Go 1.27 standard library and linked owner guidance.
 > Authority: project policy for examples and workflow.
 > Last verified: 2026-12-12
-
-Follow the host's reporting cadence. State the outcome, evidence and
-material limitations. Never claim a skipped check passed. Keep routine
-work inline and delegate only when authorized.
 
 ### The Edit Hook Record
 

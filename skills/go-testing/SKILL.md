@@ -51,10 +51,10 @@ Omit cases without one. Preserve existing tests unless asked
 5. Skip trivial assignments, forwarding, generated code and compiler guarantees.
    Inspect uncovered lines for missing bugs. Coverage alone earns no case.
 
-Before finishing, review the tests you added. Merge rows that detect the
+In the [Reader Pass](../go-code/SKILL.md#workflow), merge added rows that detect the
 same defect on the same path. Share setup only when it leaves inputs and
 expected results visible. Keep distinct failures, concurrency and boundary
-cases. Rerun the smaller suite and confirm it still catches the regression.
+cases. If you merged rows, rerun the suite and confirm it still catches the regression.
 
 For a check that can pass without the intended effect, probe
 [weak or vacuous assertions](references/TEST-AUDIT.md#check-assertions).

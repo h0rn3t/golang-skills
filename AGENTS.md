@@ -5,7 +5,7 @@ Run the structural tests in `evals/` and the hook helper tests in `hooks/helper/
 
 ## Check a change
 
-Put Go 1.27, `gofmt` and `golangci-lint` on `PATH`. CI uses `golangci-lint` v2.15.0.
+Put Go 1.27, `gofmt` and `golangci-lint` on `PATH`. CI uses `golangci-lint` v2.16.0.
 Without it, `TestScriptFunctional/SetupLintDryRun` fails.
 
 While you edit, run the test that covers your change. For example, run

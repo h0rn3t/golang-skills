@@ -9,7 +9,7 @@ import (
 
 func TestComplianceReport(t *testing.T) {
 	t.Parallel()
-	path := filepath.Join(repoRoot(t), "skills", "go-security-audit", "assets", "report.schema.json")
+	path := filepath.Join(repoRoot(t), "skills", "go-compliance-review", "assets", "report.schema.json")
 	var schema struct {
 		Properties map[string]json.RawMessage
 		Required   []string

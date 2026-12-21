@@ -1,5 +1,5 @@
 ---
-name: go-security-audit
+name: go-compliance-review
 description: Use when explicitly asked for a defensive Go compliance review against a supplied checklist, policy, or control set and supporting evidence. Ordinary Go implementation and code review stay with their existing owners.
 ---
 

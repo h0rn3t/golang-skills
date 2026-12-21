@@ -1,8 +1,8 @@
 # Check Map
 
-> Sources: gosec v2.29.0 `RULES.md` and `testutils` samples, the gosec bundled in golangci-lint v2.15.0 (`go version -m "$(command -v golangci-lint)"`); [securego.io rule list](https://securego.io/docs/rules/rule-intro), which stops at G101–G107, G201/G202, and G304; golangci-lint v2 linter catalogue; govulncheck documentation; `evals/fixtures/instructions/checkmap/`, which probes the mapped linters (additional diagnostics tested on golangci-lint v2.16.0)
+> Sources: gosec v2.30.0 `RULES.md` and `testutils` samples, the gosec bundled in golangci-lint v2.16.0 (`go version -m "$(command -v golangci-lint)"`); [securego.io rule list](https://securego.io/docs/rules/rule-intro), which stops at G101–G107, G201/G202, and G304; golangci-lint v2 linter catalogue; govulncheck documentation; `evals/fixtures/instructions/checkmap/`, which probes the mapped linters
 > Authority: project policy for mapping a guide's wording to a check; what each gosec rule means belongs to go-security, and the gate to go-linting
-> Last verified: 2026-12-12
+> Last verified: 2026-12-21
 
 Use for each clause in [step 4](../SKILL.md#workflow). A row is a candidate, not a verdict: confirm that the rule's wording
 and scope match the row before you classify it.
@@ -63,7 +63,7 @@ installing hooks, modifying Git settings or changing the gate.
 - **Rule versions** — Run `go version -m` on the golangci-lint binary pinned
   in CI, or the one on PATH if CI has no pin. Check the ID in the bundled
   gosec version's `RULES.md`. If absent, omit the proposal and report that
-  golangci-lint v2.15.0 (gosec v2.29.0) has it. Check reused IDs carefully.
+  golangci-lint v2.16.0 (gosec v2.30.0) has it. Check reused IDs carefully.
   G113 and G307 had different meanings in older releases.
 
 ### Mixed rules and overlapping gates

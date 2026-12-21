@@ -10,7 +10,7 @@ Use the verification gate to assess Go changes.
 
 > Compatibility: see [COMPATIBILITY.md](../go-style-core/references/COMPATIBILITY.md).
 > Analyzer and linter names are checked against go1.27.2 and golangci-lint
-> 2.15.0.
+> 2.16.0.
 
 <!-- compact-owner -->
 Use the repository gate. Otherwise check affected packages and consumers

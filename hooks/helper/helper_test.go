@@ -196,11 +196,15 @@ func TestPromptHints(t *testing.T) {
 		{"content hash", "package p\n\nimport \"crypto/sha256\"\n\nvar _ = sha256.Sum256\n", nil},
 		{"ctx passed on", "package p\n\nimport \"context\"\n\nfunc F(ctx context.Context) error { return g(ctx) }\n", nil},
 		{"context result", "package p\n\nimport \"context\"\n\nfunc WithTenant(ctx context.Context, tenant string) context.Context { return ctx }\n", []string{"go-context"}},
-		{"cancelling stub", "package p\n\nimport \"context\"\n\n// Run cancels the ctx of the jobs still running.\nfunc Run(ctx context.Context) error { panic(\"not implemented\") }\n", []string{"go-context"}},
+		{"cancelling stub", "package p\n\nimport \"context\"\n\n// Run cancels the ctx of the jobs still running.\nfunc Run(ctx context.Context) error { panic(\"not implemented\") }\n", []string{"go-error-handling", "go-context"}},
 		{"handler stub reading a body", "package p\n\nimport \"net/http\"\n\n// NewHandler decodes the body into the account.\nfunc NewHandler() http.Handler { panic(\"not implemented\") }\n", []string{"go-http", "go-security"}},
 		{"handler stub without a body", "package p\n\nimport \"net/http\"\n\n// NewHandler answers GET /health.\nfunc NewHandler() http.Handler { panic(\"not implemented\") }\n", []string{"go-http"}},
 		{"body without a handler", "package p\n\n// Parse reads the body of a mail.\nfunc Parse(s string) string { panic(\"not implemented\") }\n", nil},
-		{"cancel without a ctx", "package p\n\n// Cancel marks the order cancelled.\nfunc Cancel(id string) error { panic(\"not implemented\") }\n", nil},
+		{"cancel without a ctx", "package p\n\n// Cancel marks the order cancelled.\nfunc Cancel(id string) error { panic(\"not implemented\") }\n", []string{"go-error-handling"}},
+		{"stub with an error among results", "package p\n\nfunc (s *S) Get(id string) (n int, err error) {\n\t// TODO\n\tpanic(`not implemented`)\n}\n", []string{"go-error-handling"}},
+		{"stub that takes an error", "package p\n\nfunc Code(err error) int { panic(\"not implemented\") }\n\nfunc Log(err error) { panic(\"not implemented\") }\n", nil},
+		{"error result outside the stub", "package p\n\nfunc Save() error { return nil }\n\nfunc Name() string { panic(\"not implemented\") }\n", nil},
+		{"error result without a stub", "package p\n\nfunc Save() error { panic(\"unreachable\") }\n", nil},
 	}
 	for _, tt := range tests {
 		if got := promptHints("/x/p.go", tt.src); !slices.Equal(got, tt.want) {

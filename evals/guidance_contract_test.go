@@ -184,7 +184,7 @@ func TestReviewExceptions(t *testing.T) {
 }
 
 func TestComplianceReviewScope(t *testing.T) {
-	s := guidanceText(t, "skills/go-security-audit/SKILL.md")
+	s := guidanceText(t, "skills/go-compliance-review/SKILL.md")
 	for _, phrase := range []string{"explicitly asked", "read-only", "Do not delegate", "unknown", "Redact"} {
 		if !strings.Contains(s, phrase) {
 			t.Errorf("missing %q", phrase)
@@ -196,7 +196,7 @@ func TestComplianceReviewScope(t *testing.T) {
 		}
 	}
 	for _, router := range []string{"go-code", "go-code-review", "go-code-refactor", "go-security"} {
-		if strings.Contains(guidanceText(t, "skills/"+router+"/SKILL.md"), "go-security-audit/") {
+		if strings.Contains(guidanceText(t, "skills/"+router+"/SKILL.md"), "go-compliance-review/") {
 			t.Errorf("%s loads standalone compliance review", router)
 		}
 	}
@@ -409,7 +409,7 @@ func TestRefactorCutList(t *testing.T) {
 
 func TestEditRoutes(t *testing.T) {
 	const code = "go-code/SKILL.md"
-	requireGuidance(t, guidanceSection(t, code, "## Resource Routing", "## Workflow"), "NEW-CODE.md", "new implementations and stub bodies only", "LADDER.md", "Before the first edit")
+	requireGuidance(t, guidanceSection(t, code, "## Resource Routing", "## Workflow"), "LADDER.md", "Before the first edit")
 	requireGuidance(t, guidanceSection(t, code, "## Workflow", "## Incremental Implementation"), "/opsx:apply /go-code", "/opsx:apply add-auth /go-code", "never names a change or path", "Without a shell leave go-linting unread", "skip commands", "trace cases manually", "Load owners before editing", "names no package or file", "New bodies and fixes require `go-testing`", "diagnosed fix skips the table", "before and passing after", "Security Check", "Reader Pass", "verified matching hook receipts")
 }
 
@@ -438,7 +438,7 @@ func TestImplementationEvidence(t *testing.T) {
 	requireGuidance(t, workflow, "before editing production code", "tests in the final diff")
 	security := guidanceSection(t, "go-code/SKILL.md", "## Security Check", "## Close With The Gate")
 	requireGuidance(t, security, "each caller", "one person", "visible headers")
-	patch := guidanceSection(t, "go-code/references/NEW-CODE.md", "### Contract Table", "### Plain Code")
+	patch := guidanceSection(t, "go-code/SKILL.md", "### Contract Table", "### Plain Code")
 	requireGuidance(t, patch, "omitted fields", "stored values", "no write")
 	multipart := guidanceSection(t, "go-security/references/RESOURCES.md", "For streaming multipart imports", "For CSV, count")
 	requireGuidance(t, multipart, "one byte beyond", "before any write", "one extra byte")

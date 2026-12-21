@@ -37,7 +37,7 @@ identify the input, protected operation and affected data.
 ## Quick Reference
 
 Select [operation-specific checks](references/CONTROLS.md) before editing.
-Verify each applicable control again on the final diff.
+Verify them on the final diff once, in the [Reader Pass](../go-code/SKILL.md#workflow).
 
 - Derive identity and tenant from verified credentials. Fail closed.
   Check ownership per item, including background work and cached data.

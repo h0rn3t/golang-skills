@@ -97,9 +97,7 @@ func TestCompactBudget(t *testing.T) {
 		items = append(items, delivery{name, body})
 		t.Log(name, len(body))
 	}
-	for _, name := range []string{"go-code/SKILL.md", "go-code/references/NEW-CODE.md"} {
-		add(name, readFile(t, filepath.Join(root, "skills", name)))
-	}
+	add("go-code/SKILL.md", readFile(t, filepath.Join(root, "skills", "go-code/SKILL.md")))
 	start := map[string]any{"hook_event_name": "SessionStart", "source": "startup", "session_id": "local", "cwd": dir}
 	_, ladder := ladderEvent(t, state, start)
 	if !strings.Contains(ladder, "## The Restraint Ladder") {

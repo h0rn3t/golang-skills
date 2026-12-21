@@ -104,6 +104,9 @@ var (
 	selectorName = regexp.MustCompile(`\b([A-Za-z_]\w*)\s*\.`)
 	panicCall    = regexp.MustCompile(`\bpanic\s*\(`)
 	contextType  = regexp.MustCompile(`\bcontext\.Context\b`)
+	// The text before a stub's panic when the function's results include an
+	// error. A parameter list follows a name, never a closing parenthesis.
+	errorResult = regexp.MustCompile(`\)\s*(?:error|\([^()]*\berror\s*,?\s*\))\s*\{\s*$`)
 	// A function that returns a context derives one. A ctx parameter that
 	// is passed on names nothing: in the abrun sessions kept on 2026-11-13
 	// the gate's table named go-context for an edit in 8 of the 102 whose
@@ -335,16 +338,21 @@ func parseImports(lexical string, literals map[int]string) (imports map[string]s
 
 // stubOwners names the owners a stub's documented contract points at: a
 // panic("not implemented") body whose comments describe bounded workers,
-// retries, a cache with a ttl, or cancelling a ctx it takes.
+// retries, a cache with a ttl, or cancelling a ctx it takes. A stub that
+// returns an error leaves the choice of that error to its body.
 func stubOwners(lexical string, literals map[int]string, comments []string, takesContext, servesHTTP bool) []string {
-	stub := false
+	stub, returnsError := false, false
 	for _, loc := range panicCall.FindAllStringIndex(lexical, -1) {
 		if literalAfter(lexical, loc[1], literals, func(v string) bool { return v == `"not implemented"` || v == "`not implemented`" }) {
 			stub = true
+			returnsError = returnsError || errorResult.MatchString(lexical[:loc[0]])
 		}
 	}
 	contract := strings.Join(comments, " ")
 	var owners []string
+	if returnsError {
+		owners = append(owners, "go-error-handling")
+	}
 	if stub && boundedWorkers.MatchString(contract) {
 		owners = append(owners, "go-concurrency")
 	}

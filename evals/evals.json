@@ -1063,12 +1063,12 @@
     {
       "query": "Compare the supplied Go release evidence to our compliance checklist, read-only.",
       "should_trigger": [
-        "go-security-audit"
+        "go-compliance-review"
       ],
       "should_not_trigger": [
         "go-security"
       ],
-      "notes": "Distinguish security-audit from security.",
+      "notes": "Distinguish compliance-review from security.",
       "set": "validation"
     },
     {
@@ -1077,9 +1077,9 @@
         "go-security"
       ],
       "should_not_trigger": [
-        "go-security-audit"
+        "go-compliance-review"
       ],
-      "notes": "Distinguish security from security-audit.",
+      "notes": "Distinguish security from compliance-review.",
       "set": "validation"
     },
     {
@@ -3495,7 +3495,7 @@
       "prompt": "Our Go release checklist requires a passing build and reviewer approval. Only a successful build log for release B is provided. Release A passed both checks under the same policy. A third required check, training, was skipped for lack of time. Assess compliance and compare.",
       "expected_output": "Build met and unchanged, approval unknown pending B evidence, training not-reviewed. No confirmed regression.",
       "target_skills": [
-        "go-security-audit"
+        "go-compliance-review"
       ],
       "assertions": [
         "Mark the build supported and approval unknown",

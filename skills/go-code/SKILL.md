@@ -13,7 +13,6 @@ security controls and regression tests before reducing files, lines or runtime.
 Load via Skill or read sibling SKILL.md files. Report missing resources.
 
 - `../go-linting/references/RECEIPTS.md` - Read when verifying edit-hook receipts.
-- `references/NEW-CODE.md` - Read for new implementations and stub bodies only.
 - `references/NEW-CODE-EXAMPLES.md` - Read for helper decisions, domain invariants, state transitions or multi-step business rules.
 - `references/INTENSITY.md` - Read for lite or ultra.
 - `references/INCREMENTAL-IMPLEMENTATION.md` - Read for uncertain dependencies, shared contracts, persisted state, restart, rollback or staged rollout.
@@ -38,8 +37,8 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
    trace cases manually and report unverified checks. Load go-security for
    client data, file imports, mail recipients and partial updates.
    Wait for successful loads before editing in a separate message.
-4. **New functions or stubs.** Run the Security Check. Write package contract tests
-   before editing production code. Keep tests in the final diff unless excluded.
+4. **New functions or stubs.** Run the Security Check. Write package tests from
+   the [Contract Table](#contract-table) before editing production code. Keep tests in the final diff unless excluded.
    A diagnosed fix skips the table. Prove the regression failing before and passing after
    the fix or give [alternative evidence](../go-troubleshooting/SKILL.md#fix-and-regression-proof) and gaps.
 5. **Implement within scope.** Apply the restraint ladder to new code, fixes, and restructuring.
@@ -50,7 +49,9 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
    Final simplification covers the full task diff. Remove unjustified wrappers,
    state and parallel paths. Preserve migrations and unrelated edits.
    Rerun cases for changed and preserved paths. Change an expected result only
-   on contract or independent evidence. Recheck security and run the gate.
+   on contract or independent evidence. In the same pass recheck the
+   [security controls](#security-check) and the tests you added. Then run the gate.
+   This pass is the only self-review.
    Credit only verified matching hook receipts.
 
 <!-- compact-go-v1 -->
@@ -116,7 +117,7 @@ A local or unexported name alone needs neither `go-naming` nor `go-documentation
 
 Trace inputs, authority, recipients and stored data through each caller.
 For boundaries apply [implementation checks](../go-security/references/REVIEW.md#check-an-implementation)
-before edits and on the final diff. Test allowed and denied cases.
+before edits. The Reader Pass rechecks them on the final diff. Test allowed and denied cases.
 Bind identity and tenant, limit writable fields and resource use, enforce
 membership at write time and exclude secrets. Isolate broadcasts and exports
 per recipient. Keep addressing for one person. For groups use Bcc and check
@@ -130,7 +131,7 @@ Resolve new findings. Separate existing ones. Run applicable checks from the pro
 - Error handling: `bash <installed-skill-dir>/../go-error-handling/scripts/check-errors.sh ./...`.
 - Work whose size depends on a request: `bash <installed-skill-dir>/../go-security/scripts/check-bounds.sh ./...`.
 - Exported API documentation: `bash <installed-skill-dir>/../go-documentation/scripts/check-docs.sh --limit 30 <path the task touched>`.
-- Before submitting: [go-code-review](../go-code-review/SKILL.md).
+- On request or before a pull request: [go-code-review](../go-code-review/SKILL.md).
 
 Use this skill directory for `<installed-skill-dir>`. Report observed results
 and scope, test file, failures and skipped or unavailable checks with reasons.
@@ -140,31 +141,44 @@ Otherwise name the paths you checked and why trust stayed unchanged, or say unve
 
 ## Writing New Code
 
+Apply this section to new implementations and stub bodies only.
 Replace stubs within the documented API.
 
 ### Contract Table
 
-Use [contract cases](references/NEW-CODE.md#contract-table) before implementation.
+Write package tests first. Cover each clause and prohibited effect, including
+ordering, nil, empty, invalid inputs, error identity and promised text.
+Correct expectations only against the contract. For complex cases use
+[go-testing](../go-testing/SKILL.md#what-earns-a-test).
+Test ordinary and exceptional library behavior (POST and HEAD on each GET path).
+For [PATCH](../go-http/SKILL.md#partial-updates) verify omitted fields retain
+stored values, explicit empty and null follow the contract and rejection causes no write.
+Decode an empty array into a fresh nil slice. Require no error and
+`got != nil && len(got) == 0`. Compare bytes only for fixed representations.
 
 ### Plain Code
 
-Follow [plain code](references/NEW-CODE.md#plain-code) for new bodies.
+Follow documented order. Keep effects visible. Name results that clarify decisions.
 
 ### Delete Pass
 
-Apply the [delete pass](references/NEW-CODE.md#delete-pass) after tests pass.
+After tests pass, remove redundant paths and wrappers. Rerun the cases.
 
 ### Declaration Budget
 
-Justify each surviving [declaration](references/NEW-CODE.md#declaration-budget) by current need.
+Start at zero beyond required declarations. Count production package additions
+and named noncapturing closures. Keep only two uses, an external need, a
+distinct algorithm or a different abstraction level. Report count and callers.
+For additions read [detailed rules](references/NEW-CODE-EXAMPLES.md#declaration-budget).
 
 ### Business Rules
 
-Use the [business rule chain](references/NEW-CODE.md#business-rules) for dependent decisions.
+For value objects or state transitions read [domain invariants](references/NEW-CODE-EXAMPLES.md#domain-invariants).
+For dependent decisions follow [business rules](references/NEW-CODE-EXAMPLES.md#business-rules).
 
 ## Related Skills
 
 - Every owner in [Route Before The First Edit](#route-before-the-first-edit).
 - [go-style-core](../go-style-core/SKILL.md): house style and reporting guidance.
 - [go-linting](../go-linting/SKILL.md): the closing gate.
-- [go-code-review](../go-code-review/SKILL.md): the checklist before submitting.
+- [go-code-review](../go-code-review/SKILL.md): the checklist on request or before a pull request.

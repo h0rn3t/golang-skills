@@ -173,7 +173,7 @@ fi
 # script prints the command and never runs it.
 if ! command -v golangci-lint &>/dev/null; then
     echo "error: golangci-lint is not installed" >&2
-    echo "install: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 (this script does not run it)" >&2
+    echo "install: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 (this script does not run it)" >&2
     exit 2
 fi
 

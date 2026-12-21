@@ -150,7 +150,7 @@ func appendUsage(e usageEvent) error {
 var lintFinding = regexp.MustCompile(`(?m)^/.*?:\d+(?::\d+)?: (?:([A-Za-z][\w-]*): )?.*\(([\w-]+)\)$`)
 
 // ruleLinters are the linters whose message leads with the rule that fired
-// ("G104: ", "exported: "), as golangci-lint 2.15.0 prints them. Any other
+// ("G104: ", "exported: "), as golangci-lint 2.16.0 prints them. Any other
 // linter's first word is text from the code, such as the identifier in
 // predeclared's "max: shadows predeclared identifier", and stays out of the
 // log.

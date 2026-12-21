@@ -61,7 +61,7 @@ demonstrated in a local test. Never test a running deployment.
 2. In the Contract Table for new code, include allowed and denied cases
    for new or changed access paths. Check rejection for new or changed
    input controls. Reuse cases that exercise the affected entry point.
-3. Review the final diff, alternate entry points and error paths.
+3. In the [Reader Pass](../../go-code/SKILL.md#workflow), check the final diff, alternate entry points and error paths.
    At the sensitive operation, compare the principal, tenant and resource
    with the authorized values.
 4. With a shell, run applicable cases with the gate. Verify the effect

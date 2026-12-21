@@ -35,7 +35,7 @@ applies only to that workflow. A diagnostic probe can be temporary.
 | [go-project-instructions](../skills/go-project-instructions/SKILL.md) | Guide audits | Keep an audit read-only unless the user requests edits. Preserve project language. |
 | [go-resilience](../skills/go-resilience/SKILL.md) | Retries | Retry only eligible operations within the caller's budget. Replay safety precedes availability. |
 | [go-security](../skills/go-security/SKILL.md) | Trust boundaries | Keep validation during simplification. Temporary remediation proofs follow the dedicated workflow. |
-| [go-security-audit](../skills/go-security-audit/SKILL.md) | Audit mode | An audit does not authorize remediation. Isolated proof rules apply only in that workflow. |
+| [go-compliance-review](../skills/go-compliance-review/SKILL.md) | Audit mode | An audit does not authorize remediation. Isolated proof rules apply only in that workflow. |
 | [go-style-core](../skills/go-style-core/SKILL.md) | Local idioms | Follow established conventions within the language and behavior constraints. |
 | [go-testing](../skills/go-testing/SKILL.md) | Case selection and retention | Collapse equivalent new cases only. Preserve distinct outcomes, existing assertions and required tests. |
 | [go-troubleshooting](../skills/go-troubleshooting/SKILL.md) | Diagnosis before repair | Prove the cause first. After an authorized fix keep a reproducing regression test when feasible. |

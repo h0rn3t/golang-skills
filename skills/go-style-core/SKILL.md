@@ -19,8 +19,7 @@ semantics, ownership, ordering and effects. Format with gofmt.
 
 ## Resource Routing
 
-- `references/REPORTING.md` - Read for reporting scope and hook evidence.
-
+- `references/REPORTING.md` - Read for hook evidence.
 - `references/PRINCIPLES.md` - Read when resolving a tradeoff between clarity, simplicity, concision, maintainability, and consistency.
 - `references/FORMATTING.md` - Read for line breaks, whitespace, comments, and semicolon mechanics.
 - `references/SCOPE.md` - Read for `var` vs `:=`, grouping declarations, if-init, and reassignment across scopes.
@@ -145,7 +144,10 @@ If evaluation is expensive or has side effects, keep both branches.
 
 ## How Much To Say
 
-See [reporting](references/REPORTING.md).
+Follow the host's reporting cadence. In the final report, state what changed,
+which checks failed, what you assumed and what you did not verify.
+If a list is empty, omit it. Never claim a skipped check passed.
+Keep routine work inline and delegate only when authorized.
 
 ### The Edit Hook Record
 

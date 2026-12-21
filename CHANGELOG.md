@@ -4,6 +4,19 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- `go-security-audit` is now `go-compliance-review`. The skill compares supplied
+  evidence with a policy. Security audits of code stay in `go-security`.
+- go-code contains the rules for new code. The separate NEW-CODE.md is gone.
+- Self-checks run once in the go-code Reader Pass, which covers security controls
+  and added tests. go-code-review runs on request or before a pull request.
+- go-style-core states in the skill what a final report must contain.
+- The prompt hook names `go-error-handling` before the first edit when a stub
+  returns an error. Such stubs load the full owners instead of the compact rules.
+- CI, install hints and the check map use golangci-lint v2.16.0, which bundles
+  gosec v2.30.0. The bundled config is unchanged.
+
 ## [1.72.0] - 2026-12-21
 
 ### Added

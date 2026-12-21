@@ -172,7 +172,7 @@ When golangci-lint is not installed, and only then, `golangci_lint.hint` is
 the pinned install command, which the script never runs:
 
 ```json
-{"status":"unavailable","config":"","output":"","hint":"install: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 (this script does not run it)"}
+{"status":"unavailable","config":"","output":"","hint":"install: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 (this script does not run it)"}
 ```
 
 `golangci_lint.config` is `project`, `baseline` (`go-linting/assets/golangci.yml`

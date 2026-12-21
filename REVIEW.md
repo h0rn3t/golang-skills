@@ -81,7 +81,7 @@ limited, report the remaining scope and the reason.
 
 ### P1. Слишком широкое правило для nil и empty
 
-[NEW-CODE.md:24–28](skills/go-code/references/NEW-CODE.md#contract-table)
+[NEW-CODE.md:24–28](skills/go-code/SKILL.md#contract-table)
 
 ```text
 The empty case is built from nil — a nil slice, a nil map,

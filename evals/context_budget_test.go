@@ -65,7 +65,6 @@ func TestContextBudget(t *testing.T) {
 		handlers    = "go-http/references/HANDLERS.md"
 		controls    = "go-security/references/CONTROLS.md"
 		ladder      = "go-code-refactor/references/LADDER.md"
-		newCode     = "go-code/references/NEW-CODE.md"
 		reporting   = "go-style-core/references/REPORTING.md"
 		boundary    = "go-security/references/REVIEW.md"
 		integration = "go-testing/references/INTEGRATION.md"
@@ -89,8 +88,8 @@ func TestContextBudget(t *testing.T) {
 		limit       int
 	}{
 		{"mandatory", edit, nil, mandatoryBytes},
-		{"function", edit, []string{newCode, ladder, reporting}, 69811},
-		{"handler", append(edit, "http", "security"), []string{newCode, ladder, reporting, "defensive", boundary, integration, handlers, controls}, 130707},
+		{"function", edit, []string{ladder, reporting}, 69811},
+		{"handler", append(edit, "http", "security"), []string{ladder, reporting, "defensive", boundary, integration, handlers, controls}, 130707},
 		{"refactor", []string{"style-core", "testing", "linting", "code-refactor"}, []string{ladder, reporting, "go-code-refactor/references/BEHAVIOR-TRAPS.md", "go-code-refactor/assets/refactor-report.md"}, 76673},
 		{"review", []string{"code-review", "style-core", "http", "testing", "security"}, []string{reporting, boundary, integration, "linting", "go-code-review/assets/review-template.md", handlers, controls}, 110440},
 	} {

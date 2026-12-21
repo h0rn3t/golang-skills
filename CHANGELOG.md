@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.70.0] - 2026-12-21
+
 ### Added
 
 - The skill audit documents which rules take priority during simplification.

@@ -326,18 +326,21 @@ an error. Save local edits before repeating the install command to pick up new s
 
 ## Benchmarks
 
-**OpenCode 2.6.4 with hooks** · 2026-12-21 · Twelve implementation tasks,
-three runs per group on Go 1.27. The `skill` group had the skills and the hook
-plugin (`-opencode-hooks`). The `no-skill` group had neither.
+**OpenCode 2.6.4 and Claude Code 2.1.353 with hooks** · 2026-12-21 · Twelve
+implementation tasks, three runs per group on Go 1.27. The `skill` group had
+the skills and the hook plugin. The `no-skill` group had neither.
+In OpenCode, the plugin needs `-opencode-hooks`. Haiku 5.5 ran at medium effort.
+The Muse Ember 1.1 and Haiku 5.5 `skill` groups ran on commit `a7149f4`,
+which keeps the model's contract tests in the diff.
 
-| Metric | DeepSeek V4.1 Flash, no-skill | DeepSeek V4.1 Flash, skill | Muse Ember 1.1, no-skill | Muse Ember 1.1, skill |
-|---|---:|---:|---:|---:|
-| Lines added per implementation | 69.5 | 56.4 | 87.7 | 60.3 |
-| Runs with no lint findings | 23/36 | 31/36 | 24/36 | 33/36 |
-| Hidden tests passed | 36/36 | 36/36 | 36/36 | 36/36 |
-| Runs that loaded a skill | 0/36 | 35/36 | 0/36 | 36/36 |
-| Runs with passing tests written by the model | 0/36 | 30/36 | 0/36 | 1/36 |
-| Model steps per run | 5.7 | 11.4 | 15.2 | 21.8 |
+| Model | Agent | Group | Lines added per implementation | Runs with no lint findings | Hidden tests passed | Runs that loaded a skill | Runs with passing tests written by the model | Model steps per run |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| DeepSeek V4.1 Flash | OpenCode | no-skill | 69.5 | 23/36 | 36/36 | 0/36 | 0/36 | 5.7 |
+| DeepSeek V4.1 Flash | OpenCode | skill | 56.4 | 31/36 | 36/36 | 35/36 | 30/36 | 11.4 |
+| Muse Ember 1.1 | OpenCode | no-skill | 87.7 | 24/36 | 36/36 | 0/36 | 0/36 | 15.2 |
+| Muse Ember 1.1 | OpenCode | skill | 58.0 | 33/36 | 36/36 | 36/36 | 35/36 | 28.5 |
+| Haiku 5.5 | Claude Code | no-skill | 73.9 | 23/36 | 36/36 | 0/36 | 0/36 | 5.1 |
+| Haiku 5.5 | Claude Code | skill | 49.9 | 33/36 | 36/36 | 36/36 | 36/36 | 8.3 |
 
 Without hooks, DeepSeek V4.1 Flash loaded a skill in only 3 of 36 runs.
 It then added 73.0 lines on average, and 25 of 36 runs had no lint findings.

@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.73.0] - 2026-12-22
+
 ### Changed
 
 - `go-security-audit` is now `go-compliance-review`. The skill compares supplied

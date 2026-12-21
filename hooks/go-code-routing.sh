@@ -183,6 +183,19 @@ record() { # record <skill> <via> — a plugin install names skills "golang-skil
     local name="${1##*:}"
     [[ "$name" =~ ^go-[a-z-]+$ ]] || return 0
     mkdir -p "$state" && printf '%s\n' "$name" >> "$loaded"
+    if [[ -f "$state/local-package" && ( "$name" == go-code-refactor || "$name" == go-code-review ) ]]; then
+        touch "$state/expanded"
+    fi
+    if [[ -f "$state/local-package" && "$name" == go-code ]]; then
+        rm -f "$state/embedded"
+        if [[ ( "$2" == Skill && ( "$1" == golang-skills:go-code || "$1" == go-code ) ) ||
+              ( "$2" == Read && "$path" == "$root/skills/go-code/SKILL.md" ) ]]; then
+            version="$("$helper" compact-version "$root")"
+            if [[ -n "$version" ]] && printf '%s' "$version" > "$state/embedded"; then
+                printf '%s' 'golang-skills embedded compact-go-v1' | "$helper" context-json PostToolUse
+            fi
+        fi
+    fi
     # Another plugin's go-* skill is not this plugin's usage.
     available "$name" && hook_usage load "$usage_key" "$name" "$2"
 }
@@ -215,6 +228,9 @@ PostToolUse)
         fi
         ;;
     Read)
+        if [[ -f "$state/local-package" && "$path" == *.go ]]; then
+            printf '%s' "$input" | "$helper" compact-edit "$root" "$state" "$path" >/dev/null
+        fi
         if [[ "$path" == *.go && "$path" != *_test.go && -f "$state/contract-requested" ]] &&
             mkdir "$state/contract-reminded" 2>/dev/null; then
             printf '%s' 'For a new body, first write or extend the smallest missing contract case. Keep it after verification. Respect existing coverage and explicit test exclusions.' |
@@ -260,7 +276,17 @@ PreToolUse)
     # Only loaded lifts a requirement: reminded logs reminders, not loads.
     # reload holds the missing skills loaded before the last compaction.
     missing="" absent="" reload=""
-    for want in $entry go-style-core $hints; do
+    base=go-style-core
+    if [[ -f "$state/local-package" ]]; then
+        extra="$(printf '%s' "$input" | "$helper" compact-edit "$root" "$state" "$path")"
+        if [[ "$extra" == embedded && "$routers" == "go-code " && ( -z "$hints" || "$hints" == go-testing ) ]]; then
+            exit 0
+        fi
+        base="go-style-core go-testing"
+        [[ "$extra" == embedded ]] || base="$base $extra"
+    fi
+    for want in $entry $base $hints; do
+        [[ " $missing $absent " == *" $want "* ]] && continue
         current "$want" && continue
         if available "$want"; then
             missing+="$want "

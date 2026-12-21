@@ -4,6 +4,12 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- go-code includes compact style, testing and verification rules for documented
+  local bodies. Hooks require full owners when scope or evidence changes.
+- abrun records Claude session usage and compares matched implementation costs offline.
+
 ## [1.70.0] - 2026-12-21
 
 ### Added

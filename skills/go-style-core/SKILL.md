@@ -11,6 +11,12 @@ the decision it covers.
 > Compatibility: Go 1.27 is the minimum toolchain and `go` directive (see
 > [COMPATIBILITY.md](references/COMPATIBILITY.md)); every form named here is available.
 
+<!-- compact-owner -->
+Keep the public API and local conventions. Use clear domain names, early
+returns and the simplest control flow. Check errors. Preserve nil and empty
+semantics, ownership, ordering and effects. Format with gofmt.
+<!-- /compact-go -->
+
 ## Resource Routing
 
 - `references/REPORTING.md` - Read for reporting scope and hook evidence.

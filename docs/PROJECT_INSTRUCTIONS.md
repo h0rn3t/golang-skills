@@ -26,7 +26,8 @@ This also applies if you change only `go.mod`, `go.sum` or `go.work`.
 
 1. Load the router with the Skill tool: `golang-skills:go-code` to write or
    fix Go, `golang-skills:go-code-refactor` for a behavior-preserving refactor.
-2. Load `golang-skills:go-style-core`. It contains the Go idiom card.
+2. For documented local bodies use the complete embedded rules in go-code.
+   Otherwise load `golang-skills:go-style-core`. Recheck scope before each edit.
 3. Load only the owner skills the router's "Route Before The First Edit" table
    names for this task, never the whole pack.
 
@@ -39,19 +40,19 @@ the other clients. The plugin's hooks enforce the same order:
 
 - `hooks/go-prompt-routing.sh` names the router for a prompt that asks for Go
   work, including a prompt that only names a router (`use go-code`,
-  `/opsx:apply add-auth /go-code`), with the exact Skill names: the router
-  and `go-style-core` in one line, then `go-testing` and the owners the
+  `/opsx:apply add-auth /go-code`), with the router alone for confirmed local bodies.
+  Full implementation prompts name the router and `go-style-core` in one line, then `go-testing` and the owners the
   target's code points at, and `go-performance` when the prompt asks for
   speed; a review prompt gets `go-code-review` alone.
 - `hooks/go-code-routing.sh` holds every `.go` edit until a router,
-  `go-style-core` (which carries the idiom card), and the owners the edit's
+  style rules (embedded or `go-style-core`) and the owners the edit's
   content points at are recorded. A session with no router is told which one to
   load. A retry without the loads is blocked again; a third retry of the same
   edit with nothing loaded in between stops the session with the reason
   instead of a third block. A skill missing from the plugin copy is reported,
   not required. `GOLANG_SKILLS_ROUTING_GATE=off` switches the gate off.
-- `hooks/go-subagent-routing.sh` repeats that note at session start in a Go
-  directory and to each subagent that may write Go: `go-code` and
+- `hooks/go-subagent-routing.sh` explains the local route at session start in a Go
+  directory. Subagents that may write Go load `go-code` and
   `go-style-core` in one message, before the first edit. `go-verify`,
   Explore, claude-code-guide, and statusline-setup hear nothing.
 
@@ -104,7 +105,8 @@ This also applies if you change only `go.mod`, `go.sum` or `go.work`.
    `go-code-refactor` for a behavior-preserving refactor.
    If the tool is unavailable, read the router's full `SKILL.md` under
    `~/.config/opencode/skills/`.
-2. Load `go-style-core` the same way. It contains the Go idiom card.
+2. For documented local bodies use the complete embedded rules in go-code.
+   Otherwise load `go-style-core`. Recheck scope before each edit.
 3. Load only the owner skills the router's "Route Before The First Edit" table
    names for this task, never the whole pack. Wait for all loads before editing.
 
@@ -156,7 +158,8 @@ This also applies if you change only `go.mod`, `go.sum` or `go.work`.
 
 1. The router: `<skills>/go-code/SKILL.md` to write or fix Go, or
    `<skills>/go-code-refactor/SKILL.md` for a behavior-preserving refactor.
-2. `<skills>/go-style-core/SKILL.md`, which carries the idiom card.
+2. For documented local bodies use the complete embedded rules in go-code.
+   Otherwise read `<skills>/go-style-core/SKILL.md`. Recheck scope before each edit.
 3. Only the owner skills the router's routing table names for this task,
    never the whole pack.
 

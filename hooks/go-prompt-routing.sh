@@ -123,6 +123,16 @@ has() { # has <file> <skill>
     [[ -f "$1" ]] && grep -qx -- "$2" "$1"
 }
 if [[ "$session" =~ ^[A-Za-z0-9_-]+$ ]]; then
+    if [[ "$newcode" == local ]]; then
+        mkdir -p "$state"
+        if [[ -f "$state/local-package" && "$(cat "$state/local-package")" != "${files[0]%/*}" ]]; then
+            touch "$state/expanded"
+        fi
+        printf '%s' "${files[0]%/*}" > "$state/local-package"
+        newcode=new
+    elif [[ -f "$state/local-package" ]]; then
+        touch "$state/expanded"
+    fi
     if [[ "$skill" == go-code && "$newcode" == new ]]; then
         mkdir -p "$state" && touch "$state/contract-requested"
     else
@@ -171,6 +181,10 @@ if [[ "$skill" == go-topic ]]; then
 fi
 if [[ "$skill" == go-project-instructions ]]; then
     printf 'For this instructions audit, load the `%s` skill and keep the audit read-only.\n' "$(q "$skill")"
+    exit 0
+fi
+if [[ -f "$state/local-package" && ! -f "$state/expanded" && -n "$("$helper" compact-version "$plugin_root")" ]]; then
+    printf 'Before the first edit, load the %s skill (Skill tool, name `%s`). Check the contract and use embedded rules only for local bodies. Keep contract tests. Expand before risky edits.\n' "$(q go-code)" "$(q go-code)"
     exit 0
 fi
 owners=""

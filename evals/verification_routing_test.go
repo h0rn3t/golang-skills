@@ -28,6 +28,10 @@ func TestPromptLoadsEverySelectedSkillInPrimaryAction(t *testing.T) {
 }
 
 func TestVerificationRouting(t *testing.T) {
+	t.Run("full", func(t *testing.T) { verifyRoute(t, false) })
+	t.Run("compact", func(t *testing.T) { verifyRoute(t, true) })
+}
+func verifyRoute(t *testing.T, compact bool) {
 	t.Parallel()
 	root, state, dir := repoRoot(t), t.TempDir(), t.TempDir()
 	file := filepath.Join(dir, "main.go")
@@ -46,7 +50,21 @@ func TestVerificationRouting(t *testing.T) {
 		t.Helper()
 		return hookEvent(t, guard, state, routingPayload("PreToolUse", "vroute", "Bash", map[string]any{"command": command}))
 	}
+	if compact {
+		if err := os.WriteFile(file, []byte("package verifyroute\n// Value returns one.\nfunc Value() int { panic(\"not implemented\") }\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		_, note := promptEvent(t, state, "vroute", dir, "Implement the documented Go function in main.go.")
+		if !strings.Contains(note, "embedded") {
+			t.Fatal(note)
+		}
+	}
 	load("go-code")
+	if compact {
+		if err := os.WriteFile(file, []byte("package verifyroute\n\nfunc Value() int { return 1 }\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if code, msg := check("go vet ./..."); code != 0 {
 		t.Fatalf("no edit verification = (%d,%q), want no guard", code, msg)
 	}
@@ -54,10 +72,12 @@ func TestVerificationRouting(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("prepare receipts = (%d,%q), want 0", code, msg)
 	}
-	if code, msg := check("gofmt -l .; go vet ./..."); code != 2 || !strings.Contains(msg, "go-linting") {
-		t.Fatalf("missing gate owner = (%d,%q), want load block", code, msg)
+	if !compact {
+		if code, msg := check("gofmt -l .; go vet ./..."); code != 2 || !strings.Contains(msg, "go-linting") {
+			t.Fatalf("missing gate owner = (%d,%q), want load block", code, msg)
+		}
+		load("go-linting")
 	}
-	load("go-linting")
 	if code, msg := check("go test -race ./..."); code != 2 || !strings.Contains(msg, "go-check-receipt.sh") {
 		t.Fatalf("unverified receipts = (%d,%q), want concrete verifier block", code, msg)
 	}

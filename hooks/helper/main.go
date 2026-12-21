@@ -21,6 +21,14 @@ func main() {
 	}
 	args := os.Args[2:]
 	switch os.Args[1] {
+	case "compact-version":
+		if len(args) == 1 {
+			fmt.Print(compactVersion(args[0]))
+		}
+	case "compact-edit":
+		if d, ok := readEvent(); ok && len(args) == 3 {
+			fmt.Print(compactEdit(args[0], args[1], args[2], d))
+		}
 	case "plugin-name":
 		// plugin-name <plugin.json>: the plugin's name, or an empty line.
 		if len(args) == 1 {

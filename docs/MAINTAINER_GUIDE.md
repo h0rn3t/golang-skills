@@ -95,7 +95,7 @@ in `<state>/intensity`. Set `GOLANG_SKILLS_LADDER=lite|full|ultra|off`.
 
 `go-code-routing.sh` records Skill and Read calls in `loaded` after each call.
 Before Edit or Write changes a Go file, the hook checks for a router,
-`go-style-core` and the owners. If the router is missing, check `prompted`.
+embedded or standalone style rules and the owners. If the router is missing, check `prompted`.
 The default is `go-code`. With `CLAUDE_PLUGIN_ROOT` set, messages use
 `golang-skills:<name>`.
 
@@ -109,6 +109,22 @@ The default is `go-code`. With `CLAUDE_PLUGIN_ROOT` set, messages use
   `hooks/helper/model.go` checks the payload's `model` first, then the last
   assistant message in `transcript_path`. `GOLANG_SKILLS_OWNERSHIP=off` disables this addition.
 
+### Compact routing
+
+For a documented local stub the prompt hook records one package. The edit
+gate accepts embedded rules only after this session observes go-code via
+Skill or a whole Read from this installation. It checks the content digest
+again before edits and verification. Compaction, changed files in the plugin,
+scope expansion and specialist decisions require fresh evidence or full owners.
+A hook confirmation appears as routing.confirmed.embedded_loads when captured.
+It never adds Skill calls or standalone style loads.
+
+Without shell access trace the contract and report checks as unavailable.
+With Bash, use the same latest-edit verifier for either route. Only matching
+checks with hook_credit=true on verifier success count. Run uncovered checks
+directly, including after a stale, foreign or incomplete receipt. Load
+go-linting in full for lint diagnosis.
+
 ### Edit and verification checks
 
 After Edit or Write changes a Go file, `go-vet-on-edit.sh` runs gofmt, vet,
@@ -119,7 +135,7 @@ that crossed cyclomatic complexity 10 since HEAD. See `hooks/helper/complexity.g
 Use `GOLANG_SKILLS_EDIT_COMPLEXITY=<limit>|off` to change this check.
 
 When a router is loaded, `go-verification-routing.sh` checks Bash calls.
-After a Go edit, load `go-linting` and try the receipt verifier from the edit
+After a Go edit, load `go-linting` unless compact rules are current. Try the receipt verifier from the edit
 hook before repeating a runtime check. At Stop, the hook blocks `pass (hook)`
 and `pass (receipt)` claims without current credits. A speedup claim needs
 a session run of `bench-compare.sh --verdict`. Set `GOLANG_SKILLS_SPEED_GATE=off`
@@ -328,3 +344,34 @@ zero valid runs leave the corresponding ratios absent.
   with reasons. The counts cover defects with an `exploit` test.
   `remediation_rates` gives success and regression rates by arm.
   `TestExploitTestsFailThenPass` checks the tests against `_golden/<fixture>/fixed/`.
+
+### Claude implementation costs
+
+From evals, run `go run ./cmd/abrun cost` offline to print seven argument
+arrays. Each row selects the original twelve fixtures and three repetitions
+in the same seeded order. Only on explicit request, pass each array as
+arguments to abrun with its own external `-out` path and `-keep`. For reference
+rows add `-reference-root` pointing at the trusted pre-change snapshot.
+Keep the runner, CLI version, fixtures and environment fixed. The control
+omits Skill. All rows omit Bash. The tests variant appends the same sentence
+even to the lintfix override.
+
+Use `go run ./cmd/abrun cost left.json right.json` for single-arm reports.
+Compare medium profiles first, then low profiles, then medium versus low
+within each plugin, then the explicit-tests control versus candidate.
+Compare the two control gaps to assess the influence of requiring tests.
+Only ordinary medium reference versus baseline can pass acceptance.
+Reports include plugin and fixture hashes, CLI version and tools.
+Difference is the right mean minus the left mean after putting reference first
+for acceptance. RelativeChange divides this by the left mean when positive.
+Inspect ByTask prices for spread, Blocks and Turns for routing overhead,
+and Thinking per run against 4–6k and turns against 5–7 as diagnostics.
+
+The top-level claude_usage map aggregates counters by arm. Each steps.claude entry preserves a session price and per-model counters.
+Usage shows Sum, Observed and Expected for each token category. A missing
+model breakdown counts as one unknown observation. Thinking is part of
+Output. Cache reads and writes have no inferred dollar value. Priced counts
+sessions with a price, including zero. Old run totals remain visible but
+cannot establish session coverage. PerSuccess divides all spend including
+failures by valid runs with retained, executed tests. Missing prices or zero
+successes leave it undefined. Check group Reasons before drawing conclusions.

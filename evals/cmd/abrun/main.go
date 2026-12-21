@@ -249,6 +249,13 @@ type options struct {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "cost" {
+		if err := costCommand(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		return
+	}
 	var o options
 	flag.StringVar(&o.tasks, "tasks", "", "comma-separated fixture names to run (default: every directory under evals/ab)")
 	flag.StringVar(&o.arms, "arms", "", "comma-separated arms to run, e.g. \"no-skill,baseline\" (default: all)")
@@ -574,6 +581,11 @@ type result struct {
 }
 
 type report struct {
+	ClaudeUsage   map[string]usageTotals  `json:"claude_usage,omitempty"`
+	CLI           string                  `json:"cli_version,omitempty"`
+	Fixtures      string                  `json:"fixtures_sha256,omitempty"`
+	Repair        bool                    `json:"repair,omitempty"`
+	Tools         map[string]string       `json:"tools,omitempty"`
 	Contributions map[string]contribution `json:"skill_contributions,omitempty"`
 	ProveTests    bool                    `json:"prove_tests,omitempty"`
 	Efficiency    map[string]efficiency   `json:"efficiency,omitempty"`
@@ -730,6 +742,23 @@ func run(o options) error {
 	}
 
 	rep := report{Prompt: o.prompt, Corpus: o.corpus, Runner: o.runner, OpencodeHooks: o.opencodeHooks, ProveTests: o.proveTests, RaceTests: o.raceTests, MutantLimit: o.mutants, Model: o.model, Effort: o.effort, Gopls: o.gopls, Shell: o.shell, Audit: o.auditMode(), Remediate: o.remediate, Reps: o.reps, Seed: o.seed, Arms: arms, Results: make([]result, len(jobs))}
+	if o.runner == runnerClaude && o.corpus == corpusImplement {
+		rep.Repair = o.repair
+		rep.Tools = map[string]string{}
+		for _, a := range arms {
+			args := claudeToolArgs(o, sessionTools(o.corpus, a.Name != controlArm, false))
+			rep.Tools[a.Name] = args[len(args)-3]
+		}
+		rep.Fixtures, err = fixtureDigest(abDir)
+		if err != nil {
+			return err
+		}
+		if o.model == costModel {
+			if version, e := exec.Command("claude", "--version").Output(); e == nil {
+				rep.CLI = strings.TrimSpace(string(version))
+			}
+		}
+	}
 	var mu sync.Mutex
 	forEach(o.parallel, len(jobs), func(i int) {
 		res := runOne(o, abDir, jobs[i].arm, jobs[i].task, jobs[i].rep)
@@ -763,6 +792,12 @@ func run(o options) error {
 	}
 	if o.runner == runnerClaude {
 		rep.SkillReads = armSkillReads(arms, rep.Results)
+		rep.ClaudeUsage = map[string]usageTotals{}
+		for _, r := range rep.Results {
+			total := rep.ClaudeUsage[r.Arm]
+			total.add(r)
+			rep.ClaudeUsage[r.Arm] = total
+		}
 	}
 
 	fmt.Println()
@@ -1283,15 +1318,15 @@ func runOne(o options, abDir string, a arm, taskName string, rep int) (res resul
 		prompt = cmp.Or(prompt, pk.Prompt)
 		res.Perf = &perfScore{Expect: pk.Expect, Class: pk.Class, Prompt: fmt.Sprintf(prompt, taskName), MinSpeedupPct: pk.MinSpeedupPct, Changed: []string{}}
 	}
-	if o.corpus == corpusImplement && o.prompt == implementPrompt {
+	if o.corpus == corpusImplement && (o.prompt == implementPrompt || o.prompt == implementPrompt+requireTests) {
 		own, err := fixturePrompt(golden)
 		if err != nil {
 			res.Err = fmt.Sprintf("fixture prompt: %v", err)
 			return res
 		}
 		if own != "" {
-			prompt = own
-			res.FixturePrompt = fmt.Sprintf(own, taskName)
+			prompt = own + strings.TrimPrefix(o.prompt, implementPrompt)
+			res.FixturePrompt = fmt.Sprintf(prompt, taskName)
 		}
 	}
 	prompt = fmt.Sprintf(prompt, taskName)
@@ -1471,6 +1506,12 @@ func runSession(o options, a arm, work, prompt string) sessionTurn {
 		t.commands = claudeCommands(t.out)
 		t.skillReads = skillreads.Count(t.out)
 		t.steps = claudeSteps(t.out)
+		if t.steps == nil {
+			t.steps = &stepStats{}
+		}
+		if len(t.steps.Claude) == 0 {
+			t.steps.Claude = []claudeUsage{{}}
+		}
 		t.refused = claudeRefused(t.out)
 		routing := claudeRouting(t.out)
 		t.routing = &routing

@@ -190,9 +190,13 @@ cp -R skills/go-* ~/.claude/skills/
 ## Інструкції для проєкту
 
 Щоб агент щоразу дотримувався одного порядку роботи, скопіюйте [блок для свого агента](docs/PROJECT_INSTRUCTIONS.md)
-в `AGENTS.md` чи `CLAUDE.md`. Спочатку агент завантажить `go-code` або
-`go-code-refactor`, потім `go-style-core` і добере
-[тематичні скіли](skills/go-code/SKILL.md#route-before-the-first-edit) для конкретної зміни.
+в `AGENTS.md` чи `CLAUDE.md`. Для документованої функції на кшталт Double(n int)
+в одному пакеті go-code містить правила стилю, контрактних тестів і перевірки.
+Спершу прочитайте контракт. Для синхронізації або інтеграційних тестів
+завантажте повний go-testing. Якщо виявили HTTP-обробник клієнтських даних,
+до правки завантажте go-http і go-security. За сумнівів щодо меж чи наявності
+правил завантажте go-style-core і всі [потрібні скіли](skills/go-code/SKILL.md#route-before-the-first-edit).
+Для рефакторингу зі збереженням поведінки використовуйте go-code-refactor.
 
 <details>
 <summary><strong>Хуки</strong> · Що відбувається до та після редагування</summary>

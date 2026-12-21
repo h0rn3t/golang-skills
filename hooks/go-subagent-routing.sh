@@ -47,6 +47,7 @@ parsed="$(printf '%s' "$input" | "$helper" subagent-parse)" || exit 0
 # (2026-10-28)
 if [[ "$source" == compact ]]; then
     state="${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/golang-skills-hooks}/routing/${session:-default}"
+    rm -f "$state/embedded"
     [[ -f "$state/loaded" ]] && wc -l < "$state/loaded" | tr -d ' ' > "$state/compacted"
 fi
 
@@ -72,6 +73,9 @@ testing="${ns:+$ns:}go-testing"
 lead="this project holds Go code. Before the first edit"
 [[ "$source" == compact ]] && lead="this project holds Go code, and compaction keeps at most the start of each loaded skill. Before the next edit"
 note="golang-skills: $lead, load the \`$code\` skill (Skill tool, name \`$code\`$(read_alt go-code)) and the \`$style\` skill (Skill tool, name \`$style\`$(read_alt go-style-core)). For a behavior-preserving refactor, load \`$refactor\` instead of \`$code\`, and the \`$testing\` skill (Skill tool, name \`$testing\`$(read_alt go-testing)) too, since a refactor often edits tests. All of them in one message. Wait for successful Skill results; do not put Edit, Write or MultiEdit in the skill-loading tool message. If Bash is available, also load \`$lint\` (Skill tool, name \`$lint\`$(read_alt go-linting)) in that message. Reading, searching, or reviewing only needs no edit skill. If the task is not Go work, ignore this note."
+if [[ "$verdict" == SessionStart && "$source" != compact ]]; then
+    note="Before the first edit, load the \`$code\` skill for implementation (Skill tool, name \`$code\`$(read_alt go-code)). For documented local bodies use embedded rules when confirmed. Otherwise load owners including style (Skill tool, name \`$style\`$(read_alt go-style-core)) in one message. Use \`$refactor\` for refactors."
+fi
 if [[ "$verdict" == "SubagentStart" ]]; then
     printf '%s' "$note" | "$helper" context-json SubagentStart
 else

@@ -29,6 +29,7 @@ type routingStats struct {
 // Before-first поля належать першому CLI turn, лічильники складаються;
 // Turns зберігає незалежний контекст кожного нового CLI invocation.
 type routingEvidence struct {
+	Embedded                 int   `json:"embedded_loads,omitempty"`
 	TestRemovals             int   `json:"test_removal_events,omitempty"`
 	Confirmations            int   `json:"package_confirmations,omitempty"`
 	RouterBeforeFirstSuccess *bool `json:"router_before_first_success,omitempty"`
@@ -114,6 +115,9 @@ func claudeRouting(out []byte) routingStats {
 				continue
 			}
 			seenHooks[key] = true
+			if (e.HookEvent == "PostToolUse" || strings.HasPrefix(e.HookName, "PostToolUse")) && strings.Contains(e.Output+e.Stdout, "golang-skills embedded compact-go-v1") {
+				evidence.Embedded++
+			}
 			preTool := e.HookEvent == "PreToolUse" || (e.HookEvent == "" && (e.HookName == "PreToolUse" || strings.HasPrefix(e.HookName, "PreToolUse:")))
 			marker := strings.Contains(e.Output, "golang-skills routing gate:") || strings.Contains(e.Stdout, "golang-skills routing gate:") || strings.Contains(e.Stderr, "golang-skills routing gate:")
 			if !preTool || !marker {
@@ -378,6 +382,7 @@ func (st *routingStats) add(t routingStats) {
 	st.Confirmed.TestRemovals += t.Confirmed.TestRemovals
 	st.Confirmed.Confirmations += t.Confirmed.Confirmations
 	st.Confirmed.HookEvents += t.Confirmed.HookEvents
+	st.Confirmed.Embedded += t.Confirmed.Embedded
 	st.Confirmed.HookContexts += t.Confirmed.HookContexts
 	st.Confirmed.VerificationBlocks += t.Confirmed.VerificationBlocks
 	st.Confirmed.AttributedGateBlocks += t.Confirmed.AttributedGateBlocks

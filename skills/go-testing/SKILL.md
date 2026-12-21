@@ -8,6 +8,13 @@ description: Use when writing, reviewing or explaining Go tests, including synct
 > Diff examples use `github.com/google/go-cmp`, in a module that already
 > requires it.
 
+<!-- compact-owner -->
+Derive expected results independently from the contract. Cover success,
+failure and boundary classes, including forbidden effects. Share setup and
+table loops only for equivalent cases. Show input, got and want. Keep tests
+deterministic and retain them after verification.
+<!-- /compact-go -->
+
 ## Resource Routing
 
 - `references/TEST-AUDIT-CAMPAIGN.md` - Read for a whole suite, package or subsystem audit.

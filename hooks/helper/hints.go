@@ -402,6 +402,15 @@ func gateParse() {
 	if d.str("agent_type") == "fork" {
 		agent = ""
 	}
+	if id := d.str("session_id"); id != "" && !sessionName.MatchString(id) {
+		return
+	}
+	if d.str("hook_event_name") == "PostToolUse" {
+		response, _ := d["tool_response"].(map[string]any)
+		if truthy(d["is_error"]) || truthy(response["is_error"]) || truthy(response["error"]) {
+			return
+		}
+	}
 	ti := d.toolInput()
 	skill := pick(ti.str("skill") != "", ti.str("skill"), ti.str("name"))
 	path := ti.str("file_path")

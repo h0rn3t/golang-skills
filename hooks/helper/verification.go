@@ -119,7 +119,7 @@ func verification() int {
 		skill = ns + ":" + skill
 	}
 	recipe := shellJoin([]string{"bash", filepath.Join(root, "hooks/go-check-receipt.sh"), "--gate", latest.RunDir, latest.Package})
-	if !loaded["go-linting"] {
+	if !loaded["go-linting"] && !(loaded["go-code"] && compactCurrent(root, loadedDir)) {
 		fmt.Fprintf(os.Stderr, "golang-skills verification gate: before verifying Go work, load the `%s` skill (Skill tool, name `%s`; without a Skill tool, Read %s whole), then run:\n%s\n",
 			skill, skill, filepath.Join(root, "skills/go-linting/SKILL.md"), recipe)
 		return 2

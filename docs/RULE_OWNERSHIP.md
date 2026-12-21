@@ -190,3 +190,12 @@ intent, then apply the owner of each decision. Preserve behavior outside the
 authorized change, security controls and regression evidence before optimizing
 size or speed. If requirements are incompatible, report the conflict.
 The [skill audit](SKILL_CONFLICT_AUDIT.md) records the boundaries checked.
+
+## Compact implementation
+
+For documented local bodies, go-code distributes the marked style, contract
+test and verification excerpts owned by go-style-core, go-testing and
+go-linting respectively. Edit each excerpt only in its owner. From evals,
+run `UPDATE_COMPACT=1 go test -count=1 -run '^TestCompactOwners$' .`
+before packaging. CI checks the generated copy. Change the compact version
+in the generator and hook together when the delivery contract changes.

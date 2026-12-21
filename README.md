@@ -190,9 +190,13 @@ changes and `go-code-refactor` for cleanups that preserve behavior.
 ## Project instructions
 
 Want the same workflow for every Go edit? Copy the [block for your agent](docs/PROJECT_INSTRUCTIONS.md)
-into `AGENTS.md` or `CLAUDE.md`. The agent starts with `go-code` or
-`go-code-refactor`, loads `go-style-core`, then picks the
-[topic skills](skills/go-code/SKILL.md#route-before-the-first-edit) needed for the change.
+into `AGENTS.md` or `CLAUDE.md`. For a documented function like Double(n int) in one
+package, go-code includes style, contract tests and verification. Check the
+contract before editing. For synchronization or integration tests, load
+go-testing in full. If a client HTTP handler appears, load go-http and
+go-security before changing it. When scope or delivery is uncertain, load
+go-style-core and all [matching owners](skills/go-code/SKILL.md#route-before-the-first-edit).
+Use go-code-refactor for behavior-preserving work.
 
 <details>
 <summary><strong>Hooks</strong> · What runs before and after an edit</summary>
@@ -326,21 +330,34 @@ an error. Save local edits before repeating the install command to pick up new s
 
 ## Benchmarks
 
-**OpenCode 2.6.4 and Claude Code 2.1.353 with hooks** · 2026-12-21 · Twelve
-implementation tasks, three runs per group on Go 1.27. The `skill` group had
-the skills and the hook plugin. The `no-skill` group had neither.
-In OpenCode, the plugin needs `-opencode-hooks`. Haiku 5.5 ran at medium effort.
-The Muse Ember 1.1 and Haiku 5.5 `skill` groups ran on commit `a7149f4`,
-which keeps the model's contract tests in the diff.
+**OpenCode 2.6.4 and Claude Code 2.1.353** · 2026-12-21 · Go 1.27.
+Each group ran 12 implementation tasks three times each. The `skill` groups
+used the skills and hooks. The `no-skill` groups used neither. OpenCode
+requires `-opencode-hooks`. Muse Ember 1.1 used commit `a7149f4` for its skill group.
 
-| Model | Agent | Group | Lines added per implementation | Runs with no lint findings | Hidden tests passed | Runs that loaded a skill | Runs with passing tests written by the model | Model steps per run |
-|---|---|---|---:|---:|---:|---:|---:|---:|
-| DeepSeek V4.1 Flash | OpenCode | no-skill | 69.5 | 23/36 | 36/36 | 0/36 | 0/36 | 5.7 |
-| DeepSeek V4.1 Flash | OpenCode | skill | 56.4 | 31/36 | 36/36 | 35/36 | 30/36 | 11.4 |
-| Muse Ember 1.1 | OpenCode | no-skill | 87.7 | 24/36 | 36/36 | 0/36 | 0/36 | 15.2 |
-| Muse Ember 1.1 | OpenCode | skill | 58.0 | 33/36 | 36/36 | 36/36 | 35/36 | 28.5 |
-| Haiku 5.5 | Claude Code | no-skill | 73.9 | 23/36 | 36/36 | 0/36 | 0/36 | 5.1 |
-| Haiku 5.5 | Claude Code | skill | 49.9 | 33/36 | 36/36 | 36/36 | 36/36 | 8.3 |
+Haiku 5.5 ran at medium effort without Bash. The [cost comparison](docs/MAINTAINER_GUIDE.md#claude-implementation-costs)
+used the pre-change snapshot (`ae98ec0e`) and the compact routing candidate
+(plugin SHA-256 prefix `9f2a12c82fec`). The `+ tests` prompts explicitly asked
+the model to write and keep contract tests. USD/run is the mean cost reported
+by Claude Code. A dash indicates no reported cost.
+
+| Model | Agent | Group | Lines added per implementation | Runs with no lint findings | Hidden tests passed | Runs that loaded a skill | Runs with passing tests written by the model | Model steps per run | USD/run |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| DeepSeek V4.1 Flash | OpenCode | no-skill | 69.5 | 23/36 | 36/36 | 0/36 | 0/36 | 5.7 | — |
+| DeepSeek V4.1 Flash | OpenCode | skill | 56.4 | 31/36 | 36/36 | 35/36 | 30/36 | 11.4 | — |
+| Muse Ember 1.1 | OpenCode | no-skill | 87.7 | 24/36 | 36/36 | 0/36 | 0/36 | 15.2 | — |
+| Muse Ember 1.1 | OpenCode | skill | 58.0 | 33/36 | 36/36 | 36/36 | 35/36 | 28.5 | — |
+| Haiku 5.5 | Claude Code | no-skill | 71.7 | 22/36 | 36/36 | 0/36 | 0/36 | 5.0 | 0.0294 |
+| Haiku 5.5 | Claude Code | skill (before) | 49.2 | 33/36 | 36/36 | 36/36 | 35/36 | 8.5 | 0.2112 |
+| Haiku 5.5 | Claude Code | skill (after) | 49.8 | 33/36 | 36/36 | 36/36 | 36/36 | 8.1 | 0.2008 |
+| Haiku 5.5 | Claude Code | no-skill + tests | 76.1 | 25/36 | 36/36 | 0/36 | 33/36 | 7.1 | 0.0555 |
+| Haiku 5.5 | Claude Code | skill (after) + tests | 51.4 | 33/36 | 36/36 | 36/36 | 36/36 | 9.0 | 0.2128 |
+
+With the original prompt, Haiku's mean cost fell **4.9%** to **$0.2008**
+per run, above the $0.10 target. Both skill profiles had zero new lint
+findings. The table counts all findings, including those in unchanged code.
+Hooks confirmed embedded rules in 6 of 36 candidate runs, all on `ledger`
+and `roster`.
 
 Without hooks, DeepSeek V4.1 Flash loaded a skill in only 3 of 36 runs.
 It then added 73.0 lines on average, and 25 of 36 runs had no lint findings.

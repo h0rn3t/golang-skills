@@ -39,7 +39,7 @@ func TestClaudeSteps(t *testing.T) {
 				// the real totals per model.
 				`{"type":"result","subtype":"success","usage":{"output_tokens":0},"modelUsage":{"claude-sonnet-5-5":{"outputTokens":880,"thinkingTokens":300},"claude-haiku-5-5":{"outputTokens":20,"thinkingTokens":0}}}`,
 			},
-			want: `{"turns":5,"tools":{"Bash":1,"Edit":2,"Glob":1,"Read":1,"Skill":2,"Write":1},"before_first_go_edit":5,"output_tokens":900,"thinking_tokens":300}`,
+			want: `{"claude":[{"modelUsage":{"claude-haiku-5-5":{"outputTokens":20,"thinkingTokens":0},"claude-sonnet-5-5":{"outputTokens":880,"thinkingTokens":300}}}],"turns":5,"tools":{"Bash":1,"Edit":2,"Glob":1,"Read":1,"Skill":2,"Write":1},"before_first_go_edit":5,"output_tokens":900,"thinking_tokens":300}`,
 		},
 		{
 			name: "review cut short: no Go edit, no result event",
@@ -156,5 +156,24 @@ func TestStepsLine(t *testing.T) {
 				t.Errorf("stepsLine(%s, baseline) =\n%q, want\n%q", tt.name, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestClaudeCoverage(t *testing.T) {
+	const event = `{"type":"result","total_cost_usd":0.2,"modelUsage":{"a":{"inputTokens":3,"outputTokens":7,"thinkingTokens":2,"cacheReadInputTokens":0},"b":{"inputTokens":5,"outputTokens":4,"cacheCreationInputTokens":10}}}`
+	s := claudeSteps([]byte(event + "\n" + event))
+	s.add(*claudeSteps([]byte(`{"type":"result","total_cost_usd":0,"modelUsage":{"a":{"inputTokens":0}}}`)))
+	var u usageTotals
+	u.add(result{Steps: s})
+	if u.Sessions != 2 || u.Priced != 2 || u.USD != .2 || u.CacheRead != (counter{0, 1, 3}) || u.CacheWrite != (counter{10, 1, 3}) || u.Input != (counter{8, 3, 3}) || u.Output.Sum != 11 || u.Thinking.Sum != 2 || s.OutputTokens != 11 {
+		t.Fatal(u)
+	}
+}
+
+func TestEmbeddedDeliveryIsNotSkillCall(t *testing.T) {
+	stream := []byte(`{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","name":"Read","id":"r","input":{"file_path":"/plugin/skills/go-code/SKILL.md"}}]}}
+{"type":"system","subtype":"hook_response","hook_event":"PostToolUse","hook_name":"PostToolUse:Read","stdout":"golang-skills embedded compact-go-v1"}`)
+	if claudeRouting(stream).Confirmed.Embedded != 1 || claudeSteps(stream).Tools["Skill"] != 0 {
+		t.Fatal("embedded delivery accounting")
 	}
 }

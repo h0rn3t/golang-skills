@@ -481,9 +481,13 @@ func promptParse() {
 		fmt.Println(skill)
 		fmt.Println(kind)
 		fmt.Println(mode)
-		fmt.Println(pick(newCode.MatchString(prompt), "new", ""))
-		fmt.Println(pick(speedRequest.MatchString(prompt), "speed", ""))
 		files := targetFiles(prompt, cwd, false)
+		kindOfWork := pick(newCode.MatchString(prompt), "new", "")
+		if kindOfWork == "new" && skill == "go-code" && mode != "slash" && !modules && !speedRequest.MatchString(prompt) && sessionName.MatchString(d.str("session_id")) && localBodies(prompt, files) {
+			kindOfWork = "local"
+		}
+		fmt.Println(kindOfWork)
+		fmt.Println(pick(speedRequest.MatchString(prompt), "speed", ""))
 		fmt.Println(pick(hasTests(files), "tests", ""))
 		fmt.Println(pick(modules, "modules", ""))
 		fmt.Println(pick(testSubject.MatchString(prompt), "tests", ""))

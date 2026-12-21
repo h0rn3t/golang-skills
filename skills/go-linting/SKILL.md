@@ -12,6 +12,16 @@ Use the verification gate to assess Go changes.
 > Analyzer and linter names are checked against go1.27.2 and golangci-lint
 > 2.15.0.
 
+<!-- compact-owner -->
+Use the repository gate. Otherwise check affected packages and consumers
+with gofmt -l, go build, go vet, go test -race -json, go fix -diff and
+golangci-lint run (use the bundled config if none exists). Inspect output
+and test events. Run govulncheck and go mod tidy -diff for dependency changes
+including staged files, release or request. Report omissions. After the last
+edit run the hook receipt verifier first if applicable. Credit only matching
+hook_credit=true checks on exit zero. Run missing checks directly.
+<!-- /compact-go -->
+
 ## Resource Routing
 
 - `scripts/setup-lint.sh` - Run `bash <installed-skill-dir>/scripts/setup-lint.sh [local-prefix]` in the target module to generate `.golangci.yml`, check the first lint pass or emit JSON metadata.

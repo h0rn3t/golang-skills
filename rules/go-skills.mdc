@@ -8,8 +8,8 @@ select the entry skill by intent before editing or reviewing:
 
 1. Load `go-code` to write or fix Go, `go-code-refactor` for a refactor that
    preserves behavior, or `go-code-review` for a review.
-2. For writing, fixing, or refactoring, also load `go-style-core` in full;
-   it includes the current Go idiom card.
+2. For documented local bodies use the complete embedded rules in go-code.
+   For other edits or uncertain scope, load `go-style-core` in full.
 3. Follow the router's conditions and load the matching owners together.
    For dependency resolution use `go-packages`. For unexplained slowness
    or failures start with `go-troubleshooting`. For a known bottleneck

@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.71.0] - 2026-12-21
+
 ### Changed
 
 - go-code includes compact style, testing and verification rules for documented

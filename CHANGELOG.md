@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.72.0] - 2026-12-21
+
 ### Added
 
 - Go skills cover domain invariants, state transitions, HTTP response streams

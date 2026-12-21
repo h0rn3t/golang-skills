@@ -147,7 +147,7 @@ stable sort.
 - **`os.Root` over `os.Open` with path joining.** `os.Root` refuses paths that
   escape the directory, including via symlinks. That is the point, and it is a
   behavior change wherever an escaping path currently succeeds.
-- **`runtime.AddCleanup` over `runtime.SetFinalizer`.** Prefer `AddCleanup` for new code.
+- **`runtime.AddCleanup` over `runtime.SetFinalizer`.** For new wrappers, check [fallback cleanup](../../go-defensive/SKILL.md#fallback-cleanup).
   Cleanup timing and cycle behavior differ. Replace a finalizer only if it just frees a resource and order does not matter.
 - **`testing/synctest`** can make time-based concurrency tests deterministic.
   The bubble uses a virtual clock. Tests that measure real durations can change behavior.

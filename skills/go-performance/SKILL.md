@@ -98,6 +98,7 @@ Record passing behavior tests before editing.
    - Round trips — assert query or upstream call counts as input grows.
    - Coalescing — synchronize overlapping misses. Assert one load per key.
    - Streaming — verify that the first chunk arrives while the source remains open.
+     For HTTP, check [response streams](../go-http/references/HANDLERS.md#response-streams) under backpressure.
    - Service SLO — also check [production latency](../go-logging/references/OBSERVABILITY.md#verify-a-service-optimization).
 7. **Report [each attempt](references/BENCHMARKS.md#experiment-record).**
    Include the verdict line, production lines added per accepted change and

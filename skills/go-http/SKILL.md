@@ -35,7 +35,7 @@ Preserve the project's JSON version and wire semantics. Keep state local.
 3. Validate required values before calling the domain with `r.Context()`.
 4. Map errors. Distinguish incoming cancellation from downstream errors.
    Keep internal errors out of responses.
-5. Marshal before committing headers. Write once.
+5. For buffered responses, marshal before committing headers. Write once. For incremental output, follow [response streams](references/HANDLERS.md#response-streams).
 
 ## Middleware
 

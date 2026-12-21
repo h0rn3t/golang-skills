@@ -196,6 +196,7 @@ dependency in the report. Exclude guard clauses and named constants from growth.
 
 Trace affected scenarios across files before and after each change.
 Compare state, assumptions, handoffs and the sites a future change would touch.
+If you move state transitions, preserve [domain invariants](../go-code/references/NEW-CODE-EXAMPLES.md#domain-invariants) across callers.
 Identify new responsibilities even in small diffs. File length alone proves nothing.
 
 Before you write code, apply the restraint ladder. Stop at the first sufficient rung.

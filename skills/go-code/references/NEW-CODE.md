@@ -41,4 +41,5 @@ For additions read [detailed rules](NEW-CODE-EXAMPLES.md#declaration-budget).
 
 ### Business Rules
 
+For value objects or state transitions read [domain invariants](NEW-CODE-EXAMPLES.md#domain-invariants).
 For dependent decisions follow [business rules](NEW-CODE-EXAMPLES.md#business-rules).

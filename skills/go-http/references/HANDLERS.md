@@ -8,6 +8,7 @@
 
 - [Routing](#routing)
 - [Handler Shape](#handler-shape)
+- [Response streams](#response-streams)
 - [Mapping errors to status codes](#mapping-errors-to-status-codes)
 
 ## Routing
@@ -66,7 +67,7 @@ mux.HandleFunc("/{$}", methodNotAllowed("GET"))
 
 Keep the existing handler structure. Avoid package-level state.
 Limit the body before decoding. Validate input before calling the
-domain with `r.Context()`. Map errors and write the response once.
+domain with `r.Context()`. Map errors. Write a buffered response once. For [response streams](#response-streams), follow the stream contract.
 
 The example uses the existing `Server` type and
 `import json "encoding/json/v2"`. If new code has no such type, define
@@ -130,16 +131,33 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
   default to base64 strings. If a filter finds no matches, write the list as is.
   Use `make([]T, 0, n)` only with v1 or `FormatNilSliceAsNull(true)`
   ([JSON-V2.md](JSON-V2.md#defaults-that-can-change-the-contract)).
-- A response body is marshalled with `json.Marshal` before the first header,
-  as above. v2 fails at encode time on a `time.Duration` field (no default representation),
+- For buffered responses, call `json.Marshal` before the first header. v2 fails at encode time on a `time.Duration` field (no default representation),
   invalid UTF-8 in stored text, or a `MarshalJSON` error. If `json.MarshalWrite(w,
   v)` fails after `WriteHeader`, the client receives the status with a truncated
   body and nowhere to report the error.
-- If you cannot report a write error, discard it explicitly. Explain why on the
+- If you cannot report a final write error for a buffered response, discard it explicitly. Explain why on the
   same line, as in the last line of the example. `errcheck`
   reads a bare `w.Write`, `io.WriteString(w, …)`, `json.MarshalWrite(w, v)`,
   or `json.NewEncoder(w).Encode(v)` as a finding, and `//nolint:errcheck` is
   not a way out: `gosec` G104 reports the same line.
+
+### Response streams
+
+If the contract permits incremental output, trace the path from the source through the encoder to the client.
+
+1. Bound each batch, queue and buffer. Check that no layer collects the entire result.
+   Set a write deadline or an idle limit. A slow client can hold a database connection throughout the export.
+2. Pass the request context to the source. For SQL, use `QueryContext` and explicit columns.
+   Follow the [row lifecycle](../../go-database/SKILL.md#rows-close-and-check-err). Check `rows.Err()` before you signal success.
+3. Before the first success status or body write, map source and encoding failures to HTTP errors.
+   If possible, fetch and encode the first record before you commit the status.
+4. Check each encode, write and explicit flush. On failure or cancellation, stop the producer and release its resources.
+   If an iterator receives `false` from `yield`, return immediately.
+5. After you commit the status, never append an HTTP error or signal successful completion on failure.
+   Use the protocol's error record or trailer only if the contract defines one.
+   Otherwise abort the stream so the client can detect truncation. Keep internal error details on the server.
+6. Verify first output before the source finishes. Simulate a late source error, a failed write and a client disconnect.
+   Check that the client detects incomplete output and that the producer stops and releases the connection.
 
 ### Mapping errors to status codes
 

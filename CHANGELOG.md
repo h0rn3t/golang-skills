@@ -4,6 +4,11 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Go skills cover domain invariants, state transitions, HTTP response streams
+  and fallback cleanup with `runtime.AddCleanup`.
+
 ## [1.71.0] - 2026-12-21
 
 ### Changed

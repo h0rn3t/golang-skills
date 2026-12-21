@@ -179,6 +179,9 @@ func TestCompactionKeepsPerEditRules(t *testing.T) {
 		{"skills/go-code-refactor/SKILL.md", "## Delete Before You Restructure", []string{"## Risk Tiers", "## When Not to Refactor"}},
 		{"skills/go-troubleshooting/SKILL.md", "## Fix and Regression Proof", []string{"## Symptom → First Capture", "## Reading Runtime Evidence"}},
 		{"skills/go-troubleshooting/SKILL.md", "## Investigation Result", []string{"## Symptom → First Capture", "## Reading Runtime Evidence"}},
+		{"skills/go-code/references/NEW-CODE-EXAMPLES.md", "## Domain invariants", []string{"## A Business Rule Chain"}},
+		{"skills/go-http/references/HANDLERS.md", "### Response streams", []string{"### Mapping errors to status codes"}},
+		{"skills/go-defensive/SKILL.md", "### Fallback cleanup", []string{"## Struct Field Tags"}},
 		{"skills/go-http/SKILL.md", "## Clients", []string{"## Partial Updates"}},
 	}
 	root := repoRoot(t)

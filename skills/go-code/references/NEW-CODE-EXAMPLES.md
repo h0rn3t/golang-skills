@@ -12,6 +12,7 @@ Use these examples alongside the [parent skill](../SKILL.md).
 - [A Plain Code Body](#a-plain-code-body)
 - [A Name Used Once](#a-name-used-once)
 - [A Helper That Earns Its Line](#a-helper-that-earns-its-line)
+- [Domain invariants](#domain-invariants)
 - [A Business Rule Chain](#a-business-rule-chain)
 
 - [Plain Code](#plain-code)
@@ -123,6 +124,18 @@ column and assemble placeholder arguments. Keep the domain rule in the
 repository method. In a request handler, keep the size limit, decoding and
 validation together as [go-http](../../go-http/SKILL.md#handler-shape) shows.
 Inline helpers that only forward a call.
+
+## Domain invariants
+
+- If states exclude each other, use one status instead of independent flags. Keep independent facts separate.
+- If fields share a constraint, group them in a value object. Avoid wrappers for simple data without constraints.
+  For example, `NewInterval` checks `start.Before(end)`. Keep both fields private to prevent independent changes.
+- Define how each operation handles the zero value. Check decoded input and database rows for invalid combinations and unknown statuses.
+- If several entry points change related fields, give one domain operation control of the transition.
+  For example, HTTP handlers and jobs call `order.Pay(at)`. It checks the current status before it sets both status and payment time.
+  Keep SQL and HTTP calls outside the operation.
+- If concurrent writers can invalidate the check, enforce the transition in storage with a conditional update.
+  Check the affected row count. Cover valid transitions, invalid initial values and unchanged state after rejection.
 
 ## A Business Rule Chain
 

@@ -101,6 +101,7 @@ promises against code and tests → [go-documentation](../go-documentation/SKILL
 ## HTTP
 
 - [ ] Check [servers](../go-http/SKILL.md) for ReadHeaderTimeout, MaxBytesReader before decoding, request context propagation and safe status mapping.
+- [ ] Check [response streams](../go-http/references/HANDLERS.md#response-streams) for early exits and partial results.
 - [ ] Check [clients](../go-http/SKILL.md#clients) for deadlines, transport reuse and body closure. Streaming needs cancellation and an idle policy.
 - [ ] Check [PATCH](../go-http/SKILL.md#partial-updates) for omission, null and empty by contract. Reject unknown fields atomically.
 
@@ -182,6 +183,7 @@ inverted condition and fails because of the mutation. Ignore unrelated failures.
 ## Design
 
 - [ ] When removing a network hop, compare [local and remote behavior](../go-code-refactor/references/ARCHITECTURE-BEHAVIOR.md#network-to-in-process-calls).
+- [ ] Check [domain invariants](../go-code/references/NEW-CODE-EXAMPLES.md#domain-invariants) across all paths that change state.
 - [ ] Trace responsibilities and state across files. Keep [logic with its invariant](../go-code-refactor/references/ARCHITECTURE.md#when-the-smell-is-architectural). At a third synchronized switch consider a [table or interface](../go-code-refactor/references/CATALOG.md#replace-repeated-switch-with-polymorphism).
 - [ ] Separate behavior changes and [refactoring](../go-code-refactor/SKILL.md#what-identical-behavior-means) or identify and verify preserving hunks.
 

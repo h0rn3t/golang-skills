@@ -98,6 +98,7 @@ return orders, nil
   `sqlclosecheck` flags a missing close.
 - Check `rows.Err()` after the loop. A dropped connection can end the loop
   like an empty result. `rowserrcheck` flags a missing check.
+- For SQL exports over HTTP, check [response streams](../go-http/references/HANDLERS.md#response-streams) for slow clients and early exits.
 - Name the columns. Adding a column during an expand-contract migration
   breaks `SELECT *` with positional `Scan` for every old binary.
   Each row can yield `sql: expected 6 destination arguments in Scan, not 5`.

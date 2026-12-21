@@ -14,7 +14,7 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
 
 - `../go-linting/references/RECEIPTS.md` - Read when verifying edit-hook receipts.
 - `references/NEW-CODE.md` - Read for new implementations and stub bodies only.
-- `references/NEW-CODE-EXAMPLES.md` - Read for helper decisions, multi-step business rules or worked examples.
+- `references/NEW-CODE-EXAMPLES.md` - Read for helper decisions, domain invariants, state transitions or multi-step business rules.
 - `references/INTENSITY.md` - Read for lite or ultra.
 - `references/INCREMENTAL-IMPLEMENTATION.md` - Read for uncertain dependencies, shared contracts, persisted state, restart, rollback or staged rollout.
 - `../go-code-refactor/references/LADDER.md` - Before the first edit, read this file unless the session hook supplied the ladder.
@@ -99,7 +99,7 @@ A local or unexported name alone needs neither `go-naming` nor `go-documentation
 | declaration, enum, initialization, loop/switch, or statement scoping decisions | [go-style-core references](../go-style-core/SKILL.md#resource-routing) | — |
 | type parameters, constraints, generic methods | [go-generics](../go-generics/SKILL.md) | — |
 | `slog`, log levels, request-scoped fields, metrics and trace correlation | [go-logging](../go-logging/SKILL.md) | [go-security](../go-security/SKILL.md) if a secret or PII could reach a log line |
-| panic/recover and `Must` helpers, deferred closures, file writes, boundary copies, mutable globals, nil/aliasing/overflow traps, `time.Time`/`Duration` values | [go-defensive](../go-defensive/SKILL.md) | — |
+| panic/recover and `Must` helpers, deferred closures, `runtime.AddCleanup`, file writes, boundary copies, mutable globals, nil/aliasing/overflow traps, `time.Time`/`Duration` values | [go-defensive](../go-defensive/SKILL.md) | — |
 | a cache, hot paths, allocations, benchmarks | [go-performance](../go-performance/SKILL.md) | [go-troubleshooting](../go-troubleshooting/SKILL.md) if the cause of slowness is unknown |
 | package layout, imports, dependencies and their APIs, `go.mod`, `go.sum`, `go.work`; reproducible builds, CLI entry point, flags, `main`/`run` | [go-packages](../go-packages/SKILL.md) | — |
 | network-to-local calls, restructuring or deletion preserving behavior | [go-code-refactor](../go-code-refactor/SKILL.md) | — |

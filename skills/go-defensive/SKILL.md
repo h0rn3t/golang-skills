@@ -103,6 +103,16 @@ func save(name string, r io.Reader) (err error) {
 For read-only files that fit in memory, use `os.ReadFile` or `root.ReadFile`.
 For streams, defer the same `errors.Join`.
 
+### Fallback cleanup
+
+Use explicit `Close` for resources you own. The runtime can delay cleanup or skip it entirely.
+If a new wrapper needs a fallback, prefer `runtime.AddCleanup` over `runtime.SetFinalizer`.
+Keep the wrapper unreachable from both the callback and its argument, even through indirect references.
+Share a concurrency-safe release operation that frees the resource at most once.
+Call `Cleanup.Stop` on explicit close. It cannot cancel a callback already in the queue.
+Use `runtime.KeepAlive(wrapper)` after the last underlying operation and after `Stop` to prevent premature cleanup.
+Verify single release without relying on garbage collection timing.
+
 ## Struct Field Tags
 
 > **Advisory**: Add explicit field tags to structs that are marshaled or unmarshaled.

@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.73.3] - 2026-12-23
+
 ### Changed
 
 - go-code-refactor describes its final diff review and the helper criteria in

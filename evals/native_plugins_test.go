@@ -71,6 +71,37 @@ func TestNativePluginManifests(t *testing.T) {
 			}
 		})
 	}
+	t.Run("VS Code Copilot", func(t *testing.T) {
+		var manifest struct {
+			Schema        string `json:"$schema"`
+			Name, Version string
+			Extensions    map[string]json.RawMessage
+		}
+		readJSON(t, filepath.Join(root, "plugin.json"), &manifest)
+		if manifest.Schema != "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json" {
+			t.Errorf("schema %q may cause VS Code to select the Claude plugin", manifest.Schema)
+		}
+		if manifest.Name != claude.Name || manifest.Version != claude.Version {
+			t.Errorf("VS Code identity = %s@%s, want %s@%s", manifest.Name, manifest.Version, claude.Name, claude.Version)
+		}
+		if _, ok := manifest.Extensions["com.github.copilot"]; ok {
+			t.Error("expected default Copilot discovery without inline overrides")
+		}
+		for _, path := range []string{"mcp.json", "com.github.copilot/hooks/hooks.json"} {
+			if _, err := os.Stat(filepath.Join(root, path)); !os.IsNotExist(err) {
+				t.Errorf("expected no automatic commands at %s, stat error = %v", path, err)
+			}
+		}
+		rule := readFile(t, filepath.Join(root, "com.github.copilot/rules/go-skills.instructions.md"))
+		for _, required := range []string{
+			`applyTo: "**"`, "`go-code`", "`go-code-refactor`", "`go-code-review`",
+			"`go-troubleshooting`", "`go-style-core`", "read-only",
+		} {
+			if !strings.Contains(rule, required) {
+				t.Errorf("Copilot rule missing %q", required)
+			}
+		}
+	})
 	t.Run("Codex marketplace", func(t *testing.T) {
 		var marketplace struct {
 			Name    string

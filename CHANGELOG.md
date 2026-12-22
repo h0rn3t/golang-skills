@@ -4,6 +4,11 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- VS Code Copilot can load all Go skills and a Go routing instruction from
+  the repository root as an Agent Plugins 1.0 package.
+
 ## [1.73.0] - 2026-12-22
 
 ### Changed

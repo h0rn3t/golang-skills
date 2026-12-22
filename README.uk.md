@@ -37,7 +37,7 @@ npx skills add h0rn3t/golang-skills --skill '*'
 ## Встановлення
 
 Швидкий старт встановлює **лише скіли**. Якщо потрібні автоматичні перевірки
-або правила редактора, виберіть плагін. Плагіни Claude Code, Codex і Cursor уже містять скіли.
+або правила редактора, виберіть плагін. Плагіни Claude Code, Codex, Cursor і VS Code уже містять скіли.
 
 | Варіант | Як агент добирає скіли | Автоматичні перевірки після змін у Go |
 |---|---|---|
@@ -45,6 +45,7 @@ npx skills add h0rn3t/golang-skills --skill '*'
 | Плагін Claude Code | Вимагає завантажити потрібні скіли до редагування | `Edit`, `Write`, `MultiEdit` |
 | Плагін Codex | Підказує скіли на початку сесії та під час запиту | `apply_patch` після схвалення хуків |
 | Плагін Cursor | Завжди застосовує правило добору скілів для Go | Немає |
+| VS Code + GitHub Copilot | Правило добору скілів для Go | Немає |
 | OpenCode 2 з адаптером | Вимагає завантажити потрібні скіли до редагування | `edit`, `write` |
 
 > [!IMPORTANT]
@@ -111,6 +112,21 @@ codex plugin add golang-skills@golang-skills
 
 Відкрийте **Customize → From GitHub Repository**, введіть `h0rn3t/golang-skills`
 і встановіть `golang-skills`. У новому чаті перевірте [правило для Go](rules/go-skills.mdc).
+
+</details>
+
+<details>
+<summary><strong>VS Code + GitHub Copilot</strong></summary>
+
+1. У VS Code з підтримкою Agent Plugins 1.0 виберіть Copilot і виконайте
+   `Chat: Install Plugin from Source` через палітру команд.
+2. Вкажіть шлях до кореня цього репозиторію або URL версії з [plugin.json](plugin.json)
+   (`https://github.com/h0rn3t/golang-skills`). Окремо запускати `npx skills` не потрібно.
+3. Через `Chat: Configure Skills` знайдіть `go-code-review`. У новому чаті попросіть
+   «Зроби рев’ю змін у Go за допомогою go-code-review, файли не змінюй».
+
+[Правило Copilot](com.github.copilot/rules/go-skills.instructions.md) допомагає
+вибрати скіл. Автоматичних перевірок після редагування немає.
 
 </details>
 
@@ -213,7 +229,7 @@ cp -R skills/go-* ~/.claude/skills/
 - **У Git.** Хук повідомляє, якщо відносно `HEAD` цикломатична складність функції
   перевищила 10 або зросла ще більше. Це попередження не впливає на результат перевірки.
 
-Докладніше про [перевірку налаштувань Codex і Cursor](docs/HOST_PLUGINS.md).
+Докладніше про [перевірку налаштувань Codex, Cursor і VS Code](docs/HOST_PLUGINS.md).
 
 </details>
 
@@ -310,6 +326,7 @@ bash "$audit" diff --store "$STORE" --baseline "$PREVIOUS/baseline.jsonl"
 | npx або Bun | `npx skills update -p` для проєкту або `npx skills update -g` для користувача. З Bun замініть `npx` на `bunx`. |
 | Claude Code | `claude plugin marketplace update golang-skills`, потім `claude plugin update golang-skills@golang-skills`. Звірте версію через `claude plugin list`. |
 | Codex | `codex plugin marketplace upgrade golang-skills`, потім `codex plugin add golang-skills@golang-skills`. Перегляньте змінені хуки через `/hooks`. |
+| VS Code + Copilot | Виконайте `Chat: Update Plugins` для плагіна з Git. |
 | Cursor | Оновіть плагін у **Customize**. |
 | Вручну або через адаптер OpenCode | Оновіть локальний репозиторій. Збережіть власні правки й замініть лише каталоги скілів із цього набору. |
 
@@ -353,6 +370,21 @@ go -C evals run ./cmd/skilldrift
 скілів і 34/36 зі скілами. В обох групах було по 36 зауважень, з яких 18
 припадали на незмінений старий код. Один запуск `fetch` із хуками додав 17.
 Кількість розгалужень зросла в середньому на 12 і 10 відповідно.
+
+### Рефакторинг
+
+**Claude Code 2.1.354 і OpenCode 2.6.4** · 2026-12-22 · Sonnet 5.6 працювала з рівнем
+зусиль `low` без Bash. DeepSeek V4.1 Flash працювала зі стандартним рівнем зусиль,
+з `-opencode-hooks` і shell. Кожна група виконала 5 завдань із рефакторингу
+по одному разу, зі скілами версії 1.73.0.
+Один запуск на завдання дає лише орієнтовний результат: малі відмінності можуть бути шумом.
+
+| Модель | Агент | Група | Середня зміна рядків коду | Запуски без росту коду | Пройдено прихованих тестів | Зауважень лінтера за запуск (було 6.8) | Додано тест-кейсів у середньому | Кроків моделі за запуск | USD/запуск |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Sonnet 5.6 | Claude Code | no-skill | -7.4 | 4/5 | 5/5 | 0.6 | 0 | 4.0 | 0.45 |
+| Sonnet 5.6 | Claude Code | skill | -18.2 | 5/5 | 5/5 | 0.2 | 8.6 | 4.8 | 0.63 |
+| DeepSeek V4.1 Flash | OpenCode | no-skill | -8.2 | 4/5 | 5/5 | 0.6 | 0 | 5.0 | — |
+| DeepSeek V4.1 Flash | OpenCode | skill | -16.8 | 5/5 | 5/5 | 0.2 | 15.4 | 17.0 | — |
 
 
 <details>

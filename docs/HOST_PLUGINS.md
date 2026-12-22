@@ -1,4 +1,4 @@
-# Codex and Cursor plugins
+# Codex, Cursor and VS Code plugins
 
 These installs package the existing `skills/` tree. Installing with `npx skills`
 still installs skills alone, without plugin hooks or rules.
@@ -89,9 +89,32 @@ integration can be enabled. The Cursor rule is guidance, not an edit gate.
 Manage updates through the installed marketplace in Customize. After updating,
 check the installed rule and skills in a new chat.
 
+## VS Code with GitHub Copilot
+
+Use [Install Plugin from Source](https://code.visualstudio.com/docs/copilot/customization/agent-plugins)
+with this checkout's absolute path. To follow changes in a development checkout,
+you can instead register it in VS Code user settings (experimental).
+
+```json
+{
+  "chat.plugins.enabled": true,
+  "chat.pluginLocations": {
+    "/absolute/path/to/golang-skills": true
+  }
+}
+```
+
+The root [manifest](../plugin.json) selects [Agent Plugins 1.0](https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference).
+VS Code discovers the shared `skills/` directories and the
+[Copilot rule](../com.github.copilot/rules/go-skills.instructions.md).
+The rule applies across files so it can route a request before a Go file is open.
+It gives guidance only for Go work. There are no Copilot hooks, custom agents
+or MCP servers in this package. On older clients that lack this format,
+use the skills-only installation in the README to avoid loading Claude hooks.
+
 ## Security audits without the Claude agents
 
-The security agents under `agents/` exist only in the Claude Code plugin. On Codex, Cursor, and a skills-only install, an explicit
+The security agents under `agents/` exist only in the Claude Code plugin. On Codex, Cursor, VS Code with Copilot and a skills-only install, an explicit
 deep-audit request reaches `go-security`, whose resource routing sends it to
 [`AUDIT.md`](../skills/go-security/references/AUDIT.md),
 [`VALIDATION.md`](../skills/go-security/references/VALIDATION.md), and
@@ -137,6 +160,12 @@ the components. Verify each host separately when changing its packaging:
    Confirm that Claude hooks, the Claude `go-verify` agent, and the
    security agents were not loaded.
    A parsed manifest without a running Cursor session is structural evidence.
+3. **VS Code with Copilot** — In a clean profile, register the checkout and
+   open a separate Go project. In Chat: Open Customizations, check the plugin's
+   skills and instructions against `skills/*/SKILL.md` and the Copilot rule.
+   Check that the plugin contributes no hooks or MCP servers. In a fresh
+   Copilot chat, request a read-only Go review. Inspect the chat trace for
+   the rule and the load of `go-code-review`. Verify the diff stays unchanged.
 
 Format references: [OpenAI plugin packaging](https://developers.openai.com/plugins/build/plugins),
 [Codex hooks](https://learn.chatgpt.com/docs/hooks),

@@ -45,6 +45,7 @@ automatic checks or editor rules. Each native plugin includes the skills.
 | Claude Code plugin | Requires relevant skills before editing | `Edit`, `Write`, `MultiEdit` |
 | Codex plugin | Suggests skills at session start and on prompts | `apply_patch` after hook approval |
 | Cursor plugin | Always applies a Go routing rule | None |
+| VS Code + GitHub Copilot | Go routing instruction | None |
 | OpenCode 2 with adapter | Requires relevant skills before editing | `edit`, `write` |
 
 > [!IMPORTANT]
@@ -111,6 +112,21 @@ you trust. The [Codex hooks](hooks/codex.json) check Go files changed by
 
 Open **Customize → From GitHub Repository**, enter `h0rn3t/golang-skills` and
 install `golang-skills`. Check the [Go rule](rules/go-skills.mdc) in a new chat.
+
+</details>
+
+<details>
+<summary><strong>VS Code + GitHub Copilot</strong></summary>
+
+1. In VS Code with Agent Plugins 1.0 support, select Copilot and run
+   `Chat: Install Plugin from Source` from the Command Palette.
+2. Enter the path to this checkout's root or use `https://github.com/h0rn3t/golang-skills`
+   once it contains [plugin.json](plugin.json). Skip the separate `npx skills` install.
+3. Find `go-code-review` in `Chat: Configure Skills`. In a new chat, try
+   “Use go-code-review to review my Go changes. Leave files unchanged.”
+
+The [Copilot instruction](com.github.copilot/rules/go-skills.instructions.md)
+guides skill selection. Checks after edits are manual.
 
 </details>
 
@@ -213,7 +229,7 @@ Use go-code-refactor for behavior-preserving work.
 - **In Git.** The hook flags functions whose cyclomatic complexity crossed 10
   or increased above that limit since `HEAD`. This is advisory.
 
-See [Codex and Cursor setup](docs/HOST_PLUGINS.md) for hook coverage and verification.
+See [Codex, Cursor and VS Code setup](docs/HOST_PLUGINS.md) for hook coverage and verification.
 
 </details>
 
@@ -310,6 +326,7 @@ Use the same installation method and scope, then start a new session.
 | npx or Bun | `npx skills update -p` for the project or `npx skills update -g` for your user. Bun users can substitute `bunx`. |
 | Claude Code | `claude plugin marketplace update golang-skills` then `claude plugin update golang-skills@golang-skills`. Check `claude plugin list`. |
 | Codex | `codex plugin marketplace upgrade golang-skills` then `codex plugin add golang-skills@golang-skills`. Review changed hooks with `/hooks`. |
+| VS Code + Copilot | Run `Chat: Update Plugins` for Git installs. |
 | Cursor | Update the marketplace plugin in **Customize**. |
 | Manual or OpenCode adapter | Update the clone. Back up local changes and replace only the skill directories from this pack. |
 
@@ -366,6 +383,20 @@ Across the two DeepSeek groups in the hook experiment, 26/36 and 34/36 runs resp
 left no new lint findings. Both groups had 36 findings in total. Unchanged
 legacy code accounted for 18 per group. One `fetch` run with hooks added 17.
 The mean increase in branch count was 12 versus 10.
+
+### Refactoring
+
+**Claude Code 2.1.354 and OpenCode 2.6.4** · 2026-12-22 · Sonnet 5.6 ran at low effort
+without Bash. DeepSeek V4.1 Flash ran at default effort with `-opencode-hooks` and a shell.
+Each group ran 5 refactoring tasks once each, with skills at version 1.73.0.
+One run per task is exploratory: treat small differences as noise.
+
+| Model | Agent | Group | Mean change in code lines | Runs without code growth | Hidden tests passed | Lint findings per run (6.8 before) | Mean test cases added | Model turns per run | USD/run |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Sonnet 5.6 | Claude Code | no-skill | -7.4 | 4/5 | 5/5 | 0.6 | 0 | 4.0 | 0.45 |
+| Sonnet 5.6 | Claude Code | skill | -18.2 | 5/5 | 5/5 | 0.2 | 8.6 | 4.8 | 0.63 |
+| DeepSeek V4.1 Flash | OpenCode | no-skill | -8.2 | 4/5 | 5/5 | 0.6 | 0 | 5.0 | — |
+| DeepSeek V4.1 Flash | OpenCode | skill | -16.8 | 5/5 | 5/5 | 0.2 | 15.4 | 17.0 | — |
 
 
 <details>

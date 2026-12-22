@@ -120,8 +120,9 @@ t.Errorf("Add(2, 3) = %d, want %d", got, 5)
 
 > **Project policy**: Follow the user's choice and
 > [repository conventions](../go-style-core/SKILL.md).
-> Keep working assertions. Allow `testify/assert` and `testify/require`
-> even in new projects. Never add a module dependency for a test.
+> Keep working assertions. Use `testify/assert` and `testify/require` if
+> `go.mod` already requires testify or the user asks for it. Otherwise
+> never add a module dependency for a test.
 
 - If no convention applies, use standard comparisons. For structured values,
   use `cmp.Diff` if the module already requires `github.com/google/go-cmp`.

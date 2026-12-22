@@ -24,7 +24,8 @@ declaration to use increases.
 - Use short, consistent receiver names. Follow the `-er` convention for
   one-method interfaces. Omit `Get` on getters.
 - Use one short lowercase word for a package. Prefer singular names.
-  Keep established layer directory names when repository policy requires them.
+  In a layered tree, use `handlers`, `services`, `repositories` and `models`
+  unless the repository already uses other names.
 
 ---
 

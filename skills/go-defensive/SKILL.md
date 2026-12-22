@@ -248,8 +248,6 @@ for examples and exceptions.
 
 ## Related Skills
 
-- [go-interfaces](../go-interfaces/SKILL.md) owns interface compliance.
-
 - [go-error-handling](../go-error-handling/SKILL.md): wrapping, sentinels, and typed errors at boundaries; this skill owns panic versus return.
 - [go-interfaces](../go-interfaces/SKILL.md): compile-time interface assertions.
 - [go-style-core](../go-style-core/SKILL.md): the `iota` block and whether zero is a valid member.

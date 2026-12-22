@@ -4,6 +4,14 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- go-linting no longer tells the agent to leave a tightened check out of the report.
+- go-testing uses testify only if `go.mod` already requires it or the user asks
+  for it. The old text allowed it in new projects and also banned the dependency.
+- go-naming names the plural layer directories that go-packages and
+  go-code-refactor already use by default.
+
 ## [1.73.1] - 2026-12-22
 
 ### Added

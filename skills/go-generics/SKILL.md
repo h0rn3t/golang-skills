@@ -194,9 +194,6 @@ func initialize[T any, PT interface{ *T; M() }]() T {
 }
 ```
 
-Constraints define what operations a type parameter supports. Choose the
-loosest constraint that permits the operations the body uses.
-
 ---
 
 ## Composing and Writing Constraints

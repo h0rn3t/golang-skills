@@ -164,7 +164,10 @@ for [Claude Sonnet 5](https://platform.claude.com/docs/en/build-with-claude/prom
 and [Claude Fable 5.1](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-1)).
 The [Claude Opus 5.6 guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6)
 (consulted 2026-12-22) says to keep prompts that work on Opus 5.5 and to change
-them only where you observe a behavior that the guide describes. A
+them only where you observe a behavior that the guide describes. The
+[Claude Sonnet 5.6 guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6)
+(consulted 2026-12-22) says to run existing prompts first and to add its text
+only where you see the behavior it describes. A
 mandatory action is a numbered workflow step, not one bullet among the
 "Read when" entries of Resource Routing; the skill-authoring guide's
 "Use workflows for complex tasks" is the source. They are shared rules for GPT-6 and Claude,

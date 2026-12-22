@@ -185,7 +185,7 @@ Check the diff for changes that hide failures.
 Require a reason a reviewer can check on the line or in the report.
 Examples include a [directive rationale](#nolint-directives), missing
 infrastructure for a skipped test or a changed requirement for a golden file.
-Without that evidence, keep the failure and report `fail`. Do not mention a tightened check.
+Without that evidence, keep the failure and report `fail`. A tightened check needs no such reason.
 Use `pre-review.sh --new-from-rev <base>` for the first four rows
 ([go-code-review](../go-code-review/SKILL.md)). Read the diff for the last row.
 

@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.73.2] - 2026-12-22
+
 ### Fixed
 
 - go-linting no longer tells the agent to leave a tightened check out of the report.

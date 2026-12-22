@@ -12,8 +12,8 @@ HANDLERS.md, client only reads CLIENTS.md. Mixed work reads both.
 Test scaffolding alone belongs to [go-testing](../go-testing/SKILL.md).
 Use [go-security](../go-security/SKILL.md) for changed trust boundaries.
 
-- `references/HANDLERS.md` — For handlers and routes read before choosing request and response behavior.
-- `references/CLIENTS.md` — For client calls read before choosing transport, timeouts, retries or response limits.
+- `references/HANDLERS.md` - Read before you choose request or response behavior for a handler or route.
+- `references/CLIENTS.md` - Read before you choose the transport, timeouts, retries or response limits for a client call.
 - `references/WEB-SERVER.md` - Read when assembling a complete server: routing, handler, and graceful shutdown in one `main`.
 - `references/JSON-V2.md` - Read for JSON API selection, bounded v2 decoding, wire format migration or exact JSON bytes.
 - `references/GRPC.md` - Read when writing a gRPC server or client: status codes, generated-server embedding, `grpc.NewClient`, bounded `GracefulStop`, and bufconn tests.
@@ -33,7 +33,9 @@ Preserve the project's JSON version and wire semantics. Keep state local.
 1. Limit the body with `http.MaxBytesReader`.
 2. Decode one complete document into writable fields.
 3. Validate required values before calling the domain with `r.Context()`.
-4. Map errors. Distinguish incoming cancellation from downstream errors.
+4. Map errors. If the domain call fails and `r.Context().Err()` is
+   `context.Canceled`, log at Debug and return without a response.
+   Map every other failure, including a downstream cancellation, to a status.
    Keep internal errors out of responses.
 5. For buffered responses, marshal before committing headers. Write once. For incremental output, follow [response streams](references/HANDLERS.md#response-streams).
 
@@ -83,7 +85,8 @@ Apply [client rules](references/CLIENTS.md#clients) before outbound calls.
 Reuse clients and transports. Use request contexts and a finite timeout
 for ordinary requests, cancellation and an idle policy for streams.
 Keep upload bytes immutable across independent retry readers. Close every
-response, check status and bound the entire body before decoding.
+response and check its status. Read at most the size limit plus one byte.
+If the body exceeds the limit, return an error that names the limit before you decode.
 For retries, close each body before the next attempt. Follow the
 [client cleanup rule](references/CLIENTS.md#clients) for rejected responses.
 

@@ -64,14 +64,15 @@ Ask only when missing information affects correctness, scope, or authorization.
 Respect the user's explicit choice the first time.
 `go-code-refactor` owns baseline and generated-code decisions.
 
-For new code, start the report with the code and the gate result.
+For new code, start the report with what changed and the gate result.
 Never list a required contract test as an optional future improvement.
 List each deliberate omission as `skipped: <X>, add when <Y>`.
 Follow [go-style-core](../../go-style-core/SKILL.md#how-much-to-say) for report length.
 For refactors, use the table in `assets/refactor-report.md`.
 
 Include a runnable check for nontrivial logic: a branch, a loop, a parser, or a financial or security path.
-Write one small test that fails when that logic breaks. A trivial change needs no new test.
-Keep that test in the final diff. The scope includes it, even if the request does not mention tests.
+For new functions and stubs, cover every clause of the [Contract Table](../../go-code/SKILL.md#contract-table).
+For other changes, write one small test that fails when that logic breaks. A trivial change needs no new test.
+Keep these tests in the final diff. The scope includes them, even if the request does not mention tests.
 Skip tests for speculative requirements.
 [go-testing](../../go-testing/SKILL.md#what-earns-a-test) decides which tests earn their place and their form.

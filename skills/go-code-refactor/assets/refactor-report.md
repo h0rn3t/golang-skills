@@ -5,7 +5,8 @@ Use only for [Apply](../SKILL.md#choose-the-mode).
 Copy this structure for the final answer. Write it in the language the user is
 writing in — the headings below are English placeholders, not fixed strings.
 Keep the prose short: the table and the diff carry the information, and a
-paragraph restating them is noise.
+paragraph restating them is noise. Always keep Summary and Verification.
+Omit any other section that has nothing to report.
 
 ---
 

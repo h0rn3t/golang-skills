@@ -4,6 +4,28 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- go-code-refactor describes its final diff review and the helper criteria in
+  the skill. The refactor route no longer needs go-code for these steps.
+- The refactor report template omits empty sections. Summary and Verification stay.
+- go-linting recommends `revive` only if the user asks about lint configuration.
+  go-verify no longer adds that advice to its report.
+- go-http states in the skill how to handle a canceled request and how to
+  reject an oversized response body.
+- go-security requires a byte cap for CSV imports beside the row limit.
+
+### Fixed
+
+- go-verify states that `go fix -diff` exits 1 when it prints a hunk.
+- The restraint ladder requires Contract Table coverage for new functions and
+  stubs, and one small test for other nontrivial logic. New-code reports start
+  with what changed.
+- go-code states the Declaration Budget criteria in full sentences.
+- The go-code examples share a table only for cases with the same setup and
+  assertions. General rules are no longer nested under the business rule example.
+- go-http reference triggers and the go-code-review readiness check read clearly.
+
 ## [1.73.2] - 2026-12-22
 
 ### Fixed

@@ -48,11 +48,7 @@ checks such as formatting and report which steps were blocked.
    Without that file, golangci-lint's defaults skip noctx, bodyclose,
    rowserrcheck, sqlclosecheck, gosec, and sloglint: report
    `lint: INCOMPLETE (default linters only)`. If the binary is missing, report
-   the step as unavailable. If the repository has its own config, run
-   `golangci-lint linters | sed '/^Disabled/q' | grep -q '^revive:'`.
-   If the command fails, the config does not enable revive. Add the note
-   `advice: enable revive (go-linting baseline)` to the report.
-   Do not edit the config.
+   the step as unavailable.
 7. Follow go-linting for `govulncheck ./...` and `go mod tidy -diff` before
    release, for dependency changes (including staged changes), or when asked.
    Run per affected module. A tidy diff fails. Otherwise report both skipped
@@ -85,7 +81,7 @@ test:
 - `PASS` means every required check in the stated scope passed. `FAIL` means
   a finding; `INCOMPLETE` means required evidence is unavailable. Report both
   if needed. Label deliberate omissions `skipped (reason)`, never `PASS`.
-- Inspect diagnostics as well as exit codes: `gofmt -l` and `go fix -diff`
-  can exit successfully while printing findings. Build-only success says
+- Inspect diagnostics as well as exit codes. `gofmt -l` exits 0 even when it
+  lists files. `go fix -diff` exits 1 when it prints a hunk. Build-only success says
   `build: PASS`, not `gate: PASS`.
 - No advice, no fixes, no summary of what passed beyond the first line.

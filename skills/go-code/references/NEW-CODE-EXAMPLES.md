@@ -14,7 +14,6 @@ Use these examples alongside the [parent skill](../SKILL.md).
 - [A Helper That Earns Its Line](#a-helper-that-earns-its-line)
 - [Domain invariants](#domain-invariants)
 - [A Business Rule Chain](#a-business-rule-chain)
-
 - [Plain Code](#plain-code)
 - [Reader Pass cuts](#reader-pass-cuts)
 - [Declaration Budget](#declaration-budget)
@@ -46,7 +45,8 @@ nil status. `json.Unmarshal` leaves the slice nil for `null`. For `[]` and
 Comparing trimmed text with `[]` rejects `[ ]`. Compare bytes only for a
 fixed representation ([JSON in golden tests](../../go-http/references/JSON-V2.md#json-in-golden-tests)).
 
-Use one case struct, one table and one `t.Run` loop. Format failures as
+For cases with the same setup and assertions, use one table and one `t.Run` loop.
+Split cases that need branches or conditional mocks. Format failures as
 `Func(input) = got, want`. See [go-testing](../../go-testing/SKILL.md).
 
 ## A Plain Code Body
@@ -164,7 +164,7 @@ unbinding leaves it as it is. A bad snapshot leaves the store untouched.
 	return true, nil
 ```
 
-### Plain Code
+## Plain Code
 
 Follow the documented order in the entry point, its callees and the contract test.
 [Reject invalid states early](../../go-style-core/SKILL.md#reduce-nesting).
@@ -190,9 +190,9 @@ Return directly when the result is clear. Avoid variables that only create a sin
   Use [current Go forms](../../go-style-core/SKILL.md#write-current-go) for the
   module's `go` directive even when neighboring code uses older forms.
 
-See the [JSON example](NEW-CODE-EXAMPLES.md).
+See the [JSON example](#a-plain-code-body).
 
-### Reader Pass cuts
+## Reader Pass cuts
 
 For new code, make these cuts during the [Reader Pass](../SKILL.md#workflow).
 Keep each line a case requires. Preserve trust-boundary validation, failure
@@ -218,7 +218,7 @@ behavior and security controls.
 6. Limit doc comments on unexported helpers to one line.
    Follow [go-documentation](../../go-documentation/SKILL.md) for exported names.
 
-### Declaration Budget
+## Declaration Budget
 
 When implementing an existing signature, start with zero new
 declarations. Exclude declarations the request or documentation names.
@@ -262,7 +262,7 @@ callers do not meet one of the four rules. Remove it before the report.
 Do not explain it in the report instead. Use the count as a record. Do not move
 helpers into functions to reduce it.
 
-### Business Rules
+## Business Rules
 
 Use these steps when writing or refactoring multi-step rules for intervals,
 history, snapshots, property matching, modes or roles. Exclude simple CRUD and glue code.
@@ -293,4 +293,4 @@ history, snapshots, property matching, modes or roles. Exclude simple CRUD and g
    golangci limits for `gocyclo`, `gocognit`, `funlen` and `nestif`.
    Leave room below those limits.
 
-See [A Business Rule Chain](NEW-CODE-EXAMPLES.md#a-business-rule-chain).
+See [A Business Rule Chain](#a-business-rule-chain).

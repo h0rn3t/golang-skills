@@ -125,7 +125,9 @@ Stage cross-package type moves through aliases ([structural moves](references/ST
 
 ### 5. Verify
 
-Run the [Reader Pass](../go-code/SKILL.md#workflow). For an authorized PR cleanup,
+Review the full task diff once. Trace decisions, errors and effects from the entry point.
+Remove redundant code, wrappers, state and parallel paths that the refactor left behind.
+Recheck security controls and the tests you added. For an authorized PR cleanup,
 compare the whole change with its merge base. Report production and test
 deltas separately from savings since the previous revision. Name the
 responsibility removed and what still protects its behavior.
@@ -201,8 +203,8 @@ If you move state transitions, preserve [domain invariants](../go-code/reference
 Identify new responsibilities even in small diffs. File length alone proves nothing.
 
 Before you write code, apply the restraint ladder. Stop at the first sufficient rung.
-Add a helper only if it meets a [Declaration Budget](../go-code/SKILL.md#declaration-budget) criterion.
-The criteria are two call sites, an external caller, a distinct algorithm or a different level of abstraction.
+Add a helper only if it has two call sites, an external caller, a distinct algorithm
+or a different level of abstraction.
 For each helper you keep, name the criterion in the report.
 Keep qualifying existing helpers. Inline trivial wrappers.
 Suppose `Render` calls `writeHeader`, `writeRow` and `writeTotal` once each.

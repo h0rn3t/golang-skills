@@ -165,10 +165,11 @@ Follow documented order. Keep effects visible. Name results that clarify decisio
 
 ### Declaration Budget
 
-Start at zero beyond required declarations. Count production package additions
-and named noncapturing closures. Keep only two uses, an external need, a
-distinct algorithm or a different abstraction level. Report count and callers.
-For additions read [detailed rules](references/NEW-CODE-EXAMPLES.md#declaration-budget).
+Start with zero declarations beyond the required ones. Count each package-level
+addition in production code and each named closure that captures nothing.
+Keep an added declaration only if it has two call sites, an external caller,
+a distinct algorithm or a different level of abstraction.
+Report the count and the callers. Before you add one, read [detailed rules](references/NEW-CODE-EXAMPLES.md#declaration-budget).
 
 ### Business Rules
 

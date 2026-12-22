@@ -137,7 +137,7 @@ promises against code and tests → [go-documentation](../go-documentation/SKILL
     ([Check details](#check-details)).
 - [ ] Check whether changed exclusions, skips or assertions [weaken the gate](../go-linting/SKILL.md#holding-the-bar).
 - [ ] Check runnable [examples](../go-documentation/SKILL.md), failure inputs and got/want, real transports and internally built clients. Check t.Context and cleanup cancellation.
-- [ ] Is time guessing readiness? Only the test goroutine calls synctest.Sleep. Workers may use time.Sleep → [go-testing](../go-testing/SKILL.md).
+- [ ] Report a sleep that is guessing readiness. In a synctest bubble, only the test goroutine calls `synctest.Sleep`. Workers may use `time.Sleep` → [go-testing](../go-testing/SKILL.md).
 
 If local execution is permitted, run each selected probe once on a copy.
 The Bash example needs jq. Stop the probe on setup or baseline failure.

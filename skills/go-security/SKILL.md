@@ -50,6 +50,7 @@ Verify them on the final diff once, in the [Reader Pass](../go-code/SKILL.md#wor
 - Limit bytes, decoded collections, durations, fan-out and repetitions.
   Set separate limits for expanded data.
   For [CSV imports](references/RESOURCES.md#decoder-bounds), stop at the first excess row.
+  Cap the upload bytes too. A row limit does not bound one quoted field.
 - Check [recipient visibility](references/SECRETS-AND-CRYPTO.md#keeping-secrets-out-of-output)
   whenever a change combines messages or changes the address list.
 - Parameterize queries. Select identifiers from known values. Separate

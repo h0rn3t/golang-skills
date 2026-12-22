@@ -27,16 +27,19 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
 2. **Load owners before editing.** Read the contract, local instructions, go.mod,
    code and tests. If the task names no package or file, trace the entry point.
    Trace every caller, fixtures and config. Identify what must stay unchanged.
-3. For documented bodies in one package using only supplied values, use the
-   embedded rules below when complete. Recheck before each edit. On uncertainty,
-   missing rules, scope changes or any specialist decision in the table,
-   use the full route before the first edit affected. Load go-style-core and
-   matching owners together. New bodies and fixes require `go-testing` on
-   that route, including synchronized and integration tests. Include go-linting
-   with shell access. Without a shell leave go-linting unread, skip commands,
-   trace cases manually and report unverified checks. Load go-security for
-   client data, file imports, mail recipients and partial updates.
-   Wait for successful loads before editing in a separate message.
+3. **Choose the route.** Recheck the choice before each edit.
+   - **Local bodies.** Use the embedded rules below if you fill documented bodies
+     in one package from supplied values only, the rules are complete and no
+     specialist decision in the [route table](#route-before-the-first-edit) applies.
+     For client data, file imports, mail recipients or partial updates,
+     load go-security and use the full route.
+   - **Full route.** For other edits, uncertainty, missing rules or a scope change,
+     load the owners before the first affected edit. Load go-style-core, the
+     matching owners and, with a shell, go-linting in one message.
+     New bodies and fixes require `go-testing`, including synchronized and
+     integration tests. Wait for successful loads. Edit in a separate message.
+   - **No shell.** This applies to both routes. Without a shell leave go-linting unread,
+     skip commands, trace cases manually and report unverified checks.
 4. **New functions or stubs.** Run the Security Check. Write package tests from
    the [Contract Table](#contract-table) before editing production code. Keep tests in the final diff unless excluded.
    A diagnosed fix skips the table. Prove the regression failing before and passing after
@@ -46,8 +49,8 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
    For refactors [delete first](../go-code-refactor/SKILL.md#delete-before-you-restructure).
    Investigate unexpected failures before dependent work.
 6. **Reader Pass.** Trace decisions, errors and effects from the entry point.
-   Final simplification covers the full task diff. Remove unjustified wrappers,
-   state and parallel paths. Preserve migrations and unrelated edits.
+   Final simplification covers the full task diff. Remove redundant code,
+   unjustified wrappers, state and parallel paths. Preserve migrations and unrelated edits.
    Rerun cases for changed and preserved paths. Change an expected result only
    on contract or independent evidence. In the same pass recheck the
    [security controls](#security-check) and the tests you added. Then run the gate.
@@ -107,7 +110,7 @@ A local or unexported name alone needs neither `go-naming` nor `go-documentation
 | linter config, CI checks | [go-linting](../go-linting/SKILL.md) | — |
 | Production HTTP handlers, routing, middleware, servers and clients, or gRPC services and clients (exclude test scaffolding) | [go-http](../go-http/SKILL.md) ([GRPC.md](../go-http/references/GRPC.md) for gRPC) | [go-security](../go-security/SKILL.md) for new or changed entry points or when input reaches a file, shell, URL, or template |
 | SQL queries, transactions, repositories, migrations | [go-database](../go-database/SKILL.md) | [go-security](../go-security/SKILL.md) if input selects rows, identifiers or sorting |
-| untrusted input, file imports, multipart, recipients, PATCH, authentication, authorization, tenant or owner scope, sensitive data, secrets, tokens, TLS, cookies | [go-security](../go-security/SKILL.md) | [go-defensive](../go-defensive/SKILL.md) |
+| untrusted input, client data, file imports, multipart, mail recipients, partial updates (PATCH), authentication, authorization, tenant or owner scope, sensitive data, secrets, tokens, TLS, cookies | [go-security](../go-security/SKILL.md) | [go-defensive](../go-defensive/SKILL.md) |
 | retries, idempotency, circuit breakers, overload, backpressure, fallback | [go-resilience](../go-resilience/SKILL.md) | [go-error-handling](../go-error-handling/SKILL.md) for error policy, plus owners of changed mechanisms |
 | ticket, wrong result, environment regression, panic, hang, leak, flaky test; cause unknown | [go-troubleshooting](../go-troubleshooting/SKILL.md) | the owner of the mechanism once found |
 | JSON and other wire formats, struct tags | [go-http](../go-http/SKILL.md) ([JSON-V2.md](../go-http/references/JSON-V2.md)) | [go-defensive](../go-defensive/SKILL.md) (tags) |
@@ -159,10 +162,6 @@ Decode an empty array into a fresh nil slice. Require no error and
 ### Plain Code
 
 Follow documented order. Keep effects visible. Name results that clarify decisions.
-
-### Delete Pass
-
-After tests pass, remove redundant paths and wrappers. Rerun the cases.
 
 ### Declaration Budget
 

@@ -27,8 +27,8 @@ or benchmarks in either mode. These limits apply even when a reference describes
 ## Resource Routing
 
 Only Apply runs the Workflow. Within one package without exported changes,
-this file and go-style-core are enough. Open a file below only when its
-trigger matches your next step.
+this file and the skills that step 1 loads are enough. Open a file below only
+when its trigger matches your next step.
 
 - `references/BEHAVIOR-TRAPS.md` — Read before moving a `defer`, goroutine, channel, lock or numeric conversion. Include changes to struct layout or nil versus empty values.
 - `references/PLAYBOOK.md` — When the audit names no transformation, and for Kept markers.
@@ -58,16 +58,18 @@ Run scripts from the target project. Substitute the full directory containing
 this SKILL.md for `<installed-skill-dir>` in each call. On exit 127 check
 stderr for a missing script, interpreter or nested command.
 
-- With no shell tool, skip commands and measurements. Leave scripts unread.
+- With no shell tool, skip commands and measurements. Leave scripts unread
+  and leave go-linting unread.
   Treat [edit hook receipts](../go-style-core/SKILL.md#the-edit-hook-record)
   as observations only. Report unconfirmed required checks as unavailable.
 - With the plugin hook, reuse only [current matching receipts](../go-linting/SKILL.md#verification-gate).
 
-Before the first edit, load [go-style-core](../go-style-core/SKILL.md) via
-Skill or its file. Load the [owner](../go-code/SKILL.md#route-before-the-first-edit)
+Before the first edit, load [go-style-core](../go-style-core/SKILL.md) and
+[go-testing](../go-testing/SKILL.md) via Skill or their files.
+With a shell also load [go-linting](../go-linting/SKILL.md) for the checks in step 5.
+Load the [owner](../go-code/SKILL.md#route-before-the-first-edit)
 for each decision the diff changes. Skip go-error-handling if error text and
-wrapping stay unchanged. Load [go-testing](../go-testing/SKILL.md) before any
-`_test.go` edit, including a table test that only checks outputs.
+wrapping stay unchanged.
 Batch independent reads and loads in one message. Wait for successful loads.
 Skip incidental generated files. With a shell, check other platforms with
 `GOOS=<os> GOARCH=<arch> go vet -tags=<tags> ./...`. Report unexecuted tests.
@@ -128,8 +130,7 @@ compare the whole change with its merge base. Report production and test
 deltas separately from savings since the previous revision. Name the
 responsibility removed and what still protects its behavior.
 Compare the cases from
-step 2 against their original results. Load `go-linting` only to interpret
-a failing or unavailable check.
+step 2 against their original results.
 For plugin receipts follow [the verifier](../go-linting/references/RECEIPTS.md#the-verifier)
 before direct checks. Otherwise run the check or report it unavailable.
 

@@ -13,7 +13,7 @@ applies only to that workflow. A diagnostic probe can be temporary.
 
 | Skill | Decision | Resolution |
 |---|---|---|
-| [go-code](../skills/go-code/SKILL.md) | New bodies and diagnosed fixes | Keep contract or regression tests through the Delete Pass. A stub has no implementation to preserve. |
+| [go-code](../skills/go-code/SKILL.md) | New bodies and diagnosed fixes | Keep contract or regression tests through the Reader Pass. A stub has no implementation to preserve. |
 | [go-code-refactor](../skills/go-code-refactor/SKILL.md) | Restraint ladder and refactor baseline | Simplify within the contract. A smaller diff cannot justify dropping required evidence. |
 | [go-code-review](../skills/go-code-review/SKILL.md) | Finding severity and prior defects | Separate inherited debt from regressions. Review alone grants no edits. |
 | [go-concurrency](../skills/go-concurrency/SKILL.md) | Worker lifetime | Prefer synchronous work until the contract requires overlap. Cancellation still requires joining workers. |

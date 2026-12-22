@@ -397,6 +397,27 @@ func TestSharedCallerContracts(t *testing.T) {
 	requireGuidance(t, guidanceSection(t, reviewSkill, "## Correctness", "## Security"), "below, at and above", "unexported")
 }
 
+// The prompt hook names these owners and the verification gate blocks
+// verify-refactor.sh after an edit until go-linting is loaded.
+func TestRefactorLoads(t *testing.T) {
+	orient := guidanceSection(t, refactorSkill, "### 1. Orient", "### 2. Audit")
+	requireGuidance(t, orient, "leave go-linting unread", "Before the first edit, load [go-style-core](../go-style-core/SKILL.md) and [go-testing](../go-testing/SKILL.md)", "With a shell also load [go-linting](../go-linting/SKILL.md)")
+	whole := guidanceText(t, "skills/"+refactorSkill)
+	for _, stale := range []string{"Load `go-linting` only", "go-style-core are enough"} {
+		if strings.Contains(whole, stale) {
+			t.Errorf("refactor skill contradicts the hooks: %q", stale)
+		}
+	}
+}
+
+func TestSingleSelfReview(t *testing.T) {
+	for _, path := range []string{"SKILL.md", "references/NEW-CODE-EXAMPLES.md"} {
+		if strings.Contains(guidanceText(t, "skills/go-code/"+path), "Delete Pass") {
+			t.Errorf("%s adds a second review beside the Reader Pass", path)
+		}
+	}
+}
+
 func TestRefactorCutList(t *testing.T) {
 	const audit = "go-code-refactor/references/OVER-ENGINEERING.md"
 	requireGuidance(t, guidanceSection(t, audit, "## Tags", "## Output"), "`merge:`", "`split:`")
@@ -422,7 +443,11 @@ func TestHTTPRoleRoutes(t *testing.T) {
 
 func TestImplementationBoundaries(t *testing.T) {
 	before := guidanceSection(t, "go-code/SKILL.md", "## Workflow", "4. **New functions")
-	requireGuidance(t, before, "first edit", "mail recipients", "file imports", "partial updates", "go-security")
+	requireGuidance(t, before, "first affected edit", "**Local bodies.**", "**Full route.**", "**No shell.**")
+	local := guidanceSection(t, "go-code/SKILL.md", "**Local bodies.**", "**Full route.**")
+	requireGuidance(t, local, "client data", "file imports", "mail recipients", "partial updates", "load go-security and use the full route")
+	routes := guidanceSection(t, "go-code/SKILL.md", "| untrusted input", "| retries")
+	requireGuidance(t, routes, "client data", "mail recipients", "file imports", "partial updates", "go-security")
 	report := guidanceSection(t, "go-code/SKILL.md", "## Close With The Gate", "## Writing New Code")
 	requireGuidance(t, report, "security routing hint", "test or manual trace", "name the paths you checked", "load `go-security`", "unverified")
 	patch := guidanceSection(t, "go-http/SKILL.md", "## Partial Updates", "1. Load the record")

@@ -9,6 +9,15 @@ All notable changes to this repository are documented here.
 - VS Code Copilot can load all Go skills and a Go routing instruction from
   the repository root as an Agent Plugins 1.0 package.
 
+### Changed
+
+- go-code-refactor loads `go-testing` and, with a shell, `go-linting` before the
+  first edit. The skill now matches the prompt hook and the verification gate.
+- go-code splits the choice of route into local bodies, full route and no shell.
+  Client data, file imports, mail recipients and partial updates load `go-security`
+  and take the full route.
+- go-code no longer has a Delete Pass. Its cuts belong to the Reader Pass.
+
 ## [1.73.0] - 2026-12-22
 
 ### Changed

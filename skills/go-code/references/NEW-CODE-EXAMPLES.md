@@ -16,7 +16,7 @@ Use these examples alongside the [parent skill](../SKILL.md).
 - [A Business Rule Chain](#a-business-rule-chain)
 
 - [Plain Code](#plain-code)
-- [Delete Pass](#delete-pass)
+- [Reader Pass cuts](#reader-pass-cuts)
 - [Declaration Budget](#declaration-budget)
 - [Business Rules](#business-rules)
 
@@ -192,9 +192,9 @@ Return directly when the result is clear. Avoid variables that only create a sin
 
 See the [JSON example](NEW-CODE-EXAMPLES.md).
 
-### Delete Pass
+### Reader Pass cuts
 
-After the Contract Table passes, review the diff once from top to bottom.
+For new code, make these cuts during the [Reader Pass](../SKILL.md#workflow).
 Keep each line a case requires. Preserve trust-boundary validation, failure
 behavior and security controls.
 
@@ -217,8 +217,6 @@ behavior and security controls.
    Keep the reason on that line. A bare call triggers `errcheck`.
 6. Limit doc comments on unexported helpers to one line.
    Follow [go-documentation](../../go-documentation/SKILL.md) for exported names.
-
-Rerun or reread the cases after these edits.
 
 ### Declaration Budget
 

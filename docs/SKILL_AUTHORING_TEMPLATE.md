@@ -99,6 +99,15 @@ the syntax it gets right.
   Replace metaphors with concrete actions. Split groups of more than three nouns
   unless they form an exact technical name. Avoid em dashes in instructions.
   Use at most one expression of uncertainty per claim.
+- **Use one word for one meaning.** Do not use the same word as a noun and a verb.
+  Write "run a test" or "verify", not "test" as a verb.
+  Use "run" for commands, not "execute", "launch" or "invoke".
+- **Use exact modality.** Write "must" for a requirement, "must not" for a
+  prohibition and "can" for an option. Write a default as "Use X unless Y".
+  Do not write a requirement with "should", "may", "might" or "could".
+- **Put the condition first.** Write "If [condition], [action]."
+  Do not open a clause with an `-ing` form. Write "If you check the file",
+  not "When checking the file".
 - **Check the meaning after a rewrite.** Use plain English and active verbs.
   Introduce a term before the first step that uses it. Keep warnings, causes,
   numbers, units and uncertainty. Keep commands and identifiers exact.
@@ -152,7 +161,10 @@ following, positive examples over prohibitions, verbosity, over-verification,
 progress updates, and tool-call batching (as consulted in 2026-09: the guides
 for [Claude Sonnet 5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5),
 [Claude Opus 5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5),
-and [Claude Fable 5.1](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-1)). A
+and [Claude Fable 5.1](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-1)).
+The [Claude Opus 5.6 guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6)
+(consulted 2026-12-22) says to keep prompts that work on Opus 5.5 and to change
+them only where you observe a behavior that the guide describes. A
 mandatory action is a numbered workflow step, not one bullet among the
 "Read when" entries of Resource Routing; the skill-authoring guide's
 "Use workflows for complex tasks" is the source. They are shared rules for GPT-6 and Claude,

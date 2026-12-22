@@ -81,7 +81,7 @@ jobs:
             - Go: repository baseline ${{ needs.detect.outputs.go_pinned }}, latest release ${{ needs.detect.outputs.go_latest }}
             - golangci-lint: pinned ${{ needs.detect.outputs.lint_pinned }}, latest ${{ needs.detect.outputs.lint_latest }}
 
-            Work on a new branch named `chore/release-watch-<yyyy-mm>`; never commit to main. Open exactly one pull request per drifted tool, or a single PR when both drifted in a way that must land together. If a tool is not drifted, do not touch its files.
+            Work on a new branch named `chore/release-watch-<yyyy-mm>`; never commit to main. Create it with `git switch -c chore/release-watch-<yyyy-mm>` and push it with `git push -u origin chore/release-watch-<yyyy-mm>`; other push forms are denied. Open exactly one pull request per drifted tool, or a single PR when both drifted in a way that must land together. If a tool is not drifted, do not touch its files.
 
             When Go is behind:
             1. Read `skills/go-style-core/references/COMPATIBILITY.md` and `docs/RELEASE_CHECKLIST.md` first; they define how a version claim is verified. Use the installed toolchain (`go version`, `go doc`, `go tool fix help`, `go tool vet help`, and `$(go env GOROOT)/api/go<version>.txt`) as the source of truth — never guess an API's version.
@@ -96,4 +96,5 @@ jobs:
 
             Add an entry under `## [Unreleased]` in `CHANGELOG.md`. Keep every `SKILL.md` at or below 400 lines and 27 KB and every reference at or below 300 lines. In the PR description list each file changed and the toolchain command that justified each version claim. Do not bump the plugin version; the maintainer does that at release time.
           claude_args: |
-            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(go:*),Bash(golangci-lint:*),Bash(git:*),Bash(gh:*),Bash(curl:*),Bash(sed:*),Bash(grep:*),Bash(wc:*),Bash(cd:*)"
+            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(go:*),Bash(golangci-lint:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(git commit:*),Bash(git switch -c chore/release-watch-*),Bash(git push -u origin chore/release-watch-*),Bash(gh pr create:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh release view:*),Bash(curl:*),Bash(sed:*),Bash(grep:*),Bash(wc:*),Bash(cd:*)"
+            --disallowedTools "Bash(git push *main*),Bash(git push *--force*),Bash(gh pr merge:*)"

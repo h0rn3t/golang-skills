@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.73.1] - 2026-12-22
+
 ### Added
 
 - VS Code Copilot can load all Go skills and a Go routing instruction from

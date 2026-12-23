@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.74.0] - 2026-12-23
+
 ### Added
 
 - go-project-instructions explains how to adapt `CLAUDE.md` to a newer model:

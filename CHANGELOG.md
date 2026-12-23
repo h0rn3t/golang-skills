@@ -4,6 +4,17 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- go-project-instructions explains how to adapt `CLAUDE.md` to a newer model:
+  which old rules to cut, and which working rule to add for each observed problem.
+
+### Changed
+
+- go-linting runs the remaining read-only gate checks in parallel after
+  `go build` passes and reruns any check that the host cancels.
+- The README comparison examples use Sonnet 5.6.
+
 ## [1.73.3] - 2026-12-23
 
 ### Changed

@@ -76,6 +76,9 @@ go mod tidy -diff     # go.mod/go.sum drift; prints the change, writes nothing
   after the latest Go edit or group of edits, before direct checks. Require exit zero and
   `hook_credit=true` for the exact scope. Hook output alone earns no credit.
   Without a verifier, run the checks directly or report them unavailable.
+- After `go build` passes, run the remaining checks that write no files as
+  separate calls in one message. Without parallel calls, run them in sequence.
+  If the host cancels a call because another failed, run that check again.
 - Preserve each exit status. Run unpiped or use `set -o pipefail`.
   Avoid `head` because it can interrupt later packages.
 - Require evidence that tests ran. Look for `--- PASS: TestX` under `-v`

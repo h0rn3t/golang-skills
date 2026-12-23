@@ -57,6 +57,8 @@ func TestPortableGuideScope(t *testing.T) {
 	if !strings.Contains(guide, "does not authorize gate changes") || !strings.Contains(checks, "A guide request alone does not authorize") || !strings.Contains(checks, "failing on a deliberate violation and passing without it") || !strings.Contains(guide, "passes on the tree") {
 		t.Error("guide-only and explicit enforcement paths must stay distinct")
 	}
+	update := guidanceText(t, base+"references/MODEL-UPDATE.md")
+	requireGuidance(t, update, "add no rules", "owner policy", "only if the user names it", "must not weaken a project gate", "effect is unmeasured")
 	for _, s := range []string{guide, full, guidanceText(t, base+"references/INSTRUCTION-ABLATION.md")} {
 		for _, term := range []string{"unrestricted update", "Astra", "Opus", "evals/cmd/abrun"} {
 			if strings.Contains(s, term) {

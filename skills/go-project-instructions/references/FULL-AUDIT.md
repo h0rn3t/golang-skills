@@ -207,7 +207,8 @@ Review each guide against these rules.
   repository evidence. Omit general Go advice the agent already follows.
   Project-independent agent behavior ("think before coding", "keep changes
   surgical") stays out of the project guide. It belongs in user-level instructions
-  such as `~/.claude/CLAUDE.md` or in a plugin.
+  such as `~/.claude/CLAUDE.md` or in a plugin. If the user asks for such rules,
+  follow [MODEL-UPDATE.md](MODEL-UPDATE.md).
 
 ## Step 7 Verify and report
 

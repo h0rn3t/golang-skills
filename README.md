@@ -409,9 +409,9 @@ reports in a temporary directory.
 cd evals
 out=$(mktemp -d)
 go run ./cmd/abrun -corpus implement -arms no-skill,baseline -n 2 -j 3 \
-  -effort medium -model claude-sonnet-5-5 -out "$out/implement.json"
-go run ./cmd/evalrun -set all -kind all -model claude-sonnet-5-5 -out "$out/evals.json"
-go run ./cmd/evalrun -set all -kind quality -no-skill -model claude-sonnet-5-5 -out "$out/control.json"
+  -effort medium -model claude-sonnet-5-6 -out "$out/implement.json"
+go run ./cmd/evalrun -set all -kind all -model claude-sonnet-5-6 -out "$out/evals.json"
+go run ./cmd/evalrun -set all -kind quality -no-skill -model claude-sonnet-5-6 -out "$out/control.json"
 go run ./cmd/abrun -corpus refactor -runner grok -model grok-4.7 \
   -effort medium -arms no-skill,baseline -n 2 -j 3 -out "$out/refactor.json"
 go run ./cmd/abrun -corpus implement -runner opencode \
@@ -431,7 +431,7 @@ These additional checks were outside the reported comparison.
 
 ## Project structure
 
-[`skills/`](skills/) contains **26 modular skills**, **105 reference files**,
+[`skills/`](skills/) contains **26 modular skills**, **106 reference files**,
 **13 bundled scripts** and **7 asset templates**.
 
 | Directory | Contents |

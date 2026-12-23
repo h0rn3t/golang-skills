@@ -397,9 +397,9 @@ go -C evals run ./cmd/skilldrift
 cd evals
 out=$(mktemp -d)
 go run ./cmd/abrun -corpus implement -arms no-skill,baseline -n 2 -j 3 \
-  -effort medium -model claude-sonnet-5-5 -out "$out/implement.json"
-go run ./cmd/evalrun -set all -kind all -model claude-sonnet-5-5 -out "$out/evals.json"
-go run ./cmd/evalrun -set all -kind quality -no-skill -model claude-sonnet-5-5 -out "$out/control.json"
+  -effort medium -model claude-sonnet-5-6 -out "$out/implement.json"
+go run ./cmd/evalrun -set all -kind all -model claude-sonnet-5-6 -out "$out/evals.json"
+go run ./cmd/evalrun -set all -kind quality -no-skill -model claude-sonnet-5-6 -out "$out/control.json"
 go run ./cmd/abrun -corpus refactor -runner grok -model grok-4.7 \
   -effort medium -arms no-skill,baseline -n 2 -j 3 -out "$out/refactor.json"
 go run ./cmd/abrun -corpus implement -runner opencode \
@@ -420,7 +420,7 @@ go run ./cmd/abrun -corpus implement -runner opencode \
 
 ## Структура проєкту
 
-У [`skills/`](skills/) є **26 модульних скілів**, **105 довідкових файлів**,
+У [`skills/`](skills/) є **26 модульних скілів**, **106 довідкових файлів**,
 **13 вбудованих скриптів** і **7 шаблонів-ассетів**.
 
 | Каталог | Вміст |

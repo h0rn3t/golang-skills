@@ -47,6 +47,7 @@ Stop here. Skip the full audit. Leave checks unchanged.
 - [Codex project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md) for directory scope, overrides, and instruction discovery.
 - [Claude Code project instructions](https://code.claude.com/docs/en/memory) for discovery, `@path` imports, and scoped rules.
 - [references/CHECK-MAP.md](references/CHECK-MAP.md) before classifying or converting rules, including sparse guide checks.
+- [references/MODEL-UPDATE.md](references/MODEL-UPDATE.md) before you adapt a guide to a newer model or add rules about agent scope, testing or reports.
 - [references/INSTRUCTION-ABLATION.md](references/INSTRUCTION-ABLATION.md) for measured comparisons of guide variants.
 
 ## Workflow

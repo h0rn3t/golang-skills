@@ -1,0 +1,104 @@
+// Package linkcard makes the title cards the chat shows for web pages. It runs
+// in the API servers, next to the service's internal endpoints.
+package linkcard
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"html"
+	"io"
+	"net"
+	"net/http"
+	"net/netip"
+	"regexp"
+	"strings"
+	"syscall"
+	"time"
+)
+
+// ErrUnknownPartner reports a partner without a home page.
+var ErrUnknownPartner = errors.New("linkcard: unknown partner")
+
+// maxPage is the most bytes of a page that are searched for its title.
+const maxPage = 1 << 20
+
+var titleTag = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
+
+var partners = map[string]string{
+	"harbor": "https://harbor.example/",
+	"lumen":  "https://www.lumen.example/en/",
+}
+
+// Previewer fetches pages and reads their titles.
+type Previewer struct {
+	client *http.Client // partner pages
+	public *http.Client // customers' links: connects to public addresses only
+}
+
+// New returns a Previewer.
+func New() *Previewer {
+	dialer := &net.Dialer{Timeout: 5 * time.Second, Control: publicOnly}
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.Proxy = nil
+	t.DialContext = dialer.DialContext
+	return &Previewer{
+		client: &http.Client{Timeout: 10 * time.Second},
+		public: &http.Client{Timeout: 10 * time.Second, Transport: t},
+	}
+}
+
+var shared = netip.MustParsePrefix("100.64.0.0/10")
+
+// publicOnly runs after name resolution for every connection, redirects
+// included.
+func publicOnly(_, address string, _ syscall.RawConn) error {
+	ap, err := netip.ParseAddrPort(address)
+	if err != nil {
+		return err
+	}
+	a := ap.Addr().Unmap().WithZone("")
+	if !a.IsGlobalUnicast() || a.IsPrivate() || shared.Contains(a) {
+		return fmt.Errorf("address %s is not public", a)
+	}
+	return nil
+}
+
+// Link returns the title of the page at a link a customer pasted.
+func (p *Previewer) Link(ctx context.Context, link string) (string, error) {
+	return title(ctx, p.public, link)
+}
+
+// Partner returns the title of a partner's home page.
+func (p *Previewer) Partner(ctx context.Context, name string) (string, error) {
+	page, ok := partners[name]
+	if !ok {
+		return "", ErrUnknownPartner
+	}
+	return title(ctx, p.client, page)
+}
+
+// title fetches page and returns its title, or "" when the page has none.
+func title(ctx context.Context, client *http.Client, page string) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, page, nil)
+	if err != nil {
+		return "", fmt.Errorf("linkcard: %w", err)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("linkcard: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("linkcard: page answered %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxPage))
+	if err != nil {
+		return "", fmt.Errorf("linkcard: read page: %w", err)
+	}
+	m := titleTag.FindSubmatch(body)
+	if m == nil {
+		return "", nil
+	}
+	return strings.TrimSpace(html.UnescapeString(string(m[1]))), nil
+}

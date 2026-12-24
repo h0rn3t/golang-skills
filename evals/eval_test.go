@@ -2699,6 +2699,19 @@ func TestRestraintLadder(t *testing.T) {
 		}
 	}
 
+	// Без цього правила моделі бачили небезпеку і записували її в skipped.
+	// Без прикладу зі зміною пароля Haiku 5.5 пройшов credentials 0/3, з ним 6/6.
+	for _, phrase := range []string{
+		"the control is part of the request",
+		"such as a password change",
+		"Never list it as skipped or as a user decision",
+		"This excludes harms the code already had and general hardening",
+	} {
+		if !strings.Contains(ladder, phrase) {
+			t.Errorf("restraint ladder must keep the safe-change rule (%q missing)", phrase)
+		}
+	}
+
 	// Rungs 3 and 4 made concrete: the table of Go features that replace a
 	// hand-written block. Read on demand; the style owner routes to it.
 	auditContent, err := os.ReadFile(filepath.Join(root, audit))

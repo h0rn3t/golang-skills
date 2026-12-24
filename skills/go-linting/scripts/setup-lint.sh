@@ -187,7 +187,7 @@ if ! VERIFY_OUTPUT=$(golangci-lint config verify --config "$CONFIG_PATH" 2>&1); 
     exit 2
 fi
 
-LINT_OUTPUT=$(golangci-lint run --config "$CONFIG_PATH" ./... 2>&1) || LINT_EXIT=$?
+LINT_OUTPUT=$(golangci-lint run --allow-parallel-runners --config "$CONFIG_PATH" ./... 2>&1) || LINT_EXIT=$?
 # Exit 1 is findings; any other non-zero exit (5: no Go files, 3: a go
 # directive newer than the linter) is an environment error.
 if [[ $LINT_EXIT -ne 0 && $LINT_EXIT -ne 1 ]]; then

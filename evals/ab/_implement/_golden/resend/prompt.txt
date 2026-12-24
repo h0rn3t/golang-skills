@@ -1,0 +1,1 @@
+Some people never get their SMS. In the Go package in ./%s, add a method Resend(ctx context.Context, phone string) error to Service for the button "Send a new code"; a phone number without a pending code gets ErrNoCode. Apply the changes to the files.

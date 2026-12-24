@@ -30,7 +30,8 @@ See [registrations](references/HANDLERS.md#routing).
 Follow [the handler procedure](references/HANDLERS.md#handler-shape).
 Preserve the project's JSON version and wire semantics. Keep state local.
 
-1. Limit the body with `http.MaxBytesReader`.
+1. Limit the body with `http.MaxBytesReader`. If a read fails with
+   `*http.MaxBytesError`, respond 413 instead of 400.
 2. Decode one complete document into writable fields.
 3. Validate required values before calling the domain with `r.Context()`.
 4. Map errors. If the domain call fails and `r.Context().Err()` is
@@ -124,6 +125,10 @@ req := &struct {
     Tags  []string `json:"tags"`
 }{acct.Email, acct.Phone, slices.Clone(acct.Tags)} // never acct.Tags: v2 writes into its array
 if err := json.UnmarshalRead(r.Body, &req, json.RejectUnknownMembers(true)); err != nil || req == nil {
+    if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+        http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+        return
+    }
     http.Error(w, "invalid JSON body", http.StatusBadRequest)
     return
 }

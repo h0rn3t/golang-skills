@@ -175,7 +175,7 @@ var (
 		`split(?:ting)?\s+(?:this|the|that|it)\s+(?:[\pL\pN_-]+\s+)?(?:function|method|file|package|handler|type|struct)\w*|` +
 		`into\s+smaller\s+(?:ones|functions|methods|pieces|parts|files|packages)|` +
 		`extract\w*\s+(?:an?\s+|the\s+)?(?:helper|function|method|interface|package|type)|` +
-		`рефактор\w*|спрост\w*|упрост\w*|почист\w*|переструктур\w*|модерніз\w*|модерниз\w*|монол[иі]т\w*|модуляриз\w*`)
+		`(?:от|від)?рефактор\w*|спрост\w*|упрост\w*|почист\w*|переструктур\w*|модерніз\w*|модерниз\w*|монол[иі]т\w*|модуляриз\w*`)
 	// An audit for what can stop existing is the over-engineering audit of
 	// go-code-refactor (docs/RULE_OWNERSHIP.md), not a review.
 	subtract = words(`over-?engineer\w*|over-?abstract\w*|dead code|what (?:can|could|should) (?:we|i|be) (?:delete|remove|cut)\w*`)
@@ -230,6 +230,13 @@ var (
 	findCause    = words(`(?:find|identify|diagnose) (?:the )?(?:root )?cause|(?:найди|знайди|знайти|найти) причину`)
 	checkSpeed   = words(`(?:check|investigate) (?:the )?(?:go )?performance|(?:проверь|исследуй) производительность|(?:перевір|досліди) продуктивність`)
 	symptom      = words(`slow\w*|memory (?:usage|growth|use)|тормоз\w*|медленн\w*|повільн\w*|гальму\w*|(?:потребление|расход) памяти|споживання пам['’ʼ]яті`)
+	// Зависання чи нестабільний тест стають діагностикою лише поруч зі словом із diagnose.
+	stall = words(`hangs?|hanging|hung|flaky|завис\w*|флак\w*`)
+	// Витік чи ріст пам'яті, названий як факт, не потребує "чому": причина
+	// невідома. Іменник ("avoid goroutine leaks") ні про що не повідомляє.
+	leakReport = words(`(?:leaks|leaking|leaked) (?:goroutines?|memory)|memory (?:usage )?(?:keeps |is )?(?:grows|growing)|` +
+		`(?:теч[её]т|текут|тече|течуть) (?:памят\w*|пам['’ʼ]ят\w*|горутин\w*)|(?:память|пам['’ʼ]ять|горутин[иы]) (?:теч[её]т|текут|тече|течуть)|` +
+		`(?:память|пам['’ʼ]ять) (?:\w+ )?(?:раст[её]т|росте|зростає)`)
 	fixFindings  = words(`fix (?:the |all )?review (?:findings|comments)|(?:исправь замечания|виправ зауваження) (?:з |из )?рев['’ʼ]?[ьи]?ю`)
 	diagnose     = words(`why|diagnose|investigate|debug|чому|почему|розбери|разбери`)
 	failure      = words(`fails?|failed|failing|breaks?|broke|broken|stopped working|doesn't compile|впав|упал|падає|падает|зламал\w*|сломал\w*|не збирається|не собирается`)
@@ -518,7 +525,8 @@ func promptParse() {
 	// needs an enclosing Go module. A module somewhere below cwd is insufficient.
 	diagnostic := goDiagnostic.MatchString(prompt)
 	investigate := findCause.MatchString(prompt) || findLeak.MatchString(prompt) || checkSpeed.MatchString(prompt) ||
-		(diagnose.MatchString(prompt) && symptom.MatchString(prompt))
+		(diagnose.MatchString(prompt) && (symptom.MatchString(prompt) || stall.MatchString(prompt))) ||
+		(leakReport.MatchString(prompt) && !edit.MatchString(prompt) && !conceptQuestion.MatchString(prompt))
 	checkDiff := checkChanges.MatchString(prompt)
 	fixReview := fixFindings.MatchString(prompt)
 	isReview := checkDiff || (review.MatchString(prompt) && !fixReview)

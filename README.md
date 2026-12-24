@@ -420,7 +420,7 @@ go run ./cmd/abrun -corpus implement -runner opencode \
   -arms no-skill,baseline -n 3 -j 4 -out "$out/ab.json"
 ```
 
-For the full implementation corpus (23 tasks), omit `-tasks` from the OpenCode
+For the full implementation corpus (26 tasks), omit `-tasks` from the OpenCode
 command. Add `-mutants 8 -race-tests` to probe the model's tests with up to
 eight injected defects and run original and hidden tests under the race detector.
 Use `-prove-tests` to replay retained tests on the original code. Compare
@@ -431,7 +431,7 @@ These additional checks were outside the reported comparison.
 
 ## Project structure
 
-[`skills/`](skills/) contains **26 modular skills**, **106 reference files**,
+[`skills/`](skills/) contains **26 modular skills**, **107 reference files**,
 **13 bundled scripts** and **7 asset templates**.
 
 | Directory | Contents |

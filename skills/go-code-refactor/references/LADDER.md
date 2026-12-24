@@ -55,6 +55,20 @@ Never cut input validation at trust boundaries, error handling that prevents dat
 security controls, accessibility basics, clarity at the call site, tests that fail when the
 logic breaks, or anything the user explicitly requested.
 
+**Make the change safe**
+
+If the code you add causes one of these harms, the control is part of the request:
+
+- A person receives another person's data.
+- Access outlives an event that ends it, such as a password change.
+- A caller can repeat without limit a request that costs money or sends a message.
+- Client input makes the server contact internal systems.
+
+Write the smallest control. Add a test that fails without it.
+Report the control and its numbers. Never list it as skipped or as a user decision.
+If it contradicts an explicit requirement, follow that requirement and report the conflict first.
+This excludes harms the code already had and general hardening.
+
 ## When to ask the user
 
 Choose the smallest implementation that satisfies every explicit requirement,

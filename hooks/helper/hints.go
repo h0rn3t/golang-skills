@@ -103,10 +103,12 @@ var (
 	importAlias  = regexp.MustCompile(`([A-Za-z_]\w*|\.)\s*$`)
 	selectorName = regexp.MustCompile(`\b([A-Za-z_]\w*)\s*\.`)
 	panicCall    = regexp.MustCompile(`\bpanic\s*\(`)
+	errorfCall   = regexp.MustCompile(`\bfmt\.Errorf\(`)
 	contextType  = regexp.MustCompile(`\bcontext\.Context\b`)
 	// The text before a stub's panic when the function's results include an
 	// error. A parameter list follows a name, never a closing parenthesis.
-	errorResult = regexp.MustCompile(`\)\s*(?:error|\([^()]*\berror\s*,?\s*\))\s*\{\s*$`)
+	// The last result is the error; the ones before it may be functions.
+	errorResult = regexp.MustCompile(`\)\s*(?:error|\((?:(?:[^()]|\([^()]*\))*,)?\s*(?:\w+\s+)?error\s*,?\s*\))\s*\{\s*$`)
 	// A function that returns a context derives one. A ctx parameter that
 	// is passed on names nothing: in the abrun sessions kept on 2026-11-13
 	// the gate's table named go-context for an edit in 8 of the 102 whose
@@ -394,6 +396,11 @@ func fileHints(paths []string) []string {
 			continue
 		}
 		out = append(out, promptHints(p, strings.ToValidUTF8(string(data), "�"))...)
+		// Код складає помилки: правка, що замінить Errorf на errors.New або
+		// додасть %w, інакше зупиниться на гейті.
+		if errorfCall.Match(goTokens.ReplaceAll(data, []byte(" "))) {
+			out = append(out, "go-error-handling")
+		}
 	}
 	return dedupe(out)
 }

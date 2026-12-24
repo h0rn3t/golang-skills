@@ -5,7 +5,7 @@ import "testing"
 func TestJSONV2ExampleRejectsInvalidDocuments(t *testing.T) {
 	code := exampleBlock(t, "skills/go-http/references/JSON-V2.md", "## One bounded request document")
 	runExampleTest(t, `package example
-import (json "encoding/json/v2"; "net/http"; "net/http/httptest"; "strings"; "testing")
+import (json "encoding/json/v2"; "errors"; "net/http"; "net/http/httptest"; "strings"; "testing")
 func handle(w http.ResponseWriter, r *http.Request) {
 `+code+`
 w.WriteHeader(http.StatusNoContent)
@@ -17,7 +17,7 @@ func TestRequest(t *testing.T) {
   {"empty object", "{}", 204},
   {"whitespace", valid + " \n\t", 204},
   {"exact limit", valid + strings.Repeat(" ", (1<<20)-len(valid)), 204},
-  {"over limit", valid + strings.Repeat(" ", (1<<20)-len(valid)+1), 400},
+  {"over limit", valid + strings.Repeat(" ", (1<<20)-len(valid)+1), 413},
   {"empty", "", 400},
   {"null", "null", 400},
   {"array", "[]", 400},

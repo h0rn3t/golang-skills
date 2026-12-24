@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -202,6 +204,8 @@ func TestPromptHints(t *testing.T) {
 		{"body without a handler", "package p\n\n// Parse reads the body of a mail.\nfunc Parse(s string) string { panic(\"not implemented\") }\n", nil},
 		{"cancel without a ctx", "package p\n\n// Cancel marks the order cancelled.\nfunc Cancel(id string) error { panic(\"not implemented\") }\n", []string{"go-error-handling"}},
 		{"stub with an error among results", "package p\n\nfunc (s *S) Get(id string) (n int, err error) {\n\t// TODO\n\tpanic(`not implemented`)\n}\n", []string{"go-error-handling"}},
+		{"stub with a func among results", "package p\n\nfunc Start(name string) (func() error, error) { panic(\"not implemented\") }\n", []string{"go-error-handling"}},
+		{"stub whose func result alone returns an error", "package p\n\nfunc Lazy(name string) (bool, func() error) { panic(\"not implemented\") }\n", nil},
 		{"stub that takes an error", "package p\n\nfunc Code(err error) int { panic(\"not implemented\") }\n\nfunc Log(err error) { panic(\"not implemented\") }\n", nil},
 		{"error result outside the stub", "package p\n\nfunc Save() error { return nil }\n\nfunc Name() string { panic(\"not implemented\") }\n", nil},
 		{"error result without a stub", "package p\n\nfunc Save() error { panic(\"unreachable\") }\n", nil},
@@ -210,6 +214,24 @@ func TestPromptHints(t *testing.T) {
 		if got := promptHints("/x/p.go", tt.src); !slices.Equal(got, tt.want) {
 			t.Errorf("%s: promptHints = %q, want %q", tt.name, got, tt.want)
 		}
+	}
+}
+
+// Готовий код, що складає помилку через fmt.Errorf без %w: рефакторинг міняє
+// виклик на errors.New, і гейт вимагає go-error-handling. Підказка називає його
+// заздалегідь, а перевірка самої правки лишається вузькою.
+func TestFileHintsNameComposedErrors(t *testing.T) {
+	t.Parallel()
+	const src = "package p\n\nimport \"fmt\"\n\nfunc F(s string) error { return fmt.Errorf(\"render: row %s\", s) }\n"
+	path := filepath.Join(t.TempDir(), "p.go")
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := fileHints([]string{path}), []string{"go-error-handling"}; !slices.Equal(got, want) {
+		t.Errorf("fileHints(Errorf without %%w) = %q, want %q", got, want)
+	}
+	if got := promptHints(path, src); len(got) != 0 {
+		t.Errorf("promptHints(Errorf without %%w) = %q, want none", got)
 	}
 }
 

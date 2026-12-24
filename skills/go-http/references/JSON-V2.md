@@ -36,6 +36,10 @@ var req *struct {
     Name string `json:"name"`
 }
 if err := json.UnmarshalRead(r.Body, &req, json.RejectUnknownMembers(true)); err != nil || req == nil {
+    if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+        http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+        return
+    }
     http.Error(w, "invalid JSON body", http.StatusBadRequest)
     return
 }

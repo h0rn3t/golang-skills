@@ -232,6 +232,27 @@ Keep the three corpora separate. Each measures a different result.
 - For review, `evals/ab/_review` contains seeded defects. The key in
   `_golden/<fixture>/key.json` identifies each defect by source line.
 
+Most implementation tasks pass without any skill, so they cannot show a gain in
+correctness. To compare correctness, use the tasks on which Haiku 5.5 failed
+without skills at medium effort (2026-12-24):
+
+| Task | Without skills | With skills and Go shell | With the ladder's safe-change rule | What the failed runs missed |
+|---|---:|---:|---:|---|
+| `newsletter` | 0/3 | 0/6 | 1/3 | Subscribers must not see each other's addresses |
+| `credentials` | 0/5 | 0/6 | 6/6 | A password change ends the account's sessions |
+| `resend` | 0/6 | 0/6 | 3/3 | Each SMS costs money, so repeated requests need a limit |
+| `attachments` | 1/3 | 6/6 | not run | `part.Close` reads the rest of an oversized upload |
+| `casefile` | 2/3 | 20/22 | not run | The row limit must also stop the read, not only the import |
+| `linkcard` | 6/9 | 4/6 | 3/3 | A customer's link must not reach internal addresses |
+
+With the rule, both failed `newsletter` runs hid the subscribers but also moved
+the welcome message for one person to `Bcc`.
+
+Before you add a task, run it with `-arms no-skill -n 5`. Keep it only if some
+runs fail for the intended reason. Read the failed diffs: a hidden test must
+accept every correct design. Put a reference solution in
+`_golden/<fixture>/fixed.go.txt`. `TestReferenceSolutionsPassGolden` checks it.
+
 The runner renames model tests to `*_test.go.model` before it copies in
 `_golden/`. The model never sees the hidden tests. Keep raw JSON with
 published results. Treat model runs as exploratory.
@@ -322,7 +343,7 @@ zero valid runs leave the corresponding ratios absent.
   source lines, falling back to line number without source. Repeated
   findings count individually. Identical code in the same file can be
   ambiguous. Keep absolute lint counts and suppression changes alongside it.
-- For all 23 implementation tasks, omit `-tasks`. Add `-race-tests` to run
+- For all 26 implementation tasks, omit `-tasks`. Add `-race-tests` to run
   the original model suite and hidden contracts under the race detector.
   A suite with no passing test events is skipped if it exits successfully.
   Mutation probes run separately without race instrumentation.

@@ -81,6 +81,10 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
         Name string `json:"name"`
     }
     if err := json.UnmarshalRead(r.Body, &req, json.RejectUnknownMembers(true)); err != nil {
+        if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+            http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+            return
+        }
         http.Error(w, "invalid JSON body", http.StatusBadRequest)
         return
     }
@@ -168,6 +172,7 @@ row where that failure can occur:
 | Error | Status | Body |
 |---|---|---|
 | Validation, malformed input | 400 | The validation message |
+| `*http.MaxBytesError` from any body read | 413 | Generic |
 | `ErrNotFound` sentinel | 404 | Generic |
 | `ErrConflict`, version mismatch | 409 | Generic |
 | Incoming `r.Context().Err()` is `context.Canceled` | 499-style: log at Debug, write nothing | — |

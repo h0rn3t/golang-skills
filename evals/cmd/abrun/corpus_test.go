@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -57,6 +58,43 @@ func TestEveryFixtureIsRunnable(t *testing.T) {
 		if err := validateFixtures(root, tasks); err != nil {
 			t.Errorf("validateFixtures(%q, %v) error = %v, want nil", root, tasks, err)
 		}
+	}
+}
+
+// TestReferenceSolutionsPassGolden доводить, що прихований тест можна пройти:
+// еталонне рішення _golden/<задача>/fixed.go.txt замінює файл задачі, і всі
+// перевірки мають бути зеленими. Розширення .txt тримає його поза збіркою.
+func TestReferenceSolutionsPassGolden(t *testing.T) {
+	_, root := corpusRoots()
+	solutions, err := filepath.Glob(filepath.Join(root, "_golden", "*", "fixed.go.txt"))
+	if err != nil || len(solutions) == 0 {
+		t.Fatalf("no reference solutions under %s: %v", root, err)
+	}
+	for _, solution := range solutions {
+		golden := filepath.Dir(solution)
+		task := filepath.Base(golden)
+		t.Run(task, func(t *testing.T) {
+			t.Parallel()
+			work := t.TempDir()
+			pkg := filepath.Join(work, task)
+			for _, dir := range []string{filepath.Join(root, task), golden} {
+				if err := os.CopyFS(pkg, os.DirFS(dir)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.WriteFile(filepath.Join(work, "go.mod"), []byte("module abeval\n\ngo 1.27\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := goCmd(time.Minute, work, "test", "./..."); err == nil {
+				t.Error("the untouched fixture passes its golden test")
+			}
+			if err := os.Rename(filepath.Join(pkg, "fixed.go.txt"), filepath.Join(pkg, task+".go")); err != nil {
+				t.Fatal(err)
+			}
+			if err := goCmd(time.Minute, work, "test", "-race", "./..."); err != nil {
+				t.Errorf("reference solution: %v", err)
+			}
+		})
 	}
 }
 

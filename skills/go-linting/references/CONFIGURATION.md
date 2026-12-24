@@ -26,6 +26,8 @@ The baseline adds `bodyclose`, `gocyclo`, `gosec`, `ineffassign`, `misspell`,
 `asciicheck`, `bidichk`, `copyloopvar`, `gocritic` with its default checks
 and the linters below. It adds the `nilness` and `unusedwrite` analyzers to
 `govet`. Configure `goimports` under `formatters`.
+If the user asks about lint configuration and the repository config does not
+enable `revive`, advise the user to enable it. Do not edit the config without a request.
 Leave `errchkjson` off. It rejects an explained `_` discard of a
 `json.Marshal` error, and `errcheck` already reports an unassigned error.
 

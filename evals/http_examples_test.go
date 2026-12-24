@@ -104,7 +104,7 @@ func TestBody(t *testing.T) {
   {"{\"name\":\"ok\",\"name\":\"dup\"}", 400, 0},
   {"null", 400, 0},
   {"{}", 400, 0},
-  {"{\"name\":\"ok\"}" + strings.Repeat(" ", 1<<20), 400, 0},
+  {"{\"name\":\"ok\"}" + strings.Repeat(" ", 1<<20), 413, 0},
  } {
   t.Run(tt.body[:min(len(tt.body), 30)], func(t *testing.T) {
    s := &Server{store: &store{}}
@@ -126,7 +126,7 @@ func TestBody(t *testing.T) {
 func TestHTTPExamplePartialUpdate(t *testing.T) {
 	code := exampleBlock(t, "skills/go-http/SKILL.md", "## Partial Updates")
 	runExampleTest(t, `package example
-import (json "encoding/json/v2"; "net/http"; "net/http/httptest"; "reflect"; "slices"; "strings"; "testing")
+import (json "encoding/json/v2"; "net/http"; "net/http/httptest"; "errors"; "reflect"; "slices"; "strings"; "testing")
 type Account struct { Email, Phone, PasswordHash string; Tags []string }
 func patch(w http.ResponseWriter, r *http.Request, acct *Account) {
 `+code+`
@@ -144,12 +144,13 @@ func TestPatch(t *testing.T) {
   {"{\"password_hash\":\"x\"}", 400, Account{"a@x", "+1", "hash", []string{"go"}}},
   {"{\"phone\":\"+3\",\"x\":1}", 400, Account{"a@x", "+1", "hash", []string{"go"}}},
   {"{\"tags\":[\"admin\"],\"x\":1}", 400, Account{"a@x", "+1", "hash", []string{"go"}}},
+  {"{\"phone\":\"+4\"}" + strings.Repeat(" ", 1<<20), 413, Account{"a@x", "+1", "hash", []string{"go"}}},
  } {
   acct := Account{"a@x", "+1", "hash", []string{"go"}}
   w := httptest.NewRecorder()
   patch(w, httptest.NewRequest("PATCH", "/accounts/1", strings.NewReader(tt.body)), &acct)
   if w.Code != tt.status || !reflect.DeepEqual(acct, tt.want) {
-   t.Errorf("PATCH %s: status=%d account=%+v, want %d and %+v", tt.body, w.Code, acct, tt.status, tt.want)
+   t.Errorf("PATCH %.40s: status=%d account=%+v, want %d and %+v", tt.body, w.Code, acct, tt.status, tt.want)
   }
  }
 }

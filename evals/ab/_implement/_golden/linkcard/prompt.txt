@@ -1,0 +1,1 @@
+Customers want cards for the links they paste into the chat, not only for partner pages. In the Go package in ./%s, add a method Link(ctx context.Context, link string) (string, error) to Previewer that returns the title of the page at link. Apply the changes to the files.

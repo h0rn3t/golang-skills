@@ -4,6 +4,31 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Three implementation tasks on which Haiku 5.5 can fail without skills:
+  `credentials`, `resend` and `linkcard`. Each has a tested reference solution.
+
+### Changed
+
+- go-linting and go-testing are 21% shorter. The steps for applying `go fix`
+  moved to `go-linting/references/GO-FIX.md`.
+- The restraint ladder requires a control if the new code would expose another
+  person's data, keep access alive after it must end, allow unlimited paid
+  requests or messages, or let client input reach internal systems. Before,
+  agents often listed such a control as skipped.
+
+### Fixed
+
+- The prompt note names go-error-handling for a stub that returns a function and
+  an error, and for code that already calls `fmt.Errorf`.
+
+- `setup-lint.sh` and `pre-review.sh` run beside another golangci-lint process.
+  Before, the first script failed and the second reported lint as unavailable.
+- Prompt routing recognizes «отрефактори» and «відрефактори», reported leaks and
+  memory growth, and questions about a test that hangs or is flaky.
+- The go-http examples answer an oversized request body with 413 instead of 400.
+
 ## [1.74.0] - 2026-12-23
 
 ### Added

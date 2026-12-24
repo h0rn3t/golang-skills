@@ -312,7 +312,9 @@ if command -v golangci-lint &>/dev/null; then
     LINT_HINT=""
     # Findings exit 1 whatever run.issues-exit-code the project sets: 0 would
     # read as pass, any other code as unavailable.
-    LINT_ARGS=(run --issues-exit-code=1)
+    # Without --allow-parallel-runners, a lint run elsewhere (the edit hook,
+    # another session) holds the lock and this one reads as unavailable.
+    LINT_ARGS=(run --issues-exit-code=1 --allow-parallel-runners)
     # golangci-lint looks for a config in the working directory and from the
     # path argument upward; without one, the go-linting baseline enables the
     # linters the review checklist leaves to tools (revive, godot, gosec,

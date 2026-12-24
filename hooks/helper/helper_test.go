@@ -4,54 +4,58 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
-// The tokenizer and the redirect filter replaced Python's shlex and a
-// regular expression; the wants are what those produced.
-func TestShellTokens(t *testing.T) {
+// The wants follow Bash: each row is the words of one simple command.
+func TestParseShell(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		in   string
 		want []string
 	}{
-		{"go vet ./... 2>&1 | tail -5", []string{"go", "vet", "./...", "2>", "&", "1", "|", "tail", "-5"}},
-		{`echo "a b" 'c d' e\ f`, []string{"echo", "a b", "c d", "e f"}},
-		{`bash -c "go vet . && gofmt -l ."`, []string{"bash", "-c", "go vet . && gofmt -l ."}},
-		{"a;b&&c||d", []string{"a", ";", "b", "&&", "c", "||", "d"}},
-		{`echo "x\"y" "a\b"`, []string{"echo", `x"y`, `a\b`}},
+		{"go vet ./... 2>&1 | tail -5", []string{"go vet ./...", "tail -5"}},
+		{`echo "a b" 'c d' e\ f`, []string{"echo a b c d e f"}},
+		{"a;b&&c||d", []string{"a", "b", "c", "d"}},
+		{`echo "x\"y" "a\b"`, []string{`echo x"y a\b`}},
 		{"cmd # comment\nnext", []string{"cmd", "next"}},
-		{"ab#c d", []string{"ab"}},
-		{"x>out y", []string{"x>out", "y"}},
-		{"''", []string{""}},
+		{"ab#c d", []string{"ab#c d"}},
+		{"go test >log.txt .", []string{"go test ."}},
+		{"a2>file", []string{"a2"}},
+		{"cmd &>> all.log tail", []string{"cmd tail"}},
+		{`x >   "a b" z >&- y`, []string{"x z y"}},
+		{"a \\\n b", []string{"a b"}},
+		{"echo $((1<<2))\nnext", []string{"echo 0", "next"}},
+		{"((n = 1 << 2))\nnext", []string{"next"}},
+		{"((a); b)", []string{"a", "b"}},
+		{"cat <<A <<'B'; next\none\nA\ntwo\nB\nlast", []string{"cat", "next", "last"}},
+		{"cat <<-E\n\tdon't (\n\tE\nnext", []string{"cat", "next"}},
 	}
 	for _, tt := range tests {
-		got, err := shellTokens(tt.in)
+		cmds, err := parseShell(tt.in)
+		var got []string
+		for _, c := range cmds {
+			got = append(got, strings.Join(c.words, " "))
+		}
 		if err != nil || !slices.Equal(got, tt.want) {
-			t.Errorf("shellTokens(%q) = %q, %v; want %q", tt.in, got, err, tt.want)
+			t.Errorf("parseShell(%q) = %q, %v; want %q", tt.in, got, err, tt.want)
 		}
 	}
-	if got, err := shellTokens(`unclosed "q`); err == nil {
-		t.Errorf("shellTokens(unclosed quote) = %q, want an error", got)
+	for _, in := range []string{`unclosed "q`, "'q", "$(a", "`a", "${a"} {
+		if got, err := parseShell(in); err == nil {
+			t.Errorf("parseShell(%q) = %v, want an error", in, got)
+		}
 	}
 }
 
-func TestWithoutOutputRedirects(t *testing.T) {
-	t.Parallel()
-	tests := []struct{ in, want string }{
-		{"go vet . 2>&1", "go vet .  "},
-		{"go test >log.txt .", "go test   ."},
-		{"a2>file", "a2 "},
-		{`echo ">x" > y`, `echo ">x"  `},
-		{"cmd &>> all.log tail", "cmd   tail"},
-		{"x >&- y", "x   y"},
-		{`x >   "a b" z`, "x   z"},
+func FuzzParseShell(f *testing.F) {
+	for _, seed := range []string{"cat <<E | bash\ngo vet .\nE", "a \"$(b `c`)\" ${d:-$(e)} $((1+(2)))", "((", "<<", "\\"} {
+		f.Add(seed)
 	}
-	for _, tt := range tests {
-		if got := withoutOutputRedirects(tt.in); got != tt.want {
-			t.Errorf("withoutOutputRedirects(%q) = %q, want %q", tt.in, got, tt.want)
-		}
-	}
+	f.Fuzz(func(_ *testing.T, text string) {
+		_ = commandForms(text, "/p", 0) // must end without a panic on any text
+	})
 }
 
 func TestCommandForms(t *testing.T) {
@@ -70,6 +74,44 @@ func TestCommandForms(t *testing.T) {
 		{"bash /elsewhere/go-check-receipt.sh --gate /r /pkg", nil},
 		{"go mod tidy; ls", nil},
 		{"bash /x/skills/go-security/scripts/check-bounds.sh --json ./...", []string{"check"}},
+
+		// Text that is only stored or printed.
+		{"cat > ci.sh <<'EOF'\nset -e\ngo vet ./...\nEOF", nil},
+		{"cat <<EOF >notes.md\nDon't skip `echo x` or go test ./...\nEOF\nls", nil},
+		{"cat <<-'EOF' | grep vet\n\tgo vet ./...\n\tEOF", nil},
+		{"python3 - <<'EOF'\nprint('go vet')\ngo = 1\nEOF", nil},
+		{"git commit -m \"$(cat <<'EOF'\nfix: don't run\n\ngo vet ./...\ngofmt -l .\nEOF\n)\"", nil},
+		{"echo '$(go vet .)' \"\\$(go vet .)\"", nil},
+		{"cat <<'EOF'\n$(go vet .)\nEOF", nil},
+		{"bash ci.sh", nil},
+		{"echo 'go vet .' || bash", nil},
+
+		// The same text when Bash runs it.
+		{"cat > ci.sh <<'EOF'\nls\nEOF\ngo vet ./...", []string{"check"}},
+		{"cat > ci.sh <<'EOF'\ngo vet ./...\nEOF\nbash ./ci.sh", []string{"check"}},
+		{"tee ci.sh <<'EOF' >/dev/null && chmod +x ci.sh && ./ci.sh\ngo vet ./...\nEOF", []string{"check"}},
+		{"cat <<EOF\n$(go vet .)\nEOF", []string{"check"}},
+		{"cat <<EOF\n`go vet .`\nEOF", []string{"check"}},
+		{"bash <<'EOF'\ngo vet ./...\nEOF", []string{"check"}},
+		{"bash -s -- a <<'EOF'\ngo vet ./...\nEOF", []string{"check"}},
+		{"cat <<'EOF' | sh -e\ngo vet ./...\nEOF", []string{"check"}},
+		{"printf 'cd x\\ngo vet .\\n' | bash", []string{"check"}},
+		{"echo 'go vet .' |& bash", []string{"check"}},
+		{"zsh <<< 'go vet .'", []string{"check"}},
+		{"bash -euo pipefail -c 'go vet .'", []string{"check"}},
+		{"sh -lc \"$(cat <<'EOF'\ngo vet .\nEOF\n)\"", []string{"check"}},
+		{"eval 'go vet .'", []string{"check"}},
+		{"out=$(go vet ./... 2>&1)", []string{"check"}},
+		{`echo "result: $(go vet .)"`, []string{"check"}},
+		{"echo `gofmt -l .`", []string{"check"}},
+		{"diff <(gofmt -l .) want", []string{"check"}},
+		{"if ! go vet .; then exit 1; fi", []string{"check"}},
+		{"for d in a b; do (cd $d && time go test ./...); done", []string{"check"}},
+		{"case $x in a) go vet .;; esac", []string{"check"}},
+		{"{ go vet .; } && ls", []string{"check"}},
+		{"go list ./... | xargs -n 1 go vet", []string{"check"}},
+		{"echo a#b; go vet .", []string{"check"}},
+		{"GOFLAGS=-mod=mod nohup nice -n 5 go test ./...", []string{"check"}},
 	}
 	for _, tt := range tests {
 		var got []string

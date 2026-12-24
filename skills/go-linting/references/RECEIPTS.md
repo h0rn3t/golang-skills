@@ -2,7 +2,7 @@
 
 > Sources: project policy ([go-linting](../SKILL.md#verification-gate)); `hooks/go-check-receipt.sh`; `hooks/helper/receipt.go`; `hooks/go-verification-routing.sh`
 > Authority: normative — when an edit-hook receipt may stand in for a gate check, and how the report labels it
-> Last verified: 2026-10-25
+> Last verified: 2026-12-25
 
 Where the plugin's edit hook runs, it leaves one receipt per check. A receipt
 can satisfy only the selected check with the same command/flags, canonical
@@ -13,10 +13,18 @@ target, config, toolchain and inputs.
 If the plugin hook runs and a shell is available, load go-linting.
 After the latest edit or group of edits, run the latest verifier first.
 
-`bash .../go-check-receipt.sh --gate <receipt-dir> <package-dir>`
+`bash <plugin-dir>/hooks/go-check-receipt.sh --gate <receipt-dir> <package-dir>`
 
-Keep the command separate from other verification commands in the Bash call.
+Copy the command from the edit hook or from the gate message. Both quote a path
+with spaces, for example
+`bash '/opt/my plugins/go/hooks/go-check-receipt.sh' --gate '/tmp/my state/run.1' '/work/my pkg'`.
+
+Run it alone in its own Bash call, before the call that runs the checks.
 Display-only redirection and pipes (`2>&1`, `| tail`, `| head`) are allowed.
+The plugin finds a check anywhere in a call: after `;` or `if`, in `$(…)`, or in
+text that the call hands to a shell. Text that a call only writes or prints,
+such as a script in a here-document, is not a check. It needs no verifier and
+proves no result.
 The verifier checks package receipts together and lists `required_direct`.
 Use absolute paths and the expected cwd and argv. No plugin variable is required.
 For example, select `go vet .` in `/project/pkg` with

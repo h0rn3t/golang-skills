@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,8 +11,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 )
 
 var (
@@ -128,7 +125,7 @@ func verification() int {
 	if (verifierFirst(checks, latest) && !anyCheck) || attempted.RunDir == latest.RunDir {
 		return 0
 	}
-	fmt.Fprintf(os.Stderr, "golang-skills verification gate: before repeating checks for the last Go edit, run this verifier once (Bash tool):\n%s\n"+
+	fmt.Fprintf(os.Stderr, "golang-skills verification gate: before repeating checks for the last Go edit, run this verifier once, alone in its own Bash call:\n%s\n"+
 		"A redirect or a pipe that only displays output (2>&1, | tail, | head) is still that command. Another verification command in the same call is not.\n"+
 		"Only hook_credit=true checks may be reported as pass (hook). A failed verification allows direct checks; the next Go edit requires another attempt.\n", recipe)
 	return 2
@@ -238,84 +235,130 @@ type form struct {
 	args []string
 }
 
-// commandForms splits a Bash command into simple commands and classifies
-// them, looking through env, command, timeout, and bash -c wrappers.
+var shells = []string{"bash", "sh", "zsh", "dash", "ksh"}
+
+// commandForms classifies the simple commands of a Bash text, including those
+// in substitutions and in text the command hands to a shell. Text that is only
+// stored or printed is not a command.
 func commandForms(text, root string, depth int) []form {
 	if depth > 3 {
 		return nil
 	}
-	tokens, err := shellTokens(withoutOutputRedirects(text))
+	cmds, err := parseShell(text)
 	if err != nil {
 		return nil
 	}
 	var result []form
-	var segment []string
-	for _, token := range append(tokens, ";") {
-		if !isPunctuation(token) {
-			segment = append(segment, token)
-			continue
+	run := func(text string) { result = append(result, commandForms(text, root, depth+1)...) }
+	written := map[string]string{} // scripts this text itself creates
+	for i, cmd := range cmds {
+		args := unwrap(cmd.words)
+		files := cmd.files
+		if len(args) > 0 && filepath.Base(args[0]) == "tee" {
+			files = append(slices.Clone(files), args[1:]...)
 		}
-		args := unwrap(segment)
-		segment = nil
+		if body, ok := literalOutput(cmds, i); ok {
+			for _, f := range files {
+				written[filepath.Clean(f)] = body
+			}
+		}
 		if len(args) == 0 {
 			continue
 		}
 		name := filepath.Base(args[0])
 		script := ""
-		if name == "bash" && len(args) > 1 {
-			script = filepath.Base(args[1])
+		if slices.Contains(shells, name) {
+			body, inline, operands := shellScript(args[1:])
+			if inline {
+				run(body)
+				continue
+			}
+			if len(operands) == 0 {
+				if body, ok := literalInput(cmds, i); ok {
+					run(body)
+				}
+				continue
+			}
+			args = operands
+			script = filepath.Base(args[0])
 		}
-		switch {
-		case name == "bash" && len(args) > 2 && args[1] == "-c":
-			result = append(result, commandForms(args[2], root, depth+1)...)
-		case script == "go-check-receipt.sh":
-			if resolve(args[1]) == resolve(filepath.Join(root, "hooks/go-check-receipt.sh")) {
-				result = append(result, form{"verifier", args[2:]})
-			}
-		case script == "bench-compare.sh" || (name == "bench-compare.sh"):
-			if slices.Contains(args, "--verdict") { // bench-compare.sh rejects --verdict=DIR
-				result = append(result, form{kind: "verdict"})
-			}
-		case name == "go":
-			sub := args[1:]
-			if len(sub) > 0 && sub[0] == "-C" {
-				sub = sub[min(2, len(sub)):]
-			} else if len(sub) > 0 && strings.HasPrefix(sub[0], "-C=") {
-				sub = sub[1:]
-			}
-			if len(sub) > 0 && slices.Contains([]string{"build", "vet", "test", "fix"}, sub[0]) {
-				result = append(result, form{kind: "check"})
-			}
-		case name == "gofmt" || name == "govulncheck" || (name == "golangci-lint" && len(args) > 1 && args[1] == "run"):
-			result = append(result, form{kind: "check"})
-		case slices.Contains([]string{"verify-refactor.sh", "pre-review.sh", "check-bounds.sh"}, script):
-			result = append(result, form{kind: "check"})
+		if body, ok := written[filepath.Clean(args[0])]; ok {
+			run(body)
+			continue
 		}
+		if name == "eval" {
+			run(strings.Join(args[1:], " "))
+			continue
+		}
+		result = append(result, classify(name, script, args, root)...)
 	}
 	return result
 }
 
-// unwrap drops what runs a command without being it: variable assignments,
-// env with its options, command, and timeout with its options and duration.
+// classify recognizes one command. For a script a shell runs, script is its
+// base name and args start at the script.
+func classify(name, script string, args []string, root string) []form {
+	check := []form{{kind: "check"}}
+	switch {
+	case script == "go-check-receipt.sh":
+		if resolve(args[0]) == resolve(filepath.Join(root, "hooks/go-check-receipt.sh")) {
+			return []form{{"verifier", args[1:]}}
+		}
+	case script == "bench-compare.sh" || name == "bench-compare.sh":
+		if slices.Contains(args, "--verdict") { // bench-compare.sh rejects --verdict=DIR
+			return []form{{kind: "verdict"}}
+		}
+	case name == "go":
+		sub := args[1:]
+		if len(sub) > 0 && sub[0] == "-C" {
+			sub = sub[min(2, len(sub)):]
+		} else if len(sub) > 0 && strings.HasPrefix(sub[0], "-C=") {
+			sub = sub[1:]
+		}
+		if len(sub) > 0 && slices.Contains([]string{"build", "vet", "test", "fix"}, sub[0]) {
+			return check
+		}
+	case name == "gofmt" || name == "govulncheck" || (name == "golangci-lint" && len(args) > 1 && args[1] == "run"):
+		return check
+	case slices.Contains([]string{"verify-refactor.sh", "pre-review.sh", "check-bounds.sh"}, script):
+		return check
+	}
+	return nil
+}
+
+// prefixes are the words that run or introduce the command after them.
+var prefixes = []string{"if", "then", "elif", "else", "while", "until", "do", "!", "{", "time", "exec", "nohup", "command", "builtin"}
+
+// unwrap drops what runs a command without being it: reserved words, variable
+// assignments, env, timeout, nice and xargs with their options, and the
+// prefixes above.
 func unwrap(args []string) []string {
-	for len(args) > 0 && assignment.MatchString(args[0]) {
-		args = args[1:]
-	}
-	if len(args) > 0 && filepath.Base(args[0]) == "env" {
-		args = args[1:]
-		for len(args) > 0 && (strings.HasPrefix(args[0], "-") || assignment.MatchString(args[0])) {
-			args = args[min(optionWidth(args[0], "-C", "--chdir", "-u", "--unset"), len(args)):]
-		}
-	}
-	if len(args) > 0 && args[0] == "command" {
-		args = args[1:]
-	}
-	if len(args) > 0 && (filepath.Base(args[0]) == "timeout" || filepath.Base(args[0]) == "gtimeout") {
-		args = args[1:]
+	options := func(withValue ...string) {
 		for len(args) > 0 && strings.HasPrefix(args[0], "-") {
-			args = args[min(optionWidth(args[0], "-k", "--kill-after", "-s", "--signal"), len(args)):]
+			args = args[min(optionWidth(args[0], withValue...), len(args)):]
 		}
-		args = args[min(1, len(args)):]
+	}
+	for len(args) > 0 {
+		name := filepath.Base(args[0])
+		switch {
+		case assignment.MatchString(args[0]) || slices.Contains(prefixes, args[0]):
+			args = args[1:]
+		case name == "env":
+			args = args[1:]
+			options("-C", "--chdir", "-u", "--unset")
+		case name == "timeout" || name == "gtimeout":
+			args = args[1:]
+			options("-k", "--kill-after", "-s", "--signal")
+			args = args[min(1, len(args)):]
+		case name == "nice":
+			args = args[1:]
+			options("-n")
+		case name == "xargs":
+			args = args[1:]
+			options("-n", "-P", "-I", "-L", "-d", "-s", "-a", "-E")
+		default:
+			return args
+		}
 	}
 	return args
 }
@@ -326,209 +369,6 @@ func optionWidth(opt string, withValue ...string) int {
 		return 2
 	}
 	return 1
-}
-
-func isPunctuation(token string) bool {
-	return token != "" && strings.Trim(token, ";&|()\n") == ""
-}
-
-// withoutOutputRedirects removes unquoted output redirections (>file, 2>&1,
-// >> log) and keeps quoted words, bash -c bodies included, for the parser.
-func withoutOutputRedirects(text string) string {
-	var b strings.Builder
-	for i := 0; i < len(text); {
-		if n := quotedLen(text[i:]); n > 0 {
-			b.WriteString(text[i : i+n])
-			i += n
-			continue
-		}
-		if n := redirectLen(text, i); n > 0 {
-			b.WriteByte(' ')
-			i += n
-			continue
-		}
-		b.WriteByte(text[i])
-		i++
-	}
-	return b.String()
-}
-
-// quotedLen is the length of a "…" or '…' string or a backslash escape at the
-// start of s, or 0.
-func quotedLen(s string) int {
-	if s == "" {
-		return 0
-	}
-	switch s[0] {
-	case '"':
-		for i := 1; i < len(s); i++ {
-			switch s[i] {
-			case '\\':
-				if i+1 >= len(s) || s[i+1] == '\n' {
-					return 0
-				}
-				i++
-			case '"':
-				return i + 1
-			}
-		}
-	case '\'':
-		if j := strings.IndexByte(s[1:], '\''); j >= 0 {
-			return j + 2
-		}
-	case '\\':
-		if len(s) > 1 && s[1] != '\n' {
-			_, size := utf8.DecodeRuneInString(s[1:])
-			return 1 + size
-		}
-	}
-	return 0
-}
-
-// redirectLen is the length of an output redirection starting at text[i]:
-// an optional fd number or & (not inside a word), > or >>, then &N or a word.
-func redirectLen(text string, i int) int {
-	j := i
-	prev, _ := utf8.DecodeLastRuneInString(text[:i])
-	if i == 0 || !isWordRune(prev) {
-		switch {
-		case text[j] == '&':
-			j++
-		case text[j] >= '0' && text[j] <= '9':
-			for j < len(text) && text[j] >= '0' && text[j] <= '9' {
-				j++
-			}
-		}
-		if j >= len(text) || text[j] != '>' {
-			j = i
-		}
-	}
-	if j >= len(text) || text[j] != '>' {
-		return 0
-	}
-	j++
-	if j < len(text) && text[j] == '>' {
-		j++
-	}
-	if j < len(text) && text[j] == '&' {
-		k := j + 1
-		for k < len(text) && (text[k] >= '0' && text[k] <= '9' || text[k] == '-') {
-			k++
-		}
-		if k > j+1 {
-			return k - i
-		}
-	}
-	for j < len(text) && (text[j] == ' ' || text[j] == '\t') {
-		j++
-	}
-	start := j
-	for j < len(text) {
-		if n := quotedLen(text[j:]); n > 0 {
-			j += n
-			continue
-		}
-		r, size := utf8.DecodeRuneInString(text[j:])
-		if unicode.IsSpace(r) || strings.ContainsRune(";&|()<>\"'\\", r) {
-			break
-		}
-		j += size
-	}
-	if j == start {
-		return 0
-	}
-	return j - i
-}
-
-// shellTokens splits a command the way a POSIX shell lexer does for the
-// parts the gate reads: quotes, backslash escapes, comments, and runs of the
-// operators ;&|() and newline as their own tokens.
-func shellTokens(s string) ([]string, error) {
-	const (
-		space = iota
-		word
-		operator
-	)
-	var tokens []string
-	var tok strings.Builder
-	state, quoted := space, false
-	emit := func() {
-		if tok.Len() > 0 || quoted {
-			tokens = append(tokens, tok.String())
-		}
-		tok.Reset()
-		quoted = false
-	}
-	isOp := func(c byte) bool { return strings.IndexByte(";&|()\n", c) >= 0 }
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if state == operator {
-			if isOp(c) {
-				tok.WriteByte(c)
-				continue
-			}
-			emit()
-			state = space
-		}
-		switch {
-		case c == ' ' || c == '\t' || c == '\r':
-			if state == word {
-				emit()
-				state = space
-			}
-		case c == '#':
-			if state == word {
-				emit()
-			}
-			state = space
-			if j := strings.IndexByte(s[i:], '\n'); j >= 0 {
-				i += j
-			} else {
-				i = len(s)
-			}
-		case isOp(c):
-			if state == word {
-				emit()
-			}
-			tok.WriteByte(c)
-			state = operator
-		case c == '\\':
-			if i+1 >= len(s) {
-				return nil, errors.New("no escaped character")
-			}
-			i++
-			tok.WriteByte(s[i])
-			state = word
-		case c == '\'':
-			j := strings.IndexByte(s[i+1:], '\'')
-			if j < 0 {
-				return nil, errors.New("no closing quotation")
-			}
-			tok.WriteString(s[i+1 : i+1+j])
-			i += j + 1
-			quoted, state = true, word
-		case c == '"':
-			i++
-			for ; i < len(s) && s[i] != '"'; i++ {
-				if s[i] == '\\' && i+1 < len(s) {
-					if s[i+1] != '"' && s[i+1] != '\\' {
-						tok.WriteByte('\\')
-					}
-					i++
-				}
-				tok.WriteByte(s[i])
-			}
-			if i >= len(s) {
-				return nil, errors.New("no closing quotation")
-			}
-			quoted, state = true, word
-		default:
-			tok.WriteByte(c)
-			state = word
-		}
-	}
-	emit()
-	return tokens, nil
 }
 
 // shellJoin quotes each argument for a POSIX shell when it needs it.

@@ -33,7 +33,20 @@ func TestVerificationRouting(t *testing.T) {
 }
 func verifyRoute(t *testing.T, compact bool) {
 	t.Parallel()
-	root, state, dir := repoRoot(t), t.TempDir(), t.TempDir()
+	// Пробіл у шляхах стану й пакета перевіряє екранування підказаної команди.
+	root, state, dir := repoRoot(t), filepath.Join(t.TempDir(), "hook state"), filepath.Join(t.TempDir(), "my pkg")
+	for _, d := range []string{state, dir} {
+		if err := os.Mkdir(d, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir, err := filepath.EvalSymlinks(dir) // підказка називає канонічний шлях
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state, err = filepath.EvalSymlinks(state); err != nil {
+		t.Fatal(err)
+	}
 	file := filepath.Join(dir, "main.go")
 	for name, data := range map[string]string{"go.mod": "module verifyroute\n\ngo 1.27\n", "main.go": "package verifyroute\n\nfunc Value() int { return 1 }\n"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o644); err != nil {
@@ -95,7 +108,28 @@ func verifyRoute(t *testing.T, compact bool) {
 	if err != nil || len(paths) != 1 {
 		t.Fatalf("receipt dirs = %v,%v, want one", paths, err)
 	}
-	recipe := "bash " + filepath.Join(root, "hooks", "go-check-receipt.sh") + " --gate " + paths[0] + " " + dir
+	recipe := "bash " + filepath.Join(root, "hooks", "go-check-receipt.sh") + " --gate '" + paths[0] + "' '" + dir + "'"
+	if _, msg := check("go vet ."); !strings.Contains(msg, "\n"+recipe+"\n") || !strings.Contains(msg, "alone in its own Bash call") {
+		t.Errorf("gate message = %q, want the exact standalone command %q", msg, recipe)
+	}
+	for _, command := range []string{
+		"cat > ci.sh <<'EOF'\ngo vet ./...\nEOF",
+		"git commit -m \"$(cat <<'EOF'\nfix: don't stop\n\ngo test ./...\nEOF\n)\"",
+	} {
+		if code, msg := check(command); code != 0 {
+			t.Errorf("stored text %q = (%d,%q), want allowed", command, code, msg)
+		}
+	}
+	for _, command := range []string{
+		"bash <<'EOF'\ngo vet ./...\nEOF",
+		"cat > ci.sh <<'EOF'\ngo vet ./...\nEOF\nbash ci.sh",
+		`echo "result: $(go vet .)"`,
+		"if ! go vet .; then echo bad; fi",
+	} {
+		if code, msg := check(command); code != 2 {
+			t.Errorf("executed text %q = (%d,%q), want blocked", command, code, msg)
+		}
+	}
 	for _, command := range []string{"false && " + recipe + "; go vet .", "true || " + recipe + "; go vet .", recipe + " & go vet .", recipe + "; go vet ."} {
 		if code, msg := check(command); code != 2 {
 			t.Errorf("mixed prerequisite %q = (%d,%q), want standalone attempt first", command, code, msg)
@@ -134,7 +168,8 @@ func verifyRoute(t *testing.T, compact bool) {
 			t.Errorf("piped check %q = (%d,%q), want blocked until a standalone verifier", command, code, msg)
 		}
 	}
-	cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(root, "hooks", "go-check-receipt.sh"), "--gate", paths[0], dir)
+	// Саме підказаний рядок має виконуватися оболонкою.
+	cmd := exec.CommandContext(t.Context(), "bash", "-c", recipe)
 	cmd.Env = append(os.Environ(), "GOWORK=off")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -155,6 +190,9 @@ func verifyRoute(t *testing.T, compact bool) {
 	}
 	if !credits["vet"] || !credits["fix"] || credits["gofmt"] || credits["bounds"] || credits["test"] || credits["lint"] {
 		t.Errorf("credits = %v, want package vet/fix only", credits)
+	}
+	if attempted, err := filepath.Glob(filepath.Join(state, "verification", "*", "attempted")); err != nil || len(attempted) != 1 {
+		t.Fatalf("attempts = %v, %v, want one: stored text must record none", attempted, err)
 	}
 	if code, msg := check("go vet . && go test -race ."); code != 0 {
 		t.Fatalf("verified generation = (%d,%q), want direct checks allowed", code, msg)

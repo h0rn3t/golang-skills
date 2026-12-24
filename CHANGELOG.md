@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.76.0] - 2026-12-25
+
 ### Added
 
 - go-database and go-http explain how to prevent a lost update when two requests

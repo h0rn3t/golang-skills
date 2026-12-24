@@ -220,6 +220,7 @@ func scoreMutants(timeout time.Duration, work, taskName string, limit int, hasTe
 // tests it says how sharp those tests are.
 type mutationSum struct {
 	Runs, Total, Caught     int
+	Excluded, Unmeasured    int // mutants that did not build; runs without a score
 	TestedRuns, TestedTotal int
 }
 
@@ -230,19 +231,24 @@ func (s *mutationSum) add(m *mutationScore) {
 	s.Runs++
 	s.Total += m.Total
 	s.Caught += m.Caught
+	s.Excluded += len(m.Excluded)
 	if m.Tests {
 		s.TestedRuns++
 		s.TestedTotal += m.Total
 	}
 }
 
-// line renders both rates, or "" when no run was scored.
+// line renders both rates, or "" when -mutants was off.
 func (s *mutationSum) line() string {
-	if s.Runs == 0 {
+	if s.Runs+s.Unmeasured == 0 {
 		return ""
 	}
-	return fmt.Sprintf("mutants caught: %s over %d run(s); where the run left tests: %s over %d",
+	line := fmt.Sprintf("mutants caught: %s over %d run(s); where the run left tests: %s over %d",
 		caughtRate(s.Caught, s.Total), s.Runs, caughtRate(s.Caught, s.TestedTotal), s.TestedRuns)
+	if s.Excluded+s.Unmeasured > 0 {
+		line += fmt.Sprintf("; not counted: %d excluded mutant(s), %d unmeasured run(s)", s.Excluded, s.Unmeasured)
+	}
+	return line
 }
 
 // caughtRate renders caught of total as "50% (3/6)".

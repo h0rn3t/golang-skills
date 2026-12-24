@@ -37,6 +37,8 @@ type routingEvidence struct {
 	HookEvents               int   `json:"hook_events,omitempty"`
 	HookContexts             int   `json:"hook_contexts,omitempty"`
 	VerificationBlocks       int   `json:"verification_blocks,omitempty"`
+	// Blocks is nil for other runners and for reports written before it.
+	Blocks *blockStats `json:"blocks,omitempty"`
 
 	Version                              int      `json:"version"`
 	ToolEvidence                         string   `json:"tool_evidence"`
@@ -259,6 +261,7 @@ func claudeRouting(out []byte) routingStats {
 			evidence.BeforeFirstGoEditEvidence = "not_applicable"
 		}
 	}
+	evidence.Blocks = claudeBlocks(out)
 	st.Confirmed = &evidence
 	return st
 }
@@ -386,6 +389,7 @@ func (st *routingStats) add(t routingStats) {
 	st.Confirmed.HookContexts += t.Confirmed.HookContexts
 	st.Confirmed.VerificationBlocks += t.Confirmed.VerificationBlocks
 	st.Confirmed.AttributedGateBlocks += t.Confirmed.AttributedGateBlocks
+	st.Confirmed.Blocks = addBlocks(st.Confirmed.Blocks, t.Confirmed.Blocks)
 	if st.Confirmed.ToolEvidence != t.Confirmed.ToolEvidence {
 		st.Confirmed.ToolEvidence = "partial"
 	}
@@ -573,6 +577,9 @@ func printRoutingSummary(rep report, armName string) {
 		fmt.Printf("%-24s   command call attempts %.2f/completed run (runner %s; success not inferred)\n", "", float64(commands)/float64(completed), runner)
 	} else {
 		fmt.Printf("%-24s   command calls: unmeasured (runner %q)\n", "", runner)
+	}
+	if runner == runnerClaude {
+		fmt.Printf("%-24s   %s\n", "", blocksLine(rep, armName))
 	}
 	fmt.Printf("%-24s   %s\n", "", stepsLine(rep, armName))
 	if refused > 0 {

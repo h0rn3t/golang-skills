@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"sync"
 	"time"
 )
 
@@ -45,6 +46,7 @@ type Gateway interface {
 type Service struct {
 	codes   Codes
 	gateway Gateway
+	resend  sync.Mutex // makes the cooldown check and the save one step
 }
 
 // New returns a Service.
@@ -66,28 +68,55 @@ func (s *Service) Start(ctx context.Context, phone string) error {
 }
 
 // Resend sends a new code in place of the pending one, at most once per
-// cooldown: every message costs money and rings someone's phone.
+// cooldown: every message costs money and rings someone's phone. The limit
+// holds for concurrent calls to one Service, not between processes.
 func (s *Service) Resend(ctx context.Context, phone string) error {
+	code, err := s.renew(ctx, phone)
+	if err != nil {
+		return err
+	}
+	return s.deliver(ctx, phone, code)
+}
+
+// renew replaces the pending code of phone unless it is younger than cooldown.
+// The saved SentAt makes later callers wait, so the message goes out unlocked.
+func (s *Service) renew(ctx context.Context, phone string) (Code, error) {
+	s.resend.Lock()
+	defer s.resend.Unlock()
 	code, err := s.codes.Pending(ctx, phone)
 	if err != nil {
-		return fmt.Errorf("resend: %w", err)
+		return Code{}, fmt.Errorf("resend: %w", err)
 	}
 	if time.Since(code.SentAt) < cooldown {
-		return ErrPending
+		return Code{}, ErrPending
 	}
-	return s.send(ctx, phone)
+	return s.save(ctx, phone)
 }
 
 // send stores a new code and sends it.
 func (s *Service) send(ctx context.Context, phone string) error {
+	code, err := s.save(ctx, phone)
+	if err != nil {
+		return err
+	}
+	return s.deliver(ctx, phone, code)
+}
+
+// save stores a new code.
+func (s *Service) save(ctx context.Context, phone string) (Code, error) {
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
 	if err != nil {
-		return fmt.Errorf("resend: %w", err)
+		return Code{}, fmt.Errorf("resend: %w", err)
 	}
 	code := Code{Digits: fmt.Sprintf("%06d", n), SentAt: time.Now()}
 	if err := s.codes.Save(ctx, phone, code); err != nil {
-		return fmt.Errorf("resend: %w", err)
+		return Code{}, fmt.Errorf("resend: %w", err)
 	}
+	return code, nil
+}
+
+// deliver sends code to phone.
+func (s *Service) deliver(ctx context.Context, phone string, code Code) error {
 	if err := s.gateway.Send(ctx, phone, "Your code is "+code.Digits); err != nil {
 		return fmt.Errorf("resend: %w", err)
 	}

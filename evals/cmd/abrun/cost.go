@@ -94,7 +94,7 @@ func costSummary(rep report, name string) costGroup {
 	if rep.Model != costModel || rep.CLI == "" || rep.Fixtures == "" || (name != controlArm && g.Digest == "") {
 		reject("missing model, CLI or snapshot evidence")
 	}
-	if rep.Shell != "" || rep.Gopls != "" || rep.Repair || rep.RaceTests || rep.ProveTests || rep.MutantLimit != 0 || g.Tools != sessionTools(corpusImplement, name != controlArm, false) {
+	if rep.Shell != "" || rep.Gopls != "" || rep.Repair || rep.RaceTests || rep.ProveTests || rep.CrossTests || rep.MutantLimit != 0 || g.Tools != sessionTools(corpusImplement, name != controlArm, false) {
 		reject("tool or harness mismatch")
 	}
 	if (rep.Effort != "medium" && rep.Effort != "low") || (rep.Prompt != implementPrompt && rep.Prompt != implementPrompt+requireTests) {

@@ -251,6 +251,100 @@ func TestMutationSum(t *testing.T) {
 	if got := sum.line(); got != want {
 		t.Errorf("mutationSum.line() = %q, want %q", got, want)
 	}
+
+	sum.add(&mutationScore{Excluded: []string{"x.go:1 flip build failure"}})
+	sum.Unmeasured++
+	if got, want := sum.line(), "mutants caught: 30% (3/10) over 3 run(s); where the run left tests: 50% (3/6) over 1; not counted: 1 excluded mutant(s), 1 unmeasured run(s)"; got != want {
+		t.Errorf("mutationSum.line() = %q, want %q", got, want)
+	}
+}
+
+// Контрольні мутації: межа інтервалу та обов'язковий виклик. Сильний набір
+// виявляє обидві, слабкий перевіряє лише середину інтервалу.
+func TestBoundaryAndEffectMutants(t *testing.T) {
+	t.Parallel()
+	const stub = "package task\n\ntype Log interface{ Add(int) }\n\nfunc Record(l Log, from, to, at int) bool { panic(\"not implemented\") }\n"
+	const source = `package task
+
+type Log interface{ Add(int) }
+
+func Record(l Log, from, to, at int) bool {
+	inside := from <= at && at < to
+	if inside {
+		l.Add(at)
+	}
+	return inside
+}
+`
+	const header = `package task
+
+import (
+	"slices"
+	"testing"
+)
+
+type spy struct{ added []int }
+
+func (s *spy) Add(n int) { s.added = append(s.added, n) }
+
+`
+	const weak = header + `func TestRecord(t *testing.T) {
+	if !Record(&spy{}, 3, 7, 5) || Record(&spy{}, 3, 7, 1) || Record(&spy{}, 3, 7, 9) {
+		t.Error("Record() reports the wrong side of [3, 7)")
+	}
+	_ = slices.Equal[[]int]
+}
+`
+	const strong = header + `func TestRecord(t *testing.T) {
+	for at, want := range map[int]bool{2: false, 3: true, 6: true, 7: false} {
+		s := &spy{}
+		if got := Record(s, 3, 7, at); got != want {
+			t.Errorf("Record(%d) = %t, want %t", at, got, want)
+		}
+		if want && !slices.Equal(s.added, []int{at}) || !want && len(s.added) != 0 {
+			t.Errorf("Record(%d) added %v", at, s.added)
+		}
+	}
+}
+`
+	score := func(tests string, limit int) *mutationScore {
+		t.Helper()
+		work := t.TempDir()
+		writeTestFile(t, filepath.Join(work, "go.mod"), "module abeval\n\ngo 1.27\n")
+		writeTestFile(t, filepath.Join(work, "task", "task.go"), source)
+		writeTestFile(t, filepath.Join(work, "task", "task_test.go"), tests)
+		got, err := scoreMutants(time.Minute, work, "task", limit, true, map[string]string{"task.go": stub})
+		if err != nil {
+			t.Fatalf("scoreMutants() error = %v", err)
+		}
+		return got
+	}
+	const sites = 6 // flip і boundary для двох порівнянь, drop-if, drop-call
+	if got := score(strong, 20); got.Total != sites || got.Caught != sites || len(got.Survived)+len(got.Excluded) != 0 {
+		t.Errorf("strong suite = %+v, want all %d caught", *got, sites)
+	}
+	want := []string{"task.go:6 boundary", "task.go:6 boundary", "task.go:7 drop-if", "task.go:8 drop-call"}
+	if got := score(weak, 20); got.Total != sites || got.Caught != sites-len(want) || !slices.Equal(got.Survived, want) {
+		t.Errorf("weak suite = %+v, want survivors %v", *got, want)
+	}
+	first, second := score(weak, 3), score(weak, 3)
+	if first.Total != 3 || !slices.Equal(first.Survived, second.Survived) || first.Caught != second.Caught {
+		t.Errorf("two samples of 3 = %+v and %+v, want the same sites", *first, *second)
+	}
+}
+
+// Мутація, що обриває процес без події тесту, лишає прогін без оцінки, а не
+// з «виявленим» дефектом.
+func TestMutantWithoutTestEvidenceIsUnmeasured(t *testing.T) {
+	t.Parallel()
+	work := t.TempDir()
+	writeTestFile(t, filepath.Join(work, "go.mod"), "module abeval\n\ngo 1.27\n")
+	writeTestFile(t, filepath.Join(work, "task", "x.go"), "package task\n\nvar armed bool\n\nfunc arm() { armed = true }\n\nfunc Prepare() {\n\tarm()\n}\n")
+	writeTestFile(t, filepath.Join(work, "task", "x_test.go"), "package task\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestMain(m *testing.M) {\n\tif Prepare(); !armed {\n\t\tos.Exit(3)\n\t}\n\tos.Exit(m.Run())\n}\n\nfunc TestX(t *testing.T) {}\n")
+	score, err := scoreMutants(time.Minute, work, "task", 5, true, nil)
+	if score != nil || err == nil || !strings.Contains(err.Error(), "lacks test failure evidence") {
+		t.Errorf("scoreMutants() = %+v, %v, want no score and the missing evidence named", score, err)
+	}
 }
 
 func TestChangedMutationSites(t *testing.T) {

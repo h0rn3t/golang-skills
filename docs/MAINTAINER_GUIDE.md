@@ -140,7 +140,16 @@ hook before repeating a runtime check. At Stop, the hook blocks `pass (hook)`
 and `pass (receipt)` claims without current credits. A speedup claim needs
 a session run of `bench-compare.sh --verdict`. Set `GOLANG_SKILLS_SPEED_GATE=off`
 to disable the speed check alone. `GOLANG_SKILLS_VERIFICATION_GATE=off`
-disables the gate. See `evals/verification_routing_test.go` for this hook
+disables the gate.
+
+The gate parses the Bash text and never runs it (`hooks/helper/shell.go`). It
+finds a check in compound commands, substitutions, `bash -c` text, text piped
+or redirected to a shell, and a script that the same call writes and runs.
+It ignores text that the call only stores or prints. The parser does not follow
+variables, aliases, functions or scripts from earlier calls. Add a case to
+`TestCommandForms` before you change it. All 14 verification blocks in the
+2026-12-24 Opus 5.6 run stopped real checks, so do not expect a parser change
+to reduce their number. See `evals/verification_routing_test.go` for this hook
 and `evals/hook_test.go` for the other five.
 
 ### Session state
@@ -240,13 +249,25 @@ without skills at medium effort (2026-12-24):
 |---|---:|---:|---:|---|
 | `newsletter` | 0/3 | 0/6 | 1/3 | Subscribers must not see each other's addresses |
 | `credentials` | 0/5 | 0/6 | 6/6 | A password change ends the account's sessions |
-| `resend` | 0/6 | 0/6 | 3/3 | Each SMS costs money, so repeated requests need a limit |
+| `resend` (before 2026-12-25) | 0/6 | 0/6 | 3/3 | Each SMS costs money, so repeated requests need a limit |
 | `attachments` | 1/3 | 6/6 | not run | `part.Close` reads the rest of an oversized upload |
 | `casefile` | 2/3 | 20/22 | not run | The row limit must also stop the read, not only the import |
 | `linkcard` | 6/9 | 4/6 | 3/3 | A customer's link must not reach internal addresses |
 
 With the rule, both failed `newsletter` runs hid the subscribers but also moved
 the welcome message for one person to `Bcc`.
+
+The `resend` prompt changed on 2026-12-25. It now states the contract that the
+hidden test checks: one Service instance sends a phone number at most one new
+code per minute, also for concurrent requests. The hidden test releases ten
+callers together and counts messages. The table row measures the old prompt.
+The `zoning` test store now returns only the snapshots that overlap the
+requested period, with their full bounds.
+
+Both changes give the corpus another `fixtures_sha256`. Compare arms only within
+one digest. Run every arm again instead of comparing with an older report.
+`TestGoldenCatchesControlDefects` puts one known defect at a time into a
+reference solution and names the hidden test that must fail.
 
 Before you add a task, run it with `-arms no-skill -n 5`. Keep it only if some
 runs fail for the intended reason. Read the failed diffs: a hidden test must
@@ -347,11 +368,22 @@ zero valid runs leave the corresponding ratios absent.
   the original model suite and hidden contracts under the race detector.
   A suite with no passing test events is skipped if it exits successfully.
   Mutation probes run separately without race instrumentation.
+- `-cross-tests` runs the tests from each arm on the code from every other arm, for the
+  same task and repetition. See [Cross tests](#cross-tests).
+- `routing.confirmed.blocks` counts the calls that a plugin gate blocked, from
+  the error result of each call. `retried` counts blocked calls that the session
+  sent again with the same tool and the same command or input. `unlinked` counts
+  hook blocks without a matching call. `cause_unknown` is every confirmed block,
+  because a trace cannot prove that a block was needless. If `evidence` is
+  `partial`, read the counts as a lower bound. A missing `blocks` object means
+  no data, not zero.
 - `-mutants N` samples changed production lines only. Operators flip
   comparisons or Boolean returns, change boundaries, drop branches,
   replace a returned `err` with nil or skip a standalone call.
   Build failures appear under `mutation.excluded`. A nonzero exit without
-  build or test failure evidence leaves the score unmeasured. Review the
+  build or test failure evidence leaves the score unmeasured.
+  `total` counts the applicable mutants and is the denominator of the rate.
+  The summary lists excluded mutants and unmeasured runs separately. Review the
   surviving sites manually for semantic equivalence and missing coverage.
   A session without tests earns zero detections without executing probes.
 - For Claude, `steps` counts turns, calls by tool, calls before the first
@@ -365,6 +397,72 @@ zero valid runs leave the corresponding ratios absent.
   with reasons. The counts cover defects with an `exploit` test.
   `remediation_rates` gives success and regression rates by arm.
   `TestExploitTestsFailThenPass` checks the tests against `_golden/<fixture>/fixed/`.
+
+### Cross tests
+
+Add `-cross-tests` to an implementation run with two or more arms. After the
+sessions, abrun copies the tests of one arm and the code of another arm into a
+clean module and runs them, in both directions. It first runs each suite on its
+own code. Hidden tests and the target's own tests never enter the copy.
+With `-race-tests`, these runs also use the race detector.
+
+Read `cross_results` in the report. Each entry names the task, repetition,
+`source` (tests) and `target` (code). `tests` counts the source's own tests that
+passed on its own code.
+
+| `status` | Meaning |
+|---|---|
+| `pass`, `fail` | The target meets, or does not meet, what the source's tests expect |
+| `no_tests` | The source session wrote or changed no test |
+| `self_check_failed` | The suite does not pass on its own code |
+| `build_failed` | The copy does not compile, for example because a test names an unexported helper |
+| `timeout` | The run passed its limit: three times the time on its own code plus 10 seconds |
+| `incomplete` | The run ended without a passing event for every test |
+| `rejected` | The tree has a link, a module file or more than 8 MiB |
+| `unavailable` | A session left no tree |
+
+A `fail` shows that two sessions read the contract differently. It does not show
+which one is right, so it changes neither `golden` nor `first_pass` nor
+`regression_proven`. Check each `fail` against the documented contract.
+
+This mode runs model code on your machine. abrun removes your environment
+variables, sets a temporary home directory, ends the process group and deletes
+the copy. The code can still read files and use the network with your account.
+Run it in a container or a virtual machine without secrets.
+
+### Quality protocol
+
+Run this comparison only on an explicit request. It starts 234 paid sessions of
+Opus 5.6 at low effort: 26 tasks, three arms and three repetitions. The
+`no-skill` arm has no plugin, `reference` is the plugin before the change and
+`baseline` is this tree. From `evals/`, set `-reference-root` to the snapshot
+from before the change:
+
+```bash
+go run ./cmd/abrun -runner claude -corpus implement -model claude-opus-5-6 \
+  -effort low -shell go -reference-root ../../golang-skills-before \
+  -arms no-skill,reference,baseline -n 3 -seed 1 \
+  -prove-tests -race-tests -cross-tests -mutants 20 -keep -out "$results/quality.json"
+```
+
+`go run ./cmd/abrun protocol` prints the same arguments. Then judge the report
+offline with `go run ./cmd/abrun protocol "$results/quality.json"`.
+
+| Criterion | Target for `baseline` against `reference` |
+|---|---|
+| Mean session price | At least 20% lower |
+| Confirmed blocks per session | At least 50% lower |
+| Retained and executed tests | In every completed run |
+| New lint findings | None |
+| Hidden contract, security and concurrency tests | No task passes less often |
+| Caught mutants | The rate is not lower |
+
+A criterion is `unconfirmed` if a session has no reading, the reference value is
+zero or the report does not follow the protocol. In that case, claim no
+percentage. Report the price per success, output tokens, `retried` and the
+numbers of partial and missing readings beside the criteria. Then list the tasks
+where the arms differ. Three repetitions per task cannot prove a small effect.
+This protocol is separate from the price matrix below.
 
 ### Claude implementation costs
 

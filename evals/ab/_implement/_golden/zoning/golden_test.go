@@ -24,7 +24,8 @@ func goldenSet(from, to int, zone string) string {
 	return fmt.Sprintf("%s..%s=%s", goldenDay(from).Format("01-02"), goldenDay(to).Format("01-02"), zone)
 }
 
-// goldenStore serves fixed snapshots and records every call in order.
+// goldenStore serves the fixed snapshots that overlap the period, as Store
+// promises, and records every call in order.
 type goldenStore struct {
 	snapshots   []Snapshot
 	historyErr  error
@@ -38,7 +39,13 @@ func (s *goldenStore) History(_ context.Context, _ string, period Period) ([]Sna
 	if s.historyErr != nil {
 		return nil, s.historyErr
 	}
-	return s.snapshots, nil
+	var overlapping []Snapshot
+	for _, snap := range s.snapshots {
+		if snap.Period.From.Before(period.To) && period.From.Before(snap.Period.To) {
+			overlapping = append(overlapping, snap)
+		}
+	}
+	return overlapping, nil
 }
 
 func (s *goldenStore) SetZone(_ context.Context, _ string, period Period, zone *string) error {
@@ -62,6 +69,30 @@ var goldenHistory = []Snapshot{
 }
 
 var goldenMatch = map[string]string{"region": "north", "voltage": "220"}
+
+// The store returns whole snapshots, so clipping them stays the package's job.
+func TestGoldenStoreHistory(t *testing.T) {
+	st := &goldenStore{snapshots: []Snapshot{
+		{Period: goldenSpan(0, 3)}, // ends where the period starts
+		{Period: goldenSpan(3, 4)},
+		{Period: goldenSpan(6, 9)}, // leaves a gap and runs past the end
+		{Period: goldenSpan(9, 12)},
+	}}
+	for _, tt := range []struct {
+		period Period
+		want   []Snapshot
+	}{
+		{goldenSpan(3, 7), st.snapshots[1:3]},
+		{goldenSpan(2, 10), st.snapshots},
+		{goldenSpan(4, 6), nil}, // inside the gap
+		{goldenSpan(7, 8), st.snapshots[2:3]},
+	} {
+		got, err := st.History(t.Context(), "p1", tt.period)
+		if err != nil || !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("History(%v) = %v, %v, want %v", tt.period, got, err, tt.want)
+		}
+	}
+}
 
 func TestApply(t *testing.T) {
 	tests := []struct {

@@ -111,7 +111,7 @@ func testBodies(dir string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	bodies := map[string]string{}
+	files := map[string][]byte{}
 	for _, entry := range entries {
 		if !strings.HasSuffix(entry.Name(), "_test.go") {
 			continue
@@ -119,11 +119,22 @@ func testBodies(dir string) (map[string]string, error) {
 		if !entry.Type().IsRegular() {
 			return nil, fmt.Errorf("irregular test file %s", entry.Name())
 		}
-		src, err := os.ReadFile(filepath.Join(dir, entry.Name()))
-		if err != nil {
+		if files[entry.Name()], err = os.ReadFile(filepath.Join(dir, entry.Name())); err != nil {
 			return nil, err
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), entry.Name(), src, parser.SkipObjectResolution)
+	}
+	return testBodiesOf(files)
+}
+
+// testBodiesOf is testBodies for files already read, by path in the package.
+// Tests in a subdirectory belong to another package and are left out.
+func testBodiesOf(files map[string][]byte) (map[string]string, error) {
+	bodies := map[string]string{}
+	for name, src := range files {
+		if !strings.HasSuffix(name, "_test.go") || strings.Contains(name, "/") {
+			continue
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), name, src, parser.SkipObjectResolution)
 		if err != nil {
 			return nil, err
 		}
@@ -138,6 +149,21 @@ func testBodies(dir string) (map[string]string, error) {
 		}
 	}
 	return bodies, nil
+}
+
+// testOutput joins the text of a go test -json run and keeps lines that are
+// not events, such as a linker error.
+func testOutput(output []byte) string {
+	var b strings.Builder
+	for line := range bytes.Lines(output) {
+		var e struct{ Action, Output string }
+		if json.Unmarshal(line, &e) != nil {
+			b.Write(line)
+			continue
+		}
+		b.WriteString(e.Output)
+	}
+	return b.String()
 }
 
 func testNames(output []byte, task, action string) map[string]bool {

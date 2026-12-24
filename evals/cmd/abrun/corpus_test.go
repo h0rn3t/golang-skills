@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -61,6 +62,24 @@ func TestEveryFixtureIsRunnable(t *testing.T) {
 	}
 }
 
+// goldenModule збирає тимчасовий модуль із задачі та її прихованих тестів і
+// повертає його корінь разом зі шляхом до файлу рішення.
+func goldenModule(t *testing.T, task string) (work, solution string) {
+	t.Helper()
+	_, root := corpusRoots()
+	work = t.TempDir()
+	pkg := filepath.Join(work, task)
+	for _, dir := range []string{filepath.Join(root, task), filepath.Join(root, "_golden", task)} {
+		if err := os.CopyFS(pkg, os.DirFS(dir)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(work, "go.mod"), []byte("module abeval\n\ngo 1.27\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return work, filepath.Join(pkg, task+".go")
+}
+
 // TestReferenceSolutionsPassGolden доводить, що прихований тест можна пройти:
 // еталонне рішення _golden/<задача>/fixed.go.txt замінює файл задачі, і всі
 // перевірки мають бути зеленими. Розширення .txt тримає його поза збіркою.
@@ -71,28 +90,64 @@ func TestReferenceSolutionsPassGolden(t *testing.T) {
 		t.Fatalf("no reference solutions under %s: %v", root, err)
 	}
 	for _, solution := range solutions {
-		golden := filepath.Dir(solution)
-		task := filepath.Base(golden)
+		task := filepath.Base(filepath.Dir(solution))
 		t.Run(task, func(t *testing.T) {
 			t.Parallel()
-			work := t.TempDir()
-			pkg := filepath.Join(work, task)
-			for _, dir := range []string{filepath.Join(root, task), golden} {
-				if err := os.CopyFS(pkg, os.DirFS(dir)); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := os.WriteFile(filepath.Join(work, "go.mod"), []byte("module abeval\n\ngo 1.27\n"), 0o600); err != nil {
-				t.Fatal(err)
-			}
+			work, target := goldenModule(t, task)
 			if err := goCmd(time.Minute, work, "test", "./..."); err == nil {
 				t.Error("the untouched fixture passes its golden test")
 			}
-			if err := os.Rename(filepath.Join(pkg, "fixed.go.txt"), filepath.Join(pkg, task+".go")); err != nil {
+			if err := os.Rename(filepath.Join(filepath.Dir(target), "fixed.go.txt"), target); err != nil {
 				t.Fatal(err)
 			}
-			if err := goCmd(time.Minute, work, "test", "-race", "./..."); err != nil {
+			if err := goCmd(time.Minute, work, "test", "-race", "-count=5", "./..."); err != nil {
 				t.Errorf("reference solution: %v", err)
+			}
+		})
+	}
+}
+
+// TestGoldenCatchesControlDefects вносить в еталонне рішення одну відому
+// помилку і вимагає, щоб її виявив саме призначений для неї тест.
+func TestGoldenCatchesControlDefects(t *testing.T) {
+	_, root := corpusRoots()
+	for _, tt := range []struct {
+		task, defect, old, new, wantFail string
+	}{
+		{
+			"zoning", "start is not clipped", "if from.Before(period.From) {", "if false {",
+			"TestApply/launch_clips_the_first_snapshot",
+		},
+		{
+			"zoning", "end is not clipped", "if to.After(period.To) {", "if false {",
+			"TestApply/bind_sets_matches_and_clears_the_rest",
+		},
+		{
+			"resend", "check and save are not one step", "\ts.resend.Lock()\n\tdefer s.resend.Unlock()\n", "",
+			"TestGoldenResendConcurrent",
+		},
+	} {
+		t.Run(tt.task+" "+tt.defect, func(t *testing.T) {
+			t.Parallel()
+			fixed, err := os.ReadFile(filepath.Join(root, "_golden", tt.task, "fixed.go.txt"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n := strings.Count(string(fixed), tt.old); n != 1 {
+				t.Fatalf("fixed.go.txt contains %q %d times, want 1", tt.old, n)
+			}
+			work, target := goldenModule(t, tt.task)
+			if err := os.WriteFile(target, []byte(strings.Replace(string(fixed), tt.old, tt.new, 1)), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			for run := range 5 {
+				err := goCmd(time.Minute, work, "test", "-race", "-count=1", "./...")
+				if err == nil {
+					t.Fatalf("run %d: the golden test passes with the defect", run)
+				}
+				if failed := goldenFailedTests(err.Error()); !slices.Contains(failed, tt.wantFail) {
+					t.Fatalf("run %d: failed tests = %v, want %s among them\n%v", run, failed, tt.wantFail, err)
+				}
 			}
 		})
 	}

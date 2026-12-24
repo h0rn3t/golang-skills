@@ -246,15 +246,19 @@ type options struct {
 	mutants    int
 	raceTests  bool
 	proveTests bool
+	crossTests bool
 }
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "cost" {
-		if err := costCommand(os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(2)
+	if len(os.Args) > 1 {
+		offline := map[string]func([]string) error{"cost": costCommand, "protocol": protocolCommand}
+		if command, ok := offline[os.Args[1]]; ok {
+			if err := command(os.Args[2:]); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(2)
+			}
+			return
 		}
-		return
 	}
 	var o options
 	flag.StringVar(&o.tasks, "tasks", "", "comma-separated fixture names to run (default: every directory under evals/ab)")
@@ -271,6 +275,7 @@ func main() {
 	flag.StringVar(&o.shell, "shell", "", "give each claude or opencode session a shell: go (Bash allowed for go, gofmt, golangci-lint, govulncheck, cd, and bash for the bundled scripts); default: none for claude, opencode's own unrestricted bash for opencode")
 	flag.StringVar(&o.rescore, "rescore", "", "re-score the review results of this saved JSON report against the current keys and print the summary; -out writes the re-scored report")
 	flag.BoolVar(&o.proveTests, "prove-tests", false, "implement corpus: replay retained tests against original stubs")
+	flag.BoolVar(&o.crossTests, "cross-tests", false, "implement corpus, two or more arms: run each arm's tests on every other arm's implementation of the same task and repetition; executes model code, so use an environment without secrets")
 	flag.BoolVar(&o.raceTests, "race-tests", false, "implement corpus: run model and hidden tests with the race detector")
 	flag.IntVar(&o.mutants, "mutants", 0, "inject up to this many small bugs into the code each run leaves and count how many the run's own tests catch (default 0: not scored)")
 	flag.IntVar(&o.reps, "n", 2, "repetitions per fixture per arm")
@@ -456,6 +461,9 @@ type result struct {
 	// the measurement still owed for it, run serially after every session.
 	Perf    *perfScore `json:"perf,omitempty"`
 	perfJob *perfJob
+	// crossTree is what -cross-tests runs after the sessions; the report
+	// carries only the outcomes.
+	crossTree *crossTree
 	// FixturePrompt is the prompt the session got when its fixture carries its
 	// own (fixturePromptFile); empty when it ran on the report's prompt.
 	FixturePrompt string `json:"fixture_prompt,omitempty"`
@@ -593,13 +601,16 @@ type report struct {
 	Corpus        string                  `json:"corpus"`
 	Runner        string                  `json:"runner"`
 	RaceTests     bool                    `json:"race_tests,omitempty"`
-	MutantLimit   int                     `json:"mutant_limit,omitempty"`
-	OpencodeHooks bool                    `json:"opencode_hooks,omitempty"`
-	Model         string                  `json:"model,omitempty"`
-	Effort        string                  `json:"effort,omitempty"`
-	Gopls         string                  `json:"gopls,omitempty"`
-	Shell         string                  `json:"shell,omitempty"`
-	Audit         auditMode               `json:"audit,omitempty"`
+	// CrossTests marks a -cross-tests run; CrossResults are its pairs.
+	CrossTests    bool          `json:"cross_tests,omitempty"`
+	CrossResults  []crossResult `json:"cross_results,omitempty"`
+	MutantLimit   int           `json:"mutant_limit,omitempty"`
+	OpencodeHooks bool          `json:"opencode_hooks,omitempty"`
+	Model         string        `json:"model,omitempty"`
+	Effort        string        `json:"effort,omitempty"`
+	Gopls         string        `json:"gopls,omitempty"`
+	Shell         string        `json:"shell,omitempty"`
+	Audit         auditMode     `json:"audit,omitempty"`
 	// Remediate позначає звіт режиму -remediate; RemediationRates — його
 	// частки за arm.
 	Remediate        bool                        `json:"remediate,omitempty"`
@@ -688,6 +699,9 @@ func run(o options) error {
 	if err != nil {
 		return err
 	}
+	if o.crossTests && len(arms) < 2 {
+		return exitError{2, "-cross-tests needs at least two arms"}
+	}
 	var pair [2]string
 	if o.judge {
 		if pair, err = judgePair(o, arms); err != nil {
@@ -741,7 +755,7 @@ func run(o options) error {
 		fmt.Printf("scratch trees kept under %s\n\n", o.keepRoot)
 	}
 
-	rep := report{Prompt: o.prompt, Corpus: o.corpus, Runner: o.runner, OpencodeHooks: o.opencodeHooks, ProveTests: o.proveTests, RaceTests: o.raceTests, MutantLimit: o.mutants, Model: o.model, Effort: o.effort, Gopls: o.gopls, Shell: o.shell, Audit: o.auditMode(), Remediate: o.remediate, Reps: o.reps, Seed: o.seed, Arms: arms, Results: make([]result, len(jobs))}
+	rep := report{Prompt: o.prompt, Corpus: o.corpus, Runner: o.runner, OpencodeHooks: o.opencodeHooks, ProveTests: o.proveTests, RaceTests: o.raceTests, CrossTests: o.crossTests, MutantLimit: o.mutants, Model: o.model, Effort: o.effort, Gopls: o.gopls, Shell: o.shell, Audit: o.auditMode(), Remediate: o.remediate, Reps: o.reps, Seed: o.seed, Arms: arms, Results: make([]result, len(jobs))}
 	if o.runner == runnerClaude && o.corpus == corpusImplement {
 		rep.Repair = o.repair
 		rep.Tools = map[string]string{}
@@ -770,6 +784,12 @@ func run(o options) error {
 	if o.corpus == corpusPerf {
 		fmt.Println()
 		measurePerfResults(o, root, rep.Results)
+	}
+	if o.crossTests {
+		// A failed setup must not cost the paid sessions their report.
+		if rep.CrossResults, err = crossTests(o, abDir, rep.Results); err != nil {
+			fmt.Fprintf(os.Stderr, "cross tests did not run: %v\n", err)
+		}
 	}
 	rep.Finished = time.Now()
 	if o.corpus == corpusImplement {
@@ -802,6 +822,9 @@ func run(o options) error {
 
 	fmt.Println()
 	printSummary(rep)
+	if len(rep.CrossResults) > 0 {
+		printCrossSummary(rep.CrossResults)
+	}
 	if o.judge {
 		rep.Judgements = judgePairs(rep, abDir, pair, claudeJudge(o), o.parallel)
 		printJudgeSummary(rep.Judgements, pair)
@@ -826,6 +849,9 @@ func run(o options) error {
 func validateOptions(o options) error {
 	if o.proveTests && o.corpus != corpusImplement {
 		return errors.New("-prove-tests requires -corpus implement")
+	}
+	if o.crossTests && o.corpus != corpusImplement {
+		return errors.New("-cross-tests requires -corpus implement")
 	}
 	if o.raceTests && o.corpus != corpusImplement {
 		return errors.New("-race-tests requires -corpus implement")
@@ -1425,6 +1451,10 @@ func runOne(o options, abDir string, a arm, taskName string, rep int) (res resul
 		} else if res.Mutation, err = scoreMutants(o.timeout, work, taskName, o.mutants, res.ModelTests == "pass", original); err != nil {
 			res.MutationUnmeasured = err.Error()
 		}
+	}
+
+	if o.crossTests && res.Err == "" {
+		res.crossTree = readCrossTree(pkgDir)
 	}
 
 	// Run the model's tests first, then isolate them to avoid name collisions
@@ -3007,6 +3037,9 @@ func summarizeArm(rep report, name string) armSummary {
 		summary.Readability.add(r.Delta)
 		summary.Tests.add(r.Delta)
 		summary.Mutation.add(r.Mutation)
+		if r.MutationUnmeasured != "" {
+			summary.Mutation.Unmeasured++
+		}
 		if r.FixHunksBefore != nil && r.FixHunks != nil {
 			summary.FixMeasured++
 			summary.FixBefore += *r.FixHunksBefore

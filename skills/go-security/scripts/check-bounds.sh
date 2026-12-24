@@ -30,6 +30,8 @@ USAGE
                             http.ResponseWriter and a *http.Request
     make-unchecked-size     make sized by a strconv.Atoi/ParseInt/ParseUint
                             result with no comparison of it before the make
+    multipart-part-close    Close on a part from NextPart or NextRawPart: it
+                            reads the rest of the part
     suppression-without-reason
                             a check-bounds:ok directive with no reason
 

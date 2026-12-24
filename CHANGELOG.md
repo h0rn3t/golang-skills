@@ -4,6 +4,64 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- go-database and go-http explain how to prevent a lost update when two requests
+  load, change and save the same record.
+- go-security covers formula injection in CSV exports.
+- `check-bounds.sh` reports `Close` on a multipart part (`multipart-part-close`) and
+  names the reference to read. The edit hook runs the check after each Go edit.
+- go-code asks which invariants a state change must keep before the body is written:
+  repeated calls, concurrent calls, other owners' data and partial failure.
+- go-concurrency explains how to make a check and its write one step, and that a mutex
+  covers one process only. go-defensive covers the overlap of half-open periods.
+- go-context covers a request that several callers share: one caller leaves, the last
+  caller leaves, the source hangs. See `SHARED-REQUESTS.md`.
+- go-testing asks for expectations that hold for every implementation of the contract
+  and shows a test of a partial failure.
+- `abrun -cross-tests` runs the tests of each arm on the code of every other arm.
+- `abrun protocol` prints the arguments of the quality comparison and judges its report offline.
+- abrun reports count confirmed gate blocks and repeated calls, and separate zero from missing data.
+
+### Changed
+
+- The `resend` evaluation prompt states the limit that its hidden test checks. The test
+  now counts messages from ten concurrent requests. Reports from older corpus digests
+  are not comparable.
+- The verification gate says to run the receipt verifier alone in its own Bash call.
+- The mutation summary lists excluded mutants and unmeasured runs.
+
+### Fixed
+
+- The recovery middleware example breaks the connection if a handler panics after
+  the header was sent. Before, it appended the error text to a complete 200 response.
+- The SSRF example blocks `240.0.0.0/4`, Teredo, site-local and the remaining IPv6
+  forms that embed an IPv4 address. Its allowlist transport closes a refused request's body.
+- The tar example caps the entry count. Before, an archive of empty files passed the size cap.
+- The cache example gives each load a deadline, so a hung load cannot block its key.
+- The go-http and go-context handler examples log the error behind a 500. Before,
+  they logged only a category, or nothing when encoding failed.
+- The message cooldown query also sends the first message, when `last_sent` is `NULL`.
+- The tar example counts skipped entries toward the size cap. Before, an entry of an
+  unknown type passed the cap, and the reader still decompressed its data.
+- The transfer example refuses overdrafts, amounts below one and transfers to the same
+  account. It checks the overdraft on the locked row. Before, the text moved that check
+  outside the transaction, where two concurrent transfers can both pass it.
+- The repository example selects an order by ID and customer. Before, it returned any
+  customer's order.
+- The submitted-signature example accepts a certificate whose key usage is content
+  commitment only, as qualified certificates can have.
+- The text duration example rejects zero and negative values. Before, `"0s"` could
+  remove an HTTP client's timeout.
+- The go-http handler example logs a client disconnect at Debug, as its rule says.
+- go-security says not to close a multipart part. `Close` reads the rest of an
+  oversized upload.
+- The hidden `zoning` test returns only the snapshots that overlap the period, as the
+  fixture's contract promises. Before, it rejected correct solutions.
+- The verification gate parses here-documents, substitutions and text handed to a shell.
+  Before, it blocked a command that only wrote a script with a check in it, and it missed
+  checks in `"$(…)"`, after `if` or `!`, and after a here-document with an apostrophe.
+
 ## [1.75.0] - 2026-12-24
 
 ### Added

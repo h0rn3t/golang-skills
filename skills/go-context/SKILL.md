@@ -8,6 +8,7 @@ description: Use when handling Go context.Context, cancellation, deadlines, time
 ## Resource Routing
 
 - `references/PATTERNS.md` - Read when deriving contexts, checking cancellation, handling HTTP request contexts, or using typed context-value keys.
+- `references/SHARED-REQUESTS.md` - Read when several callers wait for one request or load.
 
 ## Service startup
 
@@ -21,6 +22,20 @@ Verify both lifetimes with explicit synchronization. Cancel startup after
 successful setup and verify a worker still serves a request. Cancel the
 application and wait for the worker to exit. Force a timeout during setup
 and check [partial cleanup](../go-defensive/SKILL.md#partial-initialization).
+
+## Shared Requests
+
+If several callers wait for one request, give that request its own lifetime.
+
+- **One caller leaves.** That caller returns at once. The others keep waiting,
+  so the shared request must not use the first caller's cancellation.
+- **The last caller leaves.** Cancel the request unless its result has another
+  use, such as filling a cache.
+- **The source hangs.** Set a deadline on the shared request itself.
+
+If the contract does not choose between stopping and finishing after the last
+caller, state your choice in the doc comment and the report. Test all three
+cases. See the [shared request example](references/SHARED-REQUESTS.md).
 
 ## Context as First Parameter
 

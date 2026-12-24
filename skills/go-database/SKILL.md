@@ -147,6 +147,11 @@ return nil
   clause and require one changed row. Alternatively lock the relevant row
   inside the transaction before checking. A check before `BeginTx` or
   through `db` can become stale. Concurrent requests can both pass it.
+- If you load a record, change it in Go and save the whole row, a concurrent
+  save is lost. With a version column, set `version = version + 1` where `id` and
+  the loaded `version` match. Map zero changed rows to `ErrConflict`. Without
+  that column, load with `FOR UPDATE` and save in the same transaction.
+  An `UPDATE` of only the supplied, independent columns needs neither.
 - Use a database sequence or identity column for sequential numbers.
   Alternatively enforce uniqueness and retry the insert on that violation.
   Concurrent calls to `SELECT MAX(number) + 1` can return the same number.

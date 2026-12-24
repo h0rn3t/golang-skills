@@ -776,8 +776,8 @@ func TestScriptFunctional(t *testing.T) {
 		violations := filepath.Join(fixturesDir, "bounds", "violations")
 		out := runCommandStdout(t, 1, "bash", script, "--json", violations)
 		got := decode(t, out)
-		if got.Total != 11 || got.Truncated || got.Status != "" {
-			t.Fatalf("violations: want 11 findings, untruncated, no status; got %+v\n%s", got, out)
+		if got.Total != 13 || got.Truncated || got.Status != "" {
+			t.Fatalf("violations: want 13 findings, untruncated, no status; got %+v\n%s", got, out)
 		}
 		const file = "evals/fixtures/bounds/violations/violations.go"
 		for _, want := range []struct {
@@ -800,6 +800,10 @@ func TestScriptFunctional(t *testing.T) {
 			requireFinding(t, got.Findings, file, want.line, want.rule, want.text)
 		}
 		requireFinding(t, got.Findings, "evals/fixtures/bounds/violations/aliased.go", 10, "csv-readall", "Read")
+		// The message sends the agent to the reference with the full rule.
+		for _, line := range []int{14, 31} {
+			requireFinding(t, got.Findings, "evals/fixtures/bounds/violations/multipart.go", line, "multipart-part-close", "RESOURCES.md")
+		}
 
 		// Bounded twins, a request body, a reasoned suppression, and the
 		// patterns in a test file, a generated file, testdata/, and _draft/.
@@ -809,8 +813,8 @@ func TestScriptFunctional(t *testing.T) {
 		}
 
 		out = runCommandStdout(t, 1, "bash", script, "--json", "--limit", "2", violations)
-		if got := decode(t, out); got.Total != 11 || !got.Truncated || len(got.Findings) != 2 {
-			t.Fatalf("--limit 2: want 2 of 11 findings, truncated; got %+v", got)
+		if got := decode(t, out); got.Total != 13 || !got.Truncated || len(got.Findings) != 2 {
+			t.Fatalf("--limit 2: want 2 of 13 findings, truncated; got %+v", got)
 		}
 
 		out = runCommandStdout(t, 0, "bash", script, "--json", filepath.Join(fixturesDir, "no_go_files"))
@@ -3450,7 +3454,7 @@ func TestBoundsRulesNameTheirCheck(t *testing.T) {
 		rules         []string
 	}{
 		{"skills/go-security/references/RESOURCES.md", "## Decoder bounds",
-			[]string{"readall-decompressed", "readall-response-body", "csv-readall", "xlsx-getrows", "xlsx-unzip-limit", "make-unchecked-size"}},
+			[]string{"readall-decompressed", "readall-response-body", "csv-readall", "xlsx-getrows", "xlsx-unzip-limit", "make-unchecked-size", "multipart-part-close"}},
 		{"skills/go-http/references/CLIENTS.md", "### Bounded Response Bodies", []string{"readall-response-body"}},
 		{"skills/go-concurrency/SKILL.md", "### Core Rules", []string{"errgroup-unbounded", "goroutine-per-request"}},
 		{"skills/go-code/SKILL.md", "## Close With The Gate", nil},

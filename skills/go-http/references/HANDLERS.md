@@ -95,6 +95,7 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
     user, err := s.store.Create(r.Context(), req.Name)
     switch {
     case err != nil && errors.Is(r.Context().Err(), context.Canceled):
+        slog.DebugContext(r.Context(), "create user: client gone", "err", err)
         return
     case errors.Is(err, ErrConflict):
         http.Error(w, "name already taken", http.StatusConflict)
@@ -103,7 +104,7 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
         http.Error(w, "upstream timeout", http.StatusGatewayTimeout)
         return
     case err != nil:
-        slog.ErrorContext(r.Context(), "create user", "category", "dependency")
+        slog.ErrorContext(r.Context(), "create user", "err", err) // the cause stays on the server
         http.Error(w, "internal error", http.StatusInternalServerError)
         return
     }
@@ -112,6 +113,7 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
         Name string `json:"name"`
     }{user.ID, user.Name})
     if err != nil { // before any header, so an encode error is still a 500
+        slog.ErrorContext(r.Context(), "encode user", "err", err)
         http.Error(w, "internal error", http.StatusInternalServerError)
         return
     }
@@ -183,6 +185,9 @@ row where that failure can occur:
 
 The request ID reaches the 500 record only through the request-scoped logger
 [go-logging](../../go-logging/SKILL.md#request-scoped-logging) sets up. If the
-repository has one, use it for the example's `slog` calls. This is
+repository has one, use it for the example's `slog` calls. Keep secrets and
+personal data out of the error where you create it
+([go-logging](../../go-logging/SKILL.md#what-not-to-log)). Never drop `err`
+from the record to hide them. Both logging and answering the same error here is
 the handle-once exception owned by
 [go-error-handling](../../go-error-handling/SKILL.md).

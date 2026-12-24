@@ -124,11 +124,17 @@ wg.Wait() // the goroutine's owner waits for it
 A recovery middleware re-panics `http.ErrAbortHandler`.
 `httputil.ReverseProxy` panics with it when the backend body fails mid-copy.
 Middleware that swallows it and writes a 500 hands the client a truncated body
-that reads as a complete response:
+that reads as a complete response.
+A panic after the first write has the same effect: `http.Error` appends its text
+to a 200. If the header was sent, abort the connection. The example uses the
+`responseWriter` from
+[go-logging](../../go-logging/references/LOGGING-PATTERNS.md#http-request-logging-middleware),
+which records that in `wroteHeader`:
 
 ```go
 func recoverer(next http.Handler) http.Handler {
     return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        rw := &responseWriter{ResponseWriter: w}
         defer func() {
             p := recover()
             if p == nil {
@@ -138,9 +144,12 @@ func recoverer(next http.Handler) http.Handler {
                 panic(p) // keep the abort: the client must see a broken response
             }
             slog.ErrorContext(r.Context(), "handler panic", "panic", p, "stack", string(debug.Stack()))
-            http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+            if rw.wroteHeader {
+                panic(http.ErrAbortHandler) // too late for a 500: break the response instead
+            }
+            http.Error(rw, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
         }()
-        next.ServeHTTP(w, r)
+        next.ServeHTTP(rw, r)
     })
 }
 ```

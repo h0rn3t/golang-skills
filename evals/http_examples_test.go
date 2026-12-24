@@ -42,13 +42,34 @@ func TestResponseLimit(t *testing.T) {
 func TestHTTPHandlerExampleRejectsTrailingJSON(t *testing.T) {
 	code := exampleBlock(t, "skills/go-http/references/HANDLERS.md", "## Handler Shape")
 	runExampleTest(t, `package example
-import (json "encoding/json/v2"; "fmt"; "errors"; "log/slog"; "net/http"; "net/http/httptest"; "strings"; "testing"; "context")
+import ("cmp"; json "encoding/json/v2"; "fmt"; "errors"; "log/slog"; "net/http"; "net/http/httptest"; "strings"; "testing"; "context")
 var ErrConflict = errors.New("conflict")
-type store struct { calls int; err error }
+type store struct { calls int; err error; id string }
 type User struct { ID, Name, PasswordHash string }
-func (s *store) Create(_ context.Context, name string) (User, error) { s.calls++; return User{"u1", name, "secret"}, s.err }
+func (s *store) Create(_ context.Context, name string) (User, error) { s.calls++; return User{cmp.Or(s.id, "u1"), name, "secret"}, s.err }
 type Server struct { store *store }
 `+code+`
+func TestUnexpectedErrorIsLoggedNotSent(t *testing.T) {
+ var logs strings.Builder
+ previous := slog.Default()
+ slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+ defer slog.SetDefault(previous)
+ const cause = "dial db.internal:5432: refused"
+ for name, st := range map[string]*store{
+  "store failure":  {err: errors.New(cause)},
+  "encode failure": {id: "\xff"},
+ } {
+  logs.Reset()
+  w := httptest.NewRecorder()
+  (&Server{store: st}).handleCreateUser(w, httptest.NewRequest("POST", "/users", strings.NewReader("{\"name\":\"ok\"}")))
+  if w.Code != 500 || w.Body.String() != "internal error\n" {
+   t.Errorf("%s: status=%d body=%q, want 500 with generic text", name, w.Code, w.Body.String())
+  }
+  if !strings.Contains(logs.String(), "err=") || st.err != nil && !strings.Contains(logs.String(), cause) {
+   t.Errorf("%s: log %q lacks the cause", name, logs.String())
+  }
+ }
+}
 func TestResponseFields(t *testing.T) {
  s := &Server{store: &store{}}
  w := httptest.NewRecorder()
@@ -73,6 +94,10 @@ func TestStoreErrors(t *testing.T) {
  }
 }
 func TestClientGone(t *testing.T) {
+ var logs strings.Builder
+ previous := slog.Default()
+ slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+ defer slog.SetDefault(previous)
  ctx, cancel := context.WithCancel(t.Context())
  cancel()
  s := &Server{store: &store{err: context.DeadlineExceeded}}
@@ -80,6 +105,9 @@ func TestClientGone(t *testing.T) {
  s.handleCreateUser(w, httptest.NewRequestWithContext(ctx, "POST", "/users", strings.NewReader("{\"name\":\"ok\"}")))
  if w.Body.Len() != 0 || w.Header().Get("Content-Type") != "" {
   t.Errorf("handler after client disconnect wrote status=%d body=%q, want nothing", w.Code, w.Body.String())
+ }
+ if !strings.Contains(logs.String(), "level=DEBUG") || strings.Contains(logs.String(), "level=ERROR") {
+  t.Errorf("handler after client disconnect logged %q, want one Debug record", logs.String())
  }
  dctx, dcancel := context.WithTimeout(t.Context(), 0)
  defer dcancel()

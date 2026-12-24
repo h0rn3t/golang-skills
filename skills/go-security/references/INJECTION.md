@@ -43,8 +43,8 @@ rows, err := db.QueryContext(ctx, q, orgID, limit) // col is ours; orgID and lim
 `//nolint:gosec` there needs the allowlist visible in the same function.
 
 Authorization sits on the same boundary. When you select a row by ID, include the
-caller's tenant in the `WHERE` clause. A
-foreign ID then returns `sql.ErrNoRows`. This avoids relying on a later `if`.
+caller's tenant in the `WHERE` clause. A foreign ID then returns `sql.ErrNoRows`.
+This avoids relying on a later `if`.
 
 ```go
 // ✗ Bad — the row is loaded first; the ownership check lives in each handler, until one skips it
@@ -92,10 +92,9 @@ injectable: normalize to `./`+`filepath.Base(name)`, allow-list the extension. A
 ## HTML and templates
 
 The template *source* is code. `template.New("").Parse(text)` on text a client wrote
-lets it call every exported
-method reachable from the data (`{{.Store.DeleteAll}}`) and loop without bound.
-`html/template` escapes the output, not the template. A user-editable message keeps the template fixed
-and takes named placeholders:
+lets it call every exported method reachable from the data (`{{.Store.DeleteAll}}`)
+and loop without bound. `html/template` escapes the output, not the template.
+A user-editable message keeps the template fixed and takes named placeholders:
 
 ```go
 // ✗ Bad — template.Must(template.New("msg").Parse(user.Template)).Execute(w, page)
@@ -120,9 +119,8 @@ Determine the file type from its bytes (`http.DetectContentType` or the format's
 signature) and an extension allowlist. Ignore the client's `Content-Type`. Treat
 uploaded files as untrusted even on download. The stored `Content-Type` can
 come from the uploader. If you serve uploaded `text/html` inline from your origin,
-it runs with your cookies. Serve it as an
-attachment with a type you derived, or from a separate origin that holds no
-session:
+it runs with your cookies. Serve it as an attachment with a type you derived,
+or from a separate origin that holds no session:
 
 ```go
 w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -179,6 +177,9 @@ type partnerTransport struct {
 func (t partnerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
     u := req.URL
     if u.Scheme != "https" || (u.Port() != "" && u.Port() != "443") || !allowedHost(u.Hostname(), t.domain) {
+        if req.Body != nil {
+            _ = req.Body.Close() // RoundTrip owns the body even when it refuses the request
+        }
         return nil, fmt.Errorf("fetch %s: destination not allowlisted", u.Redacted())
     }
     return t.next.RoundTrip(req)
@@ -205,15 +206,20 @@ connection. A rebinding answer and a redirect to `127.0.0.1` fail the same check
 
 ```go
 // blockedPrefixes are the special-purpose ranges the netip.Addr methods below
-// miss; the NAT64 and 6to4 prefixes embed an IPv4 address, metadata included.
+// miss. The IPv6 transition prefixes embed an IPv4 address, metadata included.
 var blockedPrefixes = []netip.Prefix{
     netip.MustParsePrefix("0.0.0.0/8"),
     netip.MustParsePrefix("100.64.0.0/10"), // CGNAT; 100.100.100.200 is Alibaba Cloud metadata
     netip.MustParsePrefix("192.0.0.0/24"),
     netip.MustParsePrefix("198.18.0.0/15"),
-    netip.MustParsePrefix("64:ff9b::/96"),
-    netip.MustParsePrefix("64:ff9b:1::/48"),
-    netip.MustParsePrefix("2002::/16"),
+    netip.MustParsePrefix("240.0.0.0/4"),     // reserved, but some private networks route it
+    netip.MustParsePrefix("::/96"),           // IPv4-compatible
+    netip.MustParsePrefix("::ffff:0:0:0/96"), // IPv4-translated
+    netip.MustParsePrefix("64:ff9b::/96"),    // NAT64
+    netip.MustParsePrefix("64:ff9b:1::/48"),  // local NAT64
+    netip.MustParsePrefix("2001::/32"),       // Teredo
+    netip.MustParsePrefix("2002::/16"),       // 6to4
+    netip.MustParsePrefix("fec0::/10"),       // former site-local
 }
 
 func publicClient() *http.Client {

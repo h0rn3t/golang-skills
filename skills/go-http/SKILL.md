@@ -44,6 +44,8 @@ Preserve the project's JSON version and wire semantics. Keep state local.
 
 Use `func(next http.Handler) http.Handler`. Order layers from the outside
 inward. Recover first, then request ID and logging, then auth and the mux.
+If a handler panics after the header was sent, abort the connection instead of
+writing a 500 ([recoverer](../go-defensive/references/PANIC-RECOVER.md#recover-in-goroutines-and-middleware)).
 Wrap `http.ResponseWriter` only to capture status. Preserve its behavior.
 Use `http.NewResponseController(w)` for deadlines and flushing.
 Avoid assertions on optional interfaces.
@@ -113,6 +115,9 @@ For JSON v2, validate the merged record before saving it.
 4. Validate before saving. Missing members keep their values. In v2,
    `null` sets a member to its zero value. In v1, `null` leaves a
    scalar unchanged and sets a slice, map or pointer to nil.
+5. If two requests can change one record, save only over the version you loaded.
+   Otherwise the later save restores fields that the earlier request changed.
+   Follow the [conditional write](../go-database/SKILL.md#transactions). Return 409 on a conflict.
 
 Here stored tags are non-nil. Omission keeps the tags, `[]` clears them
 and `null` is invalid. If stored tags can be nil, track presence separately.
@@ -141,6 +146,7 @@ if req.Tags == nil {
     return
 }
 acct.Email, acct.Phone, acct.Tags = req.Email, req.Phone, req.Tags // a rejected body never touched acct
+// Step 5: save WHERE version = the loaded version. Zero changed rows → 409.
 ```
 
 ## Related Skills

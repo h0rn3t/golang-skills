@@ -27,6 +27,9 @@
    - Keep the first caller's values but drop its cancellation with
      `context.WithoutCancel`, so a caller that leaves cannot fail other
      waiters. Give `load` its own deadline.
+     A cache can finish the load after the last caller leaves, because the
+     result serves later callers. Without a cache, follow
+     [shared requests](../../go-context/SKILL.md#shared-requests).
    - Finish the entry in a `defer` so a panic cannot block the key forever.
 5. **Bound the cache.** For unbounded keys such as user IDs and query strings,
    cap the entry count or sweep expired entries. Expiry on read alone retains
@@ -39,19 +42,24 @@ values. GC can reclaim the values while keys remain unless
 `runtime.AddCleanup` removes them.
 
 ```go
+const loadTimeout = 5 * time.Second // without it a hung load blocks its key forever
+
 type rateKey struct{ tenant, pair string } // every input the rate depends on
+
 type entry struct {
 	done chan struct{} // closed once rate and err are set
 	rate float64
 	err  error
 	at   time.Time // zero while loading
 }
+
 type Rates struct {
 	load    func(ctx context.Context, key rateKey) (float64, error)
 	ttl     time.Duration
 	mu      sync.Mutex         // guards entries; never held across load
 	entries map[rateKey]*entry // bounded: tenants times currency pairs
 }
+
 func (r *Rates) Get(ctx context.Context, key rateKey) (float64, error) {
 	r.mu.Lock()
 	e, ok := r.entries[key]
@@ -76,7 +84,9 @@ func (r *Rates) Get(ctx context.Context, key rateKey) (float64, error) {
 		r.mu.Unlock()
 		close(e.done)
 	}()
-	e.rate, e.err = r.load(context.WithoutCancel(ctx), key) // its values, not its cancel
+	loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), loadTimeout) // ctx's values, not its cancel
+	defer cancel()
+	e.rate, e.err = r.load(loadCtx, key)
 	return e.rate, e.err
 }
 ```

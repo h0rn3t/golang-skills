@@ -119,7 +119,9 @@ and reserve a cooldown per recipient and purpose in one
 statement. Use an insert with a unique constraint on recipient, purpose, and
 window. A second request then fails the constraint. Alternatively, use `UPDATE …
 SET last_sent = ?
-WHERE user_id = ? AND purpose = ? AND last_sent < ?` that must change one row
+WHERE user_id = ? AND purpose = ? AND (last_sent IS NULL OR last_sent < ?)` that
+must change one row. Without the `IS NULL` branch the first message is never sent.
+The row must exist beforehand
 ([go-database](../../go-database/SKILL.md#transactions) owns the form). A
 `COUNT` of recent sends followed by an `INSERT` lets two concurrent requests
 both count zero. During the cooldown, send nothing new. Return the usual response so it does not

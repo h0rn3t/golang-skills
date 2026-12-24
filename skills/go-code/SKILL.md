@@ -80,11 +80,10 @@ hook_credit=true checks on exit zero. Run missing checks directly.
 ## Incremental Implementation
 
 Test risky assumptions first. Keep each observable path buildable and check
-its callers before relying on it. Leave commits to the host.
+its callers before relying on it.
 
 ## Route Before The First Edit
 
-Load matching companions.
 A local or unexported name alone needs neither `go-naming` nor `go-documentation`.
 
 | Task touches | Skill | Also load |
@@ -149,10 +148,13 @@ Replace stubs within the documented API.
 
 ### Contract Table
 
-Write package tests first. Cover each clause and prohibited effect, including
+Cover each clause and prohibited effect, including
 ordering, nil, empty, invalid inputs, error identity and promised text.
-Correct expectations only against the contract. For complex cases use
+For complex cases use
 [go-testing](../go-testing/SKILL.md#what-earns-a-test).
+If an operation changes state, choose the invariants that apply before the body: repeated calls,
+[concurrent calls](../go-concurrency/SKILL.md#check-and-act-in-one-step), other owners' data and
+[partial failure](../go-testing/references/TEST-PATTERNS.md#partial-failure). Test each one.
 Test ordinary and exceptional library behavior (POST and HEAD on each GET path).
 For [PATCH](../go-http/SKILL.md#partial-updates) verify omitted fields retain
 stored values, explicit empty and null follow the contract and rejection causes no write.
@@ -180,5 +182,3 @@ For dependent decisions follow [business rules](references/NEW-CODE-EXAMPLES.md#
 
 - Every owner in [Route Before The First Edit](#route-before-the-first-edit).
 - [go-style-core](../go-style-core/SKILL.md): house style and reporting guidance.
-- [go-linting](../go-linting/SKILL.md): the closing gate.
-- [go-code-review](../go-code-review/SKILL.md): the checklist on request or before a pull request.

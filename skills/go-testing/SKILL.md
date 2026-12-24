@@ -19,7 +19,7 @@ deterministic and retain them after verification.
 
 - `references/TEST-AUDIT-CAMPAIGN.md` - Read for a whole suite, package or subsystem audit.
 - `references/TEST-AUDIT.md` - Read when auditing tests, consolidating cases or checking overlap across layers.
-- `references/TEST-PATTERNS.md` — Read for golden files, parallel comparisons or fake time examples.
+- `references/TEST-PATTERNS.md` — Read for golden files, parallel comparisons or fake time examples. Also read for partial failure tests.
 - `references/TEST-ORGANIZATION.md` - Read for test double selection and naming, package structure, black-box tests or large suites. Also read when a parent test fails despite passing subtests.
 - `references/VALIDATION-APIS.md` - Read when designing an exported validation function or a `*test` package that other packages' tests call.
 - `references/INTEGRATION.md` - Read when testing external services, HTTP handlers, databases, or long-running setup.
@@ -46,8 +46,17 @@ each case covers. Preserve existing tests unless asked
 4. Check effects such as retry counts. Use spies only for contractual calls.
    Run the same cases against fake and real stores. Apply the integration tag
    only to real runs ([test doubles](references/TEST-ORGANIZATION.md#test-double-types)).
+   For a stored change followed by a failing step, check
+   [what remains](references/TEST-PATTERNS.md#partial-failure).
 5. Skip trivial assignments, forwarding, generated code and compiler guarantees.
    Coverage alone earns no case.
+
+Write each expectation so that it holds for every implementation of the contract.
+If the contract leaves a choice open, such as an error or silence for a refused
+call, accept both and check the promised effect. Do not name an unexported type,
+field or helper in a contract test. If only internal state shows an effect,
+such as released memory, put that check in a separate test file and give the
+reason in a comment.
 
 For a check that can pass without the intended effect, probe
 [weak or vacuous assertions](references/TEST-AUDIT.md#check-assertions).

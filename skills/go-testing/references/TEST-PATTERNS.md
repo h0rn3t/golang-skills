@@ -2,7 +2,7 @@
 
 > Sources: Go 1.27 standard library and linked owner guidance.
 > Authority: project policy and examples.
-> Last verified: 2026-12-16
+> Last verified: 2026-12-24
 
 ### Golden files
 
@@ -78,5 +78,32 @@ func TestDeadline(t *testing.T) {
             t.Fatalf("deadline error = %v", ctx.Err())
         }
     })
+}
+```
+
+### Partial failure
+
+If an operation makes two writes without a transaction, make the second write
+fail. Check the returned error, the state after the first write and the data of
+another owner. Take the expected state from the contract. If the contract does
+not define it, report that gap instead of copying what the code does.
+
+Here the contract stores the new password first and then ends the sessions.
+
+```go
+func TestChangePasswordSessionsDown(t *testing.T) {
+	errDown := errors.New("sessions down")
+	db := newMemDB() // ann and bob each have password "old" and one session
+	db.endErr = errDown
+	err := NewAccounts(db).ChangePassword(t.Context(), "ann", "old", "new")
+	if !errors.Is(err, errDown) {
+		t.Errorf("ChangePassword() error = %v, want %v: ann must learn that old sessions remain", err, errDown)
+	}
+	if got := db.password["ann"]; got != "new" {
+		t.Errorf("ann's password = %q, want %q", got, "new")
+	}
+	if got := db.sessions["bob"]; got != 1 {
+		t.Errorf("bob's sessions = %d, want 1", got)
+	}
 }
 ```

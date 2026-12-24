@@ -37,7 +37,9 @@ Decoders are parsers running on attacker bytes; bound them.
 
 For streaming multipart imports, limit each part before reading its contents.
 Read at most one byte beyond the part limit to detect excess data.
-Reject an oversized part immediately. Do not drain it to reach the next part.
+Reject an oversized part immediately. After that, call neither `part.Close` nor
+`NextPart`. Both read the rest of the current part. Never defer `part.Close`.
+It releases nothing, so omit it on every path.
 If the import must be atomic, validate the bounded input before any write.
 Test the exact byte limit and one extra byte. Check that rejection leaves storage unchanged for atomic imports.
 
@@ -51,7 +53,8 @@ Use a reader with a long tail and check that most of the tail stays unread.
 check can see. It detects compressed input read whole (`readall-decompressed`), an
 outbound body read whole (`readall-response-body`), `csv-readall`, `xlsx-getrows`
 and `xlsx-unzip-limit`. It also detects a size from `strconv.Atoi` with no range
-check before `make` (`make-unchecked-size`). The plugin's edit hook runs
+check before `make` (`make-unchecked-size`) and `Close` on a multipart part
+(`multipart-part-close`). The plugin's edit hook runs
 it on every edited file.
 
 ---

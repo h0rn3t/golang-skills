@@ -148,6 +148,26 @@ func TestPartnerClientRedirect(t *testing.T) {
 		t.Errorf("requests sent = %q, want %q", sent, want)
 	}
 }
+
+type trackedBody struct {
+	strings.Reader
+	closed bool
+}
+
+func (b *trackedBody) Close() error { b.closed = true; return nil }
+
+// The RoundTripper contract: close the request body even when refusing it.
+func TestPartnerClientClosesRefusedBody(t *testing.T) {
+	body := &trackedBody{}
+	resp, err := partnerClient("partner.example").Post("https://evil.example/", "text/plain", body)
+	if err == nil {
+		resp.Body.Close()
+		t.Fatal("Post off the allowlist succeeded")
+	}
+	if !body.closed {
+		t.Error("the refused request's body stayed open")
+	}
+}
 func TestPublicClient(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	defer srv.Close()
@@ -157,6 +177,11 @@ func TestPublicClient(t *testing.T) {
 		"http://100.100.100.200/latest/meta-data/", // CGNAT: Alibaba Cloud metadata
 		"http://[64:ff9b::a9fe:a9fe]/latest",       // NAT64 form of 169.254.169.254
 		"http://[64:ff9b::a9fe:a9fe%25lo]/latest",  // the same with a zone
+		"http://240.0.0.1:1/", "http://255.255.255.255:1/",
+		"http://[::a9fe:a9fe]/latest",        // IPv4-compatible form of 169.254.169.254
+		"http://[::ffff:0:a9fe:a9fe]/latest", // IPv4-translated form
+		"http://[2001:0:a9fe:a9fe::1]:1/",    // Teredo
+		"http://[fec0::1]:1/",                // deprecated site-local
 	} {
 		resp, err := c.Get(raw)
 		if err == nil {
@@ -305,6 +330,7 @@ func TestVerifySubmittedSignature(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "valid", doc: doc, cert: mine},
+		{name: "qualified certificate with content commitment only", doc: doc, cert: issue(t, user, x509.KeyUsageContentCommitment, &userKey.PublicKey, ca, caKey, far)},
 		{name: "other document", doc: []byte("request 42, version 4"), cert: mine, wantErr: true},
 		{name: "issued to a namesake", doc: doc, cert: issue(t, namesake, x509.KeyUsageDigitalSignature, &userKey.PublicKey, ca, caKey, far), wantErr: true},
 		{name: "untrusted issuer", doc: doc, cert: issue(t, user, x509.KeyUsageDigitalSignature, &userKey.PublicKey, otherCA, otherCAKey, far), wantErr: true},
@@ -800,15 +826,81 @@ func TestExtract(t *testing.T) {
 		{Name: "link", Typeflag: tar.TypeSymlink, Linkname: parent},
 		{Name: "hard", Typeflag: tar.TypeLink, Linkname: "top.txt"},
 		{Name: "big.txt", Typeflag: tar.TypeReg, Size: 11},
+		{Name: "skipped", Typeflag: 'Z', Size: 11}, // Next still reads its data
 	} {
 		if err := extract(root, archive(t, hdr), 10); err == nil {
 			t.Errorf("extract(%q) succeeded, want an error", hdr.Name)
 		}
 	}
+	many := make([]*tar.Header, maxEntries+1)
+	for i := range many {
+		many[i] = &tar.Header{Name: "dir/", Typeflag: tar.TypeDir, Mode: 0o750}
+	}
+	if err := extract(root, archive(t, many[:maxEntries]...), 10); err != nil {
+		t.Errorf("extract of %d entries: %v", maxEntries, err)
+	}
+	if err := extract(root, archive(t, many...), 10); err == nil {
+		t.Errorf("extract of %d entries without content succeeded, want an error", len(many))
+	}
 	for _, name := range []string{filepath.Join(parent, "evil.txt"), filepath.Join(dest, "link"), filepath.Join(dest, "big.txt")} {
 		if _, err := os.Lstat(name); err == nil {
 			t.Errorf("%s exists after a refused entry", name)
 		}
+	}
+}
+`)
+}
+
+// A panic after the header was sent must reach the client as a broken response.
+func TestDefensiveExampleRecoverer(t *testing.T) {
+	writer := exampleBlock(t, "skills/go-logging/references/LOGGING-PATTERNS.md", "## HTTP Request Logging Middleware")
+	_, writer, ok := strings.Cut(writer, "type responseWriter struct")
+	if !ok {
+		t.Fatal("go-logging has no responseWriter")
+	}
+	code := exampleBlock(t, "skills/go-defensive/references/PANIC-RECOVER.md", "A recovery middleware")
+	runExampleTest(t, `package example
+import ("errors"; "io"; "log/slog"; "net/http"; "net/http/httptest"; "runtime/debug"; "testing")
+type responseWriter struct`+writer+code+`
+func TestRecoverer(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		handler http.HandlerFunc
+		status  int // 0: the client must see a broken response
+	}{
+		{"no panic", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }, http.StatusNoContent},
+		{"before the header", func(http.ResponseWriter, *http.Request) { panic("boom") }, http.StatusInternalServerError},
+		{"after a flushed write", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, "partial")
+			_ = http.NewResponseController(w).Flush()
+			panic("boom")
+		}, 0},
+		{"after a buffered write", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, "partial")
+			panic("boom")
+		}, 0},
+		{"abort", func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(recoverer(tt.handler))
+			defer srv.Close()
+			resp, err := http.Get(srv.URL)
+			var status int
+			if err == nil {
+				_, err = io.ReadAll(resp.Body)
+				status = resp.StatusCode
+				_ = resp.Body.Close()
+			}
+			if tt.status == 0 {
+				if err == nil {
+					t.Errorf("client read a complete response with status %d, want a broken one", status)
+				}
+				return
+			}
+			if err != nil || status != tt.status {
+				t.Errorf("status = %d, err = %v; want %d, nil", status, err, tt.status)
+			}
+		})
 	}
 }
 `)
@@ -941,6 +1033,9 @@ func TestRates(t *testing.T) {
 	release := make(chan struct{})
 	r := &Rates{ttl: time.Minute, entries: map[rateKey]*entry{}, load: func(ctx context.Context, key rateKey) (float64, error) {
 		loads.Add(1)
+		if _, ok := ctx.Deadline(); !ok {
+			t.Error("load has no deadline: a hung load would block the key forever")
+		}
 		<-release
 		if key.tenant == "down" {
 			return 0, errors.New("upstream down")

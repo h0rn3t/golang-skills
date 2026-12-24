@@ -47,10 +47,11 @@ var ErrNotFound = errors.New("not found")
 
 type OrderRepo struct{ db *sql.DB }
 
-func (r *OrderRepo) ByID(ctx context.Context, id int64) (Order, error) {
-    const q = `SELECT id, customer_id, total_cents FROM orders WHERE id = $1`
+// ByID returns the customer's order. Another customer's order is ErrNotFound.
+func (r *OrderRepo) ByID(ctx context.Context, customerID, id int64) (Order, error) {
+    const q = `SELECT id, customer_id, total_cents FROM orders WHERE id = $1 AND customer_id = $2`
     var o Order
-    err := r.db.QueryRowContext(ctx, q, id).Scan(&o.ID, &o.CustomerID, &o.TotalCents)
+    err := r.db.QueryRowContext(ctx, q, id, customerID).Scan(&o.ID, &o.CustomerID, &o.TotalCents)
     if errors.Is(err, sql.ErrNoRows) {
         return Order{}, fmt.Errorf("order %d: %w", id, ErrNotFound)
     }
@@ -63,6 +64,9 @@ func (r *OrderRepo) ByID(ctx context.Context, id int64) (Order, error) {
 
 `QueryRowContext(...).Scan` closes the row for you. Wrap `ErrNotFound` with
 `%w` so the handler's `errors.Is(err, ErrNotFound)` still matches.
+If a row has an owner or tenant, include it in the `WHERE` clause. Take its value
+from the authenticated caller
+([go-security](../../go-security/references/ACCESS-CONTROL.md#the-tenant-the-check-saw)).
 
 ## Transaction helper
 
@@ -82,41 +86,51 @@ func withTx(ctx context.Context, db *sql.DB, fn func(tx *sql.Tx) error) error {
     return nil
 }
 
+var ErrInsufficientFunds = errors.New("insufficient funds")
+
 func (r *AccountRepo) Transfer(ctx context.Context, from, to int64, cents int64) error {
+    if cents <= 0 || from == to { // a negative amount would debit the receiver
+        return fmt.Errorf("transfer %d cents from %d to %d: invalid amount or accounts", cents, from, to)
+    }
     return withTx(ctx, r.db, func(tx *sql.Tx) error {
         // ORDER BY id takes both locks in one fixed order, so two opposite
         // transfers cannot deadlock each other.
         if _, err := tx.ExecContext(ctx, `SELECT id FROM accounts WHERE id IN ($1, $2) ORDER BY id FOR UPDATE`, from, to); err != nil {
             return fmt.Errorf("lock accounts: %w", err)
         }
-        if err := move(ctx, tx, from, -cents); err != nil {
+        balance, err := move(ctx, tx, from, -cents)
+        if err != nil {
             return fmt.Errorf("debit %d: %w", from, err)
         }
-        if err := move(ctx, tx, to, cents); err != nil {
+        if balance < 0 { // read under the lock; the rollback undoes the debit
+            return fmt.Errorf("debit %d: %w", from, ErrInsufficientFunds)
+        }
+        if _, err := move(ctx, tx, to, cents); err != nil {
             return fmt.Errorf("credit %d: %w", to, err)
         }
         return nil
     })
 }
 
-// move applies a signed delta to one account, reporting ErrNotFound when the
-// account does not exist.
-func move(ctx context.Context, tx *sql.Tx, id, delta int64) error {
-    const q = `UPDATE accounts SET balance_cents = balance_cents + $1 WHERE id = $2 RETURNING id`
-    var updated int64
-    err := tx.QueryRowContext(ctx, q, delta, id).Scan(&updated)
+// move applies a signed delta to one account and returns the new balance. It
+// reports ErrNotFound when the account does not exist.
+func move(ctx context.Context, tx *sql.Tx, id, delta int64) (int64, error) {
+    const q = `UPDATE accounts SET balance_cents = balance_cents + $1 WHERE id = $2 RETURNING balance_cents`
+    var balance int64
+    err := tx.QueryRowContext(ctx, q, delta, id).Scan(&balance)
     if errors.Is(err, sql.ErrNoRows) {
-        return ErrNotFound
+        return 0, ErrNotFound
     }
-    return err
+    return balance, err
 }
 ```
 
 `accounts.id` is a primary key. Require one row from each `UPDATE ... RETURNING`.
 If either account is missing, `Scan` returns `sql.ErrNoRows` and `withTx`
 rolls back the transfer. With `ExecContext`, check `RowsAffected` to avoid
-committing only one side. This example covers transaction ownership.
-Validate positive amounts, self-transfers and overdrafts at the domain boundary.
+committing only one side. Check the overdraft inside the transaction. Two
+concurrent transfers can both pass a balance check made before it.
+Before the call, check that the caller may debit `from`.
 
 For invariants across rows, set `sql.TxOptions{Isolation: sql.LevelSerializable}`.
 On serialization failure (Postgres SQLSTATE `40001`), retry the entire

@@ -468,7 +468,9 @@ func TestImplementationEvidence(t *testing.T) {
 	patch := guidanceSection(t, "go-code/SKILL.md", "### Contract Table", "### Plain Code")
 	requireGuidance(t, patch, "omitted fields", "stored values", "no write")
 	multipart := guidanceSection(t, "go-security/references/RESOURCES.md", "For streaming multipart imports", "For CSV, count")
-	requireGuidance(t, multipart, "one byte beyond", "before any write", "one extra byte")
+	requireGuidance(t, multipart, "one byte beyond", "before any write", "one extra byte", "`part.Close`", "`NextPart`")
+	surface := guidanceSection(t, "go-security/SKILL.md", "## HTTP Surface", "CORS relaxes")
+	requireGuidance(t, surface, "`NextPart`", "`Close`", "RESOURCES.md#decoder-bounds")
 	logging := guidanceSection(t, "go-logging/SKILL.md", "## Request-Scoped Logging", "## Log or Return")
 	requireGuidance(t, logging, "existing accessor", "logger.InfoContext", "default logger")
 }

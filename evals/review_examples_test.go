@@ -50,6 +50,21 @@ func TestParse(t *testing.T){
 `)
 }
 
+// A zero http.Client.Timeout means no limit, so "0s" must not reach one.
+func TestDefensiveExampleTextDuration(t *testing.T) {
+	code := exampleBlock(t, "skills/go-defensive/references/TIME-ON-THE-WIRE.md", "### Human-readable duration")
+	runExampleTest(t, `package example
+import ("fmt"; "testing"; "time")
+`+code+`
+func TestTimeout(t *testing.T) {
+ if got, err := (Config{Timeout: "1m30s"}).timeout(); err != nil || got != 90*time.Second { t.Errorf("timeout(1m30s) = %v, %v; want 1m30s, nil", got, err) }
+ for _, in := range []string{"", "5", "0s", "-1s"} {
+  if got, err := (Config{Timeout: in}).timeout(); err == nil { t.Errorf("timeout(%q) = %v, want an error", in, got) }
+ }
+}
+`)
+}
+
 func TestNumericIteratorExamples(t *testing.T) {
 	const path = "skills/go-generics/SKILL.md"
 	runExampleTest(t, `package example

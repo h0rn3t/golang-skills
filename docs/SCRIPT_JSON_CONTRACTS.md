@@ -53,7 +53,7 @@ not build.
 
 `rule` is one of `readall-response-body`, `readall-decompressed`,
 `csv-readall`, `xlsx-getrows`, `xlsx-unzip-limit`, `errgroup-unbounded`,
-`goroutine-per-request`, `make-unchecked-size`, and
+`goroutine-per-request`, `make-unchecked-size`, `multipart-part-close`, and
 `suppression-without-reason`. A `// check-bounds:ok <reason>` comment removes
 the findings on its own line and the next; one without a reason removes
 nothing and is itself a finding. It skips what `check-errors.sh` skips and

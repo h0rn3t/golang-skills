@@ -127,6 +127,34 @@ takes the same read lock. A waiting writer blocks the second `RLock` and
 causes a deadlock. Let both public methods call a shared `…Locked` method
 that assumes the caller holds the lock.
 
+## Check and Act in One Step
+
+If concurrent callers can all pass one check before any of them acts, join the
+check with the write that stops the next caller. Two separately locked calls
+still leave a gap, and `go test -race` does not report it.
+
+```go
+// Begin reports whether key can act now. The limit holds for one Cooldown.
+func (c *Cooldown) Begin(key string, now time.Time) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if last, ok := c.last[key]; ok && now.Sub(last) < c.every {
+		return false
+	}
+	c.last[key] = now // reserved before the caller sends anything
+	return true
+}
+```
+
+- Hold the lock for the check and the reservation. Release it before a slow
+  effect such as a message or a payment.
+- A mutex covers one process. If replicas share the limit, use a
+  [conditional write](../go-database/SKILL.md#transactions) in their shared store.
+  State the scope of the guarantee in the doc comment.
+- Release callers together against a store that delays its read. Count the
+  effects, not the errors. Do not wait until every caller reaches the store,
+  because a correct implementation can admit them one at a time.
+
 ## Channel Direction
 
 > **Normative**: Specify channel direction where possible.

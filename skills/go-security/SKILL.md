@@ -123,6 +123,11 @@ for key derivation, TLS defaults and cookie flags.
 Follow [go-http](../go-http/SKILL.md) for server construction.
 Check `ReadHeaderTimeout`, `MaxBytesReader` on every decoded body,
 `MaxHeaderValueCount` and `http.NewCrossOriginProtection`.
+
+If you read an upload part by part with `NextPart`, never call or defer `Close`
+on a part. It reads the rest of the part past your limit and releases nothing.
+For part limits, see [decoder bounds](references/RESOURCES.md#decoder-bounds).
+
 Set session cookies with the following protections.
 
 ```go

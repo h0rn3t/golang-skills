@@ -191,13 +191,13 @@ func handler(w http.ResponseWriter, r *http.Request) {
             // The incoming request itself was cancelled; no response is needed.
             return
         }
-        slog.ErrorContext(ctx, "slow operation", "category", "dependency")
+        slog.ErrorContext(ctx, "slow operation", "err", err) // the cause stays on the server
         http.Error(w, "internal error", http.StatusInternalServerError)
         return
     }
     body, err := json.Marshal(result) // encoding/json/v2; an encode error must still get a 500
     if err != nil {
-        slog.ErrorContext(ctx, "encode result", "category", "encoding")
+        slog.ErrorContext(ctx, "encode result", "err", err)
         http.Error(w, "internal error", http.StatusInternalServerError)
         return
     }
@@ -208,9 +208,9 @@ func handler(w http.ResponseWriter, r *http.Request) {
 
 Check `r.Context().Err()` before omitting a response. A child operation
 can return `context.Canceled` while the request remains active.
-Sending no response then implies HTTP 200. Keep internal details private.
+Sending no response then implies HTTP 200. Log the cause. Send generic text.
 Use [HTTP error mapping](../../go-http/references/HANDLERS.md#mapping-errors-to-status-codes)
-for status codes and sanitized server diagnostics.
+for status codes.
 
 The `r.Context()` is cancelled when:
 - The client closes the connection

@@ -82,7 +82,8 @@ func verifySubmittedSignature(doc, sig, certDER []byte, roots, intermediates *x5
     }); err != nil {
         return nil, fmt.Errorf("signature certificate chain: %w", err)
     }
-    if cert.KeyUsage&x509.KeyUsageDigitalSignature == 0 {
+    const signing = x509.KeyUsageDigitalSignature | x509.KeyUsageContentCommitment // qualified certificates can set only the second
+    if cert.KeyUsage&signing == 0 {
         return nil, errors.New("signature certificate: not issued for signing")
     }
     if cert.Subject.SerialNumber != userID { // the identifier stored at registration, not a display name

@@ -242,7 +242,7 @@ func (c *checker) decompressCall(expr ast.Expr) bool {
 type assignment struct {
 	name   string
 	pos    token.Pos
-	origin string // "decompress", "csv", "xlsx", "errgroup", "parse", or "" for anything else
+	origin string // "decompress", "csv", "xlsx", "errgroup", "parse", "multipart", or "" for anything else
 }
 
 type span struct{ from, to token.Pos }
@@ -411,6 +411,13 @@ func (c *checker) origin(expr ast.Expr) string {
 	case c.pkgCall(expr, "strconv", "Atoi", "ParseInt", "ParseUint"):
 		return "parse"
 	}
+	// By method name: a handler gets the reader from (*http.Request).MultipartReader
+	// and imports no mime/multipart.
+	if call, ok := expr.(*ast.CallExpr); ok && len(call.Args) == 0 {
+		if sel, ok := call.Fun.(*ast.SelectorExpr); ok && (sel.Sel.Name == "NextPart" || sel.Sel.Name == "NextRawPart") {
+			return "multipart"
+		}
+	}
 	if lit, ok := expr.(*ast.CompositeLit); ok && c.errgroupType(lit.Type) {
 		return "errgroup"
 	}
@@ -468,6 +475,9 @@ func (c *checker) checkCall(call *ast.CallExpr, facts *funcFacts) {
 	case sel.Sel.Name == "GetRows" && origin == "xlsx":
 		c.report(call.Pos(), "xlsx-getrows",
 			"GetRows returns every row up to the last filled one: iterate Rows and stop at the row cap")
+	case sel.Sel.Name == "Close" && len(call.Args) == 0 && origin == "multipart":
+		c.report(call.Pos(), "multipart-part-close",
+			"Close reads the rest of the part, past any limit, and releases nothing: remove the call. Before you change the limit logic, read go-security references/RESOURCES.md, Decoder bounds")
 	case sel.Sel.Name == "Go" && origin == "errgroup" && named && !facts.limited[ident.Name] && inside(facts.loops, call.Pos()):
 		c.report(call.Pos(), "errgroup-unbounded",
 			"errgroup Go in a loop with no SetLimit on the group starts one goroutine per element: call SetLimit(n) before the loop")

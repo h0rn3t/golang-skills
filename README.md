@@ -431,7 +431,7 @@ These additional checks were outside the reported comparison.
 
 ## Project structure
 
-[`skills/`](skills/) contains **26 modular skills**, **107 reference files**,
+[`skills/`](skills/) contains **26 modular skills**, **108 reference files**,
 **13 bundled scripts** and **7 asset templates**.
 
 | Directory | Contents |

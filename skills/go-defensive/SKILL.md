@@ -135,6 +135,27 @@ name or a string parsed with `time.ParseDuration`. By default,
 `encoding/json/v2` cannot marshal a duration.
 See [TIME-ON-THE-WIRE.md](references/TIME-ON-THE-WIRE.md#json-fields).
 
+### Overlap of Half-Open Periods
+
+For periods `[From, To)`, compute the common part before you build gaps or write.
+Periods that only touch have no common part.
+
+```go
+func overlap(a, b Period) (Period, bool) {
+	if b.From.After(a.From) {
+		a.From = b.From
+	}
+	if b.To.Before(a.To) {
+		a.To = b.To
+	}
+	return a, a.From.Before(a.To)
+}
+```
+
+Build each gap from the clipped edges. Test the classes the caller can receive:
+apart, touching, nested and partly overlapping. Check that no write is empty,
+reversed or outside the requested period.
+
 ## Avoid Mutable Globals
 
 Inject dependencies instead of mutating globals, so tests need no global
@@ -220,7 +241,7 @@ err = s.workspaces.RemoveAll(id.String()) // a canonical UUID is one entry
 ### Archive Entries
 
 Check each entry's name, type and size. Create parents with `root.MkdirAll`.
-Reject links from the archive. Cap the total size.
+Reject links from the archive. Cap the total size and the entry count.
 See [ARCHIVES.md](references/ARCHIVES.md) for the `archive/tar` loop and `archive/zip` checks.
 
 ## Panic and Recover

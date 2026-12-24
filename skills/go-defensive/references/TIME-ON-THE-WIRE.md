@@ -56,7 +56,14 @@ type Config struct {
 }
 
 func (c Config) timeout() (time.Duration, error) {
-  return time.ParseDuration(c.Timeout)
+  d, err := time.ParseDuration(c.Timeout)
+  if err != nil {
+    return 0, fmt.Errorf("timeout: %w", err)
+  }
+  if d <= 0 { // "0s" and "-1s" parse; a zero http.Client.Timeout means no limit
+    return 0, fmt.Errorf("timeout %q: want a positive duration", c.Timeout)
+  }
+  return d, nil
 }
 ```
 

@@ -68,6 +68,29 @@ func TestMissingAccountRollsBack(t *testing.T) {
   if err:=db.Close();err!=nil {t.Fatal(err)}
  }
 }
+
+func TestTransferRefusals(t *testing.T) {
+ for _, tt := range []struct {
+  name string
+  from, to, cents, balance int64
+  wantErr error // nil: any error, refused before a transaction starts
+  rollbacks int
+ }{
+  {name: "overdraft", from: 1, to: 2, cents: 100, balance: -1, wantErr: ErrInsufficientFunds, rollbacks: 1},
+  {name: "zero amount", from: 1, to: 2, cents: 0},
+  {name: "negative amount", from: 1, to: 2, cents: -100},
+  {name: "same account", from: 1, to: 1, cents: 100},
+ } {
+  t.Run(tt.name, func(t *testing.T) {
+   conn := &testConn{balance: tt.balance}
+   db := sql.OpenDB(conn)
+   defer db.Close()
+   err := (&AccountRepo{db: db}).Transfer(t.Context(), tt.from, tt.to, tt.cents)
+   if err == nil || tt.wantErr != nil && !errors.Is(err, tt.wantErr) { t.Errorf("Transfer(%d, %d, %d) error = %v, want %v", tt.from, tt.to, tt.cents, err, tt.wantErr) }
+   if conn.commits != 0 || conn.rollbacks != tt.rollbacks { t.Errorf("commit/rollback calls = %d/%d, want 0/%d", conn.commits, conn.rollbacks, tt.rollbacks) }
+  })
+ }
+}
 `+accountDriver)
 }
 
@@ -136,13 +159,13 @@ func TestOpenTestDB(t *testing.T) {
 }
 
 // accountDriver is a database/sql driver whose UPDATE ... RETURNING finds every
-// account except missingID; both transaction examples run against it.
+// account except missingID and reports balance as its new balance.
 const accountDriver = `
 // Checks how Go code reacts to EOF from the driver; SQL runs only in integration tests.
 type testConn struct {
  beginErr, commitErr, rollbackErr error
  commits, rollbacks int
- missingID int64
+ missingID, balance int64
 }
 func (c *testConn) Connect(context.Context) (driver.Conn, error) { return c, nil }
 func (c *testConn) Driver() driver.Driver { return c }
@@ -158,15 +181,15 @@ func (c *testConn) ExecContext(context.Context, string, []driver.NamedValue) (dr
 }
 func (c *testConn) QueryContext(_ context.Context, _ string, args []driver.NamedValue) (driver.Rows, error) {
  id := args[1].Value.(int64)
- return &accountRows{id: id, available: id != c.missingID}, nil
+ return &accountRows{balance: c.balance, available: id != c.missingID}, nil
 }
-type accountRows struct { id int64; available bool }
-func (*accountRows) Columns() []string {return []string{"id"}}
+type accountRows struct { balance int64; available bool }
+func (*accountRows) Columns() []string {return []string{"balance_cents"}}
 func (*accountRows) Close() error {return nil}
 func (r *accountRows) Next(dest []driver.Value) error {
  if !r.available {return io.EOF}
  r.available=false
- dest[0]=r.id
+ dest[0]=r.balance
  return nil
 }
 func (c *testConn) Commit() error { c.commits++; return c.commitErr }

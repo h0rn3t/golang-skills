@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.75.0] - 2026-12-24
+
 ### Added
 
 - Three implementation tasks on which Haiku 5.5 can fail without skills:
@@ -22,7 +24,6 @@ All notable changes to this repository are documented here.
 
 - The prompt note names go-error-handling for a stub that returns a function and
   an error, and for code that already calls `fmt.Errorf`.
-
 - `setup-lint.sh` and `pre-review.sh` run beside another golangci-lint process.
   Before, the first script failed and the second reported lint as unavailable.
 - Prompt routing recognizes «отрефактори» and «відрефактори», reported leaks and

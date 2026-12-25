@@ -144,7 +144,7 @@ Extraction notes:
 - **Preserve the original order of side effects exactly.** Extraction is safe;
   reordering is not.
 - For intervals, history, reconciliation, and mode or role branches, follow
-  [go-code Business Rules](../../go-code/SKILL.md#business-rules). Name each
+  [go-code Business Rules](../../go-code/references/NEW-CODE-EXAMPLES.md#business-rules). Name each
   step's result. Keep effects at the entry point. Parse untyped data once.
 - Extracted functions inherit the caller's context — pass `ctx`, never create
   a new one ([go-context](../../go-context/SKILL.md)).

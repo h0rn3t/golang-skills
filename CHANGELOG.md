@@ -4,6 +4,33 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- go-concurrency shows an atomic update of a stored record: one lock from the read to
+  the save. go-database links to it for a store with separate reads and saves.
+- go-code routes concurrent updates, shared requests, reservations and ending workers to
+  go-concurrency. The prompt note names the skill before the first edit when a contract
+  or the request describes concurrent callers.
+- go-context, go-performance and go-defensive say what a panic in a shared request does:
+  state the precondition, or recover around the external call alone.
+- go-testing shows tests of limits, a zero interval, a wrong JSON type, a store that
+  fails before the effect, a failed delete and the `Allow` header of a 405.
+- Reference solutions and control defects for seven more implementation tasks.
+
+### Changed
+
+- The verification gate says that nothing in a blocked command ran and gives the order:
+  the file change, the verifier, the remaining checks.
+- The implementation tasks `account`, `profile`, `pool`, `gateway`, `newsletter` and
+  `fetch` state more of their contract, and hidden tests check it. Reports from older
+  corpus digests are not comparable.
+- `abrun -mutants` keeps the result of each mutant. One uncertain mutant no longer hides
+  the rest of the series. Reports list `attempts` with reasons, exclude proven equivalent
+  boundary changes and say whether the sample is `complete`. The protocol credits only
+  complete samples, so an older report leaves its mutation criterion unconfirmed.
+- abrun reports the cause of each gate block apart from its call. `blocks.events` replaces
+  `blocks.cause_unknown`.
+
 ## [1.76.0] - 2026-12-25
 
 ### Added

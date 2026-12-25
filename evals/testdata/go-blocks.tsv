@@ -20,6 +20,7 @@ skills/go-code-refactor/references/STRUCTURAL.md	2	f99befbe53d27c0c	illustrative
 skills/go-concurrency/SKILL.md	1	b09cde2129dfb893	wrapped-fragment	TestCallbackJoin
 skills/go-concurrency/SKILL.md	2	24d1db0934262faa	wrapped-fragment	TestConcurrencyExampleWaitGroupGo
 skills/go-concurrency/SKILL.md	3	6836025667b69386	wrapped-fragment	TestCheckAndActExample
+skills/go-concurrency/SKILL.md	4	6cd838ce378ac932	wrapped-fragment	TestAtomicUpdateExample
 skills/go-concurrency/references/ADVANCED-PATTERNS.md	1	f8761fa9be362cb8	illustrative	partial idiom in Bounded Work with errgroup
 skills/go-concurrency/references/ADVANCED-PATTERNS.md	2	e72b437be2dbab8d	illustrative	partial idiom in Channels of Channels
 skills/go-concurrency/references/ADVANCED-PATTERNS.md	3	51619ffbcbed1282	illustrative	partial idiom in Channels of Channels
@@ -81,6 +82,7 @@ skills/go-defensive/references/PANIC-RECOVER.md	2	d52bc13d19875e68	illustrative	
 skills/go-defensive/references/PANIC-RECOVER.md	3	21cff162c0dd93d1	wrapped-fragment	TestDefensiveParseAndTime
 skills/go-defensive/references/PANIC-RECOVER.md	4	00b056d875485085	illustrative	partial idiom in Recover in Goroutines and Middleware
 skills/go-defensive/references/PANIC-RECOVER.md	5	90b30d8a7296e346	wrapped-fragment	TestDefensiveExampleRecoverer
+skills/go-defensive/references/PANIC-RECOVER.md	6	736605eb0b715305	wrapped-fragment	TestSharedPanicPolicies
 skills/go-defensive/references/TIME-ON-THE-WIRE.md	1	5bd2ee635762098b	illustrative	partial idiom in JSON Fields
 skills/go-defensive/references/TIME-ON-THE-WIRE.md	2	50b0ea106bc7ff72	wrapped-fragment	TestDefensiveParseAndTime
 skills/go-defensive/references/TIME-ON-THE-WIRE.md	3	1f86dd42f01f1d1e	wrapped-fragment	TestDefensiveExampleTextDuration
@@ -259,7 +261,9 @@ skills/go-testing/SKILL.md	1	d61d0bf6f0fd295a	illustrative	partial idiom in Use 
 skills/go-testing/references/TEST-PATTERNS.md	1	8b47f5d441e91ce9	illustrative	partial idiom in Golden files
 skills/go-testing/references/TEST-PATTERNS.md	2	c29ebf14f3dd8157	wrapped-fragment	TestComparisonAndClockExamples
 skills/go-testing/references/TEST-PATTERNS.md	3	76f30c11ee57a307	wrapped-fragment	TestComparisonAndClockExamples
-skills/go-testing/references/TEST-PATTERNS.md	4	d7ec43df44901713	wrapped-fragment	TestPartialFailureExample
+skills/go-testing/references/TEST-PATTERNS.md	4	d445a3076a371f46	wrapped-fragment	TestLimitExamples
+skills/go-testing/references/TEST-PATTERNS.md	5	9079dc8aa453cf80	wrapped-fragment	TestDependencyFailureExamples
+skills/go-testing/references/TEST-PATTERNS.md	6	d7ec43df44901713	wrapped-fragment	TestPartialFailureExample
 skills/go-testing/SKILL.md	2	564f5d8c5045651a	wrapped-fragment	TestTestingExampleHelper
 skills/go-testing/SKILL.md	3	4a70127049fc0af8	illustrative	partial idiom in Test Error Semantics
 skills/go-testing/references/INTEGRATION.md	1	af48752780831466	illustrative	partial idiom in TestMain

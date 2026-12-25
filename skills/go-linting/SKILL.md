@@ -17,9 +17,11 @@ Use the repository gate. Otherwise check affected packages and consumers
 with gofmt -l, go build, go vet, go test -race -json, go fix -diff and
 golangci-lint run (use the bundled config if none exists). Inspect output
 and test events. Run govulncheck and go mod tidy -diff for dependency changes
-including staged files, release or request. Report omissions. After the last
-edit run the hook receipt verifier first if applicable. Credit only matching
-hook_credit=true checks on exit zero. Run missing checks directly.
+including staged files, release or request. Report omissions. Change files
+and run checks in separate Bash calls. After the last edit run the hook
+receipt verifier alone first if applicable. Credit only matching
+hook_credit=true checks on exit zero. Then run missing checks. If a hook
+blocks a call, nothing in it ran. Repeat its file change first.
 <!-- /compact-go -->
 
 ## Resource Routing
@@ -65,8 +67,9 @@ go mod tidy -diff     # go.mod/go.sum drift; prints the change, writes nothing
 
 ### Collect evidence
 
-- If the plugin hook runs, follow [receipt verification](references/RECEIPTS.md)
-  after the last Go edit, before direct checks. Credit a check only on exit zero
+- If the plugin hook runs, change files, run the verifier and run the checks in
+  three separate Bash calls, in that order. Follow [receipt verification](references/RECEIPTS.md)
+  after the last Go edit. Credit a check only on exit zero
   and `hook_credit=true` for the exact scope. Hook output alone earns no credit.
 - After `go build` passes, run the remaining checks that write no files as
   separate calls in one message. If the host cancels a call because another

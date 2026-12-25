@@ -68,8 +68,9 @@ wg.Go(func() { process(ctx, second) })
 wg.Wait()
 ```
 
-`process` must honor `ctx` and must not panic; `WaitGroup.Go` does not propagate
-errors or cancel tasks. For variable-size input or sibling cancellation on
+`process` must honor `ctx` and must not panic. `WaitGroup.Go` does not propagate
+errors or cancel tasks, and a panic ends the process. If the task can panic,
+[recover at its call](../go-defensive/SKILL.md#panic-and-recover). For variable-size input or sibling cancellation on
 error, use the bounded `errgroup` pattern in `references/ADVANCED-PATTERNS.md`.
 `bash <installed-skill-dir>/../go-security/scripts/check-bounds.sh` reports
 an errgroup `Go` in a loop without `SetLimit` (`errgroup-unbounded`).
@@ -146,11 +147,31 @@ func (c *Cooldown) Begin(key string, now time.Time) bool {
 }
 ```
 
-- Hold the lock for the check and the reservation. Release it before a slow
-  effect such as a message or a payment.
+An update that reads a record, changes it and saves it is one step too. Two
+calls that are each safe for concurrent use do not make a safe update.
+
+```go
+// Update changes one stored record. mu also covers Get: a Put by another
+// Update between Get and Put would be lost. It covers this process only.
+func (s *Settings) Update(ctx context.Context, id string, change func(*Record)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, err := s.store.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	change(&r)
+	return s.store.Put(ctx, r)
+}
+```
+
+- Hold the lock for the check and the reservation, or from the read to the
+  write. Release it before a slow effect such as a message or a payment.
+- Send every writer of the record through the same lock.
 - A mutex covers one process. If replicas share the limit, use a
   [conditional write](../go-database/SKILL.md#transactions) in their shared store.
   State the scope of the guarantee in the doc comment.
+- A sequential transformation of local values needs no lock.
 - Release callers together against a store that delays its read. Count the
   effects, not the errors. Do not wait until every caller reaches the store,
   because a correct implementation can admit them one at a time.

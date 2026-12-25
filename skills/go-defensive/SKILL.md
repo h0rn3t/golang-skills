@@ -254,6 +254,10 @@ See [ARCHIVES.md](references/ARCHIVES.md) for the `archive/tar` loop and `archiv
 - Recover internal control-flow panics at the package boundary. Return an error.
 - `net/http` only recovers in the handler goroutine. Recover in a deferred
   function in each new goroutine if its panic must not end the process.
+- If callers share one external call and the contract promises them an error
+  after a panic, recover around that call only, in the goroutine that makes it.
+  A wider `recover` hides bugs of the cache itself. Without that promise, state
+  the precondition that the call must not panic.
 
 See [PANIC-RECOVER.md](references/PANIC-RECOVER.md).
 

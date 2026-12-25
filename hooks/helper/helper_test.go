@@ -86,6 +86,18 @@ func TestCommandForms(t *testing.T) {
 		{"bash ci.sh", nil},
 		{"echo 'go vet .' || bash", nil},
 
+		{"cat > x_test.go <<'EOF'\npackage x\n\n// Run: go test -race ./... && go vet ./...; gofmt -l .\nEOF", nil},
+		{"python3 - <<'EOF' && ls\nfrom pathlib import Path\nPath('ci.sh').write_text('go test ./...\\n')\nEOF", nil},
+		{"python3 -c 'print(\"x; go vet ./...\")'; ls", nil},
+		{"cat >> README.md <<'EOF'\ngo test ./...\nEOF\ncat README.md && git diff --stat; ls", nil},
+
+		// A change and a check in one call.
+		{"cat > a.go <<'EOF' && go vet .\npackage a\nEOF", []string{"check"}},
+		{"cat > a.go <<'EOF'\npackage a\nEOF\ngofmt -l .\ngo test ./...", []string{"check", "check"}},
+		{"python3 - <<'EOF'\nopen('a.go', 'w').write('package a')\nEOF\ngo build ./...", []string{"check"}},
+		{"python3 fix.py; go vet . && go test .", []string{"check", "check"}},
+		{"sed -i 's/a/b/' a.go &&\n  go vet .", []string{"check"}},
+
 		// The same text when Bash runs it.
 		{"cat > ci.sh <<'EOF'\nls\nEOF\ngo vet ./...", []string{"check"}},
 		{"cat > ci.sh <<'EOF'\ngo vet ./...\nEOF\nbash ./ci.sh", []string{"check"}},
@@ -209,6 +221,26 @@ func TestMentionedRouter(t *testing.T) {
 	for _, tt := range tests {
 		if got := mentionedRouter(tt.prompt); got != tt.want {
 			t.Errorf("mentionedRouter(%q) = %q, want %q", tt.prompt, got, tt.want)
+		}
+	}
+}
+
+func TestSharesState(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]bool{
+		"A Meter is safe for concurrent\n// use by many handlers.":                       true,
+		"concurrent requests for one account are normal":                                 true,
+		"however many\n// requests for it arrive at the same time":                       true,
+		"A failed fetch is returned to every caller waiting on it":                       true,
+		"call Stop once, wait for Run to exit, then release the pool":                    true,
+		"витримує одночасні запити":                                                      true,
+		"Normalize trims each name. A cache of its results is one example.":              false,
+		"A failure is reported to two audiences at once":                                 false,
+		"Backoff returns how long to wait before retry attempt n":                        false,
+		"Requests are sorted by ID. The report and the log are written at the same time": false,
+	} {
+		if got := sharesState(text); got != want {
+			t.Errorf("sharesState(%q) = %t, want %t", text, got, want)
 		}
 	}
 }

@@ -465,7 +465,7 @@ func TestImplementationEvidence(t *testing.T) {
 	requireGuidance(t, workflow, "before editing production code", "tests in the final diff")
 	security := guidanceSection(t, "go-code/SKILL.md", "## Security Check", "## Close With The Gate")
 	requireGuidance(t, security, "each caller", "one person", "visible headers")
-	patch := guidanceSection(t, "go-code/SKILL.md", "### Contract Table", "### Plain Code")
+	patch := guidanceSection(t, "go-code/SKILL.md", "### Contract Table", "### Declaration Budget")
 	requireGuidance(t, patch, "omitted fields", "stored values", "no write")
 	multipart := guidanceSection(t, "go-security/references/RESOURCES.md", "For streaming multipart imports", "For CSV, count")
 	requireGuidance(t, multipart, "one byte beyond", "before any write", "one extra byte", "`part.Close`", "`NextPart`")

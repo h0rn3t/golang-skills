@@ -2,7 +2,16 @@
 
 > Sources: Go 1.27 standard library and linked owner guidance.
 > Authority: project policy and examples.
-> Last verified: 2026-12-24
+> Last verified: 2026-12-25
+
+## Contents
+
+- [Golden files](#golden-files)
+- [Parallel comparisons](#parallel-comparisons)
+- [Fake time](#fake-time)
+- [Limits](#limits)
+- [Dependency failures](#dependency-failures)
+- [Partial failure](#partial-failure)
 
 ### Golden files
 
@@ -78,6 +87,87 @@ func TestDeadline(t *testing.T) {
             t.Fatalf("deadline error = %v", ctx.Err())
         }
     })
+}
+```
+
+### Limits
+
+Take the limits from the contract and write them as literals. Here `Charge`
+accepts 1 to 500 cents and `Ready` allows one action per interval.
+
+```go
+func TestChargeLimits(t *testing.T) {
+	for _, tt := range []struct {
+		body string
+		want error
+	}{
+		{`{"cents": 0}`, ErrAmount},
+		{`{"cents": 1}`, nil},
+		{`{"cents": 2}`, nil},
+		{`{"cents": 499}`, nil},
+		{`{"cents": 500}`, nil},
+		{`{"cents": 501}`, ErrAmount},
+		{`{"cents": "500"}`, ErrAmount}, // the wrong JSON type is not a number to guess
+	} {
+		saved := 0
+		err := Charge([]byte(tt.body), func(int) error { saved++; return nil })
+		if !errors.Is(err, tt.want) || (saved == 1) != (tt.want == nil) {
+			t.Errorf("Charge(%s) = %v with %d saves, want %v", tt.body, err, saved, tt.want)
+		}
+	}
+}
+
+func TestReadyInterval(t *testing.T) {
+	last := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, tt := range []struct {
+		every, passed time.Duration
+		want          bool
+	}{
+		{time.Minute, time.Minute - 1, false},
+		{time.Minute, time.Minute, true},
+		{time.Minute, time.Minute + 1, true},
+		{0, 0, true}, // a zero interval never waits
+	} {
+		if got := Ready(last, last.Add(tt.passed), tt.every); got != tt.want {
+			t.Errorf("Ready(%v after, every %v) = %t, want %t", tt.passed, tt.every, got, tt.want)
+		}
+	}
+}
+```
+
+### Dependency failures
+
+Make the dependency fail before the effect that depends on it. Check the error
+and count the effect. A handler must not report success for a failed delete.
+A 405 response must name the allowed methods in `Allow`, in any order.
+
+```go
+func TestNotifyStoreDown(t *testing.T) {
+	errDown := errors.New("store down")
+	sent := 0
+	err := Notify(func() error { return errDown }, func() error { sent++; return nil })
+	if !errors.Is(err, errDown) || sent != 0 {
+		t.Errorf("Notify() = %v with %d messages, want %v and none", err, sent, errDown)
+	}
+}
+
+func TestDeleteStoreDown(t *testing.T) {
+	h := NewHandler(func(string) error { return errors.New("disk full") })
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodDelete, "/items/7", nil))
+	if w.Code != http.StatusInternalServerError || strings.Contains(w.Body.String(), "disk full") {
+		t.Errorf("DELETE with the store down = %d %q, want 500 without the cause", w.Code, w.Body)
+	}
+}
+
+func TestMethodNotAllowed(t *testing.T) {
+	h := NewHandler(func(string) error { return nil })
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/items/7", nil))
+	allow := strings.Split(strings.ReplaceAll(w.Header().Get("Allow"), " ", ""), ",")
+	if w.Code != http.StatusMethodNotAllowed || !slices.Equal(allow, []string{"DELETE"}) {
+		t.Errorf("POST = %d, Allow %q, want 405 and DELETE", w.Code, allow)
+	}
 }
 ```
 

@@ -113,7 +113,7 @@ parsed="$(printf '%s' "$input" | "$helper" prompt-parse)" || exit 0
 # A read loop, not mapfile: macOS ships bash 3.2, which has no mapfile.
 files=()
 {
-    read -r session; read -r skill; read -r kind; read -r mode; read -r newcode; read -r speed; read -r tested; read -r modules; read -r subject
+    read -r session; read -r skill; read -r kind; read -r mode; read -r newcode; read -r speed; read -r tested; read -r modules; read -r subject; read -r shared
     while IFS= read -r f; do [[ -n "$f" ]] && files+=("$f"); done
 } <<< "$parsed"
 [[ -n "$skill" ]] || exit 0
@@ -193,6 +193,11 @@ if [[ -n "${files[*]-}" ]]; then
 fi
 if [[ "$modules" == modules && "$skill" == go-code && " $owners " != *" go-packages "* ]]; then
     owners+="${owners:+ }go-packages"
+fi
+# The request itself can name the concurrent callers ("also when requests arrive
+# at the same time") while the code shows no goroutine or lock.
+if [[ "$shared" == shared && "$skill" == go-code && " $owners " != *" go-concurrency "* ]]; then
+    owners+="${owners:+ }go-concurrency"
 fi
 # An interface the target declares names go-interfaces for a refactor only: a
 # refactor rewrites declarations, other work fills or changes bodies, and the

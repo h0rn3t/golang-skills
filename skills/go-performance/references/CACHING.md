@@ -30,7 +30,12 @@
      A cache can finish the load after the last caller leaves, because the
      result serves later callers. Without a cache, follow
      [shared requests](../../go-context/SKILL.md#shared-requests).
-   - Finish the entry in a `defer` so a panic cannot block the key forever.
+   - Finish the entry once, in a `defer`, so a panic cannot block the key
+     forever. Store the result, remove a failed entry, then wake the waiters.
+   - Choose what a panic in `load` does. In the example it continues in the
+     caller that started the load, and the waiters get an error. If the contract
+     promises every caller an error, or the load runs in its own goroutine,
+     [recover around the load alone](../../go-defensive/references/PANIC-RECOVER.md#recover-around-a-shared-call).
 5. **Bound the cache.** For unbounded keys such as user IDs and query strings,
    cap the entry count or sweep expired entries. Expiry on read alone retains
    keys that nobody reads again. After a burst, sweep first.

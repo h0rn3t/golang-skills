@@ -117,19 +117,24 @@ func verification() int {
 	}
 	recipe := shellJoin([]string{"bash", filepath.Join(root, "hooks/go-check-receipt.sh"), "--gate", latest.RunDir, latest.Package})
 	if !loaded["go-linting"] && !(loaded["go-code"] && compactCurrent(root, loadedDir)) {
-		fmt.Fprintf(os.Stderr, "golang-skills verification gate: before verifying Go work, load the `%s` skill (Skill tool, name `%s`; without a Skill tool, Read %s whole), then run:\n%s\n",
-			skill, skill, filepath.Join(root, "skills/go-linting/SKILL.md"), recipe)
+		fmt.Fprintf(os.Stderr, "golang-skills verification gate: before verifying Go work, load the `%s` skill (Skill tool, name `%s`; without a Skill tool, Read %s whole), then run:\n%s\n%s",
+			skill, skill, filepath.Join(root, "skills/go-linting/SKILL.md"), recipe, notRun)
 		return 2
 	}
 	anyCheck := slices.ContainsFunc(checks, func(f form) bool { return f.kind == "check" })
 	if (verifierFirst(checks, latest) && !anyCheck) || attempted.RunDir == latest.RunDir {
 		return 0
 	}
-	fmt.Fprintf(os.Stderr, "golang-skills verification gate: before repeating checks for the last Go edit, run this verifier once, alone in its own Bash call:\n%s\n"+
+	fmt.Fprintf(os.Stderr, "golang-skills verification gate: before repeating checks for the last Go edit, run this verifier once, alone in its own Bash call:\n%s\n%s"+
 		"A redirect or a pipe that only displays output (2>&1, | tail, | head) is still that command. Another verification command in the same call is not.\n"+
-		"Only hook_credit=true checks may be reported as pass (hook). A failed verification allows direct checks; the next Go edit requires another attempt.\n", recipe)
+		"Only hook_credit=true checks may be reported as pass (hook). A failed verification allows direct checks; the next Go edit requires another attempt.\n", recipe, notRun)
 	return 2
 }
+
+// notRun tells the agent what a blocked call left undone. The hook gives the
+// order only: splitting or rerunning the command itself could change its meaning.
+const notRun = "Nothing in the blocked command ran, so a file change in it was not applied. Repeat the parts as separate Bash calls in this order: " +
+	"1. the file change, if there was one; 2. the verifier; 3. the checks it does not credit.\n"
 
 // loadedSkills is the set of skills a loaded file records, one per line.
 func loadedSkills(path string) map[string]bool {

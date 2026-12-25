@@ -400,7 +400,7 @@ func runExampleTest(t *testing.T, code string) {
 }
 
 func TestEmptyArrayContract(t *testing.T) {
-	contract := guidanceSection(t, "go-code/SKILL.md", "### Contract Table", "### Plain Code")
+	contract := guidanceSection(t, "go-code/SKILL.md", "### Contract Table", "### Declaration Budget")
 	requireGuidance(t, contract, "#what-earns-a-test", "#partial-updates", "fresh nil slice", "got != nil && len(got) == 0")
 	if strings.Contains(contract, "empty case is built from nil") {
 		t.Fatal("unconditional nil substitution")

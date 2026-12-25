@@ -10,7 +10,10 @@ description: Use when writing, reviewing or explaining Go tests, including synct
 
 <!-- compact-owner -->
 Derive expected results independently from the contract. Cover success,
-failure and boundary classes, including forbidden effects. Share setup and
+failure and boundary classes, including forbidden effects. Test a limit
+below, at and above it if the type allows. Make each dependency fail. Check
+the error and that no later effect ran. Name no unexported identifier of the
+code in contract tests unless no public path shows the effect. Share setup and
 table loops only for equivalent cases. Show input, got and want. Keep tests
 deterministic and retain them after verification.
 <!-- /compact-go -->
@@ -19,7 +22,7 @@ deterministic and retain them after verification.
 
 - `references/TEST-AUDIT-CAMPAIGN.md` - Read for a whole suite, package or subsystem audit.
 - `references/TEST-AUDIT.md` - Read when auditing tests, consolidating cases or checking overlap across layers.
-- `references/TEST-PATTERNS.md` — Read for golden files, parallel comparisons or fake time examples. Also read for partial failure tests.
+- `references/TEST-PATTERNS.md` — Read for golden files, parallel comparisons or fake time examples. Also read for tests of limits, dependency failures, HTTP refusals and partial failure.
 - `references/TEST-ORGANIZATION.md` - Read for test double selection and naming, package structure, black-box tests or large suites. Also read when a parent test fails despite passing subtests.
 - `references/VALIDATION-APIS.md` - Read when designing an exported validation function or a `*test` package that other packages' tests call.
 - `references/INTEGRATION.md` - Read when testing external services, HTTP handlers, databases, or long-running setup.
@@ -41,11 +44,15 @@ each case covers. Preserve existing tests unless asked
    Never reuse the implementation or repeat its formula.
 3. Cover each input class and boundary. If the contract distinguishes absent,
    explicit `null` or nil, and empty, test each separately.
-   Merge only equivalent cases on the same path. Test one and many, the limit
-   and one past it, and each error path.
+   Merge only equivalent cases on the same path. Test one and many. For each
+   limit test the value below, the limit and the value above, if the type and
+   the contract allow them. For wire input add a value of the wrong type.
+   See [limits](references/TEST-PATTERNS.md#limits).
 4. Check effects such as retry counts. Use spies only for contractual calls.
    Run the same cases against fake and real stores. Apply the integration tag
    only to real runs ([test doubles](references/TEST-ORGANIZATION.md#test-double-types)).
+   Make each dependency fail, including a delete. Check the error and that
+   [no later effect ran](references/TEST-PATTERNS.md#dependency-failures).
    For a stored change followed by a failing step, check
    [what remains](references/TEST-PATTERNS.md#partial-failure).
 5. Skip trivial assignments, forwarding, generated code and compiler guarantees.
@@ -54,9 +61,12 @@ each case covers. Preserve existing tests unless asked
 Write each expectation so that it holds for every implementation of the contract.
 If the contract leaves a choice open, such as an error or silence for a refused
 call, accept both and check the promised effect. Do not name an unexported type,
-field or helper in a contract test. If only internal state shows an effect,
-such as released memory, put that check in a separate test file and give the
-reason in a comment.
+field, helper or constant of the implementation in a contract test. Write the
+expected value as a literal. Replace a dependency through a parameter, an
+exported field or a local server, never through the external network.
+If only internal state shows an effect, such as released memory, or the only
+seam is private, put that check in a separate test file and give the reason
+in a comment.
 
 For a check that can pass without the intended effect, probe
 [weak or vacuous assertions](references/TEST-AUDIT.md#check-assertions).

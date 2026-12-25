@@ -247,6 +247,77 @@ func verifyRoute(t *testing.T, compact bool) {
 	}
 }
 
+// TestMixedEditAndCheck проходить шлях із повідомлення: заблокована команда
+// нічого не змінює, а повтор частинами у вказаному порядку дозволений.
+func TestMixedEditAndCheck(t *testing.T) {
+	t.Parallel()
+	root, state, dir := repoRoot(t), t.TempDir(), t.TempDir()
+	dir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const before = "package mixed\n\nfunc Value() int { return 1 }\n"
+	const after = "package mixed\n\nfunc Value() int { return 2 } // go test ./...\n"
+	file := filepath.Join(dir, "main.go")
+	for name, data := range map[string]string{"go.mod": "module mixed\n\ngo 1.27\n", "main.go": before} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	guard := filepath.Join(root, "hooks", "go-verification-routing.sh")
+	for _, skill := range []string{"go-code", "go-linting"} {
+		hookEvent(t, filepath.Join(root, "hooks", "go-code-routing.sh"), state, routingPayload("PostToolUse", "mixed", "Skill", map[string]any{"skill": skill}))
+	}
+	if code, _, msg := hookOutput(t, filepath.Join(root, "hooks", "go-vet-on-edit.sh"), state, routingPayload("PostToolUse", "mixed", "Write", map[string]any{"file_path": file}), "GOWORK=off", "GOLANG_SKILLS_EDIT_LINT=off"); code != 0 {
+		t.Fatalf("edit hook = (%d,%q), want 0", code, msg)
+	}
+	// bash запускає команду лише тоді, коли хук її дозволив, як це робить хост.
+	bash := func(command string) (blocked bool, msg string) {
+		t.Helper()
+		code, msg := hookEvent(t, guard, state, routingPayload("PreToolUse", "mixed", "Bash", map[string]any{"command": command}))
+		if code == 2 {
+			return true, msg
+		}
+		cmd := exec.CommandContext(t.Context(), "bash", "-c", command)
+		cmd.Dir, cmd.Env = dir, append(os.Environ(), "GOWORK=off")
+		out, _ := cmd.CombinedOutput() // застаріла квитанція завершує перевірку з кодом 1
+		return false, string(out)
+	}
+	write := "cat > '" + file + "' <<'EOF'\n" + after + "EOF"
+	blocked, msg := bash(write + "\ngo vet .")
+	if !blocked {
+		t.Fatal("a call that writes a Go file and runs a check was allowed before the verifier")
+	}
+	if got, err := os.ReadFile(file); err != nil || string(got) != before {
+		t.Errorf("main.go after the blocked call = %q, %v, want it unchanged", got, err)
+	}
+	at := 0
+	for _, step := range []string{"Nothing in the blocked command ran", "1. the file change", "2. the verifier", "3. the checks"} {
+		i := strings.Index(msg[at:], step)
+		if i < 0 {
+			t.Fatalf("gate message = %q, want %q after byte %d", msg, step, at)
+		}
+		at += i
+	}
+	_, recipe, _ := strings.Cut(msg, "\n")
+	recipe, _, _ = strings.Cut(recipe, "\n")
+	if blocked, msg := bash(write); blocked {
+		t.Fatalf("the file change alone was blocked for the go test in its text: %q", msg)
+	}
+	blocked, out := bash(recipe)
+	if blocked || strings.Contains(out, `"hook_credit":true`) || strings.Contains(out, `"hook_credit": true`) {
+		t.Errorf("verifier after the change = blocked %t, %s, want no credit for a stale receipt", blocked, out)
+	}
+	if blocked, msg := bash("go vet . && gofmt -l ."); blocked {
+		t.Errorf("checks after the verifier attempt were blocked: %q", msg)
+	}
+	payload := routingPayload("Stop", "mixed", "", nil)
+	payload["last_assistant_message"] = "checks: vet pass (hook)"
+	if _, out, _ := hookOutput(t, guard, state, payload, "GOWORK=off"); !strings.Contains(out, `"decision": "block"`) {
+		t.Errorf("claim from the stale receipt = %q, want it rejected", out)
+	}
+}
+
 // TestVerificationStatePerAgent: a Go edit by one agent asks that agent for
 // the verifier attempt, not the main thread or a sibling, which share its
 // session_id.

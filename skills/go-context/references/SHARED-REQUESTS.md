@@ -2,11 +2,16 @@
 
 > Sources: https://pkg.go.dev/context; Go 1.27 standard library
 > Authority: project policy; `context` semantics follow the package documentation
-> Last verified: 2026-12-24
+> Last verified: 2026-12-25
 
 `Get` starts one load per key. Each caller can leave alone. The load stops
 when the last caller leaves or when `limit` passes. `load` must return when
-its context ends, as HTTP and SQL clients do, and must not panic.
+its context ends, as HTTP and SQL clients do.
+
+Precondition: `load` must not panic. This example does not recover, so a panic
+in `load` ends the process. If the contract promises an error instead, replace
+`s.load(ctx, key)` with
+[`guarded(ctx, s.load, key)`](../../go-defensive/references/PANIC-RECOVER.md#recover-around-a-shared-call).
 
 ```go
 type call struct {

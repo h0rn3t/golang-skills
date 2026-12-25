@@ -324,6 +324,37 @@ func TestPromptStubHints(t *testing.T) {
 			}
 		}
 	})
+	t.Run("shared state contracts name go-concurrency before any edit", func(t *testing.T) {
+		t.Parallel()
+		cwd := filepath.Join(repoRoot(t), "evals", "ab", "_implement")
+		resend, err := os.ReadFile(filepath.Join(cwd, "_golden", "resend", "prompt.txt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		const owner = "Skill tool, name `golang-skills:go-concurrency`"
+		for _, prompt := range []string{
+			"Implement the Go package in ./account", "Implement the Go package in ./profile", "Implement the Go package in ./startup",
+			strings.ReplaceAll(string(resend), "%s", "resend"),
+			"У пакеті Go ./roster додай метод, що витримує одночасні запити на резервування",
+		} {
+			if _, out := promptEvent(t, t.TempDir(), "shared", cwd, prompt); !strings.Contains(out, owner) {
+				t.Errorf("note for %q = %q, want go-concurrency", prompt, out)
+			}
+		}
+		local := t.TempDir()
+		source := "package names\n\n// Normalize trims and lowers each name in order. A cache of its results is one example of a caller.\nfunc Normalize(names []string) []string { panic(\"not implemented\") }\n"
+		if err := os.WriteFile(filepath.Join(local, "names.go"), []byte(source), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for dir, prompt := range map[string]string{
+			local: "Implement the Go package in ./names.go",
+			cwd:   "Implement the Go package in ./feed",
+		} {
+			if _, out := promptEvent(t, t.TempDir(), "local", dir, prompt); strings.Contains(out, "go-concurrency") {
+				t.Errorf("note for a sequential task %q = %q, want no go-concurrency", prompt, out)
+			}
+		}
+	})
 	t.Run("profile cache contract names go-performance", func(t *testing.T) {
 		t.Parallel()
 		cwd := filepath.Join(repoRoot(t), "evals", "ab", "_implement")

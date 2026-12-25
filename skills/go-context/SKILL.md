@@ -32,10 +32,14 @@ If several callers wait for one request, give that request its own lifetime.
 - **The last caller leaves.** Cancel the request unless its result has another
   use, such as filling a cache.
 - **The source hangs.** Set a deadline on the shared request itself.
+- **The source panics.** Choose one policy. If the source must not panic, write
+  that precondition beside it and promise no recovery. If the contract promises
+  an error, [recover around the source call alone](../go-defensive/SKILL.md#panic-and-recover).
+  Every waiter gets the error, and the next caller starts a new request.
 
 If the contract does not choose between stopping and finishing after the last
-caller, state your choice in the doc comment and the report. Test all three
-cases. See the [shared request example](references/SHARED-REQUESTS.md).
+caller, state your choice in the doc comment and the report. Test each case
+that the contract covers. See the [shared request example](references/SHARED-REQUESTS.md).
 
 ## Context as First Parameter
 

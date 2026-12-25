@@ -459,8 +459,9 @@ func changedGo(dir string) bool {
 
 // promptParse prints the verdict go-prompt-routing.sh acts on: session,
 // skill, kind, mode (slash, mention, or note), "new" for new code, "speed"
-// for a speed request, "tests" for a tested package, "modules" for dependency work, then
-// up to 40 target files; nothing for a prompt that gets no note.
+// for a speed request, "tests" for a tested package, "modules" for dependency work,
+// "tests" for a request about tests, "shared" for concurrent callers, then up
+// to 40 target files; nothing for a prompt that gets no note.
 func promptParse() {
 	d, ok := readEvent()
 	if !ok {
@@ -498,6 +499,7 @@ func promptParse() {
 		fmt.Println(pick(hasTests(files), "tests", ""))
 		fmt.Println(pick(modules, "modules", ""))
 		fmt.Println(pick(testSubject.MatchString(prompt), "tests", ""))
+		fmt.Println(pick(sharesState(prompt), "shared", ""))
 		for _, p := range files[:min(len(files), 40)] {
 			fmt.Println(p)
 		}

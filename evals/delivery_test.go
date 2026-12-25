@@ -361,3 +361,106 @@ func TestGoEntryInstructions(t *testing.T) {
 		}
 	}
 }
+
+// deliveredRule є правилом, яке агент має побачити без читання довідників:
+// умова, дія та виняток, кожне дослівно.
+type deliveredRule struct {
+	name  string
+	files []string // скіли, чий скорочений текст має містити всі частини
+	parts []string
+}
+
+// missingParts повертає частини правила, яких немає в тексті.
+func missingParts(text string, parts []string) []string {
+	text = strings.Join(strings.Fields(text), " ")
+	var missing []string
+	for _, part := range parts {
+		if !strings.Contains(text, part) {
+			missing = append(missing, part)
+		}
+	}
+	return missing
+}
+
+// Після скорочення хост лишає початок кожного скілу, а локальний маршрут
+// отримує лише вбудований блок go-code. Посилання на довідник умови не замінює.
+func TestShortenedGuidanceKeepsRules(t *testing.T) {
+	t.Parallel()
+	const kept = 13 * 1024
+	separate := []string{
+		"Change files and run checks in separate Bash calls",
+		"After the last edit run the hook receipt verifier alone first if applicable",
+		"Credit only matching hook_credit=true checks on exit zero",
+		"If a hook blocks a call, nothing in it ran. Repeat its file change first",
+	}
+	limits := []string{
+		"Test a limit below, at and above it if the type allows",
+		"Make each dependency fail. Check the error and that no later effect ran",
+	}
+	portable := []string{
+		"Derive expected results independently from the contract",
+		"Name no unexported identifier of the code in contract tests unless no public path shows the effect",
+	}
+	rules := []deliveredRule{
+		{"separate changes and checks", []string{"go-code", "go-linting", "embedded"}, separate},
+		{"limits and failures", []string{"go-code", "go-testing", "embedded"}, limits},
+		{"independent expectations", []string{"go-code", "go-testing", "embedded"}, portable},
+		{"private seams", []string{"go-testing"}, []string{
+			"or the only seam is private, put that check in a separate test file", "never through the external network",
+		}},
+		{"route to go-concurrency", []string{"go-code"}, []string{
+			"concurrent updates of a record", "a request shared by callers", "a concurrent reservation", "workers that must end", "or tests of these",
+			"A sequential transformation needs no `go-concurrency`, even if its text mentions a cache",
+		}},
+		{"atomic update", []string{"go-concurrency"}, []string{
+			"Two calls that are each safe for concurrent use do not make a safe update",
+			"or from the read to the write", "A mutex covers one process", "A sequential transformation of local values needs no lock",
+		}},
+		{"panic of a shared source", []string{"go-context"}, []string{
+			"If the source must not panic, write that precondition beside it and promise no recovery",
+			"If the contract promises an error", "Every waiter gets the error, and the next caller starts a new request",
+		}},
+		{"panic boundary", []string{"go-defensive"}, []string{
+			"the contract promises them an error after a panic, recover around that call only",
+			"Without that promise, state the precondition that the call must not panic",
+		}},
+		{"panic in a cache load", []string{"go-performance"}, []string{
+			"finish its entry once, even after a panic", "Remove a failed entry before you wake the waiters",
+			"If the contract promises an error after a panic, recover around the load alone. Otherwise state the policy",
+		}},
+	}
+	texts := map[string]string{}
+	for _, rule := range rules {
+		for _, name := range rule.files {
+			if texts[name] != "" {
+				continue
+			}
+			skill := name
+			if name == "embedded" {
+				skill = "go-code"
+			}
+			text := readFile(t, filepath.Join(repoRoot(t), "skills", skill, "SKILL.md"))
+			if name == "embedded" {
+				_, text, _ = strings.Cut(text, compactStart)
+				text, _, _ = strings.Cut(text, compactEnd)
+			}
+			texts[name] = text[:min(len(text), kept)]
+		}
+	}
+	for _, rule := range rules {
+		for _, name := range rule.files {
+			if missing := missingParts(texts[name], rule.parts); len(missing) > 0 {
+				t.Errorf("%s: shortened %s lost %q", rule.name, name, missing)
+				continue
+			}
+			// Контроль: без однієї частини та з посиланням на довідник тест падає.
+			whole := strings.Join(strings.Fields(texts[name]), " ")
+			for _, part := range rule.parts {
+				cut := strings.ReplaceAll(whole, part, "see [the rule](references/RULE.md)")
+				if missing := missingParts(cut, rule.parts); !slices.Contains(missing, part) {
+					t.Errorf("%s: %s without %q still passes", rule.name, name, part)
+				}
+			}
+		}
+	}
+}

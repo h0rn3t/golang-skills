@@ -16,7 +16,7 @@ var complexWork = regexp.MustCompile(`(?i)\b(http\w*|grpc|sql|database|storage|p
 
 // Only choose compact delivery for an identifiable package with a documented stub.
 func localBodies(prompt string, files []string) bool {
-	if len(files) == 0 || complexWork.MatchString(prompt) {
+	if len(files) == 0 || complexWork.MatchString(prompt) || sharesState(prompt) {
 		return false
 	}
 	dir := filepath.Dir(files[0])

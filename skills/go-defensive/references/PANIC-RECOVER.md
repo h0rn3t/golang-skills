@@ -2,7 +2,7 @@
 
 > Sources: source/effective-go/effective_go.html (Panic, Recover); source/uber-go-style/style.md (Do not Panic)
 > Authority: advisory
-> Last verified: 2026-10-01
+> Last verified: 2026-12-25
 
 ## Contents
 
@@ -11,6 +11,7 @@
   - [Panic in Initialization](#panic-in-initialization)
   - [When Panic IS Acceptable](#when-panic-is-acceptable)
 - [Recover in Goroutines and Middleware](#recover-in-goroutines-and-middleware)
+- [Recover Around a Shared Call](#recover-around-a-shared-call)
 
 ## Panic Guidelines
 
@@ -153,3 +154,25 @@ func recoverer(next http.Handler) http.Handler {
     })
 }
 ```
+
+## Recover Around a Shared Call
+
+Use this form if several callers wait for one external call and the contract
+promises them an error after a panic. Run it in the goroutine that makes the
+call. Code outside `guarded` keeps its panics, so a bug in the cache stays visible.
+
+```go
+// guarded turns a panic of load into an error for every waiting caller.
+func guarded(ctx context.Context, load func(context.Context, string) (string, error), key string) (val string, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			slog.ErrorContext(ctx, "load panic", "panic", p, "stack", string(debug.Stack()))
+			err = errors.New("load failed")
+		}
+	}()
+	return load(ctx, key)
+}
+```
+
+Store the error, remove the failed entry, then wake the waiters once.
+Do not use this form if the caller expects the panic to end the process.

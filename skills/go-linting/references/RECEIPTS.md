@@ -19,7 +19,14 @@ Copy the command from the edit hook or from the gate message. Both quote a path
 with spaces, for example
 `bash '/opt/my plugins/go/hooks/go-check-receipt.sh' --gate '/tmp/my state/run.1' '/work/my pkg'`.
 
-Run it alone in its own Bash call, before the call that runs the checks.
+Change files, verify the receipt and run the checks in separate Bash calls, in
+this order. If the gate blocks a call, nothing in that call ran:
+
+1. Repeat the file change on its own, if the call had one.
+2. Run the verifier alone. A file change through Bash makes the receipt stale,
+   so the verifier can credit nothing. The attempt still allows direct checks.
+3. Run the checks that have no credit.
+
 Display-only redirection and pipes (`2>&1`, `| tail`, `| head`) are allowed.
 The plugin finds a check anywhere in a call: after `;` or `if`, in `$(…)`, or in
 text that the call hands to a shell. Text that a call only writes or prints,

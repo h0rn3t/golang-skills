@@ -12,7 +12,6 @@ security controls and regression tests before reducing files, lines or runtime.
 
 Load via Skill or read sibling SKILL.md files. Report missing resources.
 
-- `../go-linting/references/RECEIPTS.md` - Read when verifying edit-hook receipts.
 - `references/NEW-CODE-EXAMPLES.md` - Read for helper decisions, domain invariants, state transitions or multi-step business rules.
 - `references/INTENSITY.md` - Read for lite or ultra.
 - `references/INCREMENTAL-IMPLEMENTATION.md` - Read for uncertain dependencies, shared contracts, persisted state, restart, rollback or staged rollout.
@@ -45,7 +44,7 @@ Load via Skill or read sibling SKILL.md files. Report missing resources.
    A diagnosed fix skips the table. Prove the regression failing before and passing after
    the fix or give [alternative evidence](../go-troubleshooting/SKILL.md#fix-and-regression-proof) and gaps.
 5. **Implement within scope.** Apply the restraint ladder to new code, fixes, and restructuring.
-   Preserve controls and tests. Add dependencies only on request.
+   Add dependencies only on request.
    For refactors [delete first](../go-code-refactor/SKILL.md#delete-before-you-restructure).
    Investigate unexpected failures before dependent work.
 6. **Reader Pass.** Trace decisions, errors and effects from the entry point.
@@ -64,7 +63,10 @@ returns and the simplest control flow. Check errors. Preserve nil and empty
 semantics, ownership, ordering and effects. Format with gofmt.
 
 Derive expected results independently from the contract. Cover success,
-failure and boundary classes, including forbidden effects. Share setup and
+failure and boundary classes, including forbidden effects. Test a limit
+below, at and above it if the type allows. Make each dependency fail. Check
+the error and that no later effect ran. Name no unexported identifier of the
+code in contract tests unless no public path shows the effect. Share setup and
 table loops only for equivalent cases. Show input, got and want. Keep tests
 deterministic and retain them after verification.
 
@@ -72,26 +74,29 @@ Use the repository gate. Otherwise check affected packages and consumers
 with gofmt -l, go build, go vet, go test -race -json, go fix -diff and
 golangci-lint run (use the bundled config if none exists). Inspect output
 and test events. Run govulncheck and go mod tidy -diff for dependency changes
-including staged files, release or request. Report omissions. After the last
-edit run the hook receipt verifier first if applicable. Credit only matching
-hook_credit=true checks on exit zero. Run missing checks directly.
+including staged files, release or request. Report omissions. Change files
+and run checks in separate Bash calls. After the last edit run the hook
+receipt verifier alone first if applicable. Credit only matching
+hook_credit=true checks on exit zero. Then run missing checks. If a hook
+blocks a call, nothing in it ran. Repeat its file change first.
 <!-- /compact-go -->
 
 ## Incremental Implementation
 
-Test risky assumptions first. Keep each observable path buildable and check
-its callers before relying on it.
+Test risky assumptions first. Keep each observable path buildable.
+Check its callers first.
 
 ## Route Before The First Edit
 
 A local or unexported name alone needs neither `go-naming` nor `go-documentation`.
+A sequential transformation needs no `go-concurrency`, even if its text mentions a cache.
 
 | Task touches | Skill | Also load |
 |---|---|---|
 | errors, wrapping, `errors.Is`/`errors.AsType` | [go-error-handling](../go-error-handling/SKILL.md) | — |
 | service startup, partial initialization | [go-context](../go-context/SKILL.md#service-startup) | [go-defensive](../go-defensive/SKILL.md#partial-initialization) for owned resources |
 | new production service or recovery documentation | [go-documentation](../go-documentation/references/RUNBOOK.md) | [go-logging](../go-logging/SKILL.md) for operational signals |
-| goroutines, channels, mutexes, races, timers and tickers | [go-concurrency](../go-concurrency/SKILL.md) | [go-context](../go-context/SKILL.md) for cancellation or worker contexts |
+| goroutines, channels, mutexes, races, timers, tickers, concurrent updates of a record, a request shared by callers, a concurrent reservation, workers that must end, or tests of these | [go-concurrency](../go-concurrency/SKILL.md) | [go-context](../go-context/SKILL.md) for cancellation, shared requests or worker contexts |
 | `context.Context`, timeouts, cancellation | [go-context](../go-context/SKILL.md) | [go-concurrency](../go-concurrency/SKILL.md) if goroutines are started |
 | complex tests, synchronized table-driven cases, `synctest`, `httptest` stubs and recorders | [go-testing](../go-testing/SKILL.md) | — |
 | API naming changes or a naming question | [go-naming](../go-naming/SKILL.md) | — |
@@ -148,10 +153,7 @@ Replace stubs within the documented API.
 
 ### Contract Table
 
-Cover each clause and prohibited effect, including
-ordering, nil, empty, invalid inputs, error identity and promised text.
-For complex cases use
-[go-testing](../go-testing/SKILL.md#what-earns-a-test).
+Cover [each clause](../go-testing/SKILL.md#what-earns-a-test) and prohibited effect, including ordering, nil, empty, invalid inputs, error identity and promised text.
 If an operation changes state, choose the invariants that apply before the body: repeated calls,
 [concurrent calls](../go-concurrency/SKILL.md#check-and-act-in-one-step), other owners' data and
 [partial failure](../go-testing/references/TEST-PATTERNS.md#partial-failure). Test each one.
@@ -159,11 +161,7 @@ Test ordinary and exceptional library behavior (POST and HEAD on each GET path).
 For [PATCH](../go-http/SKILL.md#partial-updates) verify omitted fields retain
 stored values, explicit empty and null follow the contract and rejection causes no write.
 Decode an empty array into a fresh nil slice. Require no error and
-`got != nil && len(got) == 0`. Compare bytes only for fixed representations.
-
-### Plain Code
-
-Follow documented order. Keep effects visible. Name results that clarify decisions.
+`got != nil && len(got) == 0`.
 
 ### Declaration Budget
 
@@ -173,12 +171,6 @@ Keep an added declaration only if it has two call sites, an external caller,
 a distinct algorithm or a different level of abstraction.
 Report the count and the callers. Before you add one, read [detailed rules](references/NEW-CODE-EXAMPLES.md#declaration-budget).
 
-### Business Rules
-
-For value objects or state transitions read [domain invariants](references/NEW-CODE-EXAMPLES.md#domain-invariants).
-For dependent decisions follow [business rules](references/NEW-CODE-EXAMPLES.md#business-rules).
-
 ## Related Skills
 
-- Every owner in [Route Before The First Edit](#route-before-the-first-edit).
-- [go-style-core](../go-style-core/SKILL.md): house style and reporting guidance.
+- [go-style-core](../go-style-core/SKILL.md) and each owner in the [route table](#route-before-the-first-edit).

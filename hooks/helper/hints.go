@@ -140,6 +140,11 @@ var (
 
 	cancelContract = regexp.MustCompile(`(?i)\b(?:cancel|deadline|time[sd]?[ -]?out)`)
 	boundedWorkers = regexp.MustCompile(`(?i)\bbounded\b.{0,50}\bworkers?\b|\bat most\b.{0,70}\bin flight\b|\bowns\b.{0,40}\bgoroutines\b`)
+	// Контракт спільного стану чи фонової роботи без слів mutex або goroutine:
+	// одночасні виклики, спільне очікування, завершення працівника.
+	concurrentContract = regexp.MustCompile(`(?i)\bsafe for concurrent use\b|\bconcurrent(?:ly)? (?:requests?|calls?|callers?|updates?|writes?|patch(?:es)?)\b|` +
+		`\b(?:requests?|calls?|callers?|updates?|users)\b[^.]{0,60}\bat the same time\b|\bcallers? waiting on\b|` +
+		`\bwait(?:s|ing)? for \w+ to (?:exit|finish|return|stop|end)\b|одночасн[а-яіїє]+ (?:запит|виклик|оновлен|змін)`)
 	// "retry" as a verb, not the start of "Retry-After".
 	retryContract = regexp.MustCompile(`(?is)\b(?:honor(?:s|ing)?|respect(?:s|ing)?|retr(?:ies|ied|ying))\b.{0,100}\b(?:Retry-After|backoff)\b|\bretry[^\w-].{0,99}\b(?:Retry-After|backoff)\b`)
 	// Cache-Control is not a cache.
@@ -340,7 +345,7 @@ func parseImports(lexical string, literals map[int]string) (imports map[string]s
 
 // stubOwners names the owners a stub's documented contract points at: a
 // panic("not implemented") body whose comments describe bounded workers,
-// retries, a cache with a ttl, or cancelling a ctx it takes. A stub that
+// shared state, retries, a cache with a ttl, or cancelling a ctx it takes. A stub that
 // returns an error leaves the choice of that error to its body.
 func stubOwners(lexical string, literals map[int]string, comments []string, takesContext, servesHTTP bool) []string {
 	stub, returnsError := false, false
@@ -355,7 +360,7 @@ func stubOwners(lexical string, literals map[int]string, comments []string, take
 	if returnsError {
 		owners = append(owners, "go-error-handling")
 	}
-	if stub && boundedWorkers.MatchString(contract) {
+	if stub && (boundedWorkers.MatchString(contract) || sharesState(contract)) {
 		owners = append(owners, "go-concurrency")
 	}
 	if stub && retryContract.MatchString(contract) {
@@ -376,6 +381,12 @@ func stubOwners(lexical string, literals map[int]string, comments []string, take
 		owners = append(owners, "go-security")
 	}
 	return owners
+}
+
+// sharesState reports a contract that needs go-concurrency. A comment can break
+// a phrase across lines.
+func sharesState(text string) bool {
+	return concurrentContract.MatchString(strings.Join(strings.Fields(strings.ReplaceAll(text, "//", " ")), " "))
 }
 
 // pick is a when cond holds, else b.

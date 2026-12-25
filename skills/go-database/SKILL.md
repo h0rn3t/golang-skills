@@ -152,6 +152,8 @@ return nil
   the loaded `version` match. Map zero changed rows to `ErrConflict`. Without
   that column, load with `FOR UPDATE` and save in the same transaction.
   An `UPDATE` of only the supplied, independent columns needs neither.
+  If the store offers only separate reads and saves and one process writes
+  the record, [serialize the whole update](../go-concurrency/SKILL.md#check-and-act-in-one-step).
 - Use a database sequence or identity column for sequential numbers.
   Alternatively enforce uniqueness and retry the insert on that violation.
   Concurrent calls to `SELECT MAX(number) + 1` can return the same number.

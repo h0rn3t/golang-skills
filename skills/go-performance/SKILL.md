@@ -30,6 +30,9 @@ owns pointer versus value decisions.
 ## Caching
 
 Measure cost and tolerance for stale data first. Check [keys, expiry, invalidation and loads](references/CACHING.md).
+If callers share one load, finish its entry once, even after a panic. Remove a
+failed entry before you wake the waiters. If the contract promises an error
+after a panic, recover around the load alone. Otherwise state the policy.
 
 ## Benchmarking and Profiling
 

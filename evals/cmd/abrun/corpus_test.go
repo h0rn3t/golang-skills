@@ -2,9 +2,14 @@ package main
 
 import (
 	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -69,15 +74,53 @@ func goldenModule(t *testing.T, task string) (work, solution string) {
 	_, root := corpusRoots()
 	work = t.TempDir()
 	pkg := filepath.Join(work, task)
-	for _, dir := range []string{filepath.Join(root, task), filepath.Join(root, "_golden", task)} {
-		if err := os.CopyFS(pkg, os.DirFS(dir)); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.CopyFS(pkg, os.DirFS(filepath.Join(root, task))); err != nil {
+		t.Fatal(err)
+	}
+	if err := hideTestFiles(pkg); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(pkg, os.DirFS(filepath.Join(root, "_golden", task))); err != nil {
+		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(work, "go.mod"), []byte("module abeval\n\ngo 1.27\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return work, filepath.Join(pkg, task+".go")
+}
+
+// installSolution замінює весь код задачі одним файлом рішення.
+func installSolution(t *testing.T, target string, src []byte) {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(filepath.Dir(target), "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		if err := os.Remove(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeTestFile(t, target, string(src))
+}
+
+// goldenRepeat запускає приховані тести n разів в одному процесі з
+// перемішуванням і повертає вивід.
+func goldenRepeat(work, task string, n int) (string, error) {
+	args := []string{"test", "-v", "-race", "-count=" + strconv.Itoa(n), "-shuffle=on", "-timeout=80s", "./" + task}
+	out, err := goOutput(90*time.Second, work, args...)
+	return string(out), err
+}
+
+// repeats дає більше повторів завданням, де помилка залежить від порядку.
+func repeats(task string) int {
+	if slices.Contains([]string{"account", "profile", "pool", "resend"}, task) {
+		return 20
+	}
+	return 5
 }
 
 // TestReferenceSolutionsPassGolden доводить, що прихований тест можна пройти:
@@ -97,10 +140,12 @@ func TestReferenceSolutionsPassGolden(t *testing.T) {
 			if err := goCmd(time.Minute, work, "test", "./..."); err == nil {
 				t.Error("the untouched fixture passes its golden test")
 			}
-			if err := os.Rename(filepath.Join(filepath.Dir(target), "fixed.go.txt"), target); err != nil {
+			fixed, err := os.ReadFile(solution)
+			if err != nil {
 				t.Fatal(err)
 			}
-			if err := goCmd(time.Minute, work, "test", "-race", "-count=5", "./..."); err != nil {
+			installSolution(t, target, fixed)
+			if _, err := goldenRepeat(work, task, repeats(task)); err != nil {
 				t.Errorf("reference solution: %v", err)
 			}
 		})
@@ -126,6 +171,46 @@ func TestGoldenCatchesControlDefects(t *testing.T) {
 			"resend", "check and save are not one step", "\ts.resend.Lock()\n\tdefer s.resend.Unlock()\n", "",
 			"TestGoldenResendConcurrent",
 		},
+		{
+			"account", "Get and Put are separate steps", "\th.mu.Lock()\n\tdefer h.mu.Unlock()\n", "",
+			"TestPatchKeepsConcurrentChanges",
+		},
+		{
+			"profile", "a panic is not contained", "c.guarded(ctx, k.userID)", "c.fetch(ctx, k.userID)",
+			"TestGetFetchPanics",
+		},
+		{
+			"profile", "a failed fetch is kept", "if err != nil && c.entries[k] == e {", "if false {",
+			"TestGetDoesNotKeepFailures",
+		},
+		{
+			"profile", "the fetch ends with its first caller", "go c.load(context.WithoutCancel(ctx), k, e)", "go c.load(ctx, k, e)",
+			"TestGetCallerLeaves",
+		},
+		{
+			"profile", "the fetch has no deadline", "context.WithTimeout(ctx, FetchTimeout)", "context.WithCancel(ctx)",
+			"TestGetFetchHasItsOwnDeadline",
+		},
+		{
+			"pool", "a cancelled run succeeds", "\treturn ctx.Err()\n", "\treturn nil\n",
+			"TestRunCancelledWhileJobsSucceed",
+		},
+		{
+			"pool", "a cancellation hides the earlier failure", "if failed != nil {", "if failed != nil && ctx.Err() == nil {",
+			"TestRunFailureBeforeCancellation",
+		},
+		{
+			"gateway", "ServeMux answers OPTIONS *", "if r.URL.Path == \"*\" {", "if false {",
+			"TestOptionsAsteriskIsUnknownPath",
+		},
+		{
+			"newsletter", "an empty list reaches the provider", "\tcase 0:\n\t\treturn nil\n", "",
+			"TestGoldenSendWithoutRecipients",
+		},
+		{
+			"fetch", "a redirect repeats the order", "\tclient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }\n", "",
+			"TestPlaceOrderIsNotRedirected",
+		},
 	} {
 		t.Run(tt.task+" "+tt.defect, func(t *testing.T) {
 			t.Parallel()
@@ -137,19 +222,81 @@ func TestGoldenCatchesControlDefects(t *testing.T) {
 				t.Fatalf("fixed.go.txt contains %q %d times, want 1", tt.old, n)
 			}
 			work, target := goldenModule(t, tt.task)
-			if err := os.WriteFile(target, []byte(strings.Replace(string(fixed), tt.old, tt.new, 1)), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			for run := range 5 {
-				err := goCmd(time.Minute, work, "test", "-race", "-count=1", "./...")
-				if err == nil {
-					t.Fatalf("run %d: the golden test passes with the defect", run)
-				}
-				if failed := goldenFailedTests(err.Error()); !slices.Contains(failed, tt.wantFail) {
-					t.Fatalf("run %d: failed tests = %v, want %s among them\n%v", run, failed, tt.wantFail, err)
-				}
+			installSolution(t, target, []byte(strings.Replace(string(fixed), tt.old, tt.new, 1)))
+			runs := repeats(tt.task)
+			out, err := goldenRepeat(work, tt.task, runs)
+			if n := strings.Count(out, "--- FAIL: "+tt.wantFail+" ("); err == nil || n != runs {
+				t.Errorf("%s failed in %d of %d runs, want each: %v", tt.wantFail, n, runs, err)
 			}
 		})
+	}
+}
+
+// Без GetBody net/http не може повторити тіло POST, тож такий клієнт теж
+// надсилає замовлення один раз. Прихований тест приймає обидві побудови.
+func TestFetchAcceptsBodyThatCannotReplay(t *testing.T) {
+	t.Parallel()
+	_, root := corpusRoots()
+	fixed, err := os.ReadFile(filepath.Join(root, "_golden", "fetch", "fixed.go.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := strings.Replace(string(fixed), "bytes.NewReader(body), http.StatusCreated", "io.MultiReader(bytes.NewReader(body)), http.StatusCreated", 1)
+	src = strings.Replace(src, "\tclient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }\n", "", 1)
+	work, target := goldenModule(t, "fetch")
+	installSolution(t, target, []byte(src))
+	if _, err := goldenRepeat(work, "fetch", repeats("fetch")); err != nil {
+		t.Errorf("a body that cannot replay: %v", err)
+	}
+}
+
+// Через з'єднання на OPTIONS * відповідає сам http.Server, тому завдання
+// gateway перевіряє прямий виклик обробника.
+func TestServerAnswersOptionsAsterisk(t *testing.T) {
+	called := false
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }))
+	defer srv.Close()
+	conn, err := new(net.Dialer).DialContext(t.Context(), "tcp", srv.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() /* the answer is already read */ }()
+	if _, err := io.WriteString(conn, "OPTIONS * HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"); err != nil {
+		t.Fatal(err)
+	}
+	answer, err := io.ReadAll(conn)
+	if err != nil || !strings.HasPrefix(string(answer), "HTTP/1.1 200 ") || called {
+		t.Errorf("server on OPTIONS * = %q, %v, handler called %t; want its own 200", answer, err, called)
+	}
+}
+
+// Один звіт має один хеш корпусу для всіх варіантів. Хеш до зміни контрактів
+// (1.76.0) відрізняється, тож старі звіти не порівнюються з новими.
+func TestImplementCorpusDigest(t *testing.T) {
+	const before = "75ad5b9797f33d0f6cf5bfa7745484f4a0c1ec8d322f0379cb4b13edd078b95e"
+	_, root := corpusRoots()
+	digest := func(dir string) string {
+		t.Helper()
+		d, err := fixtureDigest(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	copied := filepath.Join(t.TempDir(), "corpus")
+	if err := os.CopyFS(copied, os.DirFS(root)); err != nil {
+		t.Fatal(err)
+	}
+	now := digest(root)
+	if again := digest(copied); again != now {
+		t.Errorf("digest of a copy = %s, want %s", again, now)
+	}
+	if now == before {
+		t.Error("the digest still names the corpus of 1.76.0")
+	}
+	writeTestFile(t, filepath.Join(copied, "_golden", "newsletter", "prompt.txt"), "changed %s\n")
+	if digest(copied) == now {
+		t.Error("a changed contract keeps the digest")
 	}
 }
 

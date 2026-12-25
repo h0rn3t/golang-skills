@@ -185,3 +185,56 @@ func TestRunEdges(t *testing.T) {
 		}
 	}
 }
+
+// goldenDeaf is a job that ignores its ctx, as a commit in progress does, and
+// succeeds after d.
+func goldenDeaf(c *goldenCounter, d time.Duration) Job {
+	return func(context.Context) error {
+		c.enter()
+		defer c.leave()
+		time.Sleep(d)
+		return nil
+	}
+}
+
+// A run that was cancelled is not a success, even if the jobs in flight finish:
+// the third job never ran.
+func TestRunCancelledWhileJobsSucceed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var c goldenCounter
+		ctx, cancel := context.WithCancel(t.Context())
+		time.AfterFunc(time.Minute, cancel)
+		start := time.Now()
+		err := Run(ctx, 2, []Job{goldenDeaf(&c, 2*time.Minute), goldenDeaf(&c, 3*time.Minute), goldenDeaf(&c, time.Minute)})
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("Run(cancelled, started jobs return nil) error = %v, want %v", err, context.Canceled)
+		}
+		if took, done := time.Since(start), c.done.Load(); took != 3*time.Minute || done != 2 {
+			t.Errorf("Run(cancelled) returned after %v with %d jobs finished, want 3m0s and the 2 started ones", took, done)
+		}
+	})
+}
+
+// A cancellation of every job at once, with none left to start.
+func TestRunCancelledLastJobsSucceed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var c goldenCounter
+		ctx, cancel := context.WithCancel(t.Context())
+		time.AfterFunc(time.Minute, cancel)
+		if err := Run(ctx, 2, []Job{goldenDeaf(&c, 2*time.Minute), goldenDeaf(&c, 2*time.Minute)}); !errors.Is(err, context.Canceled) {
+			t.Errorf("Run(cancelled, every job returns nil) error = %v, want %v", err, context.Canceled)
+		}
+	})
+}
+
+func TestRunFailureBeforeCancellation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var c goldenCounter
+		ctx, cancel := context.WithCancel(t.Context())
+		time.AfterFunc(time.Minute, cancel)
+		err := Run(ctx, 2, []Job{goldenJob(&c, time.Second, goldenErrBoom), goldenDeaf(&c, time.Hour)})
+		if !errors.Is(err, goldenErrBoom) {
+			t.Errorf("Run(failure, then cancellation) error = %v, want %v", err, goldenErrBoom)
+		}
+	})
+}

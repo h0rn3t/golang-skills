@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -237,4 +239,39 @@ func TestGetOrderStopsOnCancel(t *testing.T) {
 			t.Errorf("GetOrder(cancelled) sent %d requests, want 1", len(p.requests))
 		}
 	})
+}
+
+// net/http resends a POST to the new address after a 307 or a 308 when the
+// request can replay its body, so a client that never loops can still place two
+// orders. Local servers count what arrives at both addresses.
+func TestPlaceOrderIsNotRedirected(t *testing.T) {
+	for _, status := range []int{http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
+		var posts atomic.Int32
+		count := func(r *http.Request) {
+			if r.Method == http.MethodPost {
+				posts.Add(1)
+			}
+		}
+		moved := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			count(r)
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"id":"o-7","sku":"sku-1","amount":250}`)
+		}))
+		first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			count(r)
+			_, _ = io.Copy(io.Discard, r.Body)
+			w.Header().Set("Location", moved.URL+"/orders")
+			w.WriteHeader(status)
+		}))
+		c := &Client{HTTP: first.Client(), BaseURL: first.URL}
+		_, err := c.PlaceOrder(t.Context(), "sku-1", 250)
+		first.Close()
+		moved.Close()
+		if !errors.Is(err, ErrUnavailable) {
+			t.Errorf("PlaceOrder() answered with %d: error = %v, want %v", status, err, ErrUnavailable)
+		}
+		if n := posts.Load(); n != 1 {
+			t.Errorf("PlaceOrder() answered with %d sent %d POSTs to both addresses, want 1", status, n)
+		}
+	}
 }

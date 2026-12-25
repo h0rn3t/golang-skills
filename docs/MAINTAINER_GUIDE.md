@@ -264,6 +264,22 @@ callers together and counts messages. The table row measures the old prompt.
 The `zoning` test store now returns only the snapshots that overlap the
 requested period, with their full bounds.
 
+These contracts also changed on 2026-12-25, after 1.76.0. Each hidden test
+checks a clause that the task states.
+
+| Task | Clause |
+|---|---|
+| `account` | Two concurrent PATCH requests that change different settings both survive in one process |
+| `profile` | A panic of `Fetch` is an error for every waiting caller. A caller can leave alone. `FetchTimeout` bounds the fetch |
+| `pool` | A run cancelled before its end returns `ctx.Err()`, even if the started jobs return nil. An earlier failure wins |
+| `gateway` | The handler answers a direct `OPTIONS *` with 404. Over a connection `http.Server` answers it with 200 itself |
+| `newsletter` | `Send` takes `to []string` and delivers nothing for a nil or empty list |
+| `fetch` | `PlaceOrder` follows no redirect, so a 307 or a 308 leaves one POST at both addresses together |
+
+Compare arms only within one `fixtures_sha256`. A report has one digest for all
+its arms, and the new digest differs from the one of 1.76.0. Do not compare the
+results of these tasks with older reports.
+
 Both changes give the corpus another `fixtures_sha256`. Compare arms only within
 one digest. Run every arm again instead of comparing with an older report.
 `TestGoldenCatchesControlDefects` puts one known defect at a time into a
@@ -370,20 +386,42 @@ zero valid runs leave the corresponding ratios absent.
   Mutation probes run separately without race instrumentation.
 - `-cross-tests` runs the tests from each arm on the code from every other arm, for the
   same task and repetition. See [Cross tests](#cross-tests).
-- `routing.confirmed.blocks` counts the calls that a plugin gate blocked, from
-  the error result of each call. `retried` counts blocked calls that the session
-  sent again with the same tool and the same command or input. `unlinked` counts
-  hook blocks without a matching call. `cause_unknown` is every confirmed block,
-  because a trace cannot prove that a block was needless. If `evidence` is
-  `partial`, read the counts as a lower bound. A missing `blocks` object means
-  no data, not zero.
+- `routing.confirmed.blocks` describes the calls that a plugin gate blocked.
+  `routing` and `verification` count only blocks that an ID ties to one call.
+  `retried` counts blocked calls that the session sent again with the same tool
+  and the same command or input. `unlinked` counts blocks without a known call.
+  They are in no rate. If `evidence` is `partial`, read the counts as a lower
+  bound. A missing `blocks` object means no data, not zero.
+- `routing.confirmed.blocks.events` has one entry per block. `cause` comes from
+  the gate's own message: `missing_skill`, `compacted_skill` (loaded before a
+  compaction), `verifier_first` (the receipt check must run alone first) or
+  `unknown`. `skills` names what the message says to load. `linked` says whether
+  the call is known. A block can have a known cause and `linked: false`.
+  An exit code of 2 without text gives `unknown`. Text in a command's output is
+  not a block. The entry holds no command or path. A cause does not show that a
+  block was needless. An older report has no `events`, and the summary prints
+  `not recorded`.
 - `-mutants N` samples changed production lines only. Operators flip
   comparisons or Boolean returns, change boundaries, drop branches,
   replace a returned `err` with nil or skip a standalone call.
-  Build failures appear under `mutation.excluded`. A nonzero exit without
-  build or test failure evidence leaves the score unmeasured.
-  `total` counts the applicable mutants and is the denominator of the rate.
-  The summary lists excluded mutants and unmeasured runs separately. Review the
+  `sites` counts all mutants of the changed lines and `attempts` lists the
+  sample with an `outcome` and a `reason` for each mutant.
+
+  | `outcome` | Meaning |
+  |---|---|
+  | `caught`, `survived` | A test failed, or all tests passed. Only these count in `total` |
+  | `excluded` | `build_failure`, or `equivalent` if the mutant provably changes nothing |
+  | `uncertain` | The run failed without a failing test: `timeout`, `panic` or `no_test_failure` |
+  | `not_run` | The series stopped, because the source could not be restored |
+
+  `evidence` is `complete` or `partial`. It is `partial` if a mutant is
+  `uncertain` or `not_run`. The protocol credits only `complete` sessions.
+  An older report has no `evidence`, so its coverage is unknown.
+  If the series stops, the report keeps the score so far beside
+  `mutation_unmeasured`. If no mutant was caught or survived, the summary
+  prints no percentage.
+  The equivalence rule covers one form: `if x > limit { x = limit }`, for a
+  local integer or string and a condition without calls. Review the other
   surviving sites manually for semantic equivalence and missing coverage.
   A session without tests earns zero detections without executing probes.
 - For Claude, `steps` counts turns, calls by tool, calls before the first
@@ -424,6 +462,14 @@ passed on its own code.
 A `fail` shows that two sessions read the contract differently. It does not show
 which one is right, so it changes neither `golden` nor `first_pass` nor
 `regression_proven`. Check each `fail` against the documented contract.
+
+The comparison covers only tests that compile against both trees. If a suite
+names an unexported field, function or constant in any file, the whole suite
+gives `build_failed` on code without that name. This is a limit of the
+comparison, not a defect of either session, and it leaves the main score as it
+was. `linkcard` has no public seam for a successful fetch of a page, so its
+portable tests cover refusals only. Report `build_failed` pairs beside the
+compared ones, and do not count them as disagreements.
 
 This mode runs model code on your machine. abrun removes your environment
 variables, sets a temporary home directory, ends the process group and deletes

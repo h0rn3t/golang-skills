@@ -31,9 +31,9 @@ func protocolReport(t *testing.T) report {
 			for n := range protocolReps {
 				rep.Results = append(rep.Results, result{
 					Arm: a.Name, Task: task, Rep: n, Cost: price, Build: true, Golden: true, Edited: true, ModelTests: "pass",
-					Contracts: &contractStats{Added: 1, Executed: 1}, NewLint: new(0), Mutation: &mutationScore{Total: 10, Caught: caught, Tests: true},
+					Contracts: &contractStats{Added: 1, Executed: 1}, NewLint: new(0), Mutation: &mutationScore{Total: 10, Caught: caught, Tests: true, Evidence: mutationComplete},
 					Steps:   &stepStats{OutputTokens: 100},
-					Routing: &routingStats{Confirmed: &routingEvidence{Blocks: &blockStats{Evidence: "observed", Verification: blocks, CauseUnknown: blocks}}},
+					Routing: &routingStats{Confirmed: &routingEvidence{Blocks: &blockStats{Evidence: "observed", Verification: blocks}}},
 				})
 			}
 		}
@@ -100,7 +100,8 @@ func TestJudgeProtocol(t *testing.T) {
 			first(referenceArm, func(r *result) { r.Golden = false })(r)
 		}, all},
 		{"fewer mutants caught", each("baseline", func(r *result) { r.Mutation.Caught = 5 }), "met met met met met mis"},
-		{"no applicable mutant", each(referenceArm, func(r *result) { *r.Mutation = mutationScore{} }), "met met met met met unc"},
+		{"no applicable mutant", each(referenceArm, func(r *result) { *r.Mutation = mutationScore{Evidence: mutationComplete} }), "met met met met met unc"},
+		{"partly measured mutants", each("baseline", func(r *result) { r.Mutation.Evidence = mutationPartial }), "met met met met met unc"},
 		{"other mutant budget", func(r *report) { r.MutantLimit = 5 }, none},
 		{"no race detector", func(r *report) { r.RaceTests = false }, none},
 		{"same plugin twice", func(r *report) { r.Arms[2].Digest = "before" }, none},

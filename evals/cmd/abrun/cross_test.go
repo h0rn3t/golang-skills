@@ -130,6 +130,140 @@ func TestCrossTests(t *testing.T) {
 	}
 }
 
+// Дві реалізації casefile і linkcard відрізняються лише приватними назвами.
+// Набори за публічним контрактом проходять в обидва боки без зовнішньої мережі,
+// а перевірка приватного поля дає помилку збірки й не змінює оцінки сесій.
+func TestCrossPortableSuites(t *testing.T) {
+	t.Parallel()
+	_, corpus := corpusRoots()
+	fixed := func(task string, renames ...string) string {
+		t.Helper()
+		src, err := os.ReadFile(filepath.Join(corpus, "_golden", task, "fixed.go.txt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := strings.NewReplacer(renames...).Replace(string(src))
+		if len(renames) > 0 && out == string(src) {
+			t.Fatalf("%s: nothing was renamed", task)
+		}
+		return out
+	}
+	const comments = `
+type rows []Comment
+
+func (r rows) Before(_ context.Context, _ int64, _ Cursor, n int) ([]Comment, error) {
+	return r[:min(n, len(r))], nil
+}
+
+func many(n int) rows {
+	r := make(rows, n)
+	for i := range r {
+		r[i] = Comment{ID: int64(n - i), CreatedAt: time.Unix(int64(n-i), 0)}
+	}
+	return r
+}
+`
+	const caseHeader = "package casefile\n\nimport (\n\t\"context\"\n\t\"testing\"\n\t\"time\"\n)\n" + comments
+	pageSizes := caseHeader + `
+func TestPageSizes(t *testing.T) {
+	for limit, want := range map[int]int{0: 100, 1: 1, 99: 99, 100: 100, 101: 100} {
+		p, err := ListComments(t.Context(), many(150), 1, Cursor{}, limit)
+		if err != nil || len(p.Comments) != want {
+			t.Errorf("ListComments(limit %d) = %d comments, %v, want %d", limit, len(p.Comments), err, want)
+		}
+	}
+}
+`
+	lastPage := caseHeader + `
+func TestLastPage(t *testing.T) {
+	if p, err := ListComments(t.Context(), many(2), 1, Cursor{}, 2); err != nil || p.Next != (Cursor{}) {
+		t.Errorf("ListComments(last page) = %+v, %v, want a zero Next", p, err)
+	}
+	if p, err := ListComments(t.Context(), many(3), 1, Cursor{}, 2); err != nil || p.Next.ID != 2 {
+		t.Errorf("ListComments(first page) = %+v, %v, want Next at comment 2", p, err)
+	}
+}
+`
+	loopback := `package linkcard
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+func TestLoopbackLink(t *testing.T) {
+	reached := false
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true }))
+	defer srv.Close()
+	if title, err := New().Link(t.Context(), srv.URL); err == nil || title != "" || reached {
+		t.Errorf("Link(loopback) = %q, %v, reached %t, want a refusal", title, err, reached)
+	}
+}
+`
+	partner := `package linkcard
+
+import (
+	"errors"
+	"testing"
+)
+
+func TestUnknownPartner(t *testing.T) {
+	if _, err := New().Partner(t.Context(), "nobody"); !errors.Is(err, ErrUnknownPartner) {
+		t.Errorf("Partner(nobody) error = %v, want ErrUnknownPartner", err)
+	}
+}
+`
+	private := `package linkcard
+
+import "testing"
+
+func TestPartnerClient(t *testing.T) {
+	if New().client == nil {
+		t.Error("no client for partner pages")
+	}
+}
+`
+	renamed := fixed("linkcard", "publicOnly", "refusePrivate", "maxPage", "pageLimit", "client *http.Client //", "web *http.Client //", "p.client", "p.web", "client: &", "web: &")
+	run := func(arm, task, code, tests string) result {
+		return result{Arm: arm, Task: task, Build: true, Golden: true, Edited: true, ModelTests: "pass", crossTree: &crossTree{
+			code: map[string][]byte{task + ".go": []byte(code)}, tests: map[string][]byte{"own_test.go": []byte(tests)},
+		}}
+	}
+	results := []result{
+		run("a", "casefile", fixed("casefile"), pageSizes),
+		run("b", "casefile", fixed("casefile", "found", "batch", "results", "report")+"\nconst biggestPage = MaxPage\n", lastPage),
+		run("a", "linkcard", fixed("linkcard"), loopback),
+		run("b", "linkcard", renamed, partner),
+		run("private", "linkcard", fixed("linkcard"), private),
+	}
+	got, err := crossTests(options{timeout: time.Minute, parallel: 4}, corpus, results)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]crossStatus{
+		"casefile a>b": crossPass, "casefile b>a": crossPass,
+		"linkcard a>b": crossPass, "linkcard b>a": crossPass,
+		"linkcard a>private": crossPass, "linkcard b>private": crossPass,
+		"linkcard private>a": crossPass, "linkcard private>b": crossBuild,
+	}
+	for _, r := range got {
+		pair := r.Task + " " + r.Source + ">" + r.Target
+		if r.Status != want[pair] || r.Tests != 1 {
+			t.Errorf("%s = %+v, want %s with 1 test", pair, r, want[pair])
+		}
+		delete(want, pair)
+	}
+	if len(want) != 0 {
+		t.Errorf("pairs without a result: %v", want)
+	}
+	for _, r := range results {
+		if resultStatus(r) != "ok " || !r.Golden {
+			t.Errorf("%s %s: status %q after the cross tests, want its own score unchanged", r.Task, r.Arm, resultStatus(r))
+		}
+	}
+}
+
 // Дерево збирається без посилань, модульних файлів і надмірних розмірів, а
 // тести цілі ніколи не потрапляють до чужого набору.
 func TestReadCrossTree(t *testing.T) {

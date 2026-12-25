@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"go/parser"
 	"go/token"
@@ -244,18 +245,65 @@ func TestMutationSum(t *testing.T) {
 	}
 
 	sum.add(nil)
-	sum.add(&mutationScore{Total: 6, Caught: 3, Tests: true})
-	sum.add(&mutationScore{Total: 4})
+	sum.add(&mutationScore{Total: 6, Caught: 3, Tests: true, Evidence: mutationComplete})
+	sum.add(&mutationScore{Total: 4, Evidence: mutationComplete})
 
 	const want = "mutants caught: 30% (3/10) over 2 run(s); where the run left tests: 50% (3/6) over 1"
 	if got := sum.line(); got != want {
 		t.Errorf("mutationSum.line() = %q, want %q", got, want)
 	}
+}
 
-	sum.add(&mutationScore{Excluded: []string{"x.go:1 flip build failure"}})
-	sum.Unmeasured++
-	if got, want := sum.line(), "mutants caught: 30% (3/10) over 3 run(s); where the run left tests: 50% (3/6) over 1; not counted: 1 excluded mutant(s), 1 unmeasured run(s)"; got != want {
-		t.Errorf("mutationSum.line() = %q, want %q", got, want)
+// Звіт до появи полів evidence та attempts читається, але повноти не доводить.
+func TestMutationInOldReport(t *testing.T) {
+	var old report
+	if err := json.Unmarshal([]byte(`{"results":[{"arm":"baseline","task":"pool","build":true,"golden":true,"edited":true,"mutation":{"total":2,"caught":1,"tests":true,"excluded":["x.go:1 flip build failure"],"survived":["x.go:2 flip"]}}]}`), &old); err != nil {
+		t.Fatal(err)
+	}
+	summary := summarizeArm(old, "baseline")
+	want := "mutants caught: 50% (1/2) over 1 run(s); where the run left tests: 50% (1/2) over 1; mutants not counted: excluded 1; coverage: complete 0 run(s), partial 0, unknown 1, unmeasured 0"
+	if got := summary.Mutation.line(); got != want {
+		t.Errorf("line(old report) = %q\nwant %q", got, want)
+	}
+	if got := protocolSummary(old, "baseline").MutationRead; got != 0 {
+		t.Errorf("MutationRead(old report) = %d, want 0", got)
+	}
+}
+
+// Змішаний набір: повний, перерваний, без оцінки та без надійного знаменника.
+func TestMutationTotalsAgree(t *testing.T) {
+	run := func(arm, task string, m *mutationScore, unmeasured string) result {
+		return result{Arm: arm, Task: task, Build: true, Golden: true, Edited: true, Mutation: m, MutationUnmeasured: unmeasured}
+	}
+	full := &mutationScore{Total: 4, Caught: 3, Tests: true, Evidence: mutationComplete}
+	cut := &mutationScore{Total: 2, Caught: 1, Tests: true, Evidence: mutationPartial, Attempts: []mutationAttempt{
+		{Outcome: mutantCaught}, {Outcome: mutantSurvived}, {Outcome: mutantUncertain, Reason: reasonTimeout}, {Outcome: mutantNotRun, Reason: reasonInterrupted},
+	}}
+	none := &mutationScore{Tests: true, Evidence: mutationPartial, Attempts: []mutationAttempt{{Outcome: mutantUncertain, Reason: reasonPanic}}}
+	rep := report{Results: []result{
+		run("baseline", "pool", full, ""), run("baseline", "pool", cut, "restore failed"),
+		run("baseline", "fetch", none, ""), run("baseline", "gateway", nil, "tests fail"),
+		run(referenceArm, "pool", full, ""),
+	}}
+	for arm, want := range map[string]string{
+		"baseline":   "mutants caught: 66% (4/6) over 3 run(s); where the run left tests: 66% (4/6) over 3; mutants not counted: not_run interrupted 1, uncertain panic 1, uncertain timeout 1; coverage: complete 1 run(s), partial 2, unknown 0, unmeasured 1",
+		referenceArm: "mutants caught: 75% (3/4) over 1 run(s); where the run left tests: 75% (3/4) over 1",
+	} {
+		summary := summarizeArm(rep, arm)
+		if got := summary.Mutation.line(); got != want {
+			t.Errorf("%s line = %q\nwant %q", arm, got, want)
+		}
+		var total, caught, runs int
+		for _, s := range summary.MutationTasks {
+			total, caught, runs = total+s.Total, caught+s.Caught, runs+s.Runs+s.Unmeasured
+		}
+		if all := summary.Mutation; total != all.Total || caught != all.Caught || runs != all.Runs+all.Unmeasured {
+			t.Errorf("%s tasks add up to %d/%d over %d, want %d/%d over %d", arm, caught, total, runs, all.Caught, all.Total, all.Runs+all.Unmeasured)
+		}
+	}
+	const tasks = "mutants by task: fetch — (incomplete), gateway — (incomplete), pool 4/6 (incomplete)"
+	if got := mutationTasksLine(summarizeArm(rep, "baseline").MutationTasks); got != tasks {
+		t.Errorf("mutationTasksLine() = %q, want %q", got, tasks)
 	}
 }
 
@@ -333,17 +381,170 @@ func (s *spy) Add(n int) { s.added = append(s.added, n) }
 	}
 }
 
-// Мутація, що обриває процес без події тесту, лишає прогін без оцінки, а не
-// з «виявленим» дефектом.
-func TestMutantWithoutTestEvidenceIsUnmeasured(t *testing.T) {
-	t.Parallel()
+// scoreOne оцінює пакет task з одним файлом коду та одним файлом тестів.
+func scoreOne(t *testing.T, limit int, code, tests string) (*mutationScore, error) {
+	t.Helper()
 	work := t.TempDir()
 	writeTestFile(t, filepath.Join(work, "go.mod"), "module abeval\n\ngo 1.27\n")
-	writeTestFile(t, filepath.Join(work, "task", "x.go"), "package task\n\nvar armed bool\n\nfunc arm() { armed = true }\n\nfunc Prepare() {\n\tarm()\n}\n")
-	writeTestFile(t, filepath.Join(work, "task", "x_test.go"), "package task\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestMain(m *testing.M) {\n\tif Prepare(); !armed {\n\t\tos.Exit(3)\n\t}\n\tos.Exit(m.Run())\n}\n\nfunc TestX(t *testing.T) {}\n")
-	score, err := scoreMutants(time.Minute, work, "task", 5, true, nil)
-	if score != nil || err == nil || !strings.Contains(err.Error(), "lacks test failure evidence") {
-		t.Errorf("scoreMutants() = %+v, %v, want no score and the missing evidence named", score, err)
+	writeTestFile(t, filepath.Join(work, "task", "x.go"), code)
+	writeTestFile(t, filepath.Join(work, "task", "x_test.go"), tests)
+	return scoreMutants(time.Minute, work, "task", limit, true, nil)
+}
+
+func attemptText(s *mutationScore) string {
+	var out []string
+	for _, a := range s.Attempts {
+		out = append(out, strings.TrimSpace(a.Kind+" "+a.Outcome+" "+a.Reason))
+	}
+	return strings.Join(out, "; ")
+}
+
+// Три місця мутації: тест виявляє перше, друге обриває процес до тестів,
+// третє лишається непоміченим.
+const (
+	threeSites = `package task
+
+var armed, seen bool
+
+func arm() { armed = true }
+
+func note() { seen = true }
+
+func First() bool { return true }
+
+func Prepare() {
+	arm()
+	note()
+}
+`
+	threeTests = `package task
+
+import (
+	"os"
+	"testing"
+)
+
+func TestMain(m *testing.M) {
+	if Prepare(); !armed {
+		os.Exit(3)
+	}
+	os.Exit(m.Run())
+}
+
+func TestFirst(t *testing.T) {
+	if !First() {
+		%s
+	}
+}
+`
+)
+
+func TestUncertainMutantKeepsTheSeries(t *testing.T) {
+	t.Parallel()
+	got, err := scoreOne(t, 5, threeSites, fmt.Sprintf(threeTests, `t.Error("First() = false")`))
+	if err != nil {
+		t.Fatalf("scoreMutants() error = %v", err)
+	}
+	const want = "flip-return caught; drop-call uncertain no_test_failure; drop-call survived"
+	if attemptText(got) != want || got.Caught != 1 || got.Total != 2 || got.Sites != 3 || got.Evidence != mutationPartial {
+		t.Errorf("scoreMutants() = %+v, want 1/2 of 3 sites, partial, %q", *got, want)
+	}
+	var sum mutationSum
+	sum.add(got)
+	if line := sum.line(); !strings.Contains(line, "50% (1/2)") || !strings.Contains(line, "uncertain no_test_failure 1") || !strings.Contains(line, "partial 1") {
+		t.Errorf("line() = %q, want 1/2, the uncertain mutant and the partial coverage", line)
+	}
+}
+
+// Тест замінює файл каталогом, тож відновити джерело неможливо.
+func TestFailedRestoreKeepsMeasuredMutants(t *testing.T) {
+	t.Parallel()
+	got, err := scoreOne(t, 5, threeSites, fmt.Sprintf(threeTests, `_ = os.Remove("x.go")
+		_ = os.Mkdir("x.go", 0o700)
+		t.Error("First() = false")`))
+	if err == nil || !strings.Contains(err.Error(), "restore after mutant x.go:9") {
+		t.Fatalf("scoreMutants() error = %v, want the failed restore named", err)
+	}
+	const want = "flip-return caught; drop-call not_run interrupted; drop-call not_run interrupted"
+	if got == nil || attemptText(got) != want || got.Caught != 1 || got.Total != 1 || got.Evidence != mutationPartial {
+		t.Errorf("scoreMutants() = %+v, want the first result kept and %q", got, want)
+	}
+}
+
+func TestMutantReasonsWithoutDenominator(t *testing.T) {
+	t.Parallel()
+	const spin = "package task\n\nvar stop bool\n\nfunc halt() { stop = true }\n\nfunc Run() {\n\thalt()\n}\n"
+	for _, tt := range []struct{ name, code, tests, want, evidence string }{
+		{
+			"build failure", "package task\n\nfunc F() error {\n\tvar err error\n\treturn err\n}\n",
+			"package task\n\nimport \"testing\"\n\nfunc TestF(t *testing.T) {\n\tif F() != nil {\n\t\tt.Fatal()\n\t}\n}\n",
+			"drop-error excluded build_failure", mutationComplete,
+		},
+		{
+			"panic outside a test", spin,
+			"package task\n\nimport \"testing\"\n\nfunc TestMain(m *testing.M) {\n\tif Run(); !stop {\n\t\tpanic(\"not stopped\")\n\t}\n\tm.Run()\n}\n\nfunc TestX(t *testing.T) {}\n",
+			"drop-call uncertain panic", mutationPartial,
+		},
+		{
+			"timeout", spin,
+			"package task\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestX(t *testing.T) {\n\tfor Run(); !stop; {\n\t\ttime.Sleep(time.Millisecond)\n\t}\n}\n",
+			"drop-call uncertain timeout", mutationPartial,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := scoreOne(t, 5, tt.code, tt.tests)
+			if err != nil {
+				t.Fatalf("scoreMutants() error = %v", err)
+			}
+			if attemptText(got) != tt.want || got.Total != 0 || got.Caught != 0 || got.Evidence != tt.evidence {
+				t.Errorf("scoreMutants() = %+v, want no denominator and %q", *got, tt.want)
+			}
+			var sum mutationSum
+			sum.add(got)
+			if line := sum.line(); strings.Contains(line, "%") {
+				t.Errorf("line() = %q, want no percentage", line)
+			}
+		})
+	}
+}
+
+// Обидві межі casefile: `limit > MaxPage` за рівності присвоює те саме
+// значення, а `limit < 1` змінює поведінку для limit = 1.
+func TestCasefileBoundaries(t *testing.T) {
+	t.Parallel()
+	const code = "package task\n\nconst MaxPage = 100\n\nfunc Page(limit int) int {\n\tif limit < 1 || limit > MaxPage {\n\t\tlimit = MaxPage\n\t}\n\treturn limit\n}\n"
+	const tests = "package task\n\nimport \"testing\"\n\nfunc TestPage(t *testing.T) {\n\tfor in, want := range map[int]int{0: 100, 1: 1, 99: 99, 100: 100, 101: 100} {\n\t\tif got := Page(in); got != want {\n\t\t\tt.Errorf(\"Page(%d) = %d, want %d\", in, got, want)\n\t\t}\n\t}\n}\n"
+	got, err := scoreOne(t, 20, code, tests)
+	if err != nil {
+		t.Fatalf("scoreMutants() error = %v", err)
+	}
+	const want = "drop-if caught; flip caught; boundary caught; flip caught; boundary excluded equivalent"
+	if attemptText(got) != want || got.Caught != 4 || got.Total != 4 || got.Evidence != mutationComplete {
+		t.Errorf("scoreMutants() = %+v, want %q", *got, want)
+	}
+}
+
+func TestEquivalentBoundaries(t *testing.T) {
+	for _, tt := range []struct {
+		name, body string // statements of func f(n, max int, x float64, s []int)
+		want       int
+	}{
+		{"variable limit", "if n > max {\n\t\tn = max\n\t}", 1},
+		{"reversed operands", "if 10 <= n {\n\t\tn = 10\n\t}", 1},
+		{"other limit", "if n > max {\n\t\tn = 10\n\t}", 0},
+		{"float keeps the sign of zero", "if x > 0 {\n\t\tx = 0\n\t}", 0},
+		{"another effect in the body", "if n > max {\n\t\tn = max\n\t\tg()\n\t}", 0},
+		{"a call in the condition", "if n > max || g() {\n\t\tn = max\n\t}", 0},
+		{"else branch", "if n > max {\n\t\tn = max\n\t} else {\n\t\tn++\n\t}", 0},
+		{"package variable", "if shared > max {\n\t\tshared = max\n\t}", 0},
+		{"element of a slice", "if s[0] > max {\n\t\ts[0] = max\n\t}", 0},
+		{"return instead of an assignment", "if n > max {\n\t\treturn\n\t}", 0},
+	} {
+		src := "package p\n\nimport \"example.com/missing\"\n\nvar shared int\n\nfunc g() bool { return missing.Do() }\n\nfunc f(n, max int, x float64, s []int) {\n\t" + tt.body + "\n}\n"
+		if got := len(equivalentBoundaries(map[string]string{"p.go": src})); got != tt.want {
+			t.Errorf("%s: equivalentBoundaries() found %d, want %d", tt.name, got, tt.want)
+		}
 	}
 }
 

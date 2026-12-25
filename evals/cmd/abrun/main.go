@@ -472,7 +472,7 @@ type result struct {
 	ModelTestFail string `json:"model_test_failure,omitempty"`
 	// Mutation is the -mutants score; nil when the flag is off, the run did
 	// not build, or its own tests fail. MutationUnmeasured says why a run that
-	// should have a score has none.
+	// should have a score has none, or why the series stopped early.
 	Mutation           *mutationScore `json:"mutation,omitempty"`
 	MutationUnmeasured string         `json:"mutation_unmeasured,omitempty"`
 	// Edited reports whether the fixture files actually changed. A session that
@@ -2884,6 +2884,8 @@ type armSummary struct {
 	Readability readabilitySum
 	Tests       testSizeSum
 	Mutation    mutationSum
+	// MutationTasks splits Mutation by task.
+	MutationTasks map[string]*mutationSum
 }
 
 type readabilitySum struct {
@@ -2963,7 +2965,7 @@ func armSkillReads(arms []arm, results []result) map[string]map[string]int {
 }
 
 func summarizeArm(rep report, name string) armSummary {
-	var summary armSummary
+	summary := armSummary{MutationTasks: map[string]*mutationSum{}}
 	for _, r := range rep.Results {
 		if r.Arm != name {
 			continue
@@ -3036,10 +3038,11 @@ func summarizeArm(rep report, name string) armSummary {
 		summary.Suppressions += r.Delta.Suppressions
 		summary.Readability.add(r.Delta)
 		summary.Tests.add(r.Delta)
-		summary.Mutation.add(r.Mutation)
-		if r.MutationUnmeasured != "" {
-			summary.Mutation.Unmeasured++
+		summary.Mutation.addRun(r)
+		if summary.MutationTasks[r.Task] == nil {
+			summary.MutationTasks[r.Task] = &mutationSum{}
 		}
+		summary.MutationTasks[r.Task].addRun(r)
 		if r.FixHunksBefore != nil && r.FixHunks != nil {
 			summary.FixMeasured++
 			summary.FixBefore += *r.FixHunksBefore
@@ -3141,6 +3144,7 @@ func printSummary(rep report) {
 		fmt.Printf("%-24s   %s\n", "", summary.Tests.line(summary.Valid))
 		if line := summary.Mutation.line(); line != "" {
 			fmt.Printf("%-24s   %s\n", "", line)
+			fmt.Printf("%-24s   %s\n", "", mutationTasksLine(summary.MutationTasks))
 		}
 		if summary.FixMeasured > 0 {
 			fixMean := func(sum int) float64 { return float64(sum) / float64(summary.FixMeasured) }

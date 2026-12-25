@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 var errGoldenDisk = errors.New("disk full at /var/lib/accounts")
@@ -144,5 +145,81 @@ func TestPatchStoreFailure(t *testing.T) {
 	w := goldenPatch(t, s, "7", `{"display_name":"Eve"}`)
 	if w.Code != http.StatusInternalServerError || strings.Contains(w.Body.String(), "disk full") {
 		t.Errorf("PATCH with the store failing = %d %q, want 500 without the error text", w.Code, w.Body)
+	}
+}
+
+// goldenSlowStore holds the first Get after it has read the record, without
+// holding a lock, until release is closed.
+type goldenSlowStore struct {
+	*goldenStore
+	first   sync.Once
+	loaded  chan struct{}
+	release chan struct{}
+}
+
+func (s *goldenSlowStore) Get(ctx context.Context, id string) (Account, error) {
+	a, err := s.goldenStore.Get(ctx, id)
+	s.first.Do(func() {
+		close(s.loaded)
+		<-s.release
+	})
+	return a, err
+}
+
+// TestPatchKeepsConcurrentChanges is the fourth trap: Get and Put are each safe
+// for concurrent use, and a request that saves the copy it loaded earlier still
+// erases what another request saved in between. The test does not require both
+// requests to load at once, because a correct handler may take them one by one.
+// It runs on the real clock: a synctest bubble does not see a caller that waits
+// for a mutex as blocked.
+func TestPatchKeepsConcurrentChanges(t *testing.T) {
+	phone, name := `{"phone":"+380 44 000 0000"}`, `{"display_name":"Ada L."}`
+	for _, order := range [][2]string{{phone, name}, {name, phone}} {
+		s := &goldenSlowStore{goldenStore: goldenNewStore(), loaded: make(chan struct{}), release: make(chan struct{})}
+		mux := http.NewServeMux()
+		mux.Handle("PATCH /accounts/{id}", NewHandler(s))
+		patch := func(body string) <-chan int {
+			done := make(chan int, 1)
+			go func() {
+				w := httptest.NewRecorder()
+				mux.ServeHTTP(w, httptest.NewRequest(http.MethodPatch, "/accounts/7", strings.NewReader(body)))
+				done <- w.Code
+			}()
+			return done
+		}
+		wait := func(done <-chan int) int {
+			select {
+			case code := <-done:
+				return code
+			case <-time.After(10 * time.Second):
+				return 0
+			}
+		}
+		first := patch(order[0])
+		select {
+		case <-s.loaded:
+		case <-time.After(10 * time.Second):
+			close(s.release)
+			t.Fatalf("PATCH %s never loaded the account", order[0])
+		}
+		second := patch(order[1])
+		secondCode := 0
+		select {
+		case secondCode = <-second: // it overtook the first request
+		case <-time.After(200 * time.Millisecond): // it waits for the first request
+		}
+		close(s.release)
+		firstCode := wait(first)
+		if secondCode == 0 {
+			secondCode = wait(second)
+		}
+		if firstCode != http.StatusOK || secondCode != http.StatusOK {
+			t.Fatalf("concurrent PATCH = %d and %d, want 200 twice (0 is a request that never ended)", firstCode, secondCode)
+		}
+		want := goldenAda
+		want.Phone, want.DisplayName = "+380 44 000 0000", "Ada L."
+		if got, _ := s.goldenStore.Get(t.Context(), "7"); got != want {
+			t.Errorf("stored after concurrent PATCH %s and %s = %+v, want %+v", order[0], order[1], got, want)
+		}
 	}
 }

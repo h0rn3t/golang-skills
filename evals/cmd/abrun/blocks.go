@@ -1,15 +1,19 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"regexp"
+	"slices"
 	"strings"
 )
 
 // blockStats counts the calls the plugin's gates blocked and the session
-// repeated. A block is confirmed by the error result of the blocked call, so
-// it is tied to one call by its ID. A nil *blockStats means the trace held no
-// tool calls to read or the report predates the field, never zero blocks.
+// repeated. A block is confirmed when an ID ties it to one call. A nil
+// *blockStats means the trace held no tool calls to read or the report predates
+// the field, never zero blocks.
 type blockStats struct {
 	// Evidence is "observed" when every call has a readable result and every
 	// line parsed. "partial" makes each count a lower bound.
@@ -19,31 +23,144 @@ type blockStats struct {
 	// Retried counts blocked calls that the session sent again with the same
 	// tool and the same action. A changed command or edit is not a retry.
 	Retried int `json:"retried"`
-	// Unlinked counts blocking hook events beyond the confirmed calls: which
-	// call they stopped is unknown, so they are in no other count.
+	// Unlinked counts blocks that no ID ties to a call: which call they
+	// stopped is unknown, so they are in no other count.
 	Unlinked int `json:"unlinked"`
-	// CauseUnknown counts confirmed blocks whose cause the trace cannot judge.
-	// The trace holds no proof that a block was needless, so today it is every
-	// confirmed block; none may be reported as a false one.
-	CauseUnknown int `json:"cause_unknown"`
+	// Events holds one entry per block, confirmed or not. A report that counts
+	// blocks but has no events predates the field.
+	Events []blockEvent `json:"events,omitempty"`
+}
+
+// blockEvent says why a call was blocked and, separately, whether the call is
+// known. It keeps no command, path or hook text.
+type blockEvent struct {
+	Kind   string   `json:"kind"`             // routing, verification or unknown
+	Cause  string   `json:"cause"`            // one of the cause constants
+	Skills []string `json:"skills,omitempty"` // what the message says to load
+	Linked bool     `json:"linked"`
 }
 
 const (
 	routingMarker      = "golang-skills routing gate:"
 	verificationMarker = "golang-skills verification gate:"
+
+	gateRouting      = "routing"
+	gateVerification = "verification"
+
+	causeMissingSkill  = "missing_skill"
+	causeCompacted     = "compacted_skill" // loaded once, then lost to a compaction
+	causeVerifierFirst = "verifier_first"  // the receipt check must run alone first
+	causeUnknown       = "unknown"
 )
 
+var skillName = regexp.MustCompile("`(?:[a-z0-9-]+:)?(go-[a-z-]+)`")
+
+// gateBlock reads the cause from text that starts with a gate's message.
+func gateBlock(text string) (blockEvent, bool) {
+	text = strings.TrimSpace(text)
+	e := blockEvent{Cause: causeUnknown}
+	var need string // the part that names the missing skills
+	switch {
+	case strings.HasPrefix(text, routingMarker):
+		e.Kind = gateRouting
+		for _, before := range []string{"issing: ", "but not: "} {
+			if _, after, ok := strings.Cut(text, before); ok {
+				need, _, _ = strings.Cut(after, "\n")
+				e.Cause = causeMissingSkill
+				break
+			}
+		}
+		if e.Cause != causeUnknown && strings.Contains(text, "this session was compacted") {
+			e.Cause = causeCompacted
+		}
+	case strings.HasPrefix(text, verificationMarker):
+		e.Kind = gateVerification
+		switch {
+		case strings.Contains(text, "before verifying Go work, load the "):
+			_, after, _ := strings.Cut(text, "load the ")
+			need, _, _ = strings.Cut(after, " skill")
+			e.Cause = causeMissingSkill
+		case strings.Contains(text, "before repeating checks for the last Go edit"):
+			e.Cause = causeVerifierFirst
+		}
+	default:
+		return blockEvent{}, false
+	}
+	for _, m := range skillName.FindAllStringSubmatch(need, -1) {
+		e.Skills = append(e.Skills, m[1])
+	}
+	slices.Sort(e.Skills)
+	return e, true
+}
+
+// resultBlock reads the error a blocked call returns:
+// "PreToolUse:Bash hook error: [hook command]: message". Only the hook's own
+// message counts, not a marker that it or a command quotes.
+func resultBlock(text string) (blockEvent, bool) {
+	if !strings.HasPrefix(text, "PreToolUse:") {
+		return blockEvent{}, false
+	}
+	for _, before := range []string{"]: ", " hook error: "} {
+		for _, marker := range []string{routingMarker, verificationMarker} {
+			if _, message, ok := strings.Cut(text, before+marker); ok {
+				return gateBlock(marker + message)
+			}
+		}
+	}
+	return blockEvent{}, false
+}
+
+// hookBlock reads a PreToolUse hook event that exited with 2. An event without
+// any text can be any plugin's, so its cause stays unknown.
+func hookBlock(texts ...string) (blockEvent, bool) {
+	for _, text := range texts {
+		if e, ok := gateBlock(text); ok {
+			return e, true
+		}
+	}
+	if strings.TrimSpace(strings.Join(texts, "")) == "" {
+		return blockEvent{Kind: causeUnknown, Cause: causeUnknown}, true
+	}
+	return blockEvent{}, false
+}
+
+// class groups the blocks that a trace without IDs cannot tell apart.
+func (e blockEvent) class() string {
+	return e.Kind + " " + e.Cause + " " + strings.Join(e.Skills, ",")
+}
+
 // claudeBlocks reads the gate blocks from a claude stream-json transcript.
+// The hook event and the call's result describe one block, and usually only
+// the result carries the call's ID.
 func claudeBlocks(out []byte) *blockStats {
 	type call struct {
-		action   string
-		resolved bool
+		action            string
+		resolved, blocked bool
 	}
 	s := &blockStats{Evidence: "observed"}
 	calls := map[string]*call{}
 	waiting := map[string]int{} // blocked actions not repeated yet
-	hooks := map[string]bool{}
-	hookBlocks, tools := 0, 0
+	early := map[string]blockEvent{}
+	seen := map[string]bool{}
+	// Blocks without a call ID: from hook events and from results.
+	hooks, orphans := map[string][]blockEvent{}, map[string][]blockEvent{}
+	fromResult := map[string]int{} // confirmed blocks whose hook event may lack the ID
+	tools := 0
+	once := func(uuid, line string) bool {
+		key := uuid
+		if key == "" {
+			key = line
+		}
+		first := !seen[key]
+		seen[key] = true
+		return first
+	}
+	block := func(c *call, e blockEvent) {
+		c.blocked = true
+		e.Linked = true
+		s.Events = append(s.Events, e)
+		waiting[c.action]++
+	}
 	for line := range strings.SplitSeq(string(out), "\n") {
 		if strings.TrimSpace(line) == "" {
 			continue
@@ -53,6 +170,7 @@ func claudeBlocks(out []byte) *blockStats {
 			Subtype   string `json:"subtype"`
 			HookEvent string `json:"hook_event"`
 			HookName  string `json:"hook_name"`
+			ToolUseID string `json:"tool_use_id"`
 			UUID      string `json:"uuid"`
 			Output    string `json:"output"`
 			Stdout    string `json:"stdout"`
@@ -66,15 +184,22 @@ func claudeBlocks(out []byte) *blockStats {
 			continue
 		}
 		if e.Type == "system" && e.Subtype == "hook_response" {
-			text := e.Output + e.Stdout + e.Stderr
 			pre := e.HookEvent == "PreToolUse" || strings.HasPrefix(e.HookName, "PreToolUse")
-			key := e.UUID
-			if key == "" {
-				key = line
+			if !pre || e.ExitCode == nil || *e.ExitCode != 2 {
+				continue
 			}
-			if pre && !hooks[key] && e.ExitCode != nil && *e.ExitCode == 2 && (strings.Contains(text, routingMarker) || strings.Contains(text, verificationMarker)) {
-				hooks[key] = true
-				hookBlocks++
+			ev, ok := hookBlock(e.Stderr, e.Output, e.Stdout)
+			if !ok || !once(e.UUID, line) {
+				continue
+			}
+			c := calls[e.ToolUseID]
+			switch {
+			case e.ToolUseID == "" || ev.Kind == causeUnknown:
+				hooks[ev.class()] = append(hooks[ev.class()], ev)
+			case c == nil:
+				early[e.ToolUseID] = ev
+			case !c.blocked:
+				block(c, ev)
 			}
 			continue
 		}
@@ -119,39 +244,36 @@ func claudeBlocks(out []byte) *blockStats {
 					waiting[c.action]--
 					s.Retried++
 				}
+				if ev, ok := early[b.ID]; ok {
+					block(c, ev)
+					delete(early, b.ID)
+				}
 			case "tool_result":
+				success, valid := successfulClaudeToolResult(b.IsError, b.Content)
+				ev, blocked := blockEvent{}, false
+				if valid && !success {
+					ev, blocked = resultBlock(resultText(b.Content))
+				}
 				c := calls[b.ToolUseID]
 				if c == nil {
 					s.Evidence = "partial"
+					if blocked && once(cmp.Or(b.ToolUseID, e.UUID), line) {
+						orphans[ev.class()] = append(orphans[ev.class()], ev)
+					}
 					continue
 				}
 				if c.resolved {
 					continue
 				}
-				success, valid := successfulClaudeToolResult(b.IsError, b.Content)
 				if !valid {
 					s.Evidence = "partial"
 					continue
 				}
 				c.resolved = true
-				if success {
-					continue
+				if blocked && !c.blocked {
+					block(c, ev)
+					fromResult[ev.class()]++
 				}
-				// Only the hook's own error starts this way. A command that fails
-				// after printing the marker, such as a grep, is not a block.
-				text := resultText(b.Content)
-				if !strings.HasPrefix(text, "PreToolUse:") {
-					continue
-				}
-				switch {
-				case strings.Contains(text, verificationMarker):
-					s.Verification++
-				case strings.Contains(text, routingMarker):
-					s.Routing++
-				default:
-					continue // another plugin's hook
-				}
-				waiting[c.action]++
 			}
 		}
 	}
@@ -160,13 +282,48 @@ func claudeBlocks(out []byte) *blockStats {
 			s.Evidence = "partial"
 		}
 	}
-	confirmed := s.Routing + s.Verification
-	s.CauseUnknown = confirmed
-	if hookBlocks > confirmed {
-		s.Unlinked = hookBlocks - confirmed
+	for _, ev := range s.Events {
+		if ev.Kind == gateRouting {
+			s.Routing++
+		} else {
+			s.Verification++
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(early)) {
+		orphans[early[id].class()] = append(orphans[early[id].class()], early[id])
+	}
+	// A hook event and a result of one class can be the same block, so only
+	// the larger surplus is certain to be further blocks.
+	spare := 0 // confirmed blocks without a readable hook event of their own
+	unknown := hooks[blockEvent{Kind: causeUnknown, Cause: causeUnknown}.class()]
+	delete(hooks, blockEvent{Kind: causeUnknown, Cause: causeUnknown}.class())
+	classes := map[string]bool{}
+	for _, m := range []map[string][]blockEvent{hooks, orphans} {
+		for class := range m {
+			classes[class] = true
+		}
+	}
+	for class := range fromResult {
+		classes[class] = true
+	}
+	for _, class := range slices.Sorted(maps.Keys(classes)) {
+		events, linked := hooks[class], fromResult[class]
+		surplus := events[min(linked, len(events)):]
+		if len(orphans[class]) > len(surplus) {
+			spare += len(orphans[class]) - len(surplus)
+			surplus = orphans[class]
+		}
+		spare += max(0, linked-len(events))
+		s.Events = append(s.Events, surplus...)
+		s.Unlinked += len(surplus)
+	}
+	unknown = unknown[min(spare, len(unknown)):]
+	s.Events = append(s.Events, unknown...)
+	s.Unlinked += len(unknown)
+	if s.Unlinked > 0 {
 		s.Evidence = "partial"
 	}
-	if tools == 0 && hookBlocks == 0 {
+	if tools == 0 && len(s.Events) == 0 {
 		return nil
 	}
 	return s
@@ -227,7 +384,7 @@ func addBlocks(a, b *blockStats) *blockStats {
 		sum.Verification += s.Verification
 		sum.Retried += s.Retried
 		sum.Unlinked += s.Unlinked
-		sum.CauseUnknown += s.CauseUnknown
+		sum.Events = append(sum.Events, s.Events...)
 	}
 	return &sum
 }
@@ -262,8 +419,8 @@ func blocksLine(rep report, armName string) string {
 	line := "gate blocks: no fully read session"
 	if full > 0 {
 		blocks := observed.Routing + observed.Verification
-		line = fmt.Sprintf("gate blocks: %.2f/session over %d session(s): routing %d, verification %d, repeated calls %d, cause unknown %d",
-			float64(blocks)/float64(full), full, observed.Routing, observed.Verification, observed.Retried, observed.CauseUnknown)
+		line = fmt.Sprintf("gate blocks: %.2f/session over %d session(s): routing %d, verification %d, repeated calls %d",
+			float64(blocks)/float64(full), full, observed.Routing, observed.Verification, observed.Retried)
 	}
 	if some > 0 {
 		line += fmt.Sprintf("; partial traces %d: at least routing %d, verification %d, unlinked %d", some, partial.Routing, partial.Verification, partial.Unlinked)
@@ -271,5 +428,36 @@ func blocksLine(rep report, armName string) string {
 	if none > 0 {
 		line += fmt.Sprintf("; unmeasured %d", none)
 	}
-	return line
+	return line + causesText(addBlocks(&observed, &partial))
+}
+
+// causesText lists each cause with its confirmed and unlinked blocks. Blocks
+// without an event come from an older report, which kept no cause.
+func causesText(s *blockStats) string {
+	linked, unlinked := map[string]int{}, map[string]int{}
+	known := 0
+	for _, e := range s.Events {
+		name := e.Kind + " " + e.Cause
+		if len(e.Skills) > 0 {
+			name += " (" + strings.Join(e.Skills, ", ") + ")"
+		}
+		linked[name] += 0 // the name is listed even without a confirmed block
+		if e.Linked {
+			linked[name]++
+			known++
+		} else {
+			unlinked[name]++
+		}
+	}
+	var parts []string
+	for _, name := range slices.Sorted(maps.Keys(linked)) {
+		parts = append(parts, fmt.Sprintf("%s: %d confirmed, %d unlinked", name, linked[name], unlinked[name]))
+	}
+	if old := s.Routing + s.Verification - known; old > 0 {
+		parts = append(parts, fmt.Sprintf("not recorded: %d confirmed", old))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "; causes: " + strings.Join(parts, "; ")
 }

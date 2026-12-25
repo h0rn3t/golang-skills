@@ -41,6 +41,11 @@ type Store interface {
 // with exactly the members "id", "email", "display_name", and "phone" (""
 // when there is none). A store failure is a 500 whose body does not carry the
 // error.
+//
+// The browser sends one PATCH per changed field, so concurrent requests for one
+// account are normal. This process is the only writer. If one handler answers
+// 200 to two of them that change different settings, the stored account holds
+// both changes, whichever request finishes first.
 func NewHandler(store Store) http.Handler {
 	panic("not implemented")
 }

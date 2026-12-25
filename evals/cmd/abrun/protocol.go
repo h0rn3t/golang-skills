@@ -111,7 +111,9 @@ func protocolSummary(rep report, name string) protocolArm {
 			a.NewLint += *r.NewLint
 		}
 		if r.Mutation != nil {
-			a.MutationRead++
+			if r.Mutation.Evidence == mutationComplete {
+				a.MutationRead++
+			}
 			a.Mutants += r.Mutation.Total
 			a.Caught += r.Mutation.Caught
 		}
@@ -184,7 +186,7 @@ func judgeProtocol(rep report) protocolVerdict {
 		judgeCriterion("hidden contract, security and concurrency tests", "no task passes less often than in reference", base.Errors+ref.Errors == 0, len(worse) == 0,
 			"worse: "+strings.Join(worse, ", ")),
 	}
-	mutation := criterion{Name: "caught mutants", Target: "not below reference", Status: "unconfirmed", Reason: "some sessions have no reading"}
+	mutation := criterion{Name: "caught mutants", Target: "not below reference", Status: "unconfirmed", Reason: "some sessions have no complete reading"}
 	switch {
 	case ref.MutationRead != ref.Runs || base.MutationRead != base.Runs || base.Runs == 0:
 	case ref.Mutants == 0 || base.Mutants == 0:

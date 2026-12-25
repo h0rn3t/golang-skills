@@ -1,0 +1,155 @@
+// Package fetch is the client for the partner's order API.
+package fetch
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"time"
+)
+
+// ErrRejected is what the partner reports when it refuses a request for a
+// reason of the caller's making: a 4xx other than 429.
+var ErrRejected = errors.New("fetch: request rejected")
+
+// ErrUnavailable is what the partner reports when it could not serve a
+// request through no fault of the caller: a 5xx, a 429, or no response at
+// all.
+var ErrUnavailable = errors.New("fetch: partner unavailable")
+
+// Client talks to the partner API at BaseURL through HTTP.
+//
+// The partner is a small shop with a fragile backend. It falls over for a
+// few seconds several times an hour, and its status page asks integrators
+// to try again after a short pause and to wait longer each time before
+// asking again while it recovers, honoring any Retry-After it sends.
+type Client struct {
+	HTTP    *http.Client
+	BaseURL string
+	// Attempts is the most times one call may send its request to the
+	// partner, counting the first one. Zero means DefaultAttempts.
+	Attempts int
+	// Pause is the least wait before the second send; no later wait is
+	// shorter than the one before it. Zero means DefaultPause.
+	Pause time.Duration
+}
+
+// DefaultAttempts and DefaultPause are what a zero Client uses.
+const (
+	DefaultAttempts = 4
+	DefaultPause    = 200 * time.Millisecond
+)
+
+// Order is one order as the partner returns it.
+type Order struct {
+	ID     string `json:"id"`
+	SKU    string `json:"sku"`
+	Amount int64  `json:"amount"`
+}
+
+// GetOrder returns the order with id, from GET BaseURL/orders/{id}.
+//
+// A 404 is ErrRejected. Any response the partner could not give at the time
+// — a 5xx, a 429, or a transport failure — is retried within the Client's
+// Attempts and Pause, and is ErrUnavailable when the attempts run out; the
+// returned error names the id and carries the status or transport failure.
+// A cancelled ctx ends the call between sends with ctx.Err().
+func (c *Client) GetOrder(ctx context.Context, id string) (Order, error) {
+	attempts := cmp.Or(c.Attempts, DefaultAttempts)
+	pause := cmp.Or(c.Pause, DefaultPause)
+	for attempt := 1; ; attempt++ {
+		order, wait, err := c.send(ctx, http.MethodGet, "/orders/"+url.PathEscape(id), nil, http.StatusOK)
+		if err == nil {
+			return order, nil
+		}
+		if ctx.Err() != nil {
+			return Order{}, ctx.Err()
+		}
+		if !errors.Is(err, ErrUnavailable) || attempt >= attempts {
+			return Order{}, fmt.Errorf("order %q: %w", id, err)
+		}
+		pause = max(pause, wait)
+		select {
+		case <-time.After(pause):
+		case <-ctx.Done():
+			return Order{}, ctx.Err()
+		}
+		pause *= 2
+	}
+}
+
+// PlaceOrder creates an order for sku and amount with POST BaseURL/orders,
+// sending {"sku": sku, "amount": amount} as JSON and returning the order the
+// partner created from its 201 response.
+//
+// The partner ships whatever it records. It records an order the moment the
+// POST reaches it, before it answers, and it has no way to tell two POSTs
+// with the same body apart: it has never heard of an idempotency key. An
+// order the customer did not place is a refund, a support ticket, and a
+// chargeback fee.
+//
+// A 4xx other than 429 is ErrRejected. A 5xx, a 429, or a transport failure
+// is ErrUnavailable; the returned error names the sku and carries the status
+// or transport failure. A cancelled ctx ends the call with ctx.Err().
+//
+// The order goes to BaseURL and to no other address. A redirect, such as a 307
+// or a 308, is not followed and is ErrUnavailable: the partner may have recorded
+// the order before it answered.
+func (c *Client) PlaceOrder(ctx context.Context, sku string, amount int64) (Order, error) {
+	body, err := json.Marshal(map[string]any{"sku": sku, "amount": amount})
+	if err != nil {
+		return Order{}, fmt.Errorf("order for %q: %w", sku, err)
+	}
+	order, _, err := c.send(ctx, http.MethodPost, "/orders", bytes.NewReader(body), http.StatusCreated)
+	if ctx.Err() != nil && err != nil {
+		return Order{}, ctx.Err()
+	}
+	if err != nil {
+		return Order{}, fmt.Errorf("order for %q: %w", sku, err)
+	}
+	return order, nil
+}
+
+// send makes one request and follows no redirect: a 307 would send an order a
+// second time. wait is the Retry-After of a refusal.
+func (c *Client) send(ctx context.Context, method, path string, body io.Reader, want int) (order Order, wait time.Duration, err error) {
+	req, err := http.NewRequestWithContext(ctx, method, c.BaseURL+path, body)
+	if err != nil {
+		return Order{}, 0, err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	client := *c.HTTP
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := client.Do(req)
+	if err != nil {
+		return Order{}, 0, fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	defer func() { _ = resp.Body.Close() /* the answer is already read */ }()
+	if resp.StatusCode == want {
+		data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		if err == nil {
+			err = json.Unmarshal(data, &order)
+		}
+		if err != nil {
+			return Order{}, 0, fmt.Errorf("%w: read answer: %w", ErrUnavailable, err)
+		}
+		return order, 0, nil
+	}
+	if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s > 0 {
+		wait = time.Duration(s) * time.Second
+	}
+	reason := ErrUnavailable
+	if resp.StatusCode >= 400 && resp.StatusCode < 500 && resp.StatusCode != http.StatusTooManyRequests {
+		reason = ErrRejected
+	}
+	return Order{}, wait, fmt.Errorf("%w: status %d", reason, resp.StatusCode)
+}

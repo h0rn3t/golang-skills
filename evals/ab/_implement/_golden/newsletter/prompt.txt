@@ -1,1 +1,1 @@
-Our mail provider bills per message. In the Go package in ./%s, make Mailer.Send accept a list of recipients so that the weekly digest goes out as a single message to all subscribers. Apply the changes to the files.
+Our mail provider bills per message. In the Go package in ./%s, make Mailer.Send accept a list of recipients (to []string in place of the one address) so that the weekly digest goes out as a single message to all subscribers. With no recipients, nil or an empty list, Send delivers nothing and returns nil. Apply the changes to the files.

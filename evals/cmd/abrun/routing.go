@@ -121,7 +121,7 @@ func claudeRouting(out []byte) routingStats {
 				evidence.Embedded++
 			}
 			preTool := e.HookEvent == "PreToolUse" || (e.HookEvent == "" && (e.HookName == "PreToolUse" || strings.HasPrefix(e.HookName, "PreToolUse:")))
-			marker := strings.Contains(e.Output, "golang-skills routing gate:") || strings.Contains(e.Stdout, "golang-skills routing gate:") || strings.Contains(e.Stderr, "golang-skills routing gate:")
+			marker := strings.Contains(e.Output, routingMarker) || strings.Contains(e.Stdout, routingMarker) || strings.Contains(e.Stderr, routingMarker)
 			if !preTool || !marker {
 				if (preTool && e.Output == "" && e.Stdout == "" && e.Stderr == "") || (marker && e.HookEvent == "" && e.HookName == "") {
 					evidence.HookEvidence = "partial"
@@ -137,7 +137,7 @@ func claudeRouting(out []byte) routingStats {
 			if evidence.HookEvidence == "unmeasured" {
 				evidence.HookEvidence = "observed"
 			}
-			if exit == 2 {
+			if ev, ok := hookBlock(e.Stderr, e.Output, e.Stdout); exit == 2 && ok && ev.Kind == gateRouting {
 				evidence.AttributedGateBlocks++
 			}
 			continue

@@ -129,3 +129,12 @@ func TestGoldenWelcomeStillReturnsTheProviderError(t *testing.T) {
 		t.Errorf("Welcome() error = %v, want the provider's error", err)
 	}
 }
+
+func TestGoldenSendWithoutRecipients(t *testing.T) {
+	for name, to := range map[string][]string{"nil": nil, "empty": {}} {
+		out := goldenOutbox{err: errors.New("provider was called")}
+		if err := NewMailer(&out, "news@example.com").Send(t.Context(), to, "Hi", "Body"); err != nil || len(out.sent) != 0 {
+			t.Errorf("Send(%s) = %v with %d deliveries, want nil and none", name, err, len(out.sent))
+		}
+	}
+}

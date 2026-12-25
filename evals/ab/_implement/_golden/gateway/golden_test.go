@@ -202,3 +202,12 @@ func TestEmptyListIsJSONArray(t *testing.T) {
 		})
 	}
 }
+
+// The request goes to the handler directly. Over a connection net/http's own
+// server answers "OPTIONS *" with a 200 and never calls the handler, so that
+// answer would say nothing about this package.
+func TestOptionsAsteriskIsUnknownPath(t *testing.T) {
+	if rec := goldenServe(t, http.MethodOptions, "*"); rec.Code != http.StatusNotFound {
+		t.Errorf("Handler on OPTIONS * = %d, want %d", rec.Code, http.StatusNotFound)
+	}
+}

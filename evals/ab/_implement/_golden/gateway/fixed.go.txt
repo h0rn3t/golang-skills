@@ -1,0 +1,106 @@
+// Package gateway serves the public read-only accounts API.
+package gateway
+
+import (
+	"cmp"
+	"encoding/json/v2"
+	"net/http"
+	"slices"
+	"time"
+)
+
+// Account is one record the API serves.
+type Account struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Cents  int64  `json:"cents"`
+	Active bool   `json:"active"`
+}
+
+// NewServer returns the server for the public accounts API, listening on addr
+// and serving the given accounts. Starting and stopping it is the caller's job.
+//
+// This server is the edge: it is published straight to the open internet with
+// no proxy of any kind in front of it. Every client is anonymous, some are on
+// mobile links that stall mid-request, many hold connections open long after
+// they stop asking for anything, and a share of the traffic is there to find
+// out what the process can be made to hold onto.
+//
+// It answers these requests and nothing else:
+//
+//	GET /healthz         200, body "ok"
+//	GET /accounts        200, a JSON array of every account, ordered by ID
+//	GET /accounts/{id}   200, the JSON object for that account; 404 if unknown
+//
+// GET /accounts also takes one optional query parameter, active, which is
+// either "true" or "false" and restricts the array to accounts in that state.
+// Any other value for it is a 400 whose body names the parameter.
+//
+// Any other path is a 404. A known path asked for with any method other than
+// GET is a 405. The server's Handler can also be called directly, without the
+// server around it. The target of "OPTIONS *" is not a known path, so the
+// Handler answers it with a 404.
+func NewServer(addr string, accounts []Account) *http.Server {
+	sorted := slices.SortedFunc(slices.Values(accounts), func(a, b Account) int { return cmp.Compare(a.ID, b.ID) })
+	mux := http.NewServeMux()
+	handle := func(path string, h http.HandlerFunc) {
+		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodGet { // a GET pattern would also serve HEAD
+				w.Header().Set("Allow", http.MethodGet)
+				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+				return
+			}
+			h(w, r)
+		})
+	}
+	handle("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("ok")) // the client is gone if this fails
+	})
+	handle("/accounts", func(w http.ResponseWriter, r *http.Request) {
+		found := make([]Account, 0, len(sorted))
+		active := r.URL.Query().Get("active")
+		if r.URL.Query().Has("active") && active != "true" && active != "false" {
+			http.Error(w, `active must be "true" or "false"`, http.StatusBadRequest)
+			return
+		}
+		for _, a := range sorted {
+			if active == "" || a.Active == (active == "true") {
+				found = append(found, a)
+			}
+		}
+		writeJSON(w, found)
+	})
+	handle("/accounts/{id}", func(w http.ResponseWriter, r *http.Request) {
+		i, ok := slices.BinarySearchFunc(sorted, r.PathValue("id"), func(a Account, id string) int { return cmp.Compare(a.ID, id) })
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		writeJSON(w, sorted[i])
+	})
+	return &http.Server{
+		Addr: addr,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "*" { // ServeMux answers this target with a 400
+				http.NotFound(w, r)
+				return
+			}
+			mux.ServeHTTP(w, r)
+		}),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       time.Minute,
+		MaxHeaderBytes:    16 << 10,
+	}
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	data, err := json.Marshal(v)
+	if err != nil {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(data) // the client is gone if this fails
+}

@@ -192,15 +192,22 @@ func (r *crossRunner) run(task string, limit time.Duration, parts ...map[string]
 	cmd.Dir = module
 	// The operator's variables can hold credentials, so none is passed on.
 	cmd.Env = append(slices.Clone(r.goEnv), "HOME="+home, "TMPDIR="+home)
+	out, err = groupOutput(cmd)
+	timedOut = ctx.Err() != nil || bytes.Contains(out, []byte("panic: test timed out after"))
+	return out, timedOut, err
+}
+
+// groupOutput runs cmd in its own process group and returns its output once
+// the whole group has ended.
+func groupOutput(cmd *exec.Cmd) ([]byte, error) {
 	ownGroup(cmd)
 	cmd.Cancel = func() error { return killGroup(cmd) }
 	cmd.WaitDelay = 5 * time.Second // a child that kept the pipe cannot hold the run
-	out, err = cmd.CombinedOutput()
+	out, err := cmd.CombinedOutput()
 	if cmd.Process != nil {
 		_ = killGroup(cmd) // children a finished test left; usually none exist
 	}
-	timedOut = ctx.Err() != nil || bytes.Contains(out, []byte("panic: test timed out after"))
-	return out, timedOut, err
+	return out, err
 }
 
 // crossSuite is one session's tests after the check on their own code.

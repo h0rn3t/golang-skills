@@ -17,6 +17,9 @@ type Profile struct {
 // Fetch asks the profile service for userID. The service answers for the
 // tenant ctx carries (see WithTenant): user IDs are numbered per tenant, so
 // user 7 of one tenant and user 7 of another are different people.
+//
+// A Fetch returns when its ctx ends. It is generated code, and it can panic on
+// an answer it does not expect.
 type Fetch func(ctx context.Context, userID string) (Profile, error)
 
 // WithTenant returns a copy of ctx that carries tenant.
@@ -28,6 +31,9 @@ func WithTenant(ctx context.Context, tenant string) context.Context {
 func TenantOf(ctx context.Context) string {
 	panic("not implemented")
 }
+
+// FetchTimeout is the most time one request to the service may take.
+const FetchTimeout = 10 * time.Second
 
 // Cache keeps profiles in memory so most page views never reach the profile
 // service.
@@ -54,7 +60,12 @@ func New(fetch Fetch, ttl time.Duration) *Cache {
 //
 // An answer is served from memory until ttl has passed since it was fetched.
 // A failed fetch is returned to every caller waiting on it and is not kept:
-// the next Get asks the service again.
+// the next Get asks the service again. A Fetch that panics is a failed fetch:
+// its callers get an error, and the process keeps running.
+//
+// A caller whose ctx ends gets ctx.Err() at once. The fetch it started goes on
+// for the other callers. A fetch ends after FetchTimeout, whatever deadline its
+// callers have.
 func (c *Cache) Get(ctx context.Context, userID string) (Profile, error) {
 	panic("not implemented")
 }

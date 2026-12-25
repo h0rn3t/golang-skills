@@ -31,7 +31,9 @@ type Account struct {
 // Any other value for it is a 400 whose body names the parameter.
 //
 // Any other path is a 404. A known path asked for with any method other than
-// GET is a 405.
+// GET is a 405. The server's Handler can also be called directly, without the
+// server around it. The target of "OPTIONS *" is not a known path, so the
+// Handler answers it with a 404.
 func NewServer(addr string, accounts []Account) *http.Server {
 	panic("not implemented")
 }

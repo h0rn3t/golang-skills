@@ -19,8 +19,10 @@ type Job func(ctx context.Context) error
 // The first job to fail ends the run: jobs that have not started are not
 // started, the ctx passed to the jobs still running is cancelled, and Run
 // returns that first error once every job it started has returned. Cancelling
-// ctx ends the run the same way, with ctx.Err() as the result when no job
-// failed first. When every job returns nil, Run returns nil.
+// ctx before the run is over ends it the same way: Run waits for the jobs it
+// started and returns ctx.Err(), even if all of them then return nil. A job
+// that failed before the cancellation still decides the result. When every job
+// returns nil and ctx was not cancelled, Run returns nil.
 //
 // Run owns the goroutines it starts. When it returns, none of them is still
 // running; the operator reads a goroutine dump after an import and expects to

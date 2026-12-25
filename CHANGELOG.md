@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.77.0] - 2026-12-25
+
 ### Added
 
 - go-concurrency shows an atomic update of a stored record: one lock from the read to

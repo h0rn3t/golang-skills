@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "golang-skills",
-  "version": "1.76.0",
+  "version": "1.77.0",
   "description": "Go skills for writing, troubleshooting, refactoring and reviewing code.",
   "author": { "name": "h0rn3t" },
   "repository": "https://github.com/h0rn3t/golang-skills",

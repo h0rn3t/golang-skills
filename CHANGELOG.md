@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.78.0] - 2026-12-27
+
 ### Added
 
 - go-testing shows tests whose data exposes a wrong limit: a page size with more rows

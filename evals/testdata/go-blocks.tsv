@@ -261,16 +261,18 @@ skills/go-testing/SKILL.md	1	d61d0bf6f0fd295a	illustrative	partial idiom in Use 
 skills/go-testing/references/TEST-PATTERNS.md	1	8b47f5d441e91ce9	illustrative	partial idiom in Golden files
 skills/go-testing/references/TEST-PATTERNS.md	2	c29ebf14f3dd8157	wrapped-fragment	TestComparisonAndClockExamples
 skills/go-testing/references/TEST-PATTERNS.md	3	76f30c11ee57a307	wrapped-fragment	TestComparisonAndClockExamples
-skills/go-testing/references/TEST-PATTERNS.md	4	d445a3076a371f46	wrapped-fragment	TestLimitExamples
-skills/go-testing/references/TEST-PATTERNS.md	5	9079dc8aa453cf80	wrapped-fragment	TestDependencyFailureExamples
-skills/go-testing/references/TEST-PATTERNS.md	6	d7ec43df44901713	wrapped-fragment	TestPartialFailureExample
+skills/go-testing/references/TEST-PATTERNS.md	4	9ea5f1f5739d0020	wrapped-fragment	TestLimitExamples
+skills/go-testing/references/TEST-PATTERNS.md	5	3994ec86988273de	wrapped-fragment	TestDependencyFailureExamples
+skills/go-testing/references/TEST-PATTERNS.md	6	785f93cf950f17a0	wrapped-fragment	TestSharedLoadExamples
+skills/go-testing/references/TEST-PATTERNS.md	7	d7ec43df44901713	wrapped-fragment	TestPartialFailureExample
 skills/go-testing/SKILL.md	2	564f5d8c5045651a	wrapped-fragment	TestTestingExampleHelper
 skills/go-testing/SKILL.md	3	4a70127049fc0af8	illustrative	partial idiom in Test Error Semantics
 skills/go-testing/references/INTEGRATION.md	1	af48752780831466	illustrative	partial idiom in TestMain
 skills/go-testing/references/INTEGRATION.md	2	e0732f39b48fb0df	illustrative	partial idiom in Use Real Transports
-skills/go-testing/references/INTEGRATION.md	3	f566696006d10e09	executable	TestTestingExampleRealDatabaseHelper
-skills/go-testing/references/INTEGRATION.md	4	00b404c73bda3949	illustrative	comparison or counterexample
-skills/go-testing/references/INTEGRATION.md	5	3d08ec759b1f1921	illustrative	partial idiom in Returning before m.Run
+skills/go-testing/references/INTEGRATION.md	3	bc8af4883ff31250	wrapped-fragment	TestClientRequestExamples
+skills/go-testing/references/INTEGRATION.md	4	f566696006d10e09	executable	TestTestingExampleRealDatabaseHelper
+skills/go-testing/references/INTEGRATION.md	5	00b404c73bda3949	illustrative	comparison or counterexample
+skills/go-testing/references/INTEGRATION.md	6	3d08ec759b1f1921	illustrative	partial idiom in Returning before m.Run
 skills/go-testing/references/TEST-ORGANIZATION.md	1	90593a4483406f73	illustrative	partial idiom in Test Double Types
 skills/go-testing/references/TEST-ORGANIZATION.md	2	44e35b77e85f2716	illustrative	partial idiom in Test Double Naming Conventions
 skills/go-testing/references/TEST-ORGANIZATION.md	3	da2699e21a5f84b3	illustrative	comparison or counterexample

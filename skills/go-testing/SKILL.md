@@ -10,22 +10,28 @@ description: Use when writing, reviewing or explaining Go tests, including synct
 
 <!-- compact-owner -->
 Derive expected results independently from the contract. Cover success,
-failure and boundary classes, including forbidden effects. Test a limit
-below, at and above it if the type allows. Make each dependency fail. Check
-the error and that no later effect ran. Name no unexported identifier of the
-code in contract tests unless no public path shows the effect. Share setup and
-table loops only for equivalent cases. Show input, got and want. Keep tests
-deterministic and retain them after verification.
+failure, boundary classes and forbidden effects. Test below, at and above
+each bound if representable (1 to N: 0, 1, 2, N-1, N, N+1). Make each
+dependency fail. Check the error and that no later effect ran. Name no
+unexported identifier of the code in contract tests unless no public path
+shows the effect. Share setup and table loops only for equivalent cases.
+Show input, got and want. Keep tests deterministic and retain them.
 <!-- /compact-go -->
+
+For page sizes 1 to N, test 0, 1, 2, N-1, N, N+1
+with more than N rows. Assert that size 2 returns two rows. For a cooldown,
+repeat just before expiry, at expiry and just after. Count the effects.
+For JSON responses, check Content-Type with mime.ParseMediaType as well
+as the body. Accept optional parameters.
 
 ## Resource Routing
 
 - `references/TEST-AUDIT-CAMPAIGN.md` - Read for a whole suite, package or subsystem audit.
 - `references/TEST-AUDIT.md` - Read when auditing tests, consolidating cases or checking overlap across layers.
-- `references/TEST-PATTERNS.md` — Read for golden files, parallel comparisons or fake time examples. Also read for tests of limits, dependency failures, HTTP refusals and partial failure.
+- `references/TEST-PATTERNS.md` — Read for golden files, parallel comparisons or fake time examples. Also read for tests of limits, repeated actions, dependency failures, HTTP refusals, shared loads and partial failure.
 - `references/TEST-ORGANIZATION.md` - Read for test double selection and naming, package structure, black-box tests or large suites. Also read when a parent test fails despite passing subtests.
 - `references/VALIDATION-APIS.md` - Read when designing an exported validation function or a `*test` package that other packages' tests call.
-- `references/INTEGRATION.md` - Read when testing external services, HTTP handlers, databases, or long-running setup.
+- `references/INTEGRATION.md` - Read when testing external services, HTTP clients or handlers, databases, or long-running setup.
 - `../go-http/references/JSON-V2.md` - Read when testing JSON v2 defaults, migration compatibility, or golden bytes.
 
 ## What Earns a Test
@@ -44,10 +50,14 @@ each case covers. Preserve existing tests unless asked
    Never reuse the implementation or repeat its formula.
 3. Cover each input class and boundary. If the contract distinguishes absent,
    explicit `null` or nil, and empty, test each separately.
-   Merge only equivalent cases on the same path. Test one and many. For each
-   limit test the value below, the limit and the value above, if the type and
-   the contract allow them. For wire input add a value of the wrong type.
-   See [limits](references/TEST-PATTERNS.md#limits).
+   Merge only equivalent cases on the same path. Test one and many.
+   For wire input add a value of the wrong type.
+   For pagination, keep the first two valid sizes even if both use the same
+   branch. Check the returned counts against literals.
+   For a cooldown, start each case with a successful action on fresh state.
+   Advance fake time to one tick before expiry and repeat the same request.
+   Assert no second effect. At expiry and one tick later expect two effects
+   in total if the interval is inclusive. See [limits](references/TEST-PATTERNS.md#limits).
 4. Check effects such as retry counts. Use spies only for contractual calls.
    Run the same cases against fake and real stores. Apply the integration tag
    only to real runs ([test doubles](references/TEST-ORGANIZATION.md#test-double-types)).
@@ -67,6 +77,13 @@ exported field or a local server, never through the external network.
 If only internal state shows an effect, such as released memory, or the only
 seam is private, put that check in a separate test file and give the reason
 in a comment.
+
+For HTTP 405, compare the methods in `Allow` as a set. For each endpoint
+that promises JSON, check the header sent on success even if decoding works.
+Parse `resp.Header.Get("Content-Type")` with `mime.ParseMediaType`. Fail on
+a parse error or the wrong media type. For `application/json`, accept
+`application/json; charset=utf-8` and reject `text/plain`. Check parameters
+only when required by the contract.
 
 For a check that can pass without the intended effect, probe
 [weak or vacuous assertions](references/TEST-AUDIT.md#check-assertions).

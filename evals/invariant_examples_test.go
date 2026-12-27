@@ -309,6 +309,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -331,6 +332,29 @@ func Ready(last, now time.Time, every time.Duration) bool {
 	return now.Sub(last) >= every
 }
 
+func List(rows []string, size int) []string {
+	if size < 1 || size > 50 {
+		size = 50
+	}
+	return rows[:min(size, len(rows))]
+}
+
+type Reminder struct {
+	last time.Time
+	send func()
+}
+
+func NewReminder(send func()) *Reminder { return &Reminder{send: send} }
+
+func (r *Reminder) Remind() {
+	now := time.Now()
+	if !r.last.IsZero() && now.Sub(r.last) < time.Minute {
+		return
+	}
+	r.last = now
+	r.send()
+}
+
 ` + exampleBlock(t, "skills/go-testing/references/TEST-PATTERNS.md", "### Limits")
 	runExampleTest(t, code)
 	for _, control := range []struct{ old, new, test string }{
@@ -340,8 +364,18 @@ func Ready(last, now time.Time, every time.Duration) bool {
 		{"in.Cents > 500", "in.Cents > 501", "TestChargeLimits"},
 		{"return errors.Join(ErrAmount, err)", "in.Cents = 500", "TestChargeLimits"},
 		{"now.Sub(last) >= every", "now.Sub(last) > every", "TestReadyInterval"},
+		{"size < 1 ", "size < 0 ", "TestListSize"},
+		{"size < 1 ", "size <= 1 ", "TestListSize"},
+		{"size < 1 ", "size == 2 || size < 1 ", "TestListSize"},
+		{"size > 50 ", "size > 51 ", "TestListSize"},
+		{"< time.Minute {", "<= time.Minute {", "TestRemindAgain"},
+		{"< time.Minute {", "< time.Minute-time.Second {", "TestRemindAgain"},
+		{"< time.Minute {", "< time.Minute-1 {", "TestRemindAgain"},
 	} {
-		requireExampleFailure(t, replaceOnce(t, code, control.old, control.new), control.test)
+		t.Run(control.new, func(t *testing.T) {
+			t.Parallel()
+			requireExampleFailure(t, replaceOnce(t, code, control.old, control.new), control.test)
+		})
 	}
 }
 
@@ -349,7 +383,9 @@ func TestDependencyFailureExamples(t *testing.T) {
 	code := `package example
 
 import (
+	"encoding/json/jsontext"
 	"errors"
+	"mime"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -368,7 +404,9 @@ func NewHandler(remove func(id string) error) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodDelete {
 			w.Header().Set("Allow", http.MethodDelete)
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			_, _ = w.Write([]byte("{\"error\": \"method not allowed\"}"))
 			return
 		}
 		if err := remove(strings.TrimPrefix(r.URL.Path, "/items/")); err != nil {
@@ -381,10 +419,16 @@ func NewHandler(remove func(id string) error) http.Handler {
 
 ` + exampleBlock(t, "skills/go-testing/references/TEST-PATTERNS.md", "### Dependency failures")
 	runExampleTest(t, code)
+	// Параметр медіатипу і 500 без Content-Type контракт дозволяє.
+	allowed := replaceOnce(t, code, `"application/json")
+			w.W`, `"application/json; charset=utf-8")
+			w.W`)
+	runExampleTest(t, replaceOnce(t, allowed, `http.Error(w, "internal error", http.StatusInternalServerError)`, "w.WriteHeader(http.StatusInternalServerError)"))
 	for _, control := range []struct{ old, new, test string }{
 		{"\tif err := save(); err != nil {\n\t\treturn err\n\t}\n\treturn send()", "\treturn errors.Join(save(), send())", "TestNotifyStoreDown"},
 		{"\t\tif err := remove(strings.TrimPrefix(r.URL.Path, \"/items/\")); err != nil {\n\t\t\thttp.Error(w, \"internal error\", http.StatusInternalServerError)\n\t\t\treturn\n\t\t}\n", "\t\t_ = remove(strings.TrimPrefix(r.URL.Path, \"/items/\"))\n", "TestDeleteStoreDown"},
 		{"\t\t\tw.Header().Set(\"Allow\", http.MethodDelete)\n", "", "TestMethodNotAllowed"},
+		{"\"Content-Type\", \"application/json\"", "\"Content-Type\", \"text/plain\"", "TestMethodNotAllowed"},
 	} {
 		requireExampleFailure(t, replaceOnce(t, code, control.old, control.new), control.test)
 	}
@@ -526,4 +570,165 @@ func TestSourceHangs(t *testing.T) {
 	runExampleTest(t, code)
 	requireExampleFailure(t, replaceOnce(t, code, "context.WithoutCancel(ctx)", "ctx"), "TestFirstCallerLeaves")
 	requireExampleFailure(t, replaceOnce(t, code, "c.waiters == 0", "c.waiters < 0"), "TestLastCallerLeaves")
+}
+
+func TestSharedLoadExamples(t *testing.T) {
+	code := `package example
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"sync"
+	"testing"
+	"testing/synctest"
+)
+
+type call struct {
+	done  chan struct{}
+	value string
+	err   error
+}
+
+type Loader struct {
+	mu    sync.Mutex
+	calls map[string]*call
+	load  func(ctx context.Context, key string) (string, error)
+}
+
+func NewLoader(load func(ctx context.Context, key string) (string, error)) *Loader {
+	return &Loader{calls: map[string]*call{}, load: load}
+}
+
+func (l *Loader) Get(ctx context.Context, key string) (string, error) {
+	l.mu.Lock()
+	c, joined := l.calls[key]
+	if !joined {
+		c = &call{done: make(chan struct{})}
+		l.calls[key] = c
+		go l.run(context.WithoutCancel(ctx), key, c)
+	}
+	l.mu.Unlock()
+	select {
+	case <-c.done:
+		return c.value, c.err
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+}
+
+func (l *Loader) run(ctx context.Context, key string, c *call) {
+	defer func() {
+		if r := recover(); r != nil {
+			c.err = fmt.Errorf("load %q panicked", key)
+		}
+		l.mu.Lock()
+		delete(l.calls, key)
+		l.mu.Unlock()
+		close(c.done)
+	}()
+	c.value, c.err = l.load(ctx, key)
+}
+
+` + exampleBlock(t, "skills/go-testing/references/TEST-PATTERNS.md", "### Shared load")
+	runExampleTest(t, code)
+	for _, control := range []struct{ name, old, new, want string }{
+		{"caller cancels the load", "context.WithoutCancel(ctx)", "ctx", `remaining caller = "v", context canceled`},
+		{"callers ignore their context", "case <-ctx.Done():", "case <-context.WithoutCancel(ctx).Done():", "left = <nil>, joined = <nil>, late = <nil>"},
+		{"joined callers ignore their context", "\tselect {", "\tif joined {\n\t\t<-c.done\n\t\treturn c.value, c.err\n\t}\n\tselect {", "left = context canceled, joined = <nil>, late = <nil>"},
+		{"joined callers check their context only on entry", "\tselect {", "\tif joined {\n\t\tif ctx.Err() != nil {\n\t\t\treturn \"\", ctx.Err()\n\t\t}\n\t\t<-c.done\n\t\treturn c.value, c.err\n\t}\n\tselect {", "left = context canceled, joined = <nil>, late = context canceled"},
+		{"failure is kept", "\t\tdelete(l.calls, key)\n", "", "after 1 loads, want v from a second load"},
+		{"panic is hidden", `c.err = fmt.Errorf("load %q panicked", key)`, `_ = fmt.Errorf("load %q panicked", key)`, "callers of the failed load got [<nil> <nil> <nil>]"},
+		{"success becomes a failure", "r != nil {", "r != nil || c.err == nil {", `remaining caller = "v", load "k" panicked`},
+	} {
+		t.Run(control.name, func(t *testing.T) {
+			t.Parallel()
+			requireExampleOutput(t, replaceOnce(t, code, control.old, control.new), control.want)
+		})
+	}
+}
+
+func TestClientRequestExamples(t *testing.T) {
+	requireGuidance(t, guidanceSection(t, "go-testing/references/INTEGRATION.md", "## Client Requests", "```go"), "only for identifiers that the contract refuses", "report the gap", "Do not require the status text", "Do not assert an error class for a damaged 201 body or an unexpected 200 unless the contract gives one")
+	code := `package example
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func Fetch(ctx context.Context, transport http.RoundTripper, id string) (string, error) {
+	if id == "" || id == "." || id == ".." {
+		return "", fmt.Errorf("fetch %q: invalid identifier", id)
+	}
+	var err error
+	for range 3 {
+		var body string
+		var retry bool
+		if body, retry, err = send(ctx, transport, id); !retry {
+			return body, err
+		}
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+	}
+	return "", err
+}
+
+func send(ctx context.Context, transport http.RoundTripper, id string) (body string, retry bool, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://docs.test/docs/"+url.PathEscape(id), nil)
+	if err != nil {
+		return "", false, err
+	}
+	resp, err := (&http.Client{Transport: transport}).Do(req)
+	if err != nil {
+		return "", true, fmt.Errorf("fetch %q: %w", id, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return "", false, fmt.Errorf("fetch %q: status %d", id, resp.StatusCode)
+	}
+	data, err := io.ReadAll(resp.Body)
+	return string(data), false, err
+}
+
+` + exampleBlock(t, "skills/go-testing/references/INTEGRATION.md", "## Client Requests")
+	const (
+		status  = `fmt.Errorf("fetch %q: status %d", id, resp.StatusCode)`
+		refusal = "\tif id == \"\" || id == \".\" || id == \"..\" {\n\t\treturn \"\", fmt.Errorf(\"fetch %q: invalid identifier\", id)\n\t}\n"
+		refused = "\t\t{\"\", nil}, {\".\", nil}, {\"..\", nil}, // refused by this contract\n"
+	)
+	runExampleTest(t, code)
+	// Інший допустимий текст помилки. Без рядка заборонених ідентифікаторів тест
+	// приймає і клієнта, що їх надсилає: заборона походить лише з контракту.
+	runExampleTest(t, replaceOnce(t, code, status, `fmt.Errorf("%d %s for %s", resp.StatusCode, http.StatusText(resp.StatusCode), id)`))
+	// Контракт дозволяє менше трьох спроб і будь-який регістр цифр у %2F.
+	runExampleTest(t, replaceOnce(t, code, "for range 3 {", "for range 1 {"))
+	runExampleTest(t, replaceOnce(t, code, "url.PathEscape(id)", `strings.ReplaceAll(url.PathEscape(id), "%2F", "%2f")`))
+	unrestricted := replaceOnce(t, code, refusal, "")
+	runExampleTest(t, replaceOnce(t, unrestricted, refused, ""))
+
+	for _, control := range []struct{ name, old, new, want string }{
+		{"refused identifiers are sent", refusal, "", `Fetch("..") requested path segments ["" "docs" ".."]`},
+		{"path is not escaped", "url.PathEscape(id)", `strings.ReplaceAll(url.PathEscape(id), "%2F", "/")`, `Fetch("a/b") requested path segments ["" "docs" "a" "b"]`},
+		{"path is escaped twice", "url.PathEscape(id)", "url.PathEscape(url.PathEscape(id))", `Fetch("a/b") requested path segments ["" "docs" "a%2Fb"]`},
+		{"a fourth attempt is sent", "for range 3 {", "for range 4 {", "after 4 sends, want connection reset after 1 to 3"},
+		{"cancellation is ignored", "\t\tif ctx.Err() != nil {\n\t\t\treturn \"\", ctx.Err()\n\t\t}\n", "", "cancelled true: error = "},
+		{"transport error is lost", "fetch %q: %w", "fetch %q: %v", "cancelled false: error = "},
+		{"error has no identifier", status, `fmt.Errorf("status %d", resp.StatusCode)`, "want one with doc-7 and 404"},
+		{"error has no status", status, `fmt.Errorf("fetch %q: refused", id)`, "want one with doc-7 and 404"},
+	} {
+		t.Run(control.name, func(t *testing.T) {
+			t.Parallel()
+			requireExampleOutput(t, replaceOnce(t, code, control.old, control.new), control.want)
+		})
+	}
 }

@@ -11,6 +11,7 @@
 - [Fake time](#fake-time)
 - [Limits](#limits)
 - [Dependency failures](#dependency-failures)
+- [Shared load](#shared-load)
 - [Partial failure](#partial-failure)
 
 ### Golden files
@@ -49,8 +50,6 @@ by hand. Treat every later rewrite as a change to expected output.
 
 If both implementations still run during a port or rewrite, prefer a fuzz
 target. Give both implementations the same input. Compare the results.
-
----
 
 ### Parallel comparisons
 
@@ -93,7 +92,11 @@ func TestDeadline(t *testing.T) {
 ### Limits
 
 Take the limits from the contract and write them as literals. Here `Charge`
-accepts 1 to 500 cents and `Ready` allows one action per interval.
+accepts 1 to 500 cents and `Ready` allows one action per interval. `List`
+returns 1 to 50 rows and uses 50 for any other size. Store more rows than the
+largest page. With fewer rows, a wrong limit can return the same result.
+`Remind` can send again once a full minute has passed since the last message.
+Use fake time and new state for each wait, and count the messages.
 
 ```go
 func TestChargeLimits(t *testing.T) {
@@ -133,13 +136,40 @@ func TestReadyInterval(t *testing.T) {
 		}
 	}
 }
+
+func TestListSize(t *testing.T) {
+	rows := make([]string, 60)
+	for _, tt := range []struct{ size, want int }{{0, 50}, {1, 1}, {2, 2}, {49, 49}, {50, 50}, {51, 50}} {
+		if got := len(List(rows, tt.size)); got != tt.want {
+			t.Errorf("List(60 rows, size %d) = %d rows, want %d", tt.size, got, tt.want)
+		}
+	}
+}
+
+func TestRemindAgain(t *testing.T) {
+	for _, tt := range []struct {
+		wait time.Duration
+		want int
+	}{{time.Minute - 1, 1}, {time.Minute, 2}, {time.Minute + 1, 2}} {
+		synctest.Test(t, func(t *testing.T) {
+			sent := 0
+			r := NewReminder(func() { sent++ })
+			r.Remind()
+			synctest.Sleep(tt.wait)
+			r.Remind()
+			if sent != tt.want {
+				t.Errorf("two calls %v apart sent %d reminders, want %d", tt.wait, sent, tt.want)
+			}
+		})
+	}
+}
 ```
 
 ### Dependency failures
 
 Make the dependency fail before the effect that depends on it. Check the error
 and count the effect. A handler must not report success for a failed delete.
-A 405 response must name the allowed methods in `Allow`, in any order.
+Only the 405 in this example promises JSON and allows only DELETE.
 
 ```go
 func TestNotifyStoreDown(t *testing.T) {
@@ -164,10 +194,78 @@ func TestMethodNotAllowed(t *testing.T) {
 	h := NewHandler(func(string) error { return nil })
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/items/7", nil))
-	allow := strings.Split(strings.ReplaceAll(w.Header().Get("Allow"), " ", ""), ",")
+	sent := w.Result().Header // the headers as sent, without later changes
+	allow := strings.Split(strings.ReplaceAll(sent.Get("Allow"), " ", ""), ",")
 	if w.Code != http.StatusMethodNotAllowed || !slices.Equal(allow, []string{"DELETE"}) {
 		t.Errorf("POST = %d, Allow %q, want 405 and DELETE", w.Code, allow)
 	}
+	media, _, err := mime.ParseMediaType(sent.Get("Content-Type"))
+	if err != nil || media != "application/json" || !jsontext.Value(w.Body.Bytes()).IsValid() {
+		t.Errorf("POST body = %q as %q (%v), want JSON", w.Body, media, err)
+	}
+}
+```
+
+### Shared load
+
+Block the load and wait until every caller has joined it. Test cancellation and
+panic separately. Here `Get` runs one load per key and keeps no failure. A caller
+whose context ends leaves at once. A panic in the load is an error for all callers.
+
+```go
+func TestCallerLeavesLoad(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
+		l := NewLoader(func(ctx context.Context, _ string) (string, error) {
+			<-release
+			return "v", ctx.Err() // fails if a caller's cancellation reaches the load
+		})
+		ctx, cancel := context.WithCancel(t.Context())
+		var got string
+		var left, joined, late, stayed error
+		go func() { _, left = l.Get(ctx, "k") }() // starts the load
+		synctest.Wait()
+		go func() { _, joined = l.Get(ctx, "k") }()
+		go func() { got, stayed = l.Get(t.Context(), "k") }()
+		synctest.Wait()
+		cancel()
+		go func() { _, late = l.Get(ctx, "k") }() // arrives with a cancelled context
+		synctest.Wait()
+		if !errors.Is(left, context.Canceled) || !errors.Is(joined, context.Canceled) || !errors.Is(late, context.Canceled) {
+			t.Errorf("before the load ends: left = %v, joined = %v, late = %v, want Canceled", left, joined, late)
+		}
+		close(release)
+		synctest.Wait()
+		if got != "v" || stayed != nil {
+			t.Errorf("remaining caller = %q, %v, want v", got, stayed)
+		}
+	})
+}
+
+func TestLoadPanics(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		release, loads := make(chan struct{}), 0
+		l := NewLoader(func(context.Context, string) (string, error) {
+			if loads++; loads == 1 {
+				<-release
+				panic("bad answer")
+			}
+			return "v", nil
+		})
+		errs := make([]error, 3)
+		for i := range errs {
+			go func() { _, errs[i] = l.Get(t.Context(), "k") }()
+		}
+		synctest.Wait()
+		close(release)
+		synctest.Wait()
+		if slices.Contains(errs, nil) {
+			t.Errorf("callers of the failed load got %v, want an error for each", errs)
+		}
+		if got, err := l.Get(t.Context(), "k"); got != "v" || err != nil || loads != 2 {
+			t.Errorf("next Get() = %q, %v after %d loads, want v from a second load", got, err, loads)
+		}
+	})
 }
 ```
 

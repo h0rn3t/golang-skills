@@ -11,6 +11,7 @@ TestMain, acceptance testing, real transports, and a real database in tests.
 - [TestMain](#testmain)
 - [Acceptance Testing](#acceptance-testing)
 - [Use Real Transports](#use-real-transports)
+- [Client Requests](#client-requests)
 - [Real Databases](#real-databases)
 - [Common Mistakes](#common-mistakes)
 
@@ -92,6 +93,95 @@ registers cleanup in both modes.
   `NewTestServer`. Pass the loopback URL (`127.0.0.1`).
   Do this before any `srv.Client()` call. Once `Client()` starts the
   in-memory server, `Start` panics with `Server already started`.
+
+---
+
+## Client Requests
+
+Use a stub transport to record each URL, count the sends or choose the moment of
+a failure. Take each expectation from the contract:
+
+- Test the path of each allowed identifier, including one with a `/`. Require
+  zero requests only for identifiers that the contract refuses. If it does not
+  mention `""`, `.` or `..`, report the gap and leave them out of the table.
+- Split the escaped path at `/`, then decode and compare each segment. `%2F` and
+  `%2f` are equivalent, but a bare `/` starts a new segment.
+- If the contract puts cancellation before a transport error, cancel inside the
+  transport and return another error. Test the ordinary error separately.
+- If the contract sets only a maximum number of sends, accept fewer. Require an
+  exact count only if the contract gives one.
+- If the error must carry the status, look for the number. Do not require the
+  status text, such as `Service Unavailable`.
+- Do not assert an error class for a damaged 201 body or an unexpected 200
+  unless the contract gives one.
+
+Here `Fetch` gets `/docs/{id}` and refuses `""`, `.` and `..`. It sends at most
+three times. A cancelled context ends the call with `ctx.Err()`. Other errors
+name the identifier and carry the status or the transport error.
+
+```go
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestFetchPath(t *testing.T) {
+	for _, tt := range []struct {
+		id   string
+		want []string
+	}{
+		{"7", []string{"", "docs", "7"}},
+		{"a/b", []string{"", "docs", "a/b"}},
+		{"", nil}, {".", nil}, {"..", nil}, // refused by this contract
+	} {
+		var got []string
+		_, err := Fetch(t.Context(), roundTrip(func(r *http.Request) (*http.Response, error) {
+			for part := range strings.SplitSeq(r.URL.EscapedPath(), "/") {
+				segment, err := url.PathUnescape(part)
+				if err != nil {
+					return nil, err
+				}
+				got = append(got, segment)
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+		}), tt.id)
+		if !slices.Equal(got, tt.want) || (err == nil) != (tt.want != nil) {
+			t.Errorf("Fetch(%q) requested path segments %q with error %v, want %q", tt.id, got, err, tt.want)
+		}
+	}
+}
+
+func TestFetchTransportError(t *testing.T) {
+	errReset := errors.New("connection reset")
+	for _, tt := range []struct {
+		cancelled bool
+		want      error
+		maxSends  int
+	}{{false, errReset, 3}, {true, context.Canceled, 1}} {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		sends := 0
+		_, err := Fetch(ctx, roundTrip(func(*http.Request) (*http.Response, error) {
+			sends++
+			if tt.cancelled {
+				cancel()
+			}
+			return nil, errReset
+		}), "7")
+		if !errors.Is(err, tt.want) || sends < 1 || sends > tt.maxSends {
+			t.Errorf("cancelled %t: error = %v after %d sends, want %v after 1 to %d", tt.cancelled, err, sends, tt.want, tt.maxSends)
+		}
+	}
+}
+
+func TestFetchStatus(t *testing.T) {
+	_, err := Fetch(t.Context(), roundTrip(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusNotFound, Body: http.NoBody}, nil
+	}), "doc-7")
+	if err == nil || !strings.Contains(err.Error(), "doc-7") || !strings.Contains(err.Error(), "404") {
+		t.Errorf("Fetch(doc-7) error = %v, want one with doc-7 and 404", err)
+	}
+}
+```
 
 ---
 

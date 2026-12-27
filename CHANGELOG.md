@@ -4,6 +4,26 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- go-testing shows tests whose data exposes a wrong limit: a page size with more rows
+  than the largest page and a repeated action just before, at and after the interval.
+- go-testing shows how to test a shared load after a panic and after a caller leaves,
+  including one that joined a running load, and a client whose context ends while
+  the transport fails.
+
+### Changed
+
+- go-testing and go-code cover both ends of a range, the first two valid page
+  sizes and repeated requests just before, at and after a cooldown expires.
+- go-testing checks `Allow` on 405 and the media type on successful JSON
+  responses, allowing optional parameters such as `charset=utf-8`.
+- The go-testing HTTP examples check only what the contract promises: the decoded
+  path segments of an allowed identifier, the maximum number of sends, the status number
+  in an error and the media type without parameters.
+- go-security tells an agent to stream a CSV import, so the byte cap does not hide the
+  promised row limit error.
+
 ## [1.77.0] - 2026-12-25
 
 ### Added

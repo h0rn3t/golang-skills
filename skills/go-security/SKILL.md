@@ -49,7 +49,9 @@ Verify them on the final diff once, in the [Reader Pass](../go-code/SKILL.md#wor
   Return only authorized data.
 - Limit bytes, decoded collections, durations, fan-out and repetitions.
   Set separate limits for expanded data.
-  For [CSV imports](references/RESOURCES.md#decoder-bounds), stop at the first excess row.
+  For [CSV imports](references/RESOURCES.md#decoder-bounds), stream rows with
+  `csv.Reader.Read` and stop at the first excess row. Never call `io.ReadAll` on
+  the upload first: the byte cap would then hide the promised row limit error.
   Cap the upload bytes too. A row limit does not bound one quoted field.
 - Check [recipient visibility](references/SECRETS-AND-CRYPTO.md#keeping-secrets-out-of-output)
   whenever a change combines messages or changes the address list.

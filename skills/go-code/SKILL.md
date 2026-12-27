@@ -63,12 +63,12 @@ returns and the simplest control flow. Check errors. Preserve nil and empty
 semantics, ownership, ordering and effects. Format with gofmt.
 
 Derive expected results independently from the contract. Cover success,
-failure and boundary classes, including forbidden effects. Test a limit
-below, at and above it if the type allows. Make each dependency fail. Check
-the error and that no later effect ran. Name no unexported identifier of the
-code in contract tests unless no public path shows the effect. Share setup and
-table loops only for equivalent cases. Show input, got and want. Keep tests
-deterministic and retain them after verification.
+failure, boundary classes and forbidden effects. Test below, at and above
+each bound if representable (1 to N: 0, 1, 2, N-1, N, N+1). Make each
+dependency fail. Check the error and that no later effect ran. Name no
+unexported identifier of the code in contract tests unless no public path
+shows the effect. Share setup and table loops only for equivalent cases.
+Show input, got and want. Keep tests deterministic and retain them.
 
 Use the repository gate. Otherwise check affected packages and consumers
 with gofmt -l, go build, go vet, go test -race -json, go fix -diff and

@@ -183,6 +183,7 @@ func TestCompactionKeepsPerEditRules(t *testing.T) {
 		{"skills/go-http/references/HANDLERS.md", "### Response streams", []string{"### Mapping errors to status codes"}},
 		{"skills/go-defensive/SKILL.md", "### Fallback cleanup", []string{"## Struct Field Tags"}},
 		{"skills/go-http/SKILL.md", "## Clients", []string{"## Partial Updates"}},
+		{"skills/go-testing/SKILL.md", "## What Earns a Test", []string{"## Use the Toolchain's Test APIs", "## Table-Driven Tests"}},
 	}
 	root := repoRoot(t)
 	for _, tc := range cases {
@@ -394,7 +395,7 @@ func TestShortenedGuidanceKeepsRules(t *testing.T) {
 		"If a hook blocks a call, nothing in it ran. Repeat its file change first",
 	}
 	limits := []string{
-		"Test a limit below, at and above it if the type allows",
+		"Test below, at and above each bound if representable (1 to N: 0, 1, 2, N-1, N, N+1)",
 		"Make each dependency fail. Check the error and that no later effect ran",
 	}
 	portable := []string{
@@ -405,6 +406,17 @@ func TestShortenedGuidanceKeepsRules(t *testing.T) {
 		{"separate changes and checks", []string{"go-code", "go-linting", "embedded"}, separate},
 		{"limits and failures", []string{"go-code", "go-testing", "embedded"}, limits},
 		{"independent expectations", []string{"go-code", "go-testing", "embedded"}, portable},
+		{"page sizes, cooldowns and JSON", []string{"go-testing"}, []string{
+			"For page sizes 1 to N, test 0, 1, 2, N-1, N, N+1 with more than N rows",
+			"Assert that size 2 returns two rows",
+			"repeat just before expiry, at expiry and just after. Count the effects",
+			"For JSON responses, check Content-Type with mime.ParseMediaType as well as the body",
+		}},
+		{"HTTP response headers", []string{"go-testing"}, []string{
+			"For HTTP 405, compare the methods in `Allow` as a set",
+			"check the header sent on success even if decoding works",
+			"accept `application/json; charset=utf-8` and reject `text/plain`",
+		}},
 		{"private seams", []string{"go-testing"}, []string{
 			"or the only seam is private, put that check in a separate test file", "never through the external network",
 		}},

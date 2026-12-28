@@ -64,6 +64,24 @@ Most structural checks live in `evals/eval_test.go`.
   `TestRestraintLadder` and `TestDeleteFirstRule` each check for one source.
   For CI exceptions, see “Scope Exceptions” in [the ownership map](RULE_OWNERSHIP.md).
 
+`skill-lint` checks wording in `skills/`, `agents/` and `rules/`. Run it from
+the repository root. To check specific files, add paths relative to `evals/`.
+
+```bash
+go -C evals run ./cmd/skill-lint
+go -C evals run ./cmd/skill-lint --json ../skills/go-code/SKILL.md
+```
+
+- The compiled command exits 1 for an exact finding of level Error or Warning and
+  2 for a usage, read or exception error. `go run` returns 1 in both cases.
+- A person decides on each `candidate`. Info findings and candidates do not change
+  the exit code. See [candidate review](SKILL_AUTHORING_TEMPLATE.md#review-wording-candidates).
+- The command skips code, block quotes, comments and quoted text. It does not
+  check a rule written as a `>` block quote.
+- To allow a phrase, add its file, rule, phrase and reason to `repoExceptions` in
+  `evals/cmd/skill-lint/main.go`. An exception that matches nothing is an error.
+- `TestRepository` in `evals/cmd/skill-lint` applies the same rules in CI.
+
 Run scripts against the target project. In skills, write
 `bash <installed-skill-dir>/scripts/<name>.sh`. See `TestScriptCommandsRunThroughBash`.
 Scripts resolve their own resources from the install directory.

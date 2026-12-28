@@ -147,6 +147,17 @@ the other files are still checked and their findings reported, the JSON adds
 {"findings":[{"file":"path","line":1,"rule":"rule-id","message":"text"}],"total":1,"truncated":false,"status":"parse_error","parse_errors":[{"file":"path","message":"path:3:14: expected ')', found '{'"}]}
 ```
 
+`evals/cmd/skill-lint --json` (maintainer command, not part of a skill):
+
+```json
+{"findings":[{"file":"path","line":1,"rule":"MW002","severity":"Warning","message":"text","candidate":false}],"total":1}
+```
+
+`severity` is `Error`, `Warning` or `Info`. `candidate` is `true` if a person must
+decide. Only a finding with `candidate=false` and severity `Error` or `Warning`
+gives exit 1. On exit 2, stdout is empty and stderr has the reason. `total`
+counts all findings. `MW011` findings come last.
+
 ## Tool Scripts
 
 `go-code-review/scripts/pre-review.sh`:

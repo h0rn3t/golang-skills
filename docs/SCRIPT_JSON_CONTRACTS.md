@@ -417,7 +417,10 @@ or `not-applicable` needs `reason`; a `test-run` with `ran: true` needs
 `needs-decision` needs `reason`; a `baseline-entry` is accepted only as
 `ACCEPTED_RISK` with `reason` and `date`. A `finding` is stored with the
 fingerprint computed from its five vocabulary fields, and one that states a
-different value is invalid. Records are JSON Lines; a later record with the
+different value is invalid. A `candidate` with `status: hardening` follows the
+same rule and needs the vocabulary fields. A `candidate` whose `id` already
+names one with another `family`, `module` or `sink` (`file`, `line` or
+`symbol`) is an error on `/id`, in the store and within one array. Records are JSON Lines; a later record with the
 same key (candidate or task `id`, ledger unit, finding `fingerprint`,
 review-request `kind` and `target`) replaces the earlier one when the store
 is read, and `graph` replaces the whole `security-graph.json`.
@@ -455,7 +458,9 @@ ledger row of its module and family whose entry matches `entry_names` (every
 row of that module and family when it has none) is `reviewed`, and there is
 at least one; otherwise `NOT_RECHECKED`. An entry already `FIXED` stays
 `FIXED` until it is confirmed again, which makes it `REGRESSED`.
-`ACCEPTED_RISK` keeps its `reason` and `date`. `similar_to` names a baseline
+An `ACCEPTED_RISK` entry keeps its state, `reason` and `date` when it is
+confirmed again or its place is not fully reviewed. If it is absent after a
+full review, it becomes `FIXED` without them. `similar_to` names a baseline
 entry with the same module and symbol and another fingerprint.
 
 `resume` — exit 0 when nothing is open, 1 otherwise; `open` holds the

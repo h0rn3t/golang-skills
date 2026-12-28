@@ -18,7 +18,7 @@ snapshot: <revision>, dirty: <true|false>, workdir: <path>, modules: <list>
 mode: <quick | full | deep>
 execution: delegation <independent-contexts | self-review>, models <list or unknown>
 coverage: <reviewed>/<denominator> = <percent | null>
-findings: <n> (verified <n>, plausible <n>) · rejected <n> · hardening <n> · pending <n>
+findings: <n> (verified <n>, plausible <n>) · rejected <n> · not reachable <n> · hardening <n> · pending <n>
 attack paths: <n | not analyzed (<reason>)>
 store: <path outside the audited tree | not used (<reason>)>
 baseline: <previous run compared with | none> · new <n> · existing <n> · fixed <n> · regressed <n> · accepted risk <n> · not rechecked <n>
@@ -98,12 +98,15 @@ Only when a previous audit was given; the states are the store script's.
 
 | Fingerprint | State | Title | Note |
 |---|---|---|---|
-| `96b48ea85997c54c` | FIXED | <title in the previous audit> | every ledger row for its place is `reviewed` in this audit |
+| `96b48ea85997c54c` | FIXED | <title in the previous audit> | every ledger row for its place is `reviewed` in this audit, or `fixed earlier, not rechecked` |
 | `0c1d2e3f4a5b6c7d` | NOT_RECHECKED | <title> | the rows left open, so absence here says nothing |
 
-A finding that is merely absent is `NOT_RECHECKED`, never `FIXED`. An
-`ACCEPTED_RISK` finding stays in Findings with its severity; only the user
-accepts a risk.
+A finding that is merely absent is `NOT_RECHECKED`, never `FIXED`. An entry the
+baseline already calls `FIXED` keeps that state; its note says whether this
+audit reviewed its place. An `ACCEPTED_RISK` entry confirmed again stays in
+Findings with its severity. If it is absent after a full review of its place, it
+is `FIXED`. If its place was not fully reviewed, it stays `ACCEPTED_RISK` and
+its note says so. Only the user accepts a risk.
 
 ## Coverage Ledger
 
@@ -124,13 +127,15 @@ exist and not mapped, with the reason.
 
 ## Rejected Candidates
 
-| Claim | Location | Refuting control or premise |
-|---|---|---|
+| Claim | Status | Location | Refuting control, false premise or build exclusion |
+|---|---|---|---|
+
+Status is `rejected` or `not-reachable`.
 
 ## Hardening
 
-| Missing layer | Location | The control already in place |
-|---|---|---|
+| Fingerprint | Missing layer | Location | The control already in place |
+|---|---|---|---|
 
 ## Tool Runs
 

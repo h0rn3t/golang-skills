@@ -139,7 +139,9 @@ still leave a gap, and `go test -race` does not report it.
 func (c *Cooldown) Begin(key string, now time.Time) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if last, ok := c.last[key]; ok && now.Sub(last) < c.every {
+	// Drop expired keys, or last grows forever. This reads every live key.
+	maps.DeleteFunc(c.last, func(_ string, at time.Time) bool { return now.Sub(at) >= c.every })
+	if _, ok := c.last[key]; ok {
 		return false
 	}
 	c.last[key] = now // reserved before the caller sends anything

@@ -43,7 +43,9 @@ Preserve the project's JSON version and wire semantics. Keep state local.
 ## Middleware
 
 Use `func(next http.Handler) http.Handler`. Order layers from the outside
-inward. Recover first, then request ID and logging, then auth and the mux.
+inward. Request ID and logging first, then recover, then auth and the mux.
+In this order a panic record carries the request ID
+([logging layer](../go-logging/references/LOGGING-PATTERNS.md#http-request-logging-middleware)).
 If a handler panics after the header was sent, abort the connection instead of
 writing a 500 ([recoverer](../go-defensive/references/PANIC-RECOVER.md#recover-in-goroutines-and-middleware)).
 Wrap `http.ResponseWriter` only to capture status. Preserve its behavior.
@@ -74,8 +76,9 @@ Construct an `http.Server`. Bare `http.ListenAndServe` sets no timeouts.
 For a slow or streaming route, extend only its deadline with
 `http.NewResponseController(w).SetWriteDeadline(t)`.
 `http.TimeoutHandler(h, d, msg)` can only shorten a deadline. At `d` it
-cancels `r.Context()` and returns 503. If `d` exceeds `WriteTimeout`, the
-connection closes first without a response. It buffers the response
+cancels `r.Context()` and returns 503. If `d` exceeds a nonzero `WriteTimeout`,
+the 503 is lost. An HTTP/1 client waits until `d` and gets EOF. An HTTP/2 stream
+is reset when `WriteTimeout` expires. `TimeoutHandler` buffers the response
 and provides no `Flusher`.
 
 For graceful shutdown, use `signal.NotifyContext` for server lifetime.

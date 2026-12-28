@@ -44,8 +44,9 @@ The `go vet` analyzer `stdversion` reports a newer library symbol.
 Do not rewrite code into older forms. Propose `go mod edit -go=1.27.0` as
 a separate change. Get the user's agreement before raising the directive
 (`skills/go-code-refactor/references/MODERNIZATION.md`, Tier 3).
-For new or edited lines, follow the Current Go Idiom Card in
-`skills/go-style-core/SKILL.md`.
+For new or edited lines, follow Write Current Go in
+`skills/go-style-core/SKILL.md` and the replacement table in
+`skills/go-code-refactor/references/OVER-ENGINEERING.md`.
 
 ## Language features
 
@@ -97,16 +98,16 @@ scope for this repository.
 | `runtime/trace.FlightRecorder` | A continuous full trace kept only to catch a rare event |
 | `testing.TB.Output()`, `TB.Attr()` | Output of a logger or command under test written to stdout/stderr (`slog.NewTextHandler(t.Output(), nil)`; `fmt.Println` in a test is `t.Log`), untyped metadata in failure text |
 | `b.Loop()` | `for i := 0; i < b.N; i++`; the loop body is inlined as ordinary code; a benchmark that uses `b.N` inside the loop or sizes a fixture by it is restructured (`b.N` is 0 inside the loop) |
-| `t.Context()` | `context.Background()` in tests; `go fix` analyzer `testingcontext` |
+| `t.Context()` | `context.Background()` in tests; `go fix` analyzer `testingcontext` rewrites only `context.WithCancel` with `defer cancel()` |
 | `crypto/rand.Text()` | Manual random-string generation |
 | `cipher.NewGCMWithRandomNonce` | Manual random nonce generation/prefixing for AES-GCM in new formats |
 | `os.Root`, `os.OpenRoot` | Path-traversal-prone `filepath.Join` + `os.Open` |
 | `strings.SplitSeq`, `FieldsSeq`, `Lines` (and `bytes`) | `Split` followed by a `range` over the slice |
-| `omitzero` struct tag option | `omitempty` plus a custom `IsZero` |
+| `omitzero` struct tag option | A pointer field or custom marshaler used only to omit a zero struct (`omitempty` never calls `IsZero`); on an existing field the wire changes |
 | `slog.DiscardHandler` | Hand-written no-op handlers |
 | `t.Chdir()` | `os.Chdir` plus a restore in cleanup |
 | `crypto/pbkdf2`, `crypto/hkdf`, `crypto/sha3` | `golang.org/x/crypto` for the same primitives |
-| top-level `math/rand.Seed` is a no-op (GODEBUG `randseednop`) | `rand.New(rand.NewPCG(...))` from `math/rand/v2` for a fixed sequence |
+| `rand.New(rand.NewPCG(...))` from `math/rand/v2` | A fixed sequence in new code. Top-level `math/rand.Seed` is a no-op (GODEBUG `randseednop`). To keep the sequence of an existing seed, use `math/rand.New(rand.NewSource(k))` |
 
 Use these baseline features without a version note.
 
@@ -160,8 +161,9 @@ baseline form beside it until the baseline moves.
 These are historical observations from the skill examples. Recheck behavior
 on the target patch before attributing a failure to the toolchain.
 
-- go1.27.1 through go1.27.3: a noncanonical deletion target could affect
-  contents before returning an error. Validate a single path component.
+- go1.27.1 through at least go1.27.5: a noncanonical deletion target can
+  affect contents before returning an error. Do not assume a later patch fixes
+  it. Validate a single path component.
   See the [upstream Root implementation](https://go.dev/src/os/root.go).
 - go1.27.1: conflicting fixes could be reported without a write. Verify
   the diff after applying one analyzer at a time

@@ -45,10 +45,12 @@ UPDATE requests SET status = @p1 OUTPUT INSERTED.id
 WHERE id = @p2 AND status = @p3;
 ```
 
-Read either statement with `QueryRowContext(…).Scan(&id)`. An unmatched
-`UPDATE` yields `sql.ErrNoRows`, as with `RETURNING` in SKILL.md.
-Use returned rows only after checking the statement error. `OUTPUT` can
-send rows before the statement fails and rolls back.
+`OUTPUT` can send rows before the statement fails and rolls back. Read either
+statement with `QueryContext`. Call `Next` until it returns false. Use the
+returned rows only if `rows.Err()` is nil. No row from an `UPDATE` means that
+nothing matched. `QueryRowContext(…).Scan` reads one row and then closes the
+result. Before go-mssqldb v1.10.0 that close drops a late error. Later versions
+report only an error that has already arrived.
 
 If a trigger is enabled for this action, plain `OUTPUT` fails.
 Use `OUTPUT … INTO @t` and select from the table variable.
@@ -84,8 +86,8 @@ err := tx.QueryRowContext(ctx,
     `SELECT is_active FROM users WITH (UPDLOCK, ROWLOCK) WHERE id = @p1`, userID).Scan(&active)
 ```
 
-These hints make deadlocks possible where there were none; 1205 reruns the
-whole transaction, as SKILL.md's retry rule says.
+These hints make deadlocks possible where there were none. On 1205 rerun the
+whole transaction at any isolation level ([retry rule](../SKILL.md#transactions)).
 
 ## Pages and cursors
 
@@ -110,8 +112,10 @@ One request carries at most 2,100 parameters; past that the server answers
 8003. An expanded `IN (@p1, …, @pN)` also compiles a separate plan for every
 list length. Send the list as one parameter:
 
-- a table-valued parameter, `mssql.TVP{TypeName: "dbo.IdList", Value: ids}`,
-  against a user-defined table type created by a migration;
+- a table-valued parameter, `mssql.TVP{TypeName: "dbo.IdList", Value: rows}`,
+  against a user-defined table type created by a migration. `rows` is a non-nil
+  slice of structs with a field per column, such as `struct{ ID int64 }`. The
+  driver rejects a nil slice and a `[]int64` at run time;
 - or a JSON array, `WHERE id IN (SELECT CAST(value AS bigint) FROM
   OPENJSON(@p1))`, which needs database compatibility level 130 or later.
 

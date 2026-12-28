@@ -12,7 +12,7 @@ Capture one profile at a time. Limit each capture because
 
 Keep outputs out of the diff. Run from a scratch directory or remove the
 generated files before reporting. Check for `*.out`, `*.pb.gz`, `dlv.init`
-and the `pkg.test` binary that `go test` keeps beside a profile or trace.
+and the `pkg.test` binary that `go test` keeps beside a profile.
 
 ## Contents
 
@@ -221,5 +221,6 @@ an isolated worktree (`git worktree add ../cmp HEAD`), never in the tree under
 investigation.
 
 `t.Context()` is canceled when the test ends — a goroutine still
-running after that is what `-race` and goroutine-leak checks catch.
+running after that is a leak. Find it with a `synctest` bubble or the
+[`goroutineleak` profile](#stack-dumps). `-race` reports only conflicting accesses.
 [go-testing](../../go-testing/SKILL.md) owns the test shape.

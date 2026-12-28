@@ -49,8 +49,8 @@ Record passing behavior tests before editing.
    `Benchmark*` or add one in `*_bench_test.go`. Match production input size
    and variety. A one-key cache benchmark measures only hits.
    Use `b.RunParallel` for concurrent requests. Never key production
-   code to benchmark inputs. Never let production code keep state between
-   benchmark iterations.
+   code to benchmark inputs. Never add state to production
+   code only to speed up later benchmark iterations.
 2. **Freeze the baseline** before the first production edit. Snapshot one
    package at a time to preserve the current test files and test binary.
    Set `--filter` to the benchmark from step 1.

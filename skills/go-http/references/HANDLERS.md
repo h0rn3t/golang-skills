@@ -180,7 +180,7 @@ row where that failure can occur:
 | Incoming `r.Context().Err()` is `context.Canceled` | 499-style: log at Debug, write nothing | — |
 | Downstream `context.Canceled` while the incoming request is alive | 500 unless the endpoint specifies otherwise | Generic |
 | `context.DeadlineExceeded` from downstream with a live request | 504 | Generic |
-| Incoming deadline expired and the operation timed out | 500 under this endpoint contract | Generic |
+| Incoming deadline expired and the operation timed out | 500 unless the endpoint specifies otherwise | Generic |
 | Anything else | 500 | Generic — **never** `err.Error()` |
 
 The request ID reaches the 500 record only through the request-scoped logger

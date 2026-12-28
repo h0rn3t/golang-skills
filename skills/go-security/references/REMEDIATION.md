@@ -77,7 +77,8 @@ hook apply to both.
    the finding or the test is wrong. The finding is not fixed in this pass:
    it returns to validation with that fact, and its state is `not-fixed`.
 3. **Fix** the root cause, as [The fix](#the-fix) bounds it.
-4. **Test after.** The same test passes; the package's own tests still pass.
+4. **Test after.** Apply the fix's diff to the isolated copy. There the same
+   test passes, and the package's own tests still pass.
 5. **Gate.** The verification gate
    [go-linting](../../go-linting/SKILL.md#verification-gate) owns, at the
    scope of the changed packages.
@@ -100,7 +101,8 @@ credential, or personal record is ever copied into a test.
 
 A test moves into the target tree, beside the fix, only when the user
 accepts the changes. Until then the target tree contains the fix and nothing
-else of this workflow.
+else of this workflow. This overrides go-code's rule to keep new tests in the
+final diff.
 
 ## The fix
 

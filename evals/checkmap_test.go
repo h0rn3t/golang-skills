@@ -95,6 +95,45 @@ func TestCheckMapFires(t *testing.T) {
 	}
 }
 
+// TestCheckMapMissedForms keeps a rule in the guide while its check misses an
+// ordinary violation. The fixture holds those violations, so silence proves
+// each "partial" label. A finding means the pinned linter improved: review the
+// row, then move the violation to the checkmap fixture.
+func TestCheckMapMissedForms(t *testing.T) {
+	golangciLint, err := exec.LookPath("golangci-lint")
+	if err != nil {
+		t.Fatal("golangci-lint not installed; the check map is verified against it")
+	}
+	fixtures := filepath.Join(repoRoot(t), "evals", "fixtures", "instructions")
+	cmd := exec.CommandContext(t.Context(), golangciLint, "run",
+		"--config", filepath.Join(fixtures, "checkmap", ".golangci.yml"),
+		"--enable-only", "errcheck,gosec,nolintlint", "./...")
+	cmd.Dir = filepath.Join(fixtures, "checkmap_missed")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Errorf("a check now reports a form CHECK-MAP.md calls missed: %v\n%s", err, out)
+	}
+
+	rows := map[string]string{}
+	for line := range strings.Lines(readFile(t, filepath.Join(repoRoot(t), "skills/go-project-instructions/references/CHECK-MAP.md"))) {
+		if cells := strings.Split(line, "|"); len(cells) == 5 {
+			rows[strings.TrimSpace(cells[1])] = strings.TrimSpace(cells[3])
+		}
+	}
+	for rule, form := range map[string]string{
+		"Never listen on all interfaces":                      "http.Server",
+		"Never expose pprof":                                  "pprof.Index",
+		"Servers set timeouts; no bare `http.ListenAndServe`": "ReadHeaderTimeout",
+		"Never build SQL with `Sprintf` or `+`":               "PrepareContext",
+		"Files 0600, directories 0750":                        "os.Create",
+		"Handle every error":                                  "_",
+		"Every suppression names its linter and reason":       "#nosec",
+	} {
+		if got := rows[rule]; !strings.HasPrefix(got, "partial:") || !strings.Contains(got, form) {
+			t.Errorf("CHECK-MAP.md %q coverage = %q, want partial and the missed form %q", rule, got, form)
+		}
+	}
+}
+
 var (
 	gosecID     = regexp.MustCompile(`^G\d{3}$`)
 	gosecIDText = regexp.MustCompile(`\bG\d{3}\b`)

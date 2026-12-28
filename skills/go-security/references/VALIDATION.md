@@ -25,7 +25,7 @@ and fingerprint vocabulary.
 
 ## The task a validator gets
 
-For each material candidate, give the validator the claim and location,
+For each candidate, give the validator the claim and location,
 audit scope, snapshot and assigned [focus](#focus). Exclude the
 discoverer's status and severity. Exclude other votes. As validator,
 ignore and report any such information in the prompt.
@@ -124,8 +124,11 @@ own reading of the case:
    For an `unresolved` vote, mark the candidate `plausible`, cap its rank at
    `medium`, and name the conflict.
 3. **A `refute` that held, with no conflict,** makes the candidate
-   `rejected`, or `not-reachable` when what it cites is build or scope
-   exclusion.
+   `rejected`, with two exceptions. Use `not-reachable` when it cites build or
+   scope exclusion. Use `hardening` when it cites a working control and
+   `missing_control` names another layer behind that control. Add the
+   [vocabulary fields](#fingerprint-vocabulary) to a `hardening` candidate.
+   The store computes its fingerprint.
 4. **Enough confirmations** require one vote in `quick` and `full` or 2 of 3 in
    `deep`. Keep the candidate `plausible`, or `verified` when a local test ran. Its
    rank is the lowest rank among the confirming votes.
@@ -182,12 +185,12 @@ next audit can reuse it.
 |---|---|
 | `AUTHN` | `missing-authentication`, `weak-credential-check`, `signature-not-verified`, `session-not-revoked`, `token-claims-not-checked` |
 | `AUTHZ` | `missing-object-authorization`, `missing-function-authorization`, `tenant-from-client`, `cross-tenant-cache`, `excessive-service-privilege` |
-| `INJECT` | `sql-injection`, `command-injection`, `template-injection`, `xss`, `path-traversal`, `ssrf`, `open-redirect`, `unsafe-upload`, `decompression-bomb` |
+| `INJECT` | `sql-injection`, `command-injection`, `template-injection`, `xss`, `path-traversal`, `ssrf`, `open-redirect`, `unsafe-upload` |
 | `SECRETS` | `hardcoded-secret`, `secret-in-log`, `weak-hash`, `weak-tls`, `predictable-token`, `timing-compare`, `detail-disclosure` |
 | `PROTOCOL` | `missing-limit`, `middleware-order`, `proxy-trust`, `csrf`, `cors-misconfiguration`, `debug-endpoint-exposed` |
 | `CONCURRENCY` | `data-race`, `toctou`, `aliasing`, `unsafe-memory` |
 | `LOGIC` | `invariant-violation`, `replay`, `non-atomic-update`, `invalid-state-transition` |
-| `RESOURCES` | `unbounded-work`, `missing-cancellation`, `missing-rate-limit` |
+| `RESOURCES` | `unbounded-work`, `decompression-bomb`, `missing-cancellation`, `missing-rate-limit` |
 | `SUPPLY` | `vulnerable-dependency`, `untrusted-replace`, `build-time-execution`, `unpinned-build-input` |
 
 `violated_control`: `authentication`, `object-authorization`,
@@ -201,4 +204,6 @@ next audit can reuse it.
 `dependency-pinning`, `build-isolation`.
 
 Candidates merged in dedup share one fingerprint; two defects that differ in
-any of the five fields have two.
+any of the five fields have two. The fingerprint ignores letter case. If two
+symbols differ only in case (`store.Get`, `store.get`) and the other fields
+match, record one finding and list the second symbol as a variant.

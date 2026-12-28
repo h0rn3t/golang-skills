@@ -1584,6 +1584,21 @@ func TestAddZero(t *testing.T) {
 	}
 }
 `,
+			"table_test.go": `package bar
+
+import "testing"
+
+func TestAddTable(t *testing.T) {
+	for _, tt := range [][3]int{
+		{1, 1, 2},
+		{-1, 1, 0},
+	} {
+		if got := Add(tt[0], tt[1]); got != tt[2] {
+			t.Errorf("Add(%d, %d) = %d, want %d", tt[0], tt[1], got, tt[2])
+		}
+	}
+}
+`,
 			"old_test.go": `package bar
 
 import "testing"
@@ -1638,6 +1653,24 @@ func TestOld(t *testing.T) {
 		}
 		if status, got := bar(t, 0, "--new-from-rev", "HEAD", "."); status != "pass" {
 			t.Errorf("pre-review after adding a test: bar status %q with %q, want pass", status, got)
+		}
+		// go-linting sends the reader to the diff for a removed table case.
+		writeFile(t, filepath.Join(dir, "table_test.go"), `package bar
+
+import "testing"
+
+func TestAddTable(t *testing.T) {
+	for _, tt := range [][3]int{
+		{1, 1, 2},
+	} {
+		if got := Add(tt[0], tt[1]); got != tt[2] {
+			t.Errorf("Add(%d, %d) = %d, want %d", tt[0], tt[1], got, tt[2])
+		}
+	}
+}
+`)
+		if status, got := bar(t, 0, "--new-from-rev", "HEAD", "."); status != "pass" {
+			t.Errorf("pre-review after removing a table case: bar status %q with %q, want pass; go-linting says the script misses it", status, got)
 		}
 
 		for name, content := range map[string]string{
@@ -2420,6 +2453,8 @@ func TestRuleOwnershipMap(t *testing.T) {
 	}
 
 	assertOnlySkillDoc(t, root, "loggerFromCtx", map[string]bool{
+		// Calls the accessor in recoverer; go-logging defines it.
+		"skills/go-defensive/references/PANIC-RECOVER.md":  true,
 		"skills/go-logging/references/LOGGING-PATTERNS.md": true,
 	})
 	assertOnlySkillDoc(t, root, "loggerKey", map[string]bool{

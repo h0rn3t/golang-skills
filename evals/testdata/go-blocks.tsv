@@ -19,7 +19,7 @@ skills/go-code-refactor/references/STRUCTURAL.md	1	3a9f3d5a7c60b819	illustrative
 skills/go-code-refactor/references/STRUCTURAL.md	2	f99befbe53d27c0c	illustrative	package layout with external project types
 skills/go-concurrency/SKILL.md	1	b09cde2129dfb893	wrapped-fragment	TestCallbackJoin
 skills/go-concurrency/SKILL.md	2	24d1db0934262faa	wrapped-fragment	TestConcurrencyExampleWaitGroupGo
-skills/go-concurrency/SKILL.md	3	6836025667b69386	wrapped-fragment	TestCheckAndActExample
+skills/go-concurrency/SKILL.md	3	5bdbf7e7a7ace98c	wrapped-fragment	TestCheckAndActExample
 skills/go-concurrency/SKILL.md	4	6cd838ce378ac932	wrapped-fragment	TestAtomicUpdateExample
 skills/go-concurrency/references/ADVANCED-PATTERNS.md	1	f8761fa9be362cb8	illustrative	partial idiom in Bounded Work with errgroup
 skills/go-concurrency/references/ADVANCED-PATTERNS.md	2	e72b437be2dbab8d	illustrative	partial idiom in Channels of Channels
@@ -81,7 +81,7 @@ skills/go-defensive/references/PANIC-RECOVER.md	1	f40843a34a0c890d	illustrative	
 skills/go-defensive/references/PANIC-RECOVER.md	2	d52bc13d19875e68	illustrative	comparison or counterexample
 skills/go-defensive/references/PANIC-RECOVER.md	3	21cff162c0dd93d1	wrapped-fragment	TestDefensiveParseAndTime
 skills/go-defensive/references/PANIC-RECOVER.md	4	00b056d875485085	illustrative	partial idiom in Recover in Goroutines and Middleware
-skills/go-defensive/references/PANIC-RECOVER.md	5	90b30d8a7296e346	wrapped-fragment	TestDefensiveExampleRecoverer
+skills/go-defensive/references/PANIC-RECOVER.md	5	5a84df9bef957db2	wrapped-fragment	TestDefensiveExampleRecoverer
 skills/go-defensive/references/PANIC-RECOVER.md	6	736605eb0b715305	wrapped-fragment	TestSharedPanicPolicies
 skills/go-defensive/references/TIME-ON-THE-WIRE.md	1	5bd2ee635762098b	illustrative	partial idiom in JSON Fields
 skills/go-defensive/references/TIME-ON-THE-WIRE.md	2	50b0ea106bc7ff72	wrapped-fragment	TestDefensiveParseAndTime
@@ -184,7 +184,7 @@ skills/go-logging/references/LOGGING-PATTERNS.md	1	7ad22c72fd3184ed	illustrative
 skills/go-logging/references/LOGGING-PATTERNS.md	2	c576a1247a77bc7c	wrapped-fragment	TestLoggingContextHandlerExample
 skills/go-logging/references/LOGGING-PATTERNS.md	3	076a77029f1fa054	wrapped-fragment	TestLoggingFanOutExample
 skills/go-logging/references/LOGGING-PATTERNS.md	4	9a2a858f343e88a4	executable	TestLoggingExampleSlogtest
-skills/go-logging/references/LOGGING-PATTERNS.md	5	fd53113ab0611e7f	wrapped-fragment	TestLoggingResponseWriterExample
+skills/go-logging/references/LOGGING-PATTERNS.md	5	e690e616d9f48ae7	wrapped-fragment	TestLoggingResponseWriterExample
 skills/go-logging/references/LOGGING-PATTERNS.md	6	d147a6dbf7f1f719	wrapped-fragment	TestRequestIDBounds
 skills/go-logging/references/LOGGING-PATTERNS.md	7	f9747a501715df27	illustrative	comparison or counterexample
 skills/go-logging/references/LOGGING-PATTERNS.md	8	78b7e076465393fe	illustrative	partial idiom in Bridge Legacy Code
@@ -203,11 +203,11 @@ skills/go-naming/references/REPETITION.md	4	e039118922acb98f	illustrative	identi
 skills/go-naming/references/REPETITION.md	5	1cd1cf6a6b49cb07	illustrative	identifier alternatives
 skills/go-naming/references/REPETITION.md	6	d2f857f9938dbefe	illustrative	identifier alternatives
 skills/go-naming/references/VARIABLES.md	1	5fd06d3a8a8c3126	illustrative	identifier alternatives
-skills/go-naming/references/VARIABLES.md	2	b2dc0aaf68ea0499	illustrative	identifier alternatives
+skills/go-naming/references/VARIABLES.md	2	600aad14eebeaf74	illustrative	identifier alternatives
 skills/go-naming/references/VARIABLES.md	3	58ff322ab3f5b38c	illustrative	identifier alternatives
 skills/go-naming/references/VARIABLES.md	4	1a127e7fcb1a67da	illustrative	identifier alternatives
 skills/go-naming/references/VARIABLES.md	5	57d8e74b570d5784	illustrative	identifier alternatives
-skills/go-packages/SKILL.md	1	75bc90649d06e229	wrapped-fragment	TestPackagesExampleRunPattern
+skills/go-packages/SKILL.md	1	de63602e1aa8ab2d	wrapped-fragment	TestPackagesExampleRunPattern
 skills/go-packages/SKILL.md	2	7d834e6c0fdfbd78	illustrative	partial idiom in Build Constraints and Embedded Files
 skills/go-packages/references/IMPORTS.md	1	4f013733a0386d71	illustrative	partial idiom in Import Grouping
 skills/go-packages/references/IMPORTS.md	2	ed06cea1579fb4a1	illustrative	package layout with external project types
@@ -221,7 +221,7 @@ skills/go-performance/references/ALLOCATIONS.md	1	271e8e16faf085a1	executable	Te
 skills/go-performance/references/BENCHMARKS.md	1	43b0d8ce6179bc35	wrapped-fragment	TestPerformanceExampleBenchmarkPair
 skills/go-performance/references/BENCHMARKS.md	2	02e59f22f497d2b7	illustrative	partial idiom in Sub-benchmarks
 skills/go-performance/references/BENCHMARKS.md	3	0b70ec090ffd001b	illustrative	partial idiom in Compiler Elision with `b.Loop`
-skills/go-performance/references/CACHING.md	1	35102016646a8d56	wrapped-fragment	TestPerformanceExampleCache
+skills/go-performance/references/CACHING.md	1	8cfec960ddcc66b5	wrapped-fragment	TestPerformanceExampleCache
 skills/go-performance/references/ZERO-ALLOCATION.md	1	b2d74847ea9e2155	wrapped-fragment	TestZeroAllocationAppendExample
 skills/go-resilience/SKILL.md	1	ab822909f25da552	wrapped-fragment	TestResilienceExampleRetry
 skills/go-security/SKILL.md	1	9f7f50441bd0b43f	wrapped-fragment	TestSecurityExampleTaintSuppressions
@@ -261,7 +261,7 @@ skills/go-testing/SKILL.md	1	d61d0bf6f0fd295a	illustrative	partial idiom in Use 
 skills/go-testing/references/TEST-PATTERNS.md	1	8b47f5d441e91ce9	illustrative	partial idiom in Golden files
 skills/go-testing/references/TEST-PATTERNS.md	2	c29ebf14f3dd8157	wrapped-fragment	TestComparisonAndClockExamples
 skills/go-testing/references/TEST-PATTERNS.md	3	76f30c11ee57a307	wrapped-fragment	TestComparisonAndClockExamples
-skills/go-testing/references/TEST-PATTERNS.md	4	9ea5f1f5739d0020	wrapped-fragment	TestLimitExamples
+skills/go-testing/references/TEST-PATTERNS.md	4	6be320477d63dbb5	wrapped-fragment	TestLimitExamples
 skills/go-testing/references/TEST-PATTERNS.md	5	3994ec86988273de	wrapped-fragment	TestDependencyFailureExamples
 skills/go-testing/references/TEST-PATTERNS.md	6	785f93cf950f17a0	wrapped-fragment	TestSharedLoadExamples
 skills/go-testing/references/TEST-PATTERNS.md	7	d7ec43df44901713	wrapped-fragment	TestPartialFailureExample
@@ -269,7 +269,7 @@ skills/go-testing/SKILL.md	2	564f5d8c5045651a	wrapped-fragment	TestTestingExampl
 skills/go-testing/SKILL.md	3	4a70127049fc0af8	illustrative	partial idiom in Test Error Semantics
 skills/go-testing/references/INTEGRATION.md	1	af48752780831466	illustrative	partial idiom in TestMain
 skills/go-testing/references/INTEGRATION.md	2	e0732f39b48fb0df	illustrative	partial idiom in Use Real Transports
-skills/go-testing/references/INTEGRATION.md	3	bc8af4883ff31250	wrapped-fragment	TestClientRequestExamples
+skills/go-testing/references/INTEGRATION.md	3	7851cf81c8d356b7	wrapped-fragment	TestClientRequestExamples
 skills/go-testing/references/INTEGRATION.md	4	f566696006d10e09	executable	TestTestingExampleRealDatabaseHelper
 skills/go-testing/references/INTEGRATION.md	5	00b404c73bda3949	illustrative	comparison or counterexample
 skills/go-testing/references/INTEGRATION.md	6	3d08ec759b1f1921	illustrative	partial idiom in Returning before m.Run

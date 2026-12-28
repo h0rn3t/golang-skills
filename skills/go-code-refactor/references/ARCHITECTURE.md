@@ -133,7 +133,7 @@ Within an explicitly layered module, these are the default rules. Same-layer sub
 
 | Package | Owns | Allowed project dependencies | Forbidden by default |
 |---|---|---|---|
-| `models/` | Module-owned business data, invariants, domain errors | Its own model subpackages; separately approved value packages | Services, handlers, repositories, foreign business packages, `app`, transport/DB drivers |
+| `models/` | Module-owned business data, invariants, domain errors | Its own model subpackages; separately approved value packages. The checker also passes the module root and approved platform packages: check those by hand | Services, handlers, repositories, foreign business packages, `app`, transport/DB drivers |
 | `services/` | Use cases, business orchestration, authorization decisions, transaction intent, consumer-side interfaces | Own services/models/root contract; another module's deliberate root API; approved platform packages | Handlers, repository implementations, `app`, transport/DB drivers |
 | `repositories/` | Persistence, row mapping, outbound data access when repository semantics fit | Own repositories/models/root contract; approved platform packages; storage/client libraries | Handlers; service packages unless an exact justified exception is recorded; foreign business implementations |
 | `handlers/` | Decode/encode, structural input checks, identity extraction, response mapping | Own handlers/services/models/root contract; approved platform packages; transport framework | Repositories, direct DB access, `app`; bypassing own use cases to orchestrate foreign modules |

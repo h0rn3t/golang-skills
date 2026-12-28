@@ -24,7 +24,7 @@ Follow [go-linting](../../go-linting/SKILL.md) for final verification.
 |---|---|---|---|
 | **High** | ≳80% | Refactor, verify after each step | Anything in [CATALOG.md](CATALOG.md) and [MECHANICAL.md](MECHANICAL.md) |
 | **Medium** | ~40–80% | Harden the touched paths first, confirm green, then refactor | Same as high, once targeted tests provably reach the touched lines |
-| **Low / zero** | <40%, or the touched lines specifically | Characterize first, then refactor | `go fix` inline; unexported rename with no dynamic-name contract; sprout or wrap for new behavior; no extract and no cross-package move until a net exists |
+| **Low / zero** | <40%, or the touched lines are uncovered | Characterize first, then refactor | `go fix` inline; unexported rename with no dynamic-name contract; sprout or wrap for new behavior; no extract (except a [seam](#seams)) and no cross-package move until a net exists |
 
 Without a shell, default to Low unless a package test visibly reaches the
 affected lines. Report that you inspected tests without measuring coverage.
@@ -76,7 +76,9 @@ Two kinds matter in Go:
 - A **build-tag seam** — swapping a whole implementation at build time via
   `//go:build`. Rare, and mostly for platform-specific substitution.
 
-If untested code cannot accept a fake, find where it accesses the database,
+If untested code cannot accept a fake, add a seam first. This is the only edit
+allowed before the net. Keep it mechanical, then build and vet. Run the
+characterization tests on that state before any other edit. Find where it accesses the database,
 filesystem or clock. Extract one method or function field at that point.
 Choose a result the fake can construct. Supply the real dependency in the constructor.
 

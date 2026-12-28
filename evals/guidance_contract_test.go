@@ -88,7 +88,7 @@ func TestRequestIDBounds(t *testing.T) {
 	code := exampleBlock(t, "skills/go-logging/references/LOGGING-PATTERNS.md", "## HTTP Request Logging Middleware")
 	key := exampleBlock(t, "skills/go-logging/references/LOGGING-PATTERNS.md", "### Retrieving the Logger from Context")
 	runExampleTest(t, `package example
-import ("testing";"strings";"net/http";"net/http/httptest";"time";"context";"uuid";"log/slog")
+import ("cmp";"testing";"strings";"net/http";"net/http/httptest";"time";"context";"uuid";"log/slog")
 `+code+key+`
 func TestRequest(t *testing.T){
  var logs strings.Builder
@@ -97,7 +97,7 @@ func TestRequest(t *testing.T){
  mux.HandleFunc("GET /users/{id}",func(w http.ResponseWriter,r *http.Request){loggerFromCtx(r.Context()).InfoContext(r.Context(),"handling")})
  req:=httptest.NewRequest("GET","/users/private-value",nil)
  req.Header.Set("X-Request-ID",strings.Repeat("x",65))
- loggingMiddleware(mux).ServeHTTP(httptest.NewRecorder(),req)
+ loggingMiddleware(mux,mux).ServeHTTP(httptest.NewRecorder(),req)
  out:=logs.String()
  if strings.Contains(out,"private-value")||strings.Contains(out,strings.Repeat("x",65))||!strings.Contains(out,"/users/{id}")||strings.Count(out,"request_id=")!=2{t.Fatal(out)}
 }
@@ -517,4 +517,170 @@ func TestAuditStartupAndChangeGuidance(t *testing.T) {
 			requireGuidance(t, guidanceText(t, "skills/"+file), terms...)
 		})
 	}
+}
+
+func TestSecurityAuditRecordGuidance(t *testing.T) {
+	validation := guidanceSection(t, "go-security/references/VALIDATION.md", "## Decision rule", "## ")
+	requireGuidance(t, validation, "Use `hardening` when it cites a working control", "`missing_control` names another layer", "vocabulary fields")
+	orchestration := guidanceText(t, "skills/go-security/references/ORCHESTRATION.md")
+	requireGuidance(t, orchestration, "C1 to C99", "its candidate ID range", "the graph of each build variant", "graph-<variant>.json", "same `kind` and `target`", "keeps that state")
+	requireGuidance(t, guidanceText(t, "skills/go-security/assets/audit-report.md"), "not reachable <n>", "| Fingerprint | Missing layer |", "fixed earlier, not rechecked")
+	requireGuidance(t, guidanceText(t, "skills/go-security/references/AUDIT.md"), "Score it 3, and score `uncertainty` 3", "name that layer in `missing_control`", "`controls_seen`")
+	requireGuidance(t, guidanceText(t, "skills/go-security/references/REMEDIATION.md"), "Apply the fix's diff to the isolated copy", "overrides go-code's rule")
+	for path, banned := range map[string][]string{
+		"skills/go-security/references/AUDIT.md":        {"material candidate"},
+		"skills/go-security/references/VALIDATION.md":   {"material candidate"},
+		"skills/go-security/references/SUPPLY-CHAIN.md": {"GONOSUMCHECK", "`-insecure`"},
+	} {
+		body := guidanceText(t, path)
+		for _, term := range banned {
+			if strings.Contains(body, term) {
+				t.Errorf("%s contains %q", path, term)
+			}
+		}
+	}
+}
+
+func TestStandardReplacementsHoldForms(t *testing.T) {
+	table := guidanceSection(t, "go-code-refactor/references/OVER-ENGINEERING.md", "## Reach For What Go Ships", "## Tags")
+	requireGuidance(t, table, "`for i := range n`", "`slices.SortFunc`", "`slices.Max` and `slices.Min` panic", "`slices.Sorted(maps.Keys(m))`", "`iter.Seq`", "`cmp.Or`", "`errors.AsType[T]`", "`errors.Join`", "`wg.Go(f)`", "`context.AfterFunc`", "`uuid`", "`omitzero`", "`t.Context()`")
+	requireGuidance(t, guidanceText(t, "skills/go-data-structures/SKILL.md"), "`slices.Max` and `slices.Min` panic on an empty slice")
+}
+
+// TestStatedToolchainBehavior runs the claims that the skills make about
+// surprising results, on the toolchain that CI pins.
+func TestStatedToolchainBehavior(t *testing.T) {
+	runExampleTest(t, `package example
+import ("bytes"; "context"; "crypto/tls"; "encoding/json"; jsonv2 "encoding/json/v2"; "errors"; "io"; "math"; "net"; "net/http"; "net/http/httptest"; "os"; "path/filepath"; "strings"; "testing"; "time")
+
+// MODERNIZATION.md, bytes.Buffer.Peek.
+func TestBufferSlice(t *testing.T) {
+	var b bytes.Buffer
+	b.WriteString("abc")
+	if n := b.Available() + b.Len(); n < 5 { t.Fatalf("capacity %d leaves no room for the claim", n) }
+	if got := b.Bytes()[:5]; string(got) != "abc\x00\x00" { t.Errorf("Bytes()[:5] = %q, want bytes past the content", got) }
+	defer func() { if recover() == nil { t.Error("a slice beyond the capacity did not panic") } }()
+	_ = b.Bytes()[:b.Cap()+1]
+}
+
+type zero struct{ N int }
+func (zero) IsZero() bool { return true }
+
+// COMPATIBILITY.md, omitzero; NEW-CODE-EXAMPLES.md, NaN.
+func TestJSON(t *testing.T) {
+	got, err := json.Marshal(struct {
+		A zero `+"`json:\"a,omitempty\"`"+`
+		B zero `+"`json:\"b,omitzero\"`"+`
+	}{})
+	if err != nil || string(got) != "{\"a\":{\"N\":0}}" { t.Errorf("Marshal = %s, %v; want only a", got, err) }
+	if _, err := json.Marshal(math.NaN()); err == nil { t.Error("v1 encoded NaN") }
+	if _, err := jsonv2.Marshal(math.NaN()); err == nil { t.Error("v2 encoded NaN") }
+}
+
+// COMPATIBILITY.md, Patch observations. A failure here means a patch fixed it.
+func TestRootRemoveAll(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "ws"), 0o700); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join(dir, "keep"), nil, 0o600); err != nil { t.Fatal(err) }
+	root, err := os.OpenRoot(dir)
+	if err != nil { t.Fatal(err) }
+	defer func() { _ = root.Close() }()
+	if err := root.RemoveAll("ws/.."); err == nil { t.Error("RemoveAll(ws/..) error = nil") }
+	if left, _ := os.ReadDir(dir); len(left) != 0 { t.Errorf("RemoveAll(ws/..) left %d entries: update the observation", len(left)) }
+}
+
+// go-http, TimeoutHandler: past WriteTimeout the 503 is lost. HTTP/1 gets EOF
+// at d, HTTP/2 a stream reset at WriteTimeout. Without WriteTimeout the 503 arrives.
+func TestTimeoutHandlerBeyondWriteTimeout(t *testing.T) {
+	const d = 400 * time.Millisecond
+	slow := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
+	for _, tt := range []struct { h2 bool; writeTimeout time.Duration }{{false, 50 * time.Millisecond}, {true, 50 * time.Millisecond}, {false, 0}, {true, 0}} {
+		srv := httptest.NewUnstartedServer(http.TimeoutHandler(slow, d, "late"))
+		srv.Config.WriteTimeout = tt.writeTimeout
+		srv.Config.Protocols = new(http.Protocols) // no TLS: WriteTimeout also bounds the handshake
+		srv.Config.Protocols.SetHTTP1(!tt.h2)
+		srv.Config.Protocols.SetUnencryptedHTTP2(tt.h2)
+		srv.Start()
+		srv.Client().Transport.(*http.Transport).Protocols = srv.Config.Protocols
+		start := time.Now()
+		resp, err := srv.Client().Get(srv.URL)
+		took := time.Since(start)
+		if err == nil { _ = resp.Body.Close() }
+		var ok bool
+		switch {
+		case tt.writeTimeout == 0: ok = err == nil && resp.StatusCode == http.StatusServiceUnavailable && (resp.ProtoMajor == 2) == tt.h2 && took >= d
+		case tt.h2: ok = err != nil && strings.Contains(err.Error(), "INTERNAL_ERROR") && took < d
+		default: ok = errors.Is(err, io.EOF) && took >= d
+		}
+		if !ok { t.Errorf("HTTP/2 = %t, WriteTimeout = %v: Get = %v, %v after %v", tt.h2, tt.writeTimeout, resp, err, took) }
+		srv.Close()
+	}
+}
+
+// SECRETS-AND-CRYPTO.md, CurvePreferences: what a partial list negotiates.
+func TestCurvePreferencesFallback(t *testing.T) {
+	for _, tt := range []struct { name string; server, client []tls.CurveID; want tls.CurveID }{
+		{"MLKEM1024 without a hybrid, peer opted in", []tls.CurveID{tls.MLKEM1024, tls.X25519}, []tls.CurveID{tls.MLKEM1024, tls.X25519}, tls.MLKEM1024},
+		{"MLKEM1024 without a hybrid, default peer", []tls.CurveID{tls.MLKEM1024, tls.X25519}, nil, tls.X25519},
+		{"some hybrids, peer has another", []tls.CurveID{tls.SecP256r1MLKEM768, tls.X25519}, []tls.CurveID{tls.X25519MLKEM768, tls.X25519}, tls.X25519},
+		{"some hybrids, default peer", []tls.CurveID{tls.SecP256r1MLKEM768, tls.X25519}, nil, tls.SecP256r1MLKEM768},
+	} {
+		srv := httptest.NewUnstartedServer(http.NotFoundHandler())
+		srv.TLS = &tls.Config{CurvePreferences: tt.server}
+		srv.StartTLS()
+		srv.Client().Transport.(*http.Transport).TLSClientConfig.CurvePreferences = tt.client
+		if resp, err := srv.Client().Get(srv.URL); err != nil { t.Errorf("%s: %v", tt.name, err) } else {
+			_ = resp.Body.Close()
+			if got := resp.TLS.CurveID; got != tt.want { t.Errorf("%s: negotiated %v, want %v", tt.name, got, tt.want) }
+		}
+		srv.Close()
+	}
+}
+
+// PATTERNS.md: a failed write cancels the context even if the body is unread.
+func TestFailedWriteCancelsWithUnreadBody(t *testing.T) {
+	entered, cancelled := make(chan struct{}), make(chan error, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rc := http.NewResponseController(w)
+		if err := rc.EnableFullDuplex(); err != nil { t.Error(err) } // or the first write drains the body
+		close(entered)
+		for stop := time.Now().Add(5 * time.Second); r.Context().Err() == nil && time.Now().Before(stop); time.Sleep(time.Millisecond) {
+			_, _ = io.WriteString(w, "x")
+			_ = rc.Flush()
+		}
+		cancelled <- r.Context().Err()
+	}))
+	defer srv.Close()
+	var d net.Dialer
+	conn, err := d.DialContext(t.Context(), "tcp", srv.Listener.Addr().String())
+	if err != nil { t.Fatal(err) }
+	if _, err := io.WriteString(conn, "POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 4\r\n\r\nbody"); err != nil { t.Fatal(err) }
+	<-entered
+	_ = conn.Close()
+	if err := <-cancelled; !errors.Is(err, context.Canceled) { t.Errorf("context after failed writes = %v, want Canceled", err) }
+}
+
+// PATTERNS.md: on HTTP/1 an unread body delays detection of a disconnect.
+func TestDisconnectNeedsReadBody(t *testing.T) {
+	for _, read := range []bool{false, true} {
+		entered, cancelled := make(chan struct{}), make(chan bool, 1)
+		srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			if read { _, _ = io.Copy(io.Discard, r.Body) }
+			close(entered)
+			select {
+			case <-r.Context().Done(): cancelled <- true
+			case <-time.After(500 * time.Millisecond): cancelled <- false
+			}
+		}))
+		var d net.Dialer
+		conn, err := d.DialContext(context.Background(), "tcp", srv.Listener.Addr().String())
+		if err != nil { t.Fatal(err) }
+		if _, err := io.WriteString(conn, "POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 4\r\n\r\nbody"); err != nil { t.Fatal(err) }
+		<-entered
+		_ = conn.Close()
+		if got := <-cancelled; got != read { t.Errorf("body read = %t: context cancelled = %t, want %t", read, got, read) }
+		srv.Close()
+	}
+}
+`)
 }

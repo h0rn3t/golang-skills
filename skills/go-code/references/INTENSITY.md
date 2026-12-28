@@ -16,9 +16,9 @@ refactors, always use `full` and the
 
 | Level | What changes |
 |---|---|
-| `lite` | Treat rungs 1–6 as advice for implied requirements. Implement the requested design. If a higher rung also works, offer it in one line (`lazier: <X>`). |
+| `lite` | Treat rungs 1–6 as advice for implied requirements. Implement the requested design. If an earlier rung also works, offer it in one line (`lazier: <X>`). |
 | `full` | Apply the ladder and the [Declaration Budget](../SKILL.md#declaration-budget) as written. The default. |
-| `ultra` | Apply rung 1 to each unstated option, config field, hook, export, cache or goroutine. Skip each unstated addition. Report `skipped: <X>, add when <Y>`. Delete code the change makes obsolete before adding a line. Implement every explicit requirement. If a higher rung covers it, add `Need <X>? <Y> covers it.` |
+| `ultra` | Apply rung 1 to each unstated option, config field, hook, export, cache or goroutine. Skip each unstated addition. Report `skipped: <X>, add when <Y>`. Delete code the change makes obsolete before adding a line. Implement every explicit requirement. If an earlier rung covers it, add `Need <X>? <Y> covers it.` |
 
 At every level, meet all explicit requirements. Keep the gate and
 [Contract Table](../SKILL.md#contract-table) rules unchanged.

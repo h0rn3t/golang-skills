@@ -48,8 +48,10 @@ whether running code is permitted.
 - Without permission to run, return the test as text with its intent and
   mark both runs as not run, with the reason. Never state a result that did
   not happen.
-- You do not fix the finding, and you do not edit production code, even in
-  the copy.
+- After the fix, apply the diff you are given to the copy unchanged and run
+  the same test there.
+- You do not fix the finding, and you write no production code of your own,
+  even in the copy.
 
 ## Return
 

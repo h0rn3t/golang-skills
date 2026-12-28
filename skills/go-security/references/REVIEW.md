@@ -30,7 +30,7 @@
 - **Hardening.** If a working control already blocks the effect, list
   a missing additional layer as hardening. For example, a CSRF check may
   already protect a cookie without `SameSite`. Keep unreachable cases
-  such as constant `sh -c` arguments in the report as `not reachable`.
+  such as constant `sh -c` arguments in the report as `not-reachable`.
 - **Outside the repository.** Never assume that proxy header replacement,
   ingress authentication or IdP audience checks exist or are missing. Mark a conditional finding
   `plausible`. Name the fact the owner must verify. Rank the effect if true.

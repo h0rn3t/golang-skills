@@ -123,16 +123,35 @@ In production, call `os.Exit` or `log.Fatal*` only in `main()`. Return errors el
 In tests, [TestMain](../go-testing/references/INTEGRATION.md) may terminate on
 setup failure before cleanup is needed. Return normally after `m.Run()`.
 
-Keep a single exit point in `main()`. Early exits skip deferred calls and
+Exit only at the end of `main()`. Early exits skip deferred calls and
 make control flow hard to test. Move logic to a `run` function that returns
-an error.
+an error. `Parse` prints its own error and usage, so `main` prints only other errors.
 
 ```go
+// errUsage marks a usage error that Parse already printed to stderr.
+var errUsage = errors.New("usage error")
+
 func main() {
-    if err := run(os.Args[1:], os.Stdout, os.Stderr); err != nil {
+    err := run(os.Args[1:], os.Stdout, os.Stderr)
+    switch {
+    case err == nil, errors.Is(err, flag.ErrHelp): // -h is a success
+    case errors.Is(err, errUsage):
+        os.Exit(2)
+    default:
         fmt.Fprintln(os.Stderr, err)
         os.Exit(1)
     }
+}
+
+func run(args []string, stdout, stderr io.Writer) error {
+    fs := flag.NewFlagSet("greet", flag.ContinueOnError)
+    fs.SetOutput(stderr)
+    name := fs.String("name", "world", "who to greet")
+    if err := fs.Parse(args); err != nil {
+        return fmt.Errorf("%w: %w", errUsage, err)
+    }
+    _, err := fmt.Fprintln(stdout, "hello,", *name)
+    return err
 }
 ```
 

@@ -59,8 +59,8 @@ func after(s string) error  { return errors.New(s) }
 eg -t template.go -w ./...
 ```
 
-Matching is semantic, so `func(x int)` in the template also matches `func(y int)`
-at the call site. Match expressions only. You cannot match statements or function literals. The
+Types match semantically, so the type `func(x int)` in the template also
+matches the type `func(y int)`. Match expressions only. You cannot match statements or function literals. The
 rewrite must preserve the expression's type. The tool adds imports but never
 removes them. If you repeat a wildcard in the `after` template, you also repeat
 the matched expression's side effects.

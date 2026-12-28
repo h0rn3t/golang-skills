@@ -158,7 +158,6 @@ func TestFetchTransportError(t *testing.T) {
 		maxSends  int
 	}{{false, errReset, 3}, {true, context.Canceled, 1}} {
 		ctx, cancel := context.WithCancel(t.Context())
-		defer cancel()
 		sends := 0
 		_, err := Fetch(ctx, roundTrip(func(*http.Request) (*http.Response, error) {
 			sends++
@@ -167,6 +166,7 @@ func TestFetchTransportError(t *testing.T) {
 			}
 			return nil, errReset
 		}), "7")
+		cancel() // not deferred: this is a loop
 		if !errors.Is(err, tt.want) || sends < 1 || sends > tt.maxSends {
 			t.Errorf("cancelled %t: error = %v after %d sends, want %v after 1 to %d", tt.cancelled, err, sends, tt.want, tt.maxSends)
 		}

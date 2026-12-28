@@ -14,6 +14,30 @@ All notable changes to this repository are documented here.
 
 - The Cursor manifest names its rule file, so Cursor does not also load the
   Antigravity copy in `rules/`.
+- `audit-store.sh add` refuses a candidate whose ID already names another candidate.
+  Before, the later record silently replaced the first. Give each discovery task its
+  own ID range.
+- Security audits can now reach the `hardening` status. A hardening item gets a
+  fingerprint, and the report lists `not-reachable` candidates separately.
+- The HTTP examples put request logging outside panic recovery, so a panic record and
+  the completion record share a request ID. The completion record names the route.
+- The cache example loads in its own goroutine. Every caller can leave at its own
+  deadline, and a panic in the load becomes an error.
+- go-database retries a transaction after a deadlock at any isolation level.
+
+### Fixed
+
+- The go-troubleshooting bisect probe marks a hang, a fatal error and a panic in another
+  goroutine as bad instead of skipping the revision.
+- go-project-instructions marks seven checks as partial and names the forms they miss, so
+  an agent keeps the matching rules in the guide.
+- The CLI example exits 0 for `-h` and 2 for a usage error, and prints each error once.
+- The cooldown example removes expired keys.
+- The SQL Server guide passes a slice of structs to a table-valued parameter and reads
+  `OUTPUT` rows to the end.
+- Corrected claims about `go.sum`, `CurvePreferences`, `bytes.Buffer`, `math/rand.Seed`,
+  `omitzero`, JSON v2, `TimeoutHandler`, request cancellation and `Root.RemoveAll`.
+  Links that led to missing content now lead to it.
 
 ## [1.78.0] - 2026-12-27
 

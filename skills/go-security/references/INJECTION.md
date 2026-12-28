@@ -142,7 +142,7 @@ symlink return an error instead of a file. Two more sinks:
 
 - **Archive extraction** (`archive/zip`, `archive/tar`). Attackers control entry
   names, types, and sizes. Check for `../`, absolute names, and symlinks that
-  later entries write through. A 1 KB zip can expand to gigabytes. go-defensive's
+  later entries write through. A 1 MB zip can expand to a gigabyte. go-defensive's
   archive loop checks all three.
 - **Deletes**. If `{id}` resolves to the directory or its parent,
   `os.RemoveAll(filepath.Join(dir, id))` can delete either. Check `ws/..` from

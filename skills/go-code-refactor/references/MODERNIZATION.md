@@ -29,7 +29,7 @@ Check the [scope](../SKILL.md#3-scope-mechanical-modernization) before applying 
 - Tier 3 — Flag `slicessort` for floats that can include NaN. `slices.Sort` puts NaN first. `sort.Slice` with `<` could leave the slice unsorted.
 
 Use `go tool fix help` as the authority. The table supplements the
-[idiom card](../../go-style-core/SKILL.md#current-go-idiom-card).
+[standard replacements](OVER-ENGINEERING.md#reach-for-what-go-ships).
 
 | Analyzer | Rewrites to |
 |---|---|
@@ -46,7 +46,7 @@ flags. Report incorrect fixes; do not silently discard them.
 
 ## Tier 1 — safe swaps
 
-The [idiom card](../../go-style-core/SKILL.md#current-go-idiom-card) gives each
+The [standard replacements](OVER-ENGINEERING.md#reach-for-what-go-ships) give each
 form and its trap. Each entry below gives the conditions that preserve existing
 behavior. It also names the `go fix` analyzer where one exists.
 
@@ -168,7 +168,8 @@ stable sort.
   `Floor` matches `DivMod`. The `big.Round` mode rounds half to even (5/2 gives 2,
   7/2 gives 4). Money usually requires half up.
 - **`bytes.Buffer.Peek(n)`**. Replace `buf.Bytes()[:n]` only if the buffer always contains at least `n` bytes.
-  With fewer bytes, the slice operation panics. `Peek` returns the available bytes and `io.EOF`.
+  With fewer bytes, the slice returns bytes past the content if `n` fits the capacity.
+  It panics only beyond the capacity. `Peek` returns the available bytes and `io.EOF`.
 - **`slog.GroupAttrs`**. When you replace a manually built group, check that the handler emits attributes in the same order.
 
 ## Tier 3 — report, don't apply

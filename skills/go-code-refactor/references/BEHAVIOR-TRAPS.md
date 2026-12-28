@@ -99,8 +99,8 @@ err != nil // true — the interface holds a type
 
 If you change the return type from `*MyError` to `error`, check each return. For a
 nil `*MyError` variable, `return p` makes `err != nil` true. A literal `return
-nil` stays nil. Narrowing a concrete return to an interface
-removes methods callers may use; widening an interface parameter to a concrete
+nil` stays nil. Widening a concrete return to an interface
+removes methods callers may use; narrowing an interface parameter to a concrete
 type breaks callers passing other implementations.
 
 ## Concurrency
@@ -152,7 +152,8 @@ it. If the body appends, the two loops iterate different numbers of times.
 - `float64` arithmetic is not associative — reordering `a + b + c` can change
   the last bits.
 - Integer division truncates toward zero; `a/b*c` and `a*c/b` differ.
-- `strconv.FormatFloat` precision and `%v` vs `%g` produce different strings.
+- `strconv.FormatFloat` precision and `%v` vs `%f` produce different strings.
+  For a float, `%v` and `%g` differ only if its type has `String`, `Error` or `Format`.
 
 ## Receivers and method sets
 

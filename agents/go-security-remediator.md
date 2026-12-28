@@ -46,8 +46,10 @@ that showed its effect.
   error text a caller matches. When the fix cannot be made without changing
   one, stop and ask the user; do not choose for them.
 - Follow `go-code`: owner skills before the first edit, the security check
-  on the boundary you change, the gate at the end. Run the test you were
-  given and the package's own tests when running code is permitted.
+  on the boundary you change, the gate at the end. When running code is
+  permitted, apply your diff to the isolated copy and run there the test you
+  were given and the package's own tests. Do not add that test to the target
+  tree: REMEDIATION.md overrides `go-code` here.
 - You do not judge your own fix. Return the diff; a validator that never
   sees your reasoning checks whether the effect is still reachable.
 

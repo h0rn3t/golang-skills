@@ -105,11 +105,15 @@ func TestCheckAndActExample(t *testing.T) {
 	code := `package example
 
 import (
+	"maps"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 )
+
+var _ = maps.DeleteFunc[map[int]int]
 
 type Cooldown struct {
 	mu    sync.Mutex
@@ -153,6 +157,22 @@ func TestOneProcess(t *testing.T) {
 	}
 	if !c.Begin("ann", time.Now().Add(time.Minute)) {
 		t.Error("Begin(ann) = false after the cooldown, want true")
+	}
+}
+
+// Only the map shows that expired keys do not stay in memory.
+func TestExpiredKeysAreRemoved(t *testing.T) {
+	c := newCooldown()
+	start := time.Now()
+	for i := range 100 {
+		c.Begin(strconv.Itoa(i), start)
+	}
+	c.Begin("active", start.Add(time.Second))
+	if c.Begin("active", start.Add(time.Minute)) {
+		t.Error("Begin(active) = true 59s after it acted, want false")
+	}
+	if len(c.last) != 1 {
+		t.Errorf("%d keys kept after 100 expired, want 1", len(c.last))
 	}
 }
 
@@ -250,7 +270,8 @@ func TestSharedPanicPolicies(t *testing.T) {
 	requireGuidance(t, strings.Join(strings.Fields(intro), " "), "Precondition: `load` must not panic", "does not recover", "ends the process", "If the contract promises an error instead")
 	requireGuidance(t, guidanceSection(t, "go-concurrency/SKILL.md", "`process` must honor", "For variable-size"), "must not panic", "ends the process")
 	cache := strings.Join(strings.Fields(guidanceSection(t, "go-performance/references/CACHING.md", "4. **Share one load", "5. **Bound")), " ")
-	requireGuidance(t, cache, "continues in the caller that started the load", "the waiters get an error", "recover around the load alone", "then wake the waiters")
+	requireGuidance(t, cache, "its own goroutine", "every caller gets an error", "recover around the load alone", "then wake the waiters")
+	requireGuidance(t, guidanceSection(t, "go-performance/references/CACHING.md", "3. **Invalidate after commit", "4. **Share one load"), "`Forget`", "count did not change")
 	requireGuidance(t, guidanceSection(t, "go-defensive/SKILL.md", "## Panic and Recover", "## Must"), "around that call only", "must not panic")
 
 	code := `package example
@@ -362,6 +383,8 @@ func (r *Reminder) Remind() {
 		{"in.Cents < 1", "in.Cents <= 1", "TestChargeLimits"},
 		{"in.Cents > 500", "in.Cents >= 500", "TestChargeLimits"},
 		{"in.Cents > 500", "in.Cents > 501", "TestChargeLimits"},
+		{"\treturn save(in.Cents)", "\tif in.Cents == 2 {\n\t\t_ = save(in.Cents)\n\t}\n\treturn save(in.Cents)", "TestChargeLimits"},
+		{"\t\treturn ErrAmount\n", "\t\t_, _ = save(in.Cents), save(in.Cents)\n\t\treturn ErrAmount\n", "TestChargeLimits"},
 		{"return errors.Join(ErrAmount, err)", "in.Cents = 500", "TestChargeLimits"},
 		{"now.Sub(last) >= every", "now.Sub(last) > every", "TestReadyInterval"},
 		{"size < 1 ", "size < 0 ", "TestListSize"},

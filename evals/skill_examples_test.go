@@ -860,7 +860,8 @@ func TestDefensiveExampleRecoverer(t *testing.T) {
 	}
 	code := exampleBlock(t, "skills/go-defensive/references/PANIC-RECOVER.md", "A recovery middleware")
 	runExampleTest(t, `package example
-import ("errors"; "io"; "log/slog"; "net/http"; "net/http/httptest"; "runtime/debug"; "testing")
+import ("context"; "errors"; "io"; "log/slog"; "net/http"; "net/http/httptest"; "runtime/debug"; "testing")
+func loggerFromCtx(context.Context) *slog.Logger { return slog.Default() }
 type responseWriter struct`+writer+code+`
 func TestRecoverer(t *testing.T) {
 	for _, tt := range []struct {
@@ -997,15 +998,50 @@ func TestRun(t *testing.T) {
 
 func TestPackagesExampleRunPattern(t *testing.T) {
 	code := exampleBlock(t, "skills/go-packages/SKILL.md", "## Exit in Main")
-	buildExampleModule(t, map[string]string{"main.go": `package main
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"go.mod": "module example\n\ngo 1.27\n",
+		"main.go": `package main
 import (
+ "errors"
+ "flag"
  "fmt"
  "io"
  "os"
 )
-func run(args []string, stdout, stderr io.Writer) error { return nil }
-` + code + `
-`})
+` + code,
+	})
+	runCommandInDir(t, dir, 0, "go", "build", "-o", "tool", ".")
+	null, err := os.Open(os.DevNull) // read-only: a write to stdout fails
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = null.Close() }()
+	for name, tt := range map[string]struct {
+		args   []string
+		stdout *os.File
+		want   int
+		once   string // this diagnostic appears exactly once
+	}{
+		"success":       {nil, nil, 0, ""},
+		"help":          {[]string{"-h"}, nil, 0, "Usage of"},
+		"unknown flag":  {[]string{"-bad"}, nil, 2, "not defined: -bad"},
+		"runtime error": {nil, null, 1, "bad file descriptor"},
+	} {
+		cmd := exec.CommandContext(t.Context(), filepath.Join(dir, "tool"), tt.args...)
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
+		if tt.stdout != nil {
+			cmd.Stdout = tt.stdout
+		}
+		_ = cmd.Run() // the exit code below carries the result
+		if got := cmd.ProcessState.ExitCode(); got != tt.want {
+			t.Errorf("%s: exit = %d, want %d\n%s", name, got, tt.want, &stderr)
+		}
+		if tt.once != "" && strings.Count(stderr.String(), tt.once) != 1 || strings.Contains(stderr.String(), "help requested") {
+			t.Errorf("%s: stderr = %q, want %q once and no help error", name, &stderr, tt.once)
+		}
+	}
 }
 
 func TestDatabaseExampleRowsLoop(t *testing.T) {
@@ -1026,9 +1062,12 @@ func listOrders(ctx context.Context, db *sql.DB, customerID int) ([]Order, error
 func TestPerformanceExampleCache(t *testing.T) {
 	code := exampleBlock(t, "skills/go-performance/references/CACHING.md", "## Caching")
 	runExampleTest(t, `package example
-import ("context"; "errors"; "sync"; "sync/atomic"; "testing"; "time")
+import ("context"; "errors"; "log/slog"; "runtime/debug"; "strings"; "sync"; "sync/atomic"; "testing"; "testing/synctest"; "time")
+var _, _ = slog.Error, debug.Stack
 `+code+`
-func TestRates(t *testing.T) {
+// In a bubble, synctest.Wait returns once every caller waits for its load.
+func TestRates(t *testing.T) { synctest.Test(t, testRates) }
+func testRates(t *testing.T) {
 	var loads atomic.Int32
 	release := make(chan struct{})
 	r := &Rates{ttl: time.Minute, entries: map[rateKey]*entry{}, load: func(ctx context.Context, key rateKey) (float64, error) {
@@ -1051,7 +1090,7 @@ func TestRates(t *testing.T) {
 			}
 		})
 	}
-	time.Sleep(50 * time.Millisecond)
+	synctest.Wait()
 	close(release)
 	wg.Wait()
 	if n := loads.Load(); n != 1 {
@@ -1075,36 +1114,56 @@ func TestRates(t *testing.T) {
 		return 1, ctx.Err()
 	}}
 	first, leave := context.WithCancel(t.Context())
-	firstDone := make(chan struct{})
+	firstDone := make(chan error, 1)
 	go func() {
-		defer close(firstDone)
-		_, _ = shared.Get(first, rateKey{"acme", "GBPUSD"})
+		_, err := shared.Get(first, rateKey{"acme", "GBPUSD"})
+		firstDone <- err
 	}()
-	time.Sleep(20 * time.Millisecond) // the first caller owns the load
+	synctest.Wait() // the first caller owns the load
 	waiter := make(chan error, 1)
 	go func() {
 		_, err := shared.Get(t.Context(), rateKey{"acme", "GBPUSD"})
 		waiter <- err
 	}()
-	time.Sleep(20 * time.Millisecond)
+	synctest.Wait()
 	leave()
+	select {
+	case err := <-firstDone: // before the load ends
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("first caller after its context ended: err = %v, want context.Canceled", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the first caller still waits for the load after its context ended")
+	}
 	close(gate)
 	if err := <-waiter; err != nil {
 		t.Errorf("waiter after the first caller left: err = %v, want nil", err)
 	}
-	<-firstDone
 
 	var calls atomic.Int32
+	fail := make(chan struct{})
 	flaky := &Rates{ttl: time.Minute, entries: map[rateKey]*entry{}, load: func(ctx context.Context, key rateKey) (float64, error) {
 		if calls.Add(1) == 1 {
+			<-fail
 			panic("upstream bug")
 		}
 		return 2, nil
 	}}
-	func() {
-		defer func() { _ = recover() }()
-		_, _ = flaky.Get(t.Context(), rateKey{"acme", "EURUSD"})
-	}()
+	for range 3 {
+		wg.Go(func() {
+			defer func() {
+				if p := recover(); p != nil {
+					t.Errorf("a panic in load reached a caller: %v", p)
+				}
+			}()
+			if _, err := flaky.Get(t.Context(), rateKey{"acme", "EURUSD"}); err == nil || strings.Contains(err.Error(), "upstream bug") {
+				t.Errorf("Get during a panicking load: err = %v, want an error without the panic text", err)
+			}
+		})
+	}
+	synctest.Wait()
+	close(fail)
+	wg.Wait()
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
 	if got, err := flaky.Get(ctx, rateKey{"acme", "EURUSD"}); err != nil || got != 2 {

@@ -96,15 +96,14 @@ of fix:
 | `runtime.gcDrain` (`scanObject`, `scanSpan` under it) high while allocs/op is low | marking a large, pointer-dense live heap | values instead of `*T` in long-lived slices and maps, indexes instead of pointer links |
 | `sync.(*Mutex).Unlock` at the top of a `-mutexprofile`, or `sync.(*Mutex).Lock` in a `-blockprofile`, of a `RunParallel` benchmark | contention | a shorter critical section; per-key state behind a read-mostly map ([go-concurrency](../../go-concurrency/SKILL.md)) |
 | total samples far below the profile's duration | waiting on I/O, a round trip per item, or a lock | an existing batch API; [go-database](../../go-database/SKILL.md) for a query per row |
-| a syscall (`syscall.Write`, `Syscall6`) at the top | one system call per small read or write | count calls per op: a `bufio.Writer`/`bufio.Reader` or one batched call is class 1; decline only when each unit of work already makes one call |
+| a syscall (`syscall.Write`, `Syscall6`) at the top | one system call per small read or write | count calls per op: a `bufio.Writer`/`bufio.Reader` or one batched call comes first ([Fix Order](../SKILL.md#fix-order), step 1); decline only when each unit of work already makes one call |
 | `crypto/*` or `compress/*` doing the payload's own work, set up once | work the platform already does at speed | nothing in this code: report the share and decline |
 
 ## Runtime Settings
 
 **CPU limits**
 
-Remove `go.uber.org/automaxprocs` as a separate change
-([MODERNIZATION.md](../../go-code-refactor/references/MODERNIZATION.md)).
+Remove `go.uber.org/automaxprocs` as a separate change.
 `GOMAXPROCS` follows the cgroup CPU limit. Check small or fractional quotas.
 
 - The runtime rounds up and stays at 2 or more on machines with at least two

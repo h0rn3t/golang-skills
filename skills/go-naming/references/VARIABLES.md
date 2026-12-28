@@ -54,7 +54,7 @@ Appropriate uses:
 func Copy(w io.Writer, r io.Reader) (int64, error)
 
 for i, v := range values {
-    process(v)
+    process(i, v)
 }
 
 // Bad - unclear single letters

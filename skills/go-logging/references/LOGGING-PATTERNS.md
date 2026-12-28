@@ -118,7 +118,12 @@ func TestHandler(t *testing.T) {
 ## HTTP Request Logging Middleware
 
 A complete middleware that logs each request with timing, status, and
-request-scoped fields:
+request-scoped fields. Put it outside the recovery layer, so a panic record
+carries the request ID: `loggingMiddleware(mux, recoverer(auth(mux)))`, with
+[`recoverer`](../../go-defensive/references/PANIC-RECOVER.md#recover-in-goroutines-and-middleware).
+The completion record is deferred, because `recoverer` panics again to abort a
+response that has started. `mux.Handler` gives the route: `r.Pattern` stays
+empty here if a layer between passes on a copy of the request.
 
 ```go
 func validRequestID(id string) bool {
@@ -134,7 +139,8 @@ func validRequestID(id string) bool {
     return true
 }
 
-func loggingMiddleware(next http.Handler) http.Handler {
+// loggingMiddleware logs every request next serves; mux names its route.
+func loggingMiddleware(mux *http.ServeMux, next http.Handler) http.Handler {
     return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
         start := time.Now()
         reqID := r.Header.Get("X-Request-ID")
@@ -150,13 +156,18 @@ func loggingMiddleware(next http.Handler) http.Handler {
         rw := &responseWriter{ResponseWriter: w, status: http.StatusOK}
         ctx := context.WithValue(r.Context(), loggerKey{}, logger)
         r = r.WithContext(ctx)
+        _, route := mux.Handler(r)
+        aborted := true
+        defer func() {
+            logger.InfoContext(ctx, "request completed",
+                "route", cmp.Or(route, "unmatched"),
+                "status", rw.status,
+                "aborted", aborted,
+                "elapsed_ms", time.Since(start).Milliseconds(),
+            )
+        }()
         next.ServeHTTP(rw, r)
-
-        logger.InfoContext(r.Context(), "request completed",
-            "route", r.Pattern,
-            "status", rw.status,
-            "elapsed_ms", time.Since(start).Milliseconds(),
-        )
+        aborted = false
     })
 }
 

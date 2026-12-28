@@ -157,8 +157,10 @@ return nil
 - Use a database sequence or identity column for sequential numbers.
   Alternatively enforce uniqueness and retry the insert on that violation.
   Concurrent calls to `SELECT MAX(number) + 1` can return the same number.
-- Check the `Commit` error. Under Repeatable Read or Serializable, retry
-  the whole transaction if any statement or commit returns 40001
+- Check the `Commit` error. Retry the whole transaction, within a
+  [retry budget](../go-resilience/SKILL.md#retry-invariants), if a statement or
+  commit fails with a deadlock (PostgreSQL 40P01, SQL Server 1205) at any
+  isolation level, or with 40001 under Repeatable Read or Serializable
   ([SQL-PATTERNS.md](references/SQL-PATTERNS.md)).
 
 ---

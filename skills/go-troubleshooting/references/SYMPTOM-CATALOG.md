@@ -95,7 +95,7 @@ and serialization before choosing a runtime capture.
 | Value sometimes stale or garbled | Data race | `-race` | [go-concurrency](../../go-concurrency/SKILL.md) |
 | Slice changes appear elsewhere | Two slices sharing a backing array after `s[:n]` or `append` within capacity | Print `cap` and pointers; `slices.Clone` at the boundary | [go-defensive](../../go-defensive/SKILL.md#common-pitfalls) |
 | `errors.Is` never matches | Wrapped with `%v` not `%w`; a new error value each call instead of a sentinel; compared across a JSON/gRPC boundary | `golangci-lint run --no-config --enable-only errorlint ./...` for `%v` (the `errorf` check the bundled baseline turns off); print `%T` at each `errors.Unwrap` step; go-error-handling's `bash <installed-skill-dir>/scripts/check-errors.sh ./...` finds `err.Error()` text comparisons, not the verb | [go-error-handling](../../go-error-handling/SKILL.md) |
-| Rows missing after a loop | `rows.Err()` unchecked; `rows.Next` stopped on a scan error silently | `rowserrcheck` | [go-database](../../go-database/SKILL.md) |
+| Rows missing after a loop | `rows.Err()` unchecked after `Next` stopped on a driver error; a `Scan` error ignored or skipped with `continue` | `rowserrcheck` for `Err`; read the loop for `Scan` | [go-database](../../go-database/SKILL.md) |
 | Behavior differs after upgrade | `GODEBUG` default changed with the `go` directive | `go version -m <binary>` (`build DefaultGODEBUG=…`) or `go list -f '{{.DefaultGODEBUG}}' ./cmd/app` for both builds; `MODERNIZATION.md` release notes | [go-code-refactor](../../go-code-refactor/SKILL.md) |
 
 ---

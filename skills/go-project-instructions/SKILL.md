@@ -85,7 +85,8 @@ Stop here. Skip the full audit. Leave checks unchanged.
 A guide update alone does not authorize gate changes. Edit CI or lint
 configuration only for explicit enforcement requests within scope.
 Before replacing a rule, verify that an equivalent check fails on a
-deliberate violation and passes on the tree. Apply the protections in step 5.
+deliberate violation and passes on the tree. Apply the protections in
+[step 5](references/FULL-AUDIT.md#step-5-resolve-drift-with-evidence).
 
 ## Example
 

@@ -182,7 +182,7 @@ Return directly when the result is clear. Avoid variables that only create a sin
 - **Standard library.** Use a standard operation when it expresses intent more clearly.
   Keep a loop if it makes related state changes easier to follow.
   Check ordering, ownership and nil versus empty results.
-  See the idiom card, [standard replacements](../../go-code-refactor/references/OVER-ENGINEERING.md#reach-for-what-go-ships)
+  See [standard replacements](../../go-code-refactor/references/OVER-ENGINEERING.md#reach-for-what-go-ships)
   and [collection semantics](../../go-data-structures/SKILL.md).
 - **JSON.** Check the target build and wire contract in
   [JSON-V2.md](../../go-http/references/JSON-V2.md) before choosing an import.
@@ -210,7 +210,7 @@ behavior and security controls.
    - Omit redundant `false`, `0`, `nil` and `""` fields in keyed literals.
 4. Remove `fmt.Errorf` wrappers that only repeat the operation. For example,
    use `return json.Marshal(doc)`. Keep the handler's 500 response for errors.
-   Marshaling can fail on invalid UTF-8 or a `time.Duration` under v2, or NaN under v1.
+   Marshaling can fail on NaN, and under v2 on invalid UTF-8 or a `time.Duration`.
 5. Remove failure branches for calls documented to always succeed, such as
    `(*bytes.Buffer).Write`, `(*strings.Builder).WriteString` and `hash.Hash.Write`.
    If you cannot propagate a write error, use `_, _ = w.Write(body)`.

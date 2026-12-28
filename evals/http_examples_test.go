@@ -414,3 +414,60 @@ func TestEmptyArrayContract(t *testing.T) {
 		}
 	}
 }
+
+// TestMiddlewareChainExamples joins the logging and recovery examples in the
+// order go-http gives, with an auth layer that passes on a copy of the request.
+func TestMiddlewareChainExamples(t *testing.T) {
+	const patterns = "skills/go-logging/references/LOGGING-PATTERNS.md"
+	code := `package example
+import ("bytes"; "cmp"; "context"; "encoding/json"; "errors"; "io"; "log/slog"; "net/http"; "net/http/httptest"; "runtime/debug"; "testing"; "time"; "uuid")
+` + exampleBlock(t, patterns, "## HTTP Request Logging Middleware") +
+		exampleBlock(t, patterns, "### Retrieving the Logger from Context") +
+		exampleBlock(t, "skills/go-defensive/references/PANIC-RECOVER.md", "A recovery middleware") + `
+type principal struct{}
+func auth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), principal{}, "ann")))
+	})
+}
+func TestChain(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /ok/{id}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	mux.HandleFunc("GET /panic/{id}", func(http.ResponseWriter, *http.Request) { panic("boom") })
+	mux.HandleFunc("GET /late/{id}", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "partial"); panic("boom") })
+	for _, tt := range []struct{ path, route string; status, records int; aborted bool }{
+		{"/ok/7", "GET /ok/{id}", http.StatusNoContent, 1, false},
+		{"/panic/7", "GET /panic/{id}", http.StatusInternalServerError, 2, false},
+		{"/late/7", "GET /late/{id}", 0, 2, true},
+		{"/none", "unmatched", http.StatusNotFound, 1, false},
+	} {
+		var logs bytes.Buffer
+		slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+		srv := httptest.NewServer(loggingMiddleware(mux, recoverer(auth(mux))))
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+tt.path, nil)
+		if err != nil { t.Fatal(err) }
+		req.Header.Set("X-Request-ID", "req-1")
+		resp, err := srv.Client().Do(req)
+		status := 0
+		if err == nil {
+			if _, err = io.ReadAll(resp.Body); err == nil { status = resp.StatusCode }
+			_ = resp.Body.Close()
+		}
+		srv.Close() // the deferred record is written before Close returns
+		if status != tt.status { t.Errorf("%s: status = %d (%v), want %d", tt.path, status, err, tt.status) }
+		var last map[string]any
+		records := 0
+		for dec := json.NewDecoder(&logs); ; records++ {
+			var rec map[string]any
+			if err := dec.Decode(&rec); errors.Is(err, io.EOF) { break } else if err != nil { t.Fatal(err) }
+			if rec["request_id"] != "req-1" { t.Errorf("%s: record %v has no request_id", tt.path, rec) }
+			last = rec
+		}
+		if records != tt.records || last["msg"] != "request completed" || last["route"] != tt.route || last["aborted"] != tt.aborted {
+			t.Errorf("%s: %d records, last %v; want %d, route %q, aborted %t", tt.path, records, last, tt.records, tt.route, tt.aborted)
+		}
+	}
+}
+`
+	runExampleTest(t, code)
+}

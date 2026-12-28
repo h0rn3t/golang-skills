@@ -330,7 +330,18 @@ func semanticErrors(kind string, rec map[string]any) []fieldError {
 		case "not-fixed", "needs-decision":
 			need("reason", "state "+text("state"))
 		}
-	case "finding":
+	case "finding", "candidate":
+		if kind == "candidate" {
+			if text("status") != "hardening" {
+				break
+			}
+			for _, field := range []string{"affected_symbol", "vulnerability_mechanism", "violated_control", "protected_resource"} {
+				need(field, "status hardening")
+			}
+			if len(errs) > 0 {
+				break
+			}
+		}
 		want := fingerprint(text("module"), text("affected_symbol"), text("vulnerability_mechanism"), text("violated_control"), text("protected_resource"))
 		if got, ok := rec["fingerprint"]; ok && got != want {
 			errs = append(errs, fieldError{Field: "/fingerprint", Message: fmt.Sprintf("is %v, computed %s from the five vocabulary fields", got, want)})
@@ -494,7 +505,37 @@ func (r ledgerRow) unit() string {
 
 type candidate struct {
 	ID     string `json:"id"`
+	Family string `json:"family"`
+	Module string `json:"module"`
+	Sink   struct {
+		File   string      `json:"file"`
+		Line   json.Number `json:"line"`
+		Symbol string      `json:"symbol"`
+	} `json:"sink"`
 	Status string `json:"status"`
+}
+
+// claimID закріплює ID за кандидатом. Той самий кандидат з рішенням має ті
+// самі family, module і sink разом із symbol; інший під цим ID тихо замінив би першого.
+func claimID(owners map[string]candidate, rec map[string]any) ([]fieldError, error) {
+	data, err := json.Marshal(rec)
+	if err != nil {
+		return nil, err
+	}
+	var c candidate
+	if err := json.Unmarshal(data, &c); err != nil {
+		return nil, err
+	}
+	owner, taken := owners[c.ID]
+	if !taken {
+		owners[c.ID] = c
+		return nil, nil
+	}
+	if owner.Family == c.Family && owner.Module == c.Module && owner.Sink == c.Sink {
+		return nil, nil
+	}
+	return []fieldError{{Field: "/id", Message: fmt.Sprintf("%s already names the %s candidate in %s at %s:%s with symbol %q; use a new id",
+		c.ID, owner.Family, owner.Module, owner.Sink.File, owner.Sink.Line, owner.Sink.Symbol)}}, nil
 }
 
 type reviewRequest struct {
@@ -929,6 +970,10 @@ func cmdAdd(args []string, e env) (int, error) {
 
 	var errs []fieldError
 	records := make([]map[string]any, len(values))
+	owners := map[string]candidate{}
+	for _, c := range st.candidates {
+		owners[c.ID] = c
+	}
 	for i, value := range values {
 		var recErrs []fieldError
 		sch.validate(sch.defs[*kind], value, "", &recErrs)
@@ -936,6 +981,11 @@ func cmdAdd(args []string, e env) (int, error) {
 		if rec, isObject := value.(map[string]any); isObject && len(recErrs) == 0 {
 			records[i] = rec
 			recErrs = semanticErrors(*kind, rec)
+			if *kind == "candidate" && len(recErrs) == 0 {
+				if recErrs, err = claimID(owners, rec); err != nil {
+					return 0, err
+				}
+			}
 		}
 		for _, fe := range recErrs {
 			if len(values) > 1 {

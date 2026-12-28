@@ -41,9 +41,7 @@ scope or the owner explicitly authorizes changing the policy. Keep the
 entry point to any replacement check the agent must run.
 
 A short prohibition with a reason can clarify a genuine guardrail.
-Preserve the force, scope, and exceptions of each rule. The results from
-a past host run on SWE-bench Verified offer a phrasing heuristic.
-Measure the rule with its peers before generalizing to these target models.
+Preserve the force, scope, and exceptions of each rule.
 
 ## 2. Convert and build candidates
 

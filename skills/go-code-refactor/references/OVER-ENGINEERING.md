@@ -25,16 +25,6 @@ Before writing a loop, helper, wrapper or type, check [ladder](LADDER.md)
 rungs 3 and 4. Find the matching row and use the right-hand column.
 For existing code, check `MODERNIZATION.md` for behavior changes first.
 
-Read the [idiom card](../../go-style-core/SKILL.md#current-go-idiom-card) for these
-forms and their traps.
-
-- Loops and sorting: `for i := range n`, `iter.Seq`, `slices.Sorted(maps.Keys(m))`,
-  `slices.SortFunc` and the `slices` and `maps` loop helpers.
-- Errors and concurrency: `errors.Join`, `errors.AsType[T]`, `wg.Go` and `context.AfterFunc`.
-- Other forms: `cmp.Or`, `omitzero`, the stdlib `uuid` and `t.Context()`.
-
-This table lists only what the card does not.
-
 **Language**
 
 | Instead of writing | Reach for |
@@ -52,6 +42,12 @@ This table lists only what the card does not.
 
 | Instead of writing | Reach for |
 |---|---|
+| `for i := 0; i < n; i++` | `for i := range n`, only if the body changes neither `i` nor `n` |
+| A search, sort or copy loop | `slices` and `maps` helpers. `slices.Max` and `slices.Min` panic on an empty slice. `slices.Compact` drops only adjacent duplicates |
+| `sort.Slice` | `slices.SortFunc`; the comparator returns `int`, not `bool`. `sort.SliceStable` becomes `slices.SortStableFunc` |
+| Collecting and sorting map keys | `slices.Sorted(maps.Keys(m))`; nil for an empty map |
+| A callback or channel only to walk values | `iter.Seq` → [go-style-core](../../go-style-core/references/CONTROL-FLOW.md) |
+| An `if` chain for the first nonzero value | `cmp.Or`; it evaluates every argument and treats zero as absent |
 | A loop concatenating slices | `slices.Concat` → [go-data-structures](../../go-data-structures/SKILL.md) |
 | `map[T]bool` used only for membership | `map[T]struct{}` |
 | Per-type nullable wrappers | `sql.Null[T]` → [go-database](../../go-database/SKILL.md) |
@@ -60,7 +56,10 @@ This table lists only what the card does not.
 
 | Instead of writing | Reach for |
 |---|---|
-| A multi-error accumulator over a fixed set of errors | `fmt.Errorf` with several `%w` |
+| `var target *T` and `errors.As` | `errors.AsType[T]`, such as `errors.AsType[*PathError](err)`; it replaces `As`, never `Is` |
+| A multi-error accumulator | `errors.Join`; for a fixed set in one message, `fmt.Errorf` with several `%w` |
+| `wg.Add(1)` and `go func() { defer wg.Done() }()` | `wg.Go(f)`; it returns no error and does not recover a panic |
+| A goroutine that waits for `ctx.Done()` to run one call | `context.AfterFunc`; `stop` does not wait for a running callback → [go-concurrency](../../go-concurrency/SKILL.md#core-rules) |
 | A wrapping error type that only carries context | `fmt.Errorf("...: %w", err)` and `errors.Is` → [go-error-handling](../../go-error-handling/SKILL.md) |
 | A `WaitGroup`, an error channel, and first-error logic; a semaphore channel | `errgroup.Group` and `SetLimit` (`golang.org/x/sync`: a new module on the dependency ladder unless `go.mod` already has it) → [go-concurrency](../../go-concurrency/SKILL.md) |
 | A detached copy of a context | `context.WithoutCancel` → [go-context](../../go-context/SKILL.md) |
@@ -74,6 +73,9 @@ This table lists only what the card does not.
 | Hand-rolled body limits and CSRF origin checks | `http.MaxBytesReader`; `http.NewCrossOriginProtection` → [go-security](../../go-security/SKILL.md) |
 | Hand-parsed `os.Args` | `flag`, before any CLI module → [go-packages](../../go-packages/SKILL.md) |
 | A random-string generator | `crypto/rand.Text()` |
+| A module only to create and parse UUIDs | The standard `uuid` package; keep an existing module until a migration is asked for |
+| A pointer field only to omit a zero struct or `time.Time` | `omitzero`; on an existing field it changes the wire |
+| `context.WithCancel(context.Background())` in a test | `t.Context()`; it ends before `t.Cleanup` functions run |
 | A fan-out or no-op log handler | `slog.NewMultiHandler`, `slog.DiscardHandler` → [go-logging](../../go-logging/SKILL.md) |
 | N near-identical test functions; hand-rolled teardown and env restore | One table with `t.Run`; `t.Cleanup`, `t.Setenv` → [go-testing](../../go-testing/SKILL.md) |
 
@@ -140,8 +142,7 @@ Treat these as leads. Check caller contracts before recommending a change.
 
 **Hand-rolled standard library**
 
-Check each row of [Reach For What Go Ships](#reach-for-what-go-ships) and
-the [idiom card](../../go-style-core/SKILL.md#current-go-idiom-card).
+Check each row of [Reach For What Go Ships](#reach-for-what-go-ships).
 Report the left column as the finding. Propose the right column as the replacement.
 
 **Flexibility nobody asked for**

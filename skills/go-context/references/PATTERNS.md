@@ -213,7 +213,9 @@ Use [HTTP error mapping](../../go-http/references/HANDLERS.md#mapping-errors-to-
 for status codes.
 
 The `r.Context()` is cancelled when:
-- The client closes the connection
+- The client closes the connection. On HTTP/1 an unread request body can delay
+  detection until the handler reads the body to the end
+- On HTTP/1, a write to the connection fails, even if the body is unread
 - The request is cancelled by the client or HTTP/2 transport
 - The `ServeHTTP` method returns
 

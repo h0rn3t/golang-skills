@@ -207,15 +207,16 @@ included, is [go-http](../../go-http/SKILL.md#server-construction)'s.
   `X25519MLKEM768`, `SecP256r1MLKEM768`, and `SecP384r1MLKEM1024`. Use an explicit
   list only to add standalone `MLKEM1024`. This requires opt-in
   (`defaultCurveEnabled` in `crypto/tls` returns false for it).
-  The review finding is a list that **omits** the hybrids: it downgrades
-  every handshake to classical key exchange. A list that includes them is
-  deliberate hardening; keep it.
-- `GODEBUG=tlsrsakex=1`-style knobs re-enable removed weak options; treat
-  their presence as a finding. Go removed `tlsrsakex`, `tls3des`, `tls10server`, and
+  A list with **no** hybrid is a finding, even if it has `MLKEM1024`: a peer
+  with the default list gets classical key exchange or a failed handshake. A
+  list with only some hybrids is hardening: a peer that offers only a missing
+  one gets the same result. Keep a list that has them all.
+- `GODEBUG=tlsrsakex=1`-style knobs no longer re-enable weak options. Report
+  one as a build or startup failure, not as weak TLS. Go removed `tlsrsakex`, `tls3des`, `tls10server`, and
   `tlsunsafeekm`. A `godebug`
   line in `go.mod` or a `//go:debug` directive naming one fails the build. An
   environment pin such as `GODEBUG=tlsrsakex=1` in a Dockerfile prevents startup
-  and can cause a crash loop at deployment. Neither case silently weakens TLS.
+  and can cause a crash loop at deployment.
 - `x509.SystemCertPool` honors `SSL_CERT_FILE` and `SSL_CERT_DIR` on Windows
   and macOS as well as Linux: an environment variable can replace the platform trust store. Audit it wherever the environment is not
   yours; `GODEBUG=x509sslcertoverrideplatform=0` restores the platform store.

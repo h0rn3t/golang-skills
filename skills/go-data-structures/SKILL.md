@@ -32,6 +32,7 @@ initialize the map before the first write.
 
 Check the contract before replacing a loop.
 
+- `slices.Max` and `slices.Min` panic on an empty slice. Check the length first.
 - `slices.Clone` and `maps.Clone` preserve nilness. Initialized empty
   containers stay non-nil.
 - `slices.Collect`, `slices.Sorted` and `slices.Concat` return nil for empty

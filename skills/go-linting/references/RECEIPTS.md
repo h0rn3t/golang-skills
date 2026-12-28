@@ -66,7 +66,7 @@ check until its inputs change.
 - Hook tests use `-short` without `-race`. Run build, the required race check,
   broader fix/lint and applicable govulncheck whenever matching evidence is
   absent.
-- A host that runs no plugin hooks (opencode, a copied skill) leaves no hook
+- A host that runs no plugin hooks (OpenCode without the adapter, a copied skill) leaves no hook
   evidence; use the normal gate there.
 
 ## Report Labels

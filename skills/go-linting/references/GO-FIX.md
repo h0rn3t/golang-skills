@@ -8,7 +8,7 @@ Use the package scope you selected for the gate.
 Preview changes with `go fix -diff <packages>` before applying `go fix <packages>`.
 
 Run `go tool fix help` to list the modernizers. Check the
-[idiom card](../../go-style-core/SKILL.md#current-go-idiom-card) for common changes.
+[standard replacements](../../go-code-refactor/references/OVER-ENGINEERING.md#reach-for-what-go-ships) for common changes.
 See [MODERNIZATION.md](../../go-code-refactor/references/MODERNIZATION.md#start-with-go-fix)
 for other changes, renamed analyzers and changes that affect behavior.
 

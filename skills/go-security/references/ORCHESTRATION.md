@@ -78,7 +78,9 @@ the discoverer used. This reduces the risk of repeating one model's blind spot. 
 4. **Rank and open the ledger**, as [AUDIT.md](AUDIT.md#prepare) says.
 5. **Discover.** One task per family and group of entry IDs, in priority
    order: `LOGIC` and `SUPPLY` go to their own agents, the rest to
-   `go-security-auditor`. Candidates come back without a status.
+   `go-security-auditor`. Give each task its own candidate IDs: C1 to C99 for
+   the first, C101 to C199 for the second, and so on. Candidates come back
+   without a status.
 6. **Validate.** Each vote is its own task; the coordinator applies
    [the decision rule](VALIDATION.md#decision-rule), then starts the resolve
    vote a conflict needs.
@@ -102,8 +104,8 @@ it. Return an invalid record once. If it fails again, record an `unresolved` vot
 | Task | The worker gets | The worker returns |
 |---|---|---|
 | map | scope, snapshot, the graph `security-map.sh` printed | one `inventory` |
-| coverage review | scope, snapshot, the accepted `inventory`, `focus: inventory` | one `review-request` with `kind: inventory` |
-| discover | scope, snapshot, one family, its entry IDs, the family's owner reference | `candidate` records without `status`, and a `ledger-row` per unit examined |
+| coverage review | scope, snapshot, the accepted `inventory`, the graph of each build variant, `focus: inventory` | one `review-request` with `kind: inventory` |
+| discover | scope, snapshot, one family, its entry IDs, its candidate ID range, the family's owner reference | `candidate` records without `status`, and a `ledger-row` per unit examined |
 | validate | scope, snapshot, one claim and its location, a focus in `deep` | one `vote` |
 | resolve | the claim, the control's anchor, the alternative path's anchor | one `vote` with `focus: resolve` |
 | attack paths | the surviving findings and hardening items with fingerprints and traces, the map's clients and edges | `attack-path` records without `status` |
@@ -138,7 +140,10 @@ bash <installed-skill-dir>/scripts/audit-store.sh status --store "$STORE" --json
 - `add` checks one record (a file, or `-` for stdin) and appends it. An
   invalid record exits 1 naming the field and is not stored. A later record
   with the same key replaces the earlier one when the store is read: the
-  candidate `id`, the ledger unit, the finding's fingerprint.
+  candidate `id`, the ledger unit, the finding's fingerprint, the
+  review-request `kind` and `target`. A candidate whose `id` already names
+  another family, module or sink is refused: give it a new ID. The sink's
+  symbol counts, so repeat it when you store the decision.
 - `status` computes the coverage and `completion` from the stored ledger,
   candidates, and review requests by [AUDIT.md](AUDIT.md#report)'s rule. It
   exits 1 for `INCOMPLETE` and lists each reason. The report's `coverage`
@@ -174,7 +179,9 @@ bash <installed-skill-dir>/scripts/audit-store.sh add --store "$STORE" --kind gr
 
 1. **The script first.** It lists entry points, middleware, sinks, and build
    constraints with anchors, and the calls between the module's functions.
-   Run it once per build variant in scope (`-tags`). Exit 1 is not a failure
+   Run it once per build variant in scope (`-tags`). The store holds one
+   graph: `add` only the primary variant's. Keep each other graph beside it as
+   `graph-<variant>.json` and name the variant in the inventory. Exit 1 is not a failure
    of the run: it says `unresolved` is not empty.
 2. **Read the code.** Convert graph nodes to inventory entries. Record
    caller roles, trust boundaries, identity sources and sensitive operations.
@@ -215,7 +222,8 @@ of the graph against the map, and returns each miss with its anchor:
 
 Each miss is added to the map as a new entry, and the ledger gets a
 `pending` row for every family that applies to it. Once the map includes every miss,
-store the `review-request` with `closed: true`.
+store the `review-request` again with the same `kind` and `target` and
+`closed: true`.
 Until then, `status` reports `coverage-review-open` and `completion` stays
 `INCOMPLETE`. A review by the context that built the map is `self-review`
 and is reported so.
@@ -258,8 +266,11 @@ bash <installed-skill-dir>/scripts/audit-store.sh diff --store "$STORE" --baseli
 | `ACCEPTED_RISK` | Accepted by the user with a reason and a date; confirmed again, it keeps both, and its severity is still shown |
 | `NOT_RECHECKED` | Known before, not confirmed now, and its place was not fully reviewed |
 
-A finding that is merely absent is never `FIXED`: an audit that did not
-review its place says `NOT_RECHECKED`. `diff` writes this run's `baseline.jsonl`
+A finding that is merely absent does not become `FIXED`: an audit that did not
+review its place says `NOT_RECHECKED`. An unconfirmed `FIXED` entry keeps that state.
+An unconfirmed `ACCEPTED_RISK` entry becomes `FIXED` after a full review of its
+place. Without one it keeps its state, reason and date. If the place of either
+was not reviewed, say so in the report's note. `diff` writes this run's `baseline.jsonl`
 into the store for the next audit, with
 or without `--baseline`. It exits 1 when a finding is `NEW` or `REGRESSED`. A `NEW`
 entry whose symbol matches a baseline entry with another fingerprint

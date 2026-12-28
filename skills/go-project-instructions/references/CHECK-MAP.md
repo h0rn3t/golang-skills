@@ -4,7 +4,7 @@
 > Authority: project policy for mapping a guide's wording to a check; what each gosec rule means belongs to go-security, and the gate to go-linting
 > Last verified: 2026-12-21
 
-Use for each clause in [step 4](../SKILL.md#workflow). A row is a candidate, not a verdict: confirm that the rule's wording
+Use for each clause in [step 4](FULL-AUDIT.md#step-4-classify-every-obligation). A row is a candidate, not a verdict: confirm that the rule's wording
 and scope match the row before you classify it.
 
 ## Contents
@@ -126,20 +126,20 @@ including suppressing a taint finding on a defended line, is in
 | Guide says | Check | Coverage |
 |---|---|---|
 | Never hardcode a password, token, or API key in Go source | `gosec` G101 | partial: a name or format the pattern knows, with enough entropy; a weak literal, an unrelated name, or a non-Go file passes |
-| Never listen on all interfaces | `gosec` G102 | full |
+| Never listen on all interfaces | `gosec` G102 | partial: `http.Server{Addr: ":8080"}` and `net.ListenConfig.Listen` pass |
 | No `unsafe` | `gosec` G103 | full |
-| Never expose pprof | `gosec` G108 | full |
+| Never expose pprof | `gosec` G108 | partial: only the blank import; a route to `pprof.Index` passes |
 | Cap decompressed input | `gosec` G110 | partial: `io.Copy` from the reader; `io.ReadAll` passes |
-| Servers set timeouts; no bare `http.ListenAndServe` | `gosec` G112, G114 | full |
+| Servers set timeouts; no bare `http.ListenAndServe` | `gosec` G112, G114 | partial: a server with only `ReadHeaderTimeout` passes |
 | Bound integers before narrowing them | `gosec` G115 | full |
 | Never serialize a secret field | `gosec` G117 | partial: field names matching the secret pattern |
 | Cookies are `Secure`, `HttpOnly`, and `SameSite` | `gosec` G124 | full |
-| Never build SQL with `Sprintf` or `+` | `gosec` G201, G202 | full |
+| Never build SQL with `Sprintf` or `+` | `gosec` G201, G202 | partial: concatenation in `PrepareContext` passes |
 | No SQL injection from request input | `gosec` G701 | partial: a closure handler passes |
 | No shell; never run a command built from input | `gosec` G204, G702 | partial: G204 also fires on the safe argv form |
 | No unescaped HTML from input | `gosec` G203, G705 | partial: a stored value or a hand-built `Content-Type` passes |
 | File paths from clients stay inside a root | `gosec` G703, G304 | partial: `os.Root` passes; the bundled config excludes G304 |
-| Files 0600, directories 0750 | `gosec` G301, G302, G306 | full |
+| Files 0600, directories 0750 | `gosec` G301, G302, G306 | partial: `os.Create` creates with 0666 before umask |
 | Temporary files through `os.CreateTemp` | `gosec` G303 | full |
 | No MD5, SHA-1, DES, or RC4 | `gosec` G401, G405, G501, G502, G503, G505 | full |
 | Passwords hashed with argon2id or bcrypt | `gosec` G401 | partial: `sha256.Sum256(password)` passes |
@@ -183,7 +183,7 @@ linters:
 
 | Guide says | Check | Coverage |
 |---|---|---|
-| Handle every error | `errcheck` | full; its `exclude-functions` are the policy's exceptions |
+| Handle every error | `errcheck` | partial: `_ = f()` and `n, _ := f()` pass; its `exclude-functions` are the policy's exceptions |
 | `errors.Is` and `errors.As`, never `==` or a type assertion | `errorlint` | full |
 | Wrap errors with context | `errorlint` errorf | partial: detects non-wrapping verbs in fmt.Errorf, misses a bare return and cannot judge useful context |
 | Propagate the parent context | `contextcheck` | partial: detects replacement with context.Background in checked calls, cannot prove cancellation or deadlines are honored |
@@ -201,7 +201,7 @@ linters:
 |---|---|---|
 | Package A never imports package B | `depguard` | full |
 | No `fmt.Print*` (or another named call) in library code | `forbidigo` | full for the identifiers listed |
-| Every suppression names its linter and reason | `nolintlint` | full |
+| Every suppression names its linter and reason | `nolintlint` | partial: a bare `// #nosec` passes |
 
 An import boundary is a `depguard` rule scoped by `files`:
 
@@ -254,7 +254,7 @@ line per command.
 ## Rules No Tool Checks
 
 Authorization on every handler, tenant isolation, idempotent consumers,
-naming quality, and the size of a diff need judgment. Classify them by step 4 of
-[SKILL.md](../SKILL.md#workflow) without this map. When
+naming quality, and the size of a diff need judgment. Classify them by
+[step 4](FULL-AUDIT.md#step-4-classify-every-obligation) without this map. When
 a security rule has no check, report that it lacks one instead of strengthening
 its wording.

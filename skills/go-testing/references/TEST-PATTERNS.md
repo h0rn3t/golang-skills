@@ -101,21 +101,22 @@ Use fake time and new state for each wait, and count the messages.
 ```go
 func TestChargeLimits(t *testing.T) {
 	for _, tt := range []struct {
-		body string
-		want error
+		body  string
+		saves int
+		want  error
 	}{
-		{`{"cents": 0}`, ErrAmount},
-		{`{"cents": 1}`, nil},
-		{`{"cents": 2}`, nil},
-		{`{"cents": 499}`, nil},
-		{`{"cents": 500}`, nil},
-		{`{"cents": 501}`, ErrAmount},
-		{`{"cents": "500"}`, ErrAmount}, // the wrong JSON type is not a number to guess
+		{`{"cents": 0}`, 0, ErrAmount},
+		{`{"cents": 1}`, 1, nil},
+		{`{"cents": 2}`, 1, nil},
+		{`{"cents": 499}`, 1, nil},
+		{`{"cents": 500}`, 1, nil},
+		{`{"cents": 501}`, 0, ErrAmount},
+		{`{"cents": "500"}`, 0, ErrAmount}, // the wrong JSON type is not a number to guess
 	} {
 		saved := 0
 		err := Charge([]byte(tt.body), func(int) error { saved++; return nil })
-		if !errors.Is(err, tt.want) || (saved == 1) != (tt.want == nil) {
-			t.Errorf("Charge(%s) = %v with %d saves, want %v", tt.body, err, saved, tt.want)
+		if !errors.Is(err, tt.want) || saved != tt.saves {
+			t.Errorf("Charge(%s) = %v with %d saves, want %v with %d", tt.body, err, saved, tt.want, tt.saves)
 		}
 	}
 }

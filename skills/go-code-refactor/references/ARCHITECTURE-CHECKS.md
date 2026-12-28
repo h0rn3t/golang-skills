@@ -113,7 +113,7 @@ contain I/O. Other modules' services use only its root.
 | Rule | Fails when | Fix |
 |---|---|---|
 | `ownership` | a business package imports another module's layer package, or a foreign root contract from anywhere but `services` or a flat module | consume the provider's root contract from the use case, or declare a consumer-side interface and wire it in `app` |
-| `layer` | inside one module, a layer imports a layer the table in ARCHITECTURE.md forbids — handlers → repositories, services → handlers or repositories, repositories → services, models → anything but models — nested subpackages inherit their layer | move the call behind the layer that owns it; a service declares the store interface it needs |
+| `layer` | inside one module, a layer imports a layer the table in ARCHITECTURE.md forbids — handlers → repositories, services → handlers or repositories, repositories → services, models → any other layer (the module root and approved platform packages are not flagged) — nested subpackages inherit their layer | move the call behind the layer that owns it; a service declares the store interface it needs |
 | `composition` | business or platform code imports `app` | `app` imports them, never the reverse |
 | `platform` | platform imports a business module, or business code imports a platform package that is not on the `platform` approved list | approve the exact package in `architecture.json` after review, or move the code |
 | `contract` | a layered module's root imports one of its own implementation packages | keep the root to types and errors; implementation stays in the layers |

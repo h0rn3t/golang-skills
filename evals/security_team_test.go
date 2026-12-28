@@ -2,6 +2,7 @@ package evals_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -414,6 +415,77 @@ func testAuditStore(t *testing.T, script, fixtures string) {
 		}
 		// Невідомий вид запису — помилка використання, а не знахідка.
 		run(t, 2, nil, "add", "--store", store, "--kind", "verdict", filepath.Join(clean, "finding.json"))
+	})
+
+	// Паралельні воркери нумерують кандидатів самі: чужий C1 не має тихо
+	// замінити вже збереженого.
+	t.Run("CandidateIDBelongsToOneCandidate", func(t *testing.T) {
+		t.Parallel()
+		store := newStore(t, target)
+		record := func(family, module string, line int, extra string) string {
+			return fmt.Sprintf(`{"id":"C1","family":%q,"claim":"c","module":%q,"caller":"client","source":{"file":"a.go","line":1},"sink":{"file":"a.go","line":%d,"symbol":"a.Read"},"missing_control":"m","resource":"r","entries":["E1"]%s}`, family, module, line, extra)
+		}
+		add := func(t *testing.T, wantExit int, body string) addOut {
+			t.Helper()
+			path := filepath.Join(t.TempDir(), "record.json")
+			writeFile(t, path, body)
+			var added addOut
+			run(t, wantExit, &added, "add", "--store", store, "--kind", "candidate", "--json", path)
+			return added
+		}
+		first := record("AUTHZ", "example.com/a", 9, "")
+		if got := add(t, 1, "["+first+","+record("INJECT", "example.com/a", 9, "")+"]"); got.Stored != 0 {
+			t.Errorf("a batch with two candidates C1 stored %d records, want 0", got.Stored)
+		}
+		add(t, 0, first)
+		for name, other := range map[string]string{
+			"family": record("INJECT", "example.com/a", 9, ""),
+			"module": record("AUTHZ", "example.com/b", 9, ""),
+			"sink":   record("AUTHZ", "example.com/a", 10, ""),
+			"symbol": strings.Replace(first, "a.Read", "a.Write", 1),
+		} {
+			got := add(t, 1, other)
+			if len(got.Errors) != 1 || got.Errors[0].Field != "/id" {
+				t.Errorf("another candidate C1 with a different %s = %+v, want one error on /id", name, got)
+			}
+		}
+		add(t, 0, record("AUTHZ", "example.com/a", 9, `,"status":"rejected"`))
+		var status statusOut
+		run(t, 1, &status, "status", "--store", store, "--json")
+		if status.Candidates.Decided != 1 || status.Candidates.Undecided != 0 {
+			t.Errorf("candidates after the decision = %+v, want one decided", status.Candidates)
+		}
+	})
+
+	t.Run("HardeningCandidateHasFingerprint", func(t *testing.T) {
+		t.Parallel()
+		store := newStore(t, target)
+		const base = `{"id":"C1","family":"PROTOCOL","claim":"the cookie has no SameSite","module":"example.com/ledger","caller":"client","source":{"file":"main.go","line":1},"sink":{"file":"main.go","line":2},"missing_control":"SameSite on the session cookie","resource":"session","entries":["E1"],"status":"hardening"`
+		const vocabulary = `,"affected_symbol":"main.login","vulnerability_mechanism":"csrf","protected_resource":"session"`
+		path := filepath.Join(t.TempDir(), "record.json")
+		add := func(t *testing.T, wantExit int, body string) addOut {
+			t.Helper()
+			writeFile(t, path, body)
+			var added addOut
+			run(t, wantExit, &added, "add", "--store", store, "--kind", "candidate", "--json", path)
+			return added
+		}
+		if got := add(t, 1, base+vocabulary+"}"); len(got.Errors) != 1 || got.Errors[0].Field != "/violated_control" {
+			t.Errorf("hardening without violated_control = %+v, want one error on /violated_control", got)
+		}
+		full := base + vocabulary + `,"violated_control":"csrf-protection"`
+		if got := add(t, 1, full+`,"fingerprint":"0000000000000000"}`); len(got.Errors) != 1 || got.Errors[0].Field != "/fingerprint" {
+			t.Errorf("hardening with a wrong fingerprint = %+v, want one error on /fingerprint", got)
+		}
+		add(t, 0, full+"}")
+		var printed struct {
+			Fingerprint string `json:"fingerprint"`
+		}
+		run(t, 0, &printed, "fingerprint", "--json", "--module", "example.com/ledger", "--symbol", "main.login",
+			"--mechanism", "csrf", "--control", "csrf-protection", "--resource", "session")
+		if stored := readFile(t, filepath.Join(store, "candidates.jsonl")); printed.Fingerprint == "" || !strings.Contains(stored, `"fingerprint":"`+printed.Fingerprint+`"`) {
+			t.Errorf("stored hardening item lacks the fingerprint %q:\n%s", printed.Fingerprint, stored)
+		}
 	})
 
 	t.Run("PartialRowBlocksComplete", func(t *testing.T) {

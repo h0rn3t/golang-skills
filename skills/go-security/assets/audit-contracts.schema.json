@@ -252,7 +252,7 @@
       }
     },
     "candidate": {
-      "description": "caller -> input -> sink -> missing control -> affected resource. Discovery writes it without status; the coordinator adds status, rank, and votes after the decision rule.",
+      "description": "caller -> input -> sink -> missing control -> affected resource. Discovery writes it without status; the coordinator adds status, rank, and votes after the decision rule. A hardening candidate also needs the vocabulary fields; the store computes its fingerprint.",
       "type": "object",
       "required": ["id", "family", "claim", "module", "caller", "source", "sink", "missing_control", "resource", "entries"],
       "additionalProperties": false,
@@ -288,7 +288,12 @@
         "votes": {"type": "string", "pattern": "^[0-9]+/[0-9]+$"},
         "evidence_level": {"$ref": "#/$defs/evidence-level"},
         "method": {"enum": ["independent-contexts", "self-review"]},
-        "decision": {"type": "string"}
+        "decision": {"type": "string"},
+        "affected_symbol": {"type": "string", "minLength": 1},
+        "vulnerability_mechanism": {"$ref": "#/$defs/term"},
+        "violated_control": {"$ref": "#/$defs/term"},
+        "protected_resource": {"$ref": "#/$defs/term"},
+        "fingerprint": {"$ref": "#/$defs/fingerprint"}
       }
     },
     "vote": {

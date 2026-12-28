@@ -151,8 +151,9 @@ Check the diff for changes that hide failures.
 Require a reason a reviewer can check on the line or in the report, such as a
 [directive rationale](#nolint-directives) or a changed requirement for a golden
 file. Without it, keep the failure and report `fail`. A tightened check needs none.
-Use `pre-review.sh --new-from-rev <base>` for the first four rows
-([go-code-review](../go-code-review/SKILL.md)). Read the diff for the last row.
+Use `pre-review.sh --new-from-rev <base>` for every row except the last
+([go-code-review](../go-code-review/SKILL.md)). Read the diff for the last row
+and for a removed table case, which the script does not report.
 
 ---
 

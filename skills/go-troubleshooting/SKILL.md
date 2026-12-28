@@ -60,15 +60,16 @@ no independent capture remains.
    Use this probe for an authorized bisect.
 
    ```bash
-   out=$(go test -count=1 -v -run '^TestName$' ./pkg) && rc=0 || rc=$?
+   out=$(go test -count=1 -timeout=2m -v -run '^TestName$' ./pkg) && rc=0 || rc=$?
    case "$rc:$out" in
      0:*"--- PASS: TestName "*) exit 0 ;;
-     1:*"--- FAIL: TestName "*) exit 1 ;;
+     1:*"=== RUN   TestName"*) exit 1 ;; # failed, or the process died in the test
      0:*|1:*) exit 125 ;; # missing, skipped or unbuildable
      *) exit 128 ;; # abort on harness failure
    esac
    ```
 
+   Set `-timeout` just above the normal test time, so a hang counts as bad.
    Keep a new investigation test in a separate untracked file during bisect.
    A test committed only at HEAD disappears at earlier revisions and causes
    skipped steps. Use `go version -m` on both binaries to compare dependencies.

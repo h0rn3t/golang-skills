@@ -130,7 +130,8 @@ A panic after the first write has the same effect: `http.Error` appends its text
 to a 200. If the header was sent, abort the connection. The example uses the
 `responseWriter` from
 [go-logging](../../go-logging/references/LOGGING-PATTERNS.md#http-request-logging-middleware),
-which records that in `wroteHeader`:
+which records that in `wroteHeader`. Put the logging layer outside `recoverer`.
+Then `loggerFromCtx` returns the request logger and the record has the request ID:
 
 ```go
 func recoverer(next http.Handler) http.Handler {
@@ -144,7 +145,7 @@ func recoverer(next http.Handler) http.Handler {
             if err, ok := p.(error); ok && errors.Is(err, http.ErrAbortHandler) {
                 panic(p) // keep the abort: the client must see a broken response
             }
-            slog.ErrorContext(r.Context(), "handler panic", "panic", p, "stack", string(debug.Stack()))
+            loggerFromCtx(r.Context()).ErrorContext(r.Context(), "handler panic", "panic", p, "stack", string(debug.Stack()))
             if rw.wroteHeader {
                 panic(http.ErrAbortHandler) // too late for a 500: break the response instead
             }

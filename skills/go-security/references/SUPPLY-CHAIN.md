@@ -92,14 +92,15 @@ whose code is built:
 
 The `go` command checks every module against `go.sum` and the checksum
 database. Search Makefiles, scripts, CI files, Dockerfiles, `.envrc`, and editor settings
-for overrides that disable or narrow verification. Check `GOFLAGS` for `-mod=mod`
-or `-insecure`. Look for `GONOSUMCHECK`, `GONOSUMDB`, `GOSUMDB=off`, `GOINSECURE`,
+for overrides that disable or narrow verification. Check `GOFLAGS` for `-mod=mod`.
+Look for `GONOSUMDB`, `GOSUMDB=off`, `GOINSECURE`,
 and `GOPROXY` pointing at an unauthenticated mirror. Check whether `GOPRIVATE` or
 `GONOSUMDB` patterns cover public modules. Each is a candidate when it applies to a
 build that ships, and
-hardening when it is confined to a developer convenience target. A `go.sum`
-missing entries for modules in the build list means some build fetched code
-nothing verified.
+hardening when it is confined to a developer convenience target. If `go build`
+or `go mod verify` reports a missing or mismatched `go.sum` entry, record a
+candidate. A module in the build list that supplies no package can have no
+entry. That alone is not a finding.
 
 ## Code that runs at build time
 

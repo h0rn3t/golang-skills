@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.79.0] - 2026-12-28
+
 ### Added
 
 - The pack installs as an Antigravity CLI (`agy`) plugin with an always-on Go

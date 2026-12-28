@@ -6,7 +6,7 @@
   "repository": "https://github.com/h0rn3t/golang-skills",
   "license": "Apache-2.0",
   "skills": "./skills/",
-  "rules": "./rules/",
+  "rules": "./rules/go-skills.mdc",
   "agents": [],
   "hooks": { "version": 1, "hooks": {} }
 }

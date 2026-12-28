@@ -29,7 +29,8 @@ golangci-lint config verify --config skills/go-linting/assets/golangci.yml
 
 - Update plugin and marketplace version metadata when cutting a release.
   Keep the root `plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`,
-  `.cursor-plugin/plugin.json`, and the Claude marketplace versions aligned.
+  `.cursor-plugin/plugin.json`, `.antigravity-plugin/plugin.json`, and the Claude
+  marketplace versions aligned.
   The Codex and Cursor catalogs resolve the version from their plugin manifest.
 - Use a `vX.Y.Z` tag.
 - Push the tag and confirm the `Validate Skills` workflow passes for the tag.

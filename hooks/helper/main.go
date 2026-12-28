@@ -59,6 +59,8 @@ func main() {
 		editFile()
 	case "codex-edit":
 		os.Exit(codexEdit())
+	case "antigravity-edit":
+		os.Exit(antigravityEdit())
 	case "opencode":
 		// opencode: one opencode plugin event on stdin, {"block","context"} out.
 		os.Exit(opencodeHook())

@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>26 <a href="https://agentskills.io/">скілів</a>, що допомагають агенту писати, налагоджувати й перевіряти код на Go.</strong><br>
-  Claude Code · Codex · Cursor · GitHub Copilot · OpenCode
+  Claude Code · Codex · Cursor · GitHub Copilot · Antigravity CLI · OpenCode
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@ npx skills add h0rn3t/golang-skills --skill '*'
 ## Встановлення
 
 Швидкий старт встановлює **лише скіли**. Якщо потрібні автоматичні перевірки
-або правила редактора, виберіть плагін. Плагіни Claude Code, Codex, Cursor і VS Code уже містять скіли.
+або правила редактора, виберіть плагін. Плагіни Claude Code, Codex, Cursor, VS Code і Antigravity CLI уже містять скіли.
 
 | Варіант | Як агент добирає скіли | Автоматичні перевірки після змін у Go |
 |---|---|---|
@@ -46,6 +46,7 @@ npx skills add h0rn3t/golang-skills --skill '*'
 | Плагін Codex | Підказує скіли на початку сесії та під час запиту | `apply_patch` після схвалення хуків |
 | Плагін Cursor | Завжди застосовує правило добору скілів для Go | Немає |
 | VS Code + GitHub Copilot | Правило добору скілів для Go | Немає |
+| Плагін Antigravity CLI | Завжди застосовує правило добору скілів для Go | `edit_file`, `write_file` |
 | OpenCode 2 з адаптером | Вимагає завантажити потрібні скіли до редагування | `edit`, `write` |
 
 > [!IMPORTANT]
@@ -112,6 +113,19 @@ codex plugin add golang-skills@golang-skills
 
 Відкрийте **Customize → From GitHub Repository**, введіть `h0rn3t/golang-skills`
 і встановіть `golang-skills`. У новому чаті перевірте [правило для Go](rules/go-skills.mdc).
+
+</details>
+
+<details>
+<summary><strong>Antigravity CLI</strong> · Правило добору скілів і перевірки після правок</summary>
+
+```bash
+agy plugin install https://github.com/h0rn3t/golang-skills
+```
+
+Почніть нову сесію `agy`. [Правило для Go](rules/go-skills.md) допомагає агенту
+вибрати скіл. [Хук](hooks.json) перевіряє Go-файли, змінені через `edit_file`
+і `write_file`, та додає знахідки до результату інструмента.
 
 </details>
 
@@ -229,7 +243,7 @@ cp -R skills/go-* ~/.claude/skills/
 - **У Git.** Хук повідомляє, якщо відносно `HEAD` цикломатична складність функції
   перевищила 10 або зросла ще більше. Це попередження не впливає на результат перевірки.
 
-Докладніше про [перевірку налаштувань Codex, Cursor і VS Code](docs/HOST_PLUGINS.md).
+Докладніше про [перевірку налаштувань Codex, Cursor, VS Code і Antigravity](docs/HOST_PLUGINS.md).
 
 </details>
 
@@ -328,6 +342,7 @@ bash "$audit" diff --store "$STORE" --baseline "$PREVIOUS/baseline.jsonl"
 | Codex | `codex plugin marketplace upgrade golang-skills`, потім `codex plugin add golang-skills@golang-skills`. Перегляньте змінені хуки через `/hooks`. |
 | VS Code + Copilot | Виконайте `Chat: Update Plugins` для плагіна з Git. |
 | Cursor | Оновіть плагін у **Customize**. |
+| Antigravity CLI | Ще раз виконайте `agy plugin install https://github.com/h0rn3t/golang-skills`. |
 | Вручну або через адаптер OpenCode | Оновіть локальний репозиторій. Збережіть власні правки й замініть лише каталоги скілів із цього набору. |
 
 <details>

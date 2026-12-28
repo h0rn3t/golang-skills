@@ -59,8 +59,8 @@ func TestNativePluginManifests(t *testing.T) {
 				}
 				return
 			}
-			if manifest.Rules != "./rules/" || manifest.Agents == nil || len(manifest.Agents) != 0 {
-				t.Errorf("Cursor must load rules and explicitly disable Claude agent discovery: %+v", manifest)
+			if manifest.Rules != "./rules/go-skills.mdc" || manifest.Agents == nil || len(manifest.Agents) != 0 {
+				t.Errorf("Cursor must load its own rule and explicitly disable Claude agent discovery: %+v", manifest)
 			}
 			var hooks struct {
 				Version int
@@ -99,6 +99,36 @@ func TestNativePluginManifests(t *testing.T) {
 		} {
 			if !strings.Contains(rule, required) {
 				t.Errorf("Copilot rule missing %q", required)
+			}
+		}
+	})
+	t.Run("Antigravity", func(t *testing.T) {
+		var manifest struct{ Name, Version string }
+		readJSON(t, filepath.Join(root, ".antigravity-plugin/plugin.json"), &manifest)
+		if manifest.Name != claude.Name || manifest.Version != claude.Version {
+			t.Errorf("Antigravity identity = %s@%s, want %s@%s", manifest.Name, manifest.Version, claude.Name, claude.Version)
+		}
+		var hooks map[string]struct {
+			PostToolUse []struct {
+				Matcher string
+				Hooks   []struct {
+					Command string
+					Timeout int
+				}
+			}
+		}
+		readJSON(t, filepath.Join(root, "hooks.json"), &hooks)
+		post := hooks["golang-skills"].PostToolUse
+		if len(hooks) != 1 || len(post) != 1 || post[0].Matcher != "^(edit_file|write_file)$" || len(post[0].Hooks) != 1 || !strings.HasSuffix(post[0].Hooks[0].Command, " antigravity-edit") || post[0].Hooks[0].Timeout <= 150 {
+			t.Errorf("Antigravity must register only its edit adapter, with more time than the 150-second checker: %+v", hooks)
+		}
+		rule := readFile(t, filepath.Join(root, "rules/go-skills.md"))
+		for _, required := range []string{
+			"trigger: always_on", "`go-code`", "`go-code-refactor`", "`go-code-review`",
+			"`go-style-core`", "`go-troubleshooting`", "`go-packages`", "go.mod", "not Go work",
+		} {
+			if !strings.Contains(rule, required) {
+				t.Errorf("Antigravity rule missing %q", required)
 			}
 		}
 	})

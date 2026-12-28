@@ -4,6 +4,17 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- The pack installs as an Antigravity CLI (`agy`) plugin with an always-on Go
+  routing rule. A hook checks Go files after `edit_file` and `write_file` and adds
+  its findings to the tool result.
+
+### Changed
+
+- The Cursor manifest names its rule file, so Cursor does not also load the
+  Antigravity copy in `rules/`.
+
 ## [1.78.0] - 2026-12-27
 
 ### Added

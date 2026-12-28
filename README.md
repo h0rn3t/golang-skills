@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>26 <a href="https://agentskills.io/">skills</a> to help your coding agent write, debug and review Go.</strong><br>
-  Claude Code · Codex · Cursor · GitHub Copilot · OpenCode
+  Claude Code · Codex · Cursor · GitHub Copilot · Antigravity CLI · OpenCode
 </p>
 
 <p align="center">
@@ -46,6 +46,7 @@ automatic checks or editor rules. Each native plugin includes the skills.
 | Codex plugin | Suggests skills at session start and on prompts | `apply_patch` after hook approval |
 | Cursor plugin | Always applies a Go routing rule | None |
 | VS Code + GitHub Copilot | Go routing instruction | None |
+| Antigravity CLI plugin | Always applies a Go routing rule | `edit_file`, `write_file` |
 | OpenCode 2 with adapter | Requires relevant skills before editing | `edit`, `write` |
 
 > [!IMPORTANT]
@@ -112,6 +113,19 @@ you trust. The [Codex hooks](hooks/codex.json) check Go files changed by
 
 Open **Customize → From GitHub Repository**, enter `h0rn3t/golang-skills` and
 install `golang-skills`. Check the [Go rule](rules/go-skills.mdc) in a new chat.
+
+</details>
+
+<details>
+<summary><strong>Antigravity CLI</strong> · Go routing rule and checks after edits</summary>
+
+```bash
+agy plugin install https://github.com/h0rn3t/golang-skills
+```
+
+Start a new `agy` session. The [Go rule](rules/go-skills.md) guides skill selection.
+The [hook](hooks.json) checks Go files changed by `edit_file` and `write_file`
+and adds its findings to the tool result.
 
 </details>
 
@@ -229,7 +243,7 @@ Use go-code-refactor for behavior-preserving work.
 - **In Git.** The hook flags functions whose cyclomatic complexity crossed 10
   or increased above that limit since `HEAD`. This is advisory.
 
-See [Codex, Cursor and VS Code setup](docs/HOST_PLUGINS.md) for hook coverage and verification.
+See [Codex, Cursor, VS Code and Antigravity setup](docs/HOST_PLUGINS.md) for hook coverage and verification.
 
 </details>
 
@@ -328,6 +342,7 @@ Use the same installation method and scope, then start a new session.
 | Codex | `codex plugin marketplace upgrade golang-skills` then `codex plugin add golang-skills@golang-skills`. Review changed hooks with `/hooks`. |
 | VS Code + Copilot | Run `Chat: Update Plugins` for Git installs. |
 | Cursor | Update the marketplace plugin in **Customize**. |
+| Antigravity CLI | Run `agy plugin install https://github.com/h0rn3t/golang-skills` again. |
 | Manual or OpenCode adapter | Update the clone. Back up local changes and replace only the skill directories from this pack. |
 
 <details>

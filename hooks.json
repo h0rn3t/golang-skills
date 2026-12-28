@@ -1,0 +1,16 @@
+{
+  "golang-skills": {
+    "PostToolUse": [
+      {
+        "matcher": "^(edit_file|write_file)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CLAUDE_PLUGIN_DATA=\"${PLUGIN_DATA:-}\" exec bash hooks/go-hook-helper.sh antigravity-edit",
+            "timeout": 160
+          }
+        ]
+      }
+    ]
+  }
+}

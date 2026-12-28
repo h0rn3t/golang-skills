@@ -1,4 +1,4 @@
-# Codex, Cursor and VS Code plugins
+# Codex, Cursor, VS Code and Antigravity plugins
 
 These installs package the existing `skills/` tree. Installing with `npx skills`
 still installs skills alone, without plugin hooks or rules.
@@ -68,7 +68,8 @@ Start a new session and review changed hooks again.
 Open **Customize**, choose **From GitHub Repository**, and enter
 `h0rn3t/golang-skills`. Install `golang-skills` from that marketplace at the
 project or user scope. The catalog is `.cursor-plugin/marketplace.json`; its
-plugin manifest selects `skills/` and `rules/`.
+plugin manifest selects `skills/` and `rules/go-skills.mdc`. It names the file
+because Cursor would also load the Antigravity rule, `rules/go-skills.md`.
 
 For local development, copy the checkout to
 `~/.cursor/plugins/local/golang-skills`, then reload Cursor. Local plugin
@@ -112,9 +113,37 @@ It gives guidance only for Go work. There are no Copilot hooks, custom agents
 or MCP servers in this package. On older clients that lack this format,
 use the skills-only installation in the README to avoid loading Claude hooks.
 
+## Antigravity CLI
+
+```bash
+agy plugin install https://github.com/h0rn3t/golang-skills
+```
+
+For local development, pass the absolute path of this checkout instead.
+`agy` copies the directory, so reinstall after a change. Then start a new session.
+
+`agy` prefers `.antigravity-plugin/plugin.json` to the root manifest, which
+belongs to VS Code. It loads three components from fixed places:
+
+- `skills/`, the shared tree.
+- `rules/go-skills.md`, with `trigger: always_on`. `agy` does not load the `.mdc`
+  rule. Keep the routing text of both files the same.
+- `hooks.json` in the root. `agy` ignores `hooks/hooks.json`. VS Code reads hooks
+  of an Agent Plugins 1.0 package only from `com.github.copilot/`.
+
+The hook runs the existing file checker after a successful `edit_file` or
+`write_file` on a Go file. `agy` can only replace a tool result, so the adapter
+returns the original result followed by the receipts and findings. The hook does
+not see shell edits and does not require skills before an edit. If the helper
+cannot build, `agy` logs the failed hook and the edit goes unchecked.
+The [requirements and `GOLANG_SKILLS_EDIT_*` settings](#codex) are those of the Codex hook.
+
+`agy plugin validate` exits with an error for each file in `agents/`, because
+`agy` expects `tools` as a list. It skips these Claude agents and loads the rest.
+
 ## Security audits without the Claude agents
 
-The security agents under `agents/` exist only in the Claude Code plugin. On Codex, Cursor, VS Code with Copilot and a skills-only install, an explicit
+The security agents under `agents/` exist only in the Claude Code plugin. On Codex, Cursor, VS Code with Copilot, Antigravity CLI and a skills-only install, an explicit
 deep-audit request reaches `go-security`, whose resource routing sends it to
 [`AUDIT.md`](../skills/go-security/references/AUDIT.md),
 [`VALIDATION.md`](../skills/go-security/references/VALIDATION.md), and
@@ -166,8 +195,14 @@ the components. Verify each host separately when changing its packaging:
    Check that the plugin contributes no hooks or MCP servers. In a fresh
    Copilot chat, request a read-only Go review. Inspect the chat trace for
    the rule and the load of `go-code-review`. Verify the diff stays unchanged.
+4. **Antigravity CLI:** run `agy plugin validate .` and expect 26 skills, 1 rule,
+   1 hook and errors only for `agents/`. In a scratch Go module, copy the plugin to
+   `.agents/plugins/golang-skills` and ask `agy` to write an unformatted Go file.
+   Check that the tool result holds the original text and the `gofmt` finding.
 
 Format references: [OpenAI plugin packaging](https://developers.openai.com/plugins/build/plugins),
 [Codex hooks](https://learn.chatgpt.com/docs/hooks),
-[Cursor plugin reference](https://cursor.com/docs/reference/plugins), and
-[Cursor rule import](https://cursor.com/docs/rules).
+[Cursor plugin reference](https://cursor.com/docs/reference/plugins),
+[Cursor rule import](https://cursor.com/docs/rules),
+[Antigravity plugins](https://antigravity.google/docs/build-plugins/) and
+[Antigravity hooks](https://antigravity.google/docs/hooks/).

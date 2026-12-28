@@ -4,6 +4,20 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.79.1] - 2026-12-28
+
+### Changed
+
+- go-code-review goes through every function and test in scope a second time. It checks
+  zero, negative and nil arguments, what an early exit used up, error messages and
+  tests that can pass for another reason. Each defect gets its own finding.
+- go-code-review cites the line that breaks the invariant and names the fix location
+  separately. It checks for readers that can get partial data during a file write.
+- A map that keeps its size after a burst documented in the code is a `plausible`
+  finding without a heap profile.
+- go-code-review no longer asks for a body drain before `Close`. go-security no
+  longer treats a public fixed token length as a secret, and go-code-review does not report it.
+
 ## [1.79.0] - 2026-12-28
 
 ### Added

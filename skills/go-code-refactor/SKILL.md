@@ -17,8 +17,10 @@ Choose the mode from the requested outcome. Invoking this skill grants no edit p
 - **Proposal** — Compare alternatives. Use one [candidate card](references/ARCHITECTURE.md#report-contract)
   per alternative. Give tradeoffs, unverified assumptions and migration order.
   Reply and stop.
-- **Apply** — Only on authorization to change code. Start fresh even after a
-  proposal. Preserve observable behavior within scope.
+- **Apply** — Only on authorization to change code. If the user approved a
+  proposal, compare it with the current tree. Reuse findings that still hold.
+  Recheck a finding if its code changed. Before editing, record a new baseline.
+  Earlier analysis never replaces it. Preserve observable behavior within scope.
 
 Keep Analysis and Proposal read-only. Use existing code and evidence only.
 No scripts, edits, output directories, report files, baselines, LOC counts

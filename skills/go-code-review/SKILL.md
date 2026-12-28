@@ -35,7 +35,9 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
      ID or location. Include open or unverified blockers in the verdict.
      Relist a finding only if new evidence changes it.
    - From the third review on, group new instances of recurring issues by
-     severity. Keep their locations. Ask whether the approach should change.
+     severity. Keep their locations. If they point to a systemic problem,
+     recommend a different approach. Ask only if you cannot continue without
+     the user's decision.
 2. **Load the owners before the first finding** via Skill or sibling SKILL.md.
    Read [house style](../go-style-core/SKILL.md#house-style-wins) and its
    convention files for language, errors and tests. Prefer
@@ -78,7 +80,7 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*)
    `plausible` and name the missing evidence.
 8. Group findings by severity in `assets/review-template.md`.
    Report all severities unless the request filters them. Count excluded findings.
-   Zero findings is valid. [Keep prose short](../go-style-core/SKILL.md#how-much-to-say).
+   Zero findings is valid. [Report content](../go-style-core/SKILL.md#how-much-to-say).
 9. **Only if fixes were requested**, finish the review before editing.
    Follow [go-code](../go-code/SKILL.md#workflow) or [refactor](../go-code-refactor/SKILL.md).
    Run its gate. Recheck findings on the final diff.

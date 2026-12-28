@@ -280,6 +280,20 @@ Compare arms only within one `fixtures_sha256`. A report has one digest for all
 its arms, and the new digest differs from the one of 1.76.0. Do not compare the
 results of these tasks with older reports.
 
+A pilot on 2026-12-29 compared looser wording with the current text for three
+rules: `go doc` before each new API, the Reader Pass reruns and the instruction
+files to read. It ran `fetch` once per arm on Opus 5.6 at medium effort with
+`-shell go`. Both arms passed the hidden tests.
+
+| Arm | Cost | Tool calls |
+|---|---:|---:|
+| Current text (`reference`) | $2.15 | 24 |
+| Looser text (`baseline`) | $2.75 | 45 |
+
+One session per arm proves neither a gain nor a loss. The full comparison did not
+run, so the looser wording was not adopted. Compare both texts on Opus 5.6 and
+Haiku 5.5 before you loosen these rules.
+
 Both changes give the corpus another `fixtures_sha256`. Compare arms only within
 one digest. Run every arm again instead of comparing with an older report.
 `TestGoldenCatchesControlDefects` puts one known defect at a time into a

@@ -17,7 +17,11 @@
 1. From the target module, run `bash <installed-skill-dir>/scripts/setup-lint.sh` or copy `assets/golangci.yml` to `.golangci.yml`.
 2. Validate the schema with `golangci-lint config verify --config .golangci.yml`.
 3. Run `golangci-lint run ./...`.
-4. Fix one category at a time (formatting, vet, style). Rerun until clean.
+4. Fix findings within the authorized scope, one category at a time
+   (formatting, vet, style). After each change, rerun only the affected checks.
+   [Never weaken a check](../SKILL.md#holding-the-bar).
+5. Stop when the affected checks pass or when each remaining finding is out of
+   scope or blocked. Report the remaining findings with the reason.
 
 ## Baseline Linters
 

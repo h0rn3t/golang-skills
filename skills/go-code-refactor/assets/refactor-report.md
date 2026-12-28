@@ -4,8 +4,7 @@ Use only for [Apply](../SKILL.md#choose-the-mode).
 
 Copy this structure for the final answer. Write it in the language the user is
 writing in — the headings below are English placeholders, not fixed strings.
-Keep the prose short: the table and the diff carry the information, and a
-paragraph restating them is noise. Always keep Summary and Verification.
+Always keep Summary and Verification.
 Omit any other section that has nothing to report.
 
 ---
@@ -31,7 +30,7 @@ needed no design decision, and reviewers approve it at a glance.
 |---|---|---|---|
 | `file.go:120-160` | two copies of order validation | one shared validation helper | less code after counting the helper and its call sites |
 
-One row per named transformation. Terse — the diff shows the detail.
+One row per named transformation.
 
 ## Architecture
 

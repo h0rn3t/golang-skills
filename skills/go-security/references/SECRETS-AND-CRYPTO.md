@@ -44,9 +44,12 @@ Each one is in the standard library or a Go-team-maintained package. Protect the
 enough samples recovers the prefix. Compare anything secret in constant time
 (`subtle.ConstantTimeCompare(got, want) == 1`).
 
-Applies to API keys, HMAC tags, session IDs, and password-reset tokens. Hash
-both sides first (`sha256.Sum256`) when the reference value has variable
-length and you want to hide even that.
+Applies to API keys, HMAC tags, session IDs, and password-reset tokens.
+`ConstantTimeCompare` returns at once if the lengths differ. If the format
+fixes a public length, as for a MAC or a generated token, this reveals nothing.
+Do not report it. If the length is secret, hash both sides with
+`sha256.Sum256` before the comparison. Never verify a password this way.
+Use [Passwords](#passwords).
 
 An inbound webhook's MAC is a signature someone else made; its check, from
 the raw body to the replay window, is in

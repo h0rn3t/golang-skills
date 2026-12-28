@@ -100,8 +100,9 @@ presence.
 ### Map Capacity After a Burst
 
 Deleting entries or clearing a map can leave capacity allocated. Treat
-retention as a finding only when a representative post-burst heap profile
-shows meaningful retained memory. Replace the map at a safe reset point
+retention as a verified finding only when a representative post-burst heap profile
+shows meaningful retained memory. If the code documents bursts far above the
+normal size, report it as `plausible` and request that profile. Replace the map at a safe reset point
 if aliases no longer need the original and measurement justifies the cost.
 
 ---

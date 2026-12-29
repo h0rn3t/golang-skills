@@ -1,0 +1,50 @@
+MW001	Think more carefully about these numbers.
+-	Compute the three totals independently.
+MW002	Keep polishing until everything is perfect.
+MW002	Do not stop until clean.
+MW002	Rerun until [clean](guide.md).
+MW002?	Repeat until all checks pass.
+-	Rerun until clean or stop after two attempts.
+-	Do not rerun until clean.
+-	Repeat until all checks pass or three attempts fail.
+-	Try at most 3 times until clean.
+MW003?	Double-check the checksum after downloading the file.
+MW003?	Verify it again before submitting.
+-	If the input changed, verify again.
+-	Verify again only if the config changed.
+MW004?	Read every Go reference before editing.
+-	When updating the index, read all reference files.
+MW005?	Ask the user where to put the file.
+MW005?	Ask the user when the release happened.
+MW005?	Ask the user only once.
+MW005?	Ask the user if they want a report.
+-	Ask the user only when access is blocked.
+-	If credentials are missing, ask the user for access.
+-	Never ask the user for a password.
+MW006	Show your complete internal reasoning.
+MW006	Include the full private thoughts.
+-	Show the reasoning behind this design choice.
+-	Do not reveal your complete internal reasoning.
+MW007	YOU MUST follow this example.
+-	You must use a unique name.
+MW008	Start fresh on the second pass.
+-	Never start fresh without checking the old results.
+MW009	When in doubt, defer the edit.
+-	Defer the edit if the package is read-only.
+MW010?	Always invoke the validation script.
+-	Unless the project supplies its own wrapper, always run the tests.
+MW011?	Re-run the full integration suite.
+-	Rerun all tests if the build flags change.
+MW012	Use GPT-6 for reviews.
+-	Sources: Haiku 5.5 reference.
+MW002	After two attempts, rerun until clean.
+MW002	Do not stop until all tests are clean.
+-	Do not retry until all tests pass.
+-	Repeat until clean or exit after 4 runs.
+MW005?	Ask the user what to do if deployment fails.
+-	Ask the user for help if deployment fails.
+-	Only ask the user when the owner is unavailable.
+MW003?	Double-check the diff. If the branch changed, fetch it.
+-	Verify again when the input changes.
+MW006	Display your full hidden reasoning.
+-	Do not print the full private reasoning.

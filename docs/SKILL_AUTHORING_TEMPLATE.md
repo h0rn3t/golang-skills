@@ -181,6 +181,10 @@ After you edit a skill, an agent or a rule, run
 [`skill-lint`](MAINTAINER_GUIDE.md#skill-checks). Fix each exact Error or
 Warning. For each `candidate` in the text you changed, read the whole rule:
 
+- For `MW002` candidates, check how retries stop if the checks keep failing.
+  Add a limit or name the blocker that ends the retry loop.
+- For `MW003`, keep a second check if the input changed or the check supplies
+  independent evidence. Otherwise reuse the earlier result.
 - `MW004`, `MW010`: If the agent can skip the action in some tasks, add the
   condition. If every task needs it, keep the rule.
 - `MW005`: Keep a question about safety, authorization or a decision that only

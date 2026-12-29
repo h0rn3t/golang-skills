@@ -33,7 +33,7 @@ func TestRules(t *testing.T) {
 		{"MW002", "Warning", false,
 			[]string{"Rerun until clean.", "Repeat until it is perfect.", "Do not stop until clean."},
 			[]string{"Rerun until the affected checks pass or two fixes fail.", "Keep it open until cleanup ends."}},
-		{"MW003", "Warning", false,
+		{"MW003", "Warning", true,
 			[]string{"Double-check the result.", "Double check it.", "Then verify again."},
 			[]string{"Do not double-check unchanged code.", "Verify the result against the contract."}},
 		{"MW004", "Info", true,
@@ -117,6 +117,10 @@ func TestMarkdown(t *testing.T) {
 		{"table cell", "| a | b |\n|---|---|\n| x | rerun until clean |\n", "MW002:3"},
 		{"frontmatter", "---\nname: x\ndescription: Rerun until clean\n---\n", "MW002:3"},
 		{"tilde fence with backticks inside", "~~~\n```\nuntil clean\n~~~\nuntil clean\n", "MW002:5"},
+		{"indented false closer", "~~~markdown\n    ~~~\nRerun until clean.\n~~~\nDouble-check it.", "MW003:5"},
+		{"list false closer", "- Example\n\n  ~~~\n      ~~~\n  until clean\n  ~~~\n  Double-check it.", "MW003:7"},
+		{"linked start", "[Rerun until](guide.md) clean.", "MW002:1"},
+		{"wrapped label", "Rerun [until\nclean](guide.md).", "MW002:1"},
 		{"longer fence", "````\n```\nuntil clean\n````\nuntil clean\n", "MW002:5"},
 		{"fence in a list", "- a\n\n  ```\n  until clean\n  ```\n  until clean\n", "MW002:6"},
 		{"indented code", "Text.\n\n    until clean\n", ""},
@@ -163,6 +167,8 @@ func TestRunExitCodes(t *testing.T) {
 	clean := write("clean.md", "Run the gate.\n")
 	info := write("info.md", "When in doubt, copy.\n")
 	candidate := write("candidate.md", "Stop and ask before the edit.\n")
+	recheck := write("verify.md", "Double-check the checksum.")
+	repeat := write("repeat.md", "Repeat until all checks pass.")
 	warning := write("warning.md", "Rerun until clean.\n")
 	failure := write("error.md", "Show your reasoning.\n")
 	ignored := write("tree/notes.txt", "Rerun until clean.\n")
@@ -182,6 +188,8 @@ func TestRunExitCodes(t *testing.T) {
 		{"clean", []string{clean}, nil, 0, "", ""},
 		{"info only", []string{info}, nil, 0, info + ":1: MW009 Info", ""},
 		{"candidate only", []string{candidate}, nil, 0, "MW005 Warning candidate", ""},
+		{"recheck", []string{recheck}, nil, 0, "MW003 Warning candidate", ""},
+		{"repeat", []string{repeat}, nil, 0, "MW002 Warning candidate", ""},
 		{"warning", []string{warning}, nil, 1, warning + ":1: MW002 Warning", ""},
 		{"error", []string{failure}, nil, 1, "MW006 Error", ""},
 		{"directory", []string{tree}, nil, 1, "rule.mdc:1: MW002", ""},

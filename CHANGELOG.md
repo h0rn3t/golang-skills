@@ -4,6 +4,15 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- `skill-lint` recognizes more retry limits, negated instructions and requests
+  for internal reasoning. It preserves link labels and respects indentation
+  when closing Markdown fences.
+- `MW003` now flags repeated checks for review without failing CI. `MW002`
+  also reports retries until tests pass as candidates. `MW005` distinguishes
+  questions about when or where from conditions on asking.
+
 ## [1.80.0] - 2026-12-29
 
 ### Added

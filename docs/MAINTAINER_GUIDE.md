@@ -82,6 +82,14 @@ go -C evals run ./cmd/skill-lint --json ../skills/go-code/SKILL.md
   `evals/cmd/skill-lint/main.go`. An exception that matches nothing is an error.
 - `TestRepository` in `evals/cmd/skill-lint` applies the same rules in CI.
 
+To check rule accuracy, run
+`go -C evals test -count=1 -v -run '^TestWordingCorpus$' ./cmd/skill-lint`.
+Each row of [the sample set](../evals/cmd/skill-lint/testdata/wording.tsv)
+pairs an expected label with a tab and one example. Use a rule ID for an exact
+match, append `?` for a candidate or use `-` for no finding.
+The test reports precision and recall by rule ID and checks candidate status
+separately. The examples cover known cases. Scores apply only to this set.
+
 Run scripts against the target project. In skills, write
 `bash <installed-skill-dir>/scripts/<name>.sh`. See `TestScriptCommandsRunThroughBash`.
 Scripts resolve their own resources from the install directory.

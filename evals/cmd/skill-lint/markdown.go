@@ -16,6 +16,7 @@ var (
 	listItem   = regexp.MustCompile(`^(?:[-*+]|\d+[.)])\s+`)
 	singleLine = regexp.MustCompile(`^(?:#{1,6}\s|\||-{3,}\s*$)`)
 
+	inlineLink = regexp.MustCompile(`\[([^\[\]]+)\]\((?:[^()]|\([^()]*\))*\)`)
 	underscore = regexp.MustCompile(`_+`)
 	word       = regexp.MustCompile(`[[:alnum:]]`)
 
@@ -49,6 +50,7 @@ func parseBlocks(text string) []block {
 		blocks             []block
 		cur                block
 		fence              string
+		fenceBase          int
 		inComment, inQuote bool
 		listIndents        = []int{0} // content column of each enclosing list item
 		ticks              int
@@ -62,13 +64,13 @@ func parseBlocks(text string) []block {
 	}
 	for i, line := range strings.Split(text, "\n") {
 		line = strings.TrimSuffix(line, "\r")
+		width := indentWidth(line)
 		if fence != "" {
-			if t := strings.TrimSpace(line); len(t) >= len(fence) && strings.Trim(t, fence[:1]) == "" {
+			if t := strings.TrimSpace(line); width < fenceBase+4 && len(t) >= len(fence) && strings.Trim(t, fence[:1]) == "" {
 				fence = ""
 			}
 			continue
 		}
-		width := indentWidth(line)
 		raw := strings.TrimSpace(line)
 		if !inComment && raw != "" {
 			for width < listIndents[len(listIndents)-1] {
@@ -80,6 +82,11 @@ func parseBlocks(text string) []block {
 			}
 			if m := fenceOpen.FindStringSubmatch(line); m != nil && width < base+4 {
 				flush()
+				fenceBase = base
+				if marker := listItem.FindString(raw); marker != "" {
+					fenceBase = width + len(marker)
+					listIndents = append(listIndents, fenceBase)
+				}
 				fence, afterBlank, ticks = m[1], false, 0
 				continue
 			}
@@ -169,6 +176,14 @@ func cutComments(line string, inComment bool, ticks int) (string, bool, int) {
 // matches, and drops emphasis markers.
 func maskBlock(b block) block {
 	masked := []byte(b.text)
+	// Keep the visible label. Mark the delimiters and target for removal
+	// alongside emphasis so offsets still refer to the original lines.
+	for _, at := range inlineLink.FindAllSubmatchIndex(masked, -1) {
+		masked[at[0]] = '*'
+		for i := at[3]; i < at[1]; i++ {
+			masked[i] = '*'
+		}
+	}
 	for _, pattern := range notProse {
 		for _, at := range pattern.FindAllIndex(masked, -1) {
 			clear(masked[at[0]:at[1]])

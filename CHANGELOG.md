@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.80.1] - 2026-12-29
+
 ### Fixed
 
 - `skill-lint` recognizes more retry limits, negated instructions and requests

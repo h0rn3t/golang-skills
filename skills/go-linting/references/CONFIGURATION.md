@@ -20,8 +20,10 @@
 4. Fix findings within the authorized scope, one category at a time
    (formatting, vet, style). After each change, rerun only the affected checks.
    [Never weaken a check](../SKILL.md#holding-the-bar).
-5. Stop when the affected checks pass or when each remaining finding is out of
-   scope or blocked. Report the remaining findings with the reason.
+5. After the last change, run `golangci-lint run ./...` across the module.
+   If it reports actionable findings within scope, return to step 4.
+   Stop when the full run passes or every remaining finding is blocked or out
+   of scope. Report each remaining finding and its blocker or scope limit.
 
 ## Baseline Linters
 

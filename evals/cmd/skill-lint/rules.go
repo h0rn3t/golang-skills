@@ -60,8 +60,8 @@ var rules = []rule{
 }
 
 var (
-	negation  = regexp.MustCompile(`(?i)\b(?:never|not|don't|avoid)\s+(?:[\w-]+\s+){0,2}$`)
-	condition = regexp.MustCompile(`(?i)\b(?:if|when|whenever|where|unless|only|never|not|don't)\b`)
+	negation  = regexp.MustCompile(`(?i)\b(?:never|not|don['’]t|avoid)\s+(?:[\w-]+\s+){0,2}$`)
+	condition = regexp.MustCompile(`(?i)\b(?:if|when|whenever|where|unless|only|never|not|don['’]t)\b`)
 	sentence  = regexp.MustCompile(`[.;!?]\s`)
 )
 

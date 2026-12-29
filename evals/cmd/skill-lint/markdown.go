@@ -16,6 +16,9 @@ var (
 	listItem   = regexp.MustCompile(`^(?:[-*+]|\d+[.)])\s+`)
 	singleLine = regexp.MustCompile(`^(?:#{1,6}\s|\||-{3,}\s*$)`)
 
+	underscore = regexp.MustCompile(`_+`)
+	word       = regexp.MustCompile(`[[:alnum:]]`)
+
 	// notProse matches code spans, URLs and quoted text inside a block.
 	notProse = []*regexp.Regexp{
 		regexp.MustCompile("(?s)``.+?``|`[^`]+`"),
@@ -24,15 +27,32 @@ var (
 	}
 )
 
+func indentWidth(line string) int {
+	width := 0
+	for _, c := range line {
+		switch c {
+		case ' ':
+			width++
+		case '\t':
+			width += 4 - width%4
+		default:
+			return width
+		}
+	}
+	return width
+}
+
 // parseBlocks splits Markdown into prose blocks. It leaves out code, block
 // quotes and HTML comments, and joins wrapped lines.
 func parseBlocks(text string) []block {
 	var (
-		blocks                     []block
-		cur                        block
-		fence                      string
-		inComment, inList, inQuote bool
-		afterBlank                 = true
+		blocks             []block
+		cur                block
+		fence              string
+		inComment, inQuote bool
+		listIndents        = []int{0} // content column of each enclosing list item
+		ticks              int
+		afterBlank         = true
 	)
 	flush := func() {
 		if cur.text != "" {
@@ -48,28 +68,35 @@ func parseBlocks(text string) []block {
 			}
 			continue
 		}
-		if m := fenceOpen.FindStringSubmatch(line); m != nil && !inComment {
-			flush()
-			fence, afterBlank = m[1], false
-			continue
+		width := indentWidth(line)
+		raw := strings.TrimSpace(line)
+		if !inComment && raw != "" {
+			for width < listIndents[len(listIndents)-1] {
+				listIndents = listIndents[:len(listIndents)-1]
+			}
+			base := listIndents[len(listIndents)-1]
+			if width >= base+4 && afterBlank {
+				continue
+			}
+			if m := fenceOpen.FindStringSubmatch(line); m != nil && width < base+4 {
+				flush()
+				fence, afterBlank, ticks = m[1], false, 0
+				continue
+			}
 		}
-		line, inComment = cutComments(line, inComment)
+		if listItem.MatchString(raw) || singleLine.MatchString(raw) {
+			ticks = 0
+		}
+		line, inComment, ticks = cutComments(line, inComment, ticks)
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" {
 			flush()
-			inQuote, afterBlank = false, true
+			inQuote, afterBlank, ticks = false, true, 0
 			continue
-		}
-		width := len(line) - len(strings.TrimLeft(line, " \t"))
-		if strings.HasPrefix(line, "\t") {
-			width = 4
-		}
-		if width >= 4 && afterBlank && !inList {
-			continue // indented code
 		}
 		if strings.HasPrefix(trimmed, ">") {
 			flush()
-			inQuote, afterBlank = true, false
+			inQuote, afterBlank, ticks = true, false, 0
 			continue
 		}
 		marker := listItem.FindString(trimmed)
@@ -78,9 +105,7 @@ func parseBlocks(text string) []block {
 			continue // a paragraph in a quote goes on without the > marker
 		}
 		if marker != "" {
-			inList = true
-		} else if width == 0 && afterBlank {
-			inList = false
+			listIndents = append(listIndents, width+len(marker))
 		}
 		if marker != "" || single {
 			flush()
@@ -95,6 +120,7 @@ func parseBlocks(text string) []block {
 		}
 		if single {
 			flush()
+			ticks = 0
 		}
 		inQuote, afterBlank = false, false
 	}
@@ -104,37 +130,61 @@ func parseBlocks(text string) []block {
 
 // cutComments removes HTML comments from line. It returns true if a comment
 // continues on the next line. A marker inside a code span opens no comment.
-func cutComments(line string, inComment bool) (string, bool) {
+func cutComments(line string, inComment bool, ticks int) (string, bool, int) {
 	var kept strings.Builder
 	for {
 		if inComment {
 			_, rest, ok := strings.Cut(line, "-->")
 			if !ok {
-				return kept.String(), true
+				return kept.String(), true, 0
 			}
 			line, inComment = rest, false
 		}
-		before, rest, ok := strings.Cut(line, "<!--")
-		kept.WriteString(before)
-		if !ok {
-			return kept.String(), false
+		i := strings.IndexAny(line, "`<")
+		if i < 0 {
+			return kept.String() + line, false, ticks
 		}
-		if strings.Count(kept.String(), "`")%2 == 1 {
-			kept.WriteString("<!--")
-			line = rest
+		kept.WriteString(line[:i])
+		line = line[i:]
+		if ticks == 0 && strings.HasPrefix(line, "<!--") {
+			line, inComment = line[4:], true
 			continue
 		}
-		line, inComment = rest, true
+		n := 1
+		if line[0] == '`' {
+			n = len(line) - len(strings.TrimLeft(line, "`"))
+			switch ticks {
+			case 0:
+				ticks = n
+			case n:
+				ticks = 0
+			}
+		}
+		kept.WriteString(line[:n])
+		line = line[n:]
 	}
 }
 
 // maskBlock replaces text that is not prose with NUL bytes, which no rule
-// matches, and drops the asterisks of emphasis.
+// matches, and drops emphasis markers.
 func maskBlock(b block) block {
 	masked := []byte(b.text)
 	for _, pattern := range notProse {
 		for _, at := range pattern.FindAllIndex(masked, -1) {
 			clear(masked[at[0]:at[1]])
+		}
+	}
+	// Keep underscores within identifiers. Pair only runs of equal length.
+	open := make(map[int]int)
+	for _, at := range underscore.FindAllIndex(masked, -1) {
+		i, j := at[0], at[1]
+		if start, ok := open[j-i]; ok && (j == len(masked) || !word.Match(masked[j:j+1])) {
+			for k := range j - i {
+				masked[start+k], masked[i+k] = '*', '*'
+			}
+			delete(open, j-i)
+		} else if i == 0 || !word.Match(masked[i-1:i]) {
+			open[j-i] = i
 		}
 	}
 	var out block

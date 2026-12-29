@@ -13,7 +13,8 @@ All notable changes to this repository are documented here.
 
 - go-code-review, go-code-refactor and their report templates no longer ask for short
   prose. The required sections, evidence and rules for empty sections stay the same.
-- The first-lint setup in go-linting names its scope and stop condition.
+- The first-lint setup in go-linting limits fixes to the authorized scope and
+  checks the full module after the last change.
 - After an approved proposal, go-code-refactor rechecks findings against the current
   tree and records a new baseline.
 - go-code-review recommends a different approach for systemic problems and asks only

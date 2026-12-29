@@ -36,8 +36,9 @@ the project. Keep all evidence and output in this conversation.
    | Check skipped | **not-reviewed**. Give the reason. |
 
 4. Count each state separately. List scope exclusions separately.
-   For each unknown, ask the owner for the missing fact.
-   Specify what evidence would resolve the question.
+   For each unknown, write a question for the owner with the obligation ID.
+   Specify what evidence would resolve the question. Finish the independent
+   checks first. Then ask the owners once, with all questions in one list.
 5. Compare only equivalent obligations. Mark a former pass unknown
    if only stale proof remains. Keep recommendations separate.
    Never certify a whole system from a sample.

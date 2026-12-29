@@ -175,6 +175,21 @@ not claims about either model's automatic behavior. Test behavior in each host:
 a schema check alone does not establish model quality. Keep model-run output
 outside this repository.
 
+## Review Wording Candidates
+
+After you edit a skill, an agent or a rule, run
+[`skill-lint`](MAINTAINER_GUIDE.md#skill-checks). Fix each exact Error or
+Warning. For each `candidate` in the text you changed, read the whole rule:
+
+- `MW004`, `MW010`: If the agent can skip the action in some tasks, add the
+  condition. If every task needs it, keep the rule.
+- `MW005`: Keep a question about safety, authorization or a decision that only
+  the user can make. Otherwise replace the question with a recommendation.
+- `MW011`: Compare the rule with the rules that reuse valid results. If they
+  conflict, name the changed input that requires the repeat.
+
+If most candidates of a rule are false, narrow its pattern in `skill-lint`.
+
 ## Required Conformance
 
 - Keep `SKILL.md` frontmatter to `name`, `description`, and runtime-required

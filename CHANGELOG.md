@@ -4,6 +4,23 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- The maintainer command `skill-lint` reports wording in skills, agents and rules that
+  asks for repeats without a limit, more thinking or unneeded questions. CI runs the same rules.
+
+### Changed
+
+- go-code-review, go-code-refactor and their report templates no longer ask for short
+  prose. The required sections, evidence and rules for empty sections stay the same.
+- The first-lint setup in go-linting limits fixes to the authorized scope and
+  checks the full module after the last change.
+- After an approved proposal, go-code-refactor rechecks findings against the current
+  tree and records a new baseline.
+- go-code-review recommends a different approach for systemic problems and asks only
+  if it needs a decision. go-compliance-review puts all owner questions in one list.
+- go-defensive states when to copy mutable data instead of "when in doubt".
+
 ## [1.79.1] - 2026-12-28
 
 ### Changed

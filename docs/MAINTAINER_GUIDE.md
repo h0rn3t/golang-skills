@@ -64,6 +64,24 @@ Most structural checks live in `evals/eval_test.go`.
   `TestRestraintLadder` and `TestDeleteFirstRule` each check for one source.
   For CI exceptions, see “Scope Exceptions” in [the ownership map](RULE_OWNERSHIP.md).
 
+`skill-lint` checks wording in `skills/`, `agents/` and `rules/`. Run it from
+the repository root. To check specific files, add paths relative to `evals/`.
+
+```bash
+go -C evals run ./cmd/skill-lint
+go -C evals run ./cmd/skill-lint --json ../skills/go-code/SKILL.md
+```
+
+- The compiled command exits 1 for an exact finding of level Error or Warning and
+  2 for a usage, read or exception error. `go run` returns 1 in both cases.
+- A person decides on each `candidate`. Info findings and candidates do not change
+  the exit code. See [candidate review](SKILL_AUTHORING_TEMPLATE.md#review-wording-candidates).
+- The command skips code, block quotes, comments and quoted text. It does not
+  check a rule written as a `>` block quote.
+- To allow a phrase, add its file, rule, phrase and reason to `repoExceptions` in
+  `evals/cmd/skill-lint/main.go`. An exception that matches nothing is an error.
+- `TestRepository` in `evals/cmd/skill-lint` applies the same rules in CI.
+
 Run scripts against the target project. In skills, write
 `bash <installed-skill-dir>/scripts/<name>.sh`. See `TestScriptCommandsRunThroughBash`.
 Scripts resolve their own resources from the install directory.
@@ -279,6 +297,20 @@ checks a clause that the task states.
 Compare arms only within one `fixtures_sha256`. A report has one digest for all
 its arms, and the new digest differs from the one of 1.76.0. Do not compare the
 results of these tasks with older reports.
+
+A pilot on 2026-12-29 compared looser wording with the current text for three
+rules: `go doc` before each new API, the Reader Pass reruns and the instruction
+files to read. It ran `fetch` once per arm on Opus 5.6 at medium effort with
+`-shell go`. Both arms passed the hidden tests.
+
+| Arm | Cost | Tool calls |
+|---|---:|---:|
+| Current text (`reference`) | $2.15 | 24 |
+| Looser text (`baseline`) | $2.75 | 45 |
+
+One session per arm proves neither a gain nor a loss. The full comparison did not
+run, so the looser wording was not adopted. Compare both texts on Opus 5.6 and
+Haiku 5.5 before you loosen these rules.
 
 Both changes give the corpus another `fixtures_sha256`. Compare arms only within
 one digest. Run every arm again instead of comparing with an older report.

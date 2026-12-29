@@ -74,5 +74,5 @@ Defensive copies have a cost. Skip them when:
 - The slice/map is **created fresh** for the caller and never stored internally
 - Profiling shows the copy is a real hot-path cost (measure, do not assume)
 
-When in doubt, copy. The cost is almost always negligible next to the bugs
-shared references cause.
+Copy mutable data if its owner is unknown or a caller can change it after the
+handoff. Skip the copy if you have proved a single owner or immutability.

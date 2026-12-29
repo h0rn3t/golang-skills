@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.80.0] - 2026-12-29
+
 ### Added
 
 - The maintainer command `skill-lint` reports wording in skills, agents and rules that

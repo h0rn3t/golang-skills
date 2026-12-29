@@ -1,7 +1,7 @@
 {
   "name": "golang-skills",
   "displayName": "Go Skills",
-  "version": "1.79.1",
+  "version": "1.80.0",
   "description": "Go skills for writing, troubleshooting, refactoring and reviewing code, with a routing rule and checks after Go file edits.",
   "author": { "name": "h0rn3t" },
   "repository": "https://github.com/h0rn3t/golang-skills",

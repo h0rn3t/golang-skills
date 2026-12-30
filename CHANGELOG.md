@@ -4,6 +4,34 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.81.0] - 2026-12-31
+
+### Added
+
+- `abrun study` compares saved reports offline. It estimates one rule from
+  paired runs, separates skill selection, loading, rule execution and task
+  outcome, and compares direct with delegated runs using both traces.
+  Rejected pairs cannot contribute to hypotheses.
+- `abrun -delegate` asks each Claude session to hand its task to one subagent.
+  The standard `abrun protocol` rejects delegated reports.
+- Trigger examples that both require and forbid a skill now fail the tests.
+  Overlapping descriptions produce warnings.
+- `skill-lint` reports `SK001` and `SK002` candidates for a description without
+  a condition and a skill without a checkable action.
+- go-code-refactor renames symbols with `gopls` if it is installed. It covers files
+  that the host platform excludes and JSON keys taken from field names.
+- go-security keeps sensitive values out of goroutine labels, which Go 1.27
+  prints in panic tracebacks.
+- go-performance stops when the target metric is met. If the request names no
+  target, it stops after the first accepted change. The effect is unmeasured.
+- go-project-instructions has rules for unrequested benchmarks, long tasks and
+  missing progress updates.
+
+### Fixed
+
+- go-code-refactor runs only the benchmarks that cover the changed function.
+  Before, its commands ran every benchmark in the package.
+
 ## [1.80.1] - 2026-12-29
 
 ### Fixed

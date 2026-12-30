@@ -1,11 +1,12 @@
 # Catalog: Smell, Transform, Tool, Risk
 
-> Sources: Fowler, *Refactoring* (2nd ed.); Feathers, *Working Effectively with Legacy Code*; `go tool fix help inline`; golang/go#20744
+> Sources: Fowler, *Refactoring* (2nd ed.); Feathers, *Working Effectively with Legacy Code*; `go tool fix help inline`; golang/go#20744; `gopls help rename` (v0.25.0)
 > Authority: advisory — the transform inventory; behavior rules stay in SKILL.md
-> Last verified: 2026-10-01
+> Last verified: 2026-12-30
 
-Use [PLAYBOOK.md](PLAYBOOK.md) to delete, flatten, extract, rename or name
-magic values. Use this catalog for changes across functions, types or packages.
+Use [PLAYBOOK.md](PLAYBOOK.md) to delete, flatten, extract or name
+magic values. Use this catalog for renames and for changes across functions, types
+or packages.
 Apply the [restraint ladder](LADDER.md) first. Check the
 [risk tier](../SKILL.md#risk-tiers) before each move. Justify any new type
 or layer in the report.
@@ -15,6 +16,7 @@ or layer in the report.
 ## Contents
 
 - [Inline function](#inline-function)
+- [Rename a symbol](#rename-a-symbol)
 - [Change function declaration](#change-function-declaration)
 - [Introduce parameter object](#introduce-parameter-object)
 - [Move function, field, or type](#move-function-field-or-type)
@@ -40,6 +42,35 @@ or layer in the report.
   with side effects to a local, as for `next()` in `Old(next(), 2)`.
   Delete the function only when no calls remain.
 - **Risk** — Low for automatic inlining. Medium for manual inlining.
+
+## Rename a symbol
+
+If the symbol has uses outside one function, run `command -v gopls` first.
+If it prints a path, rename with `gopls`, even in a small module.
+If it prints nothing, edit the uses found by a text search. Do not install `gopls`.
+Before each manual edit, check the type: other types can have a field with the same name.
+The checks below apply to both methods.
+The position is `file:line:column` of the identifier.
+
+```bash
+command -v gopls                      # no output: not installed
+gopls rename -d user.go:7:6 Account   # preview
+gopls rename -w user.go:7:6 Account   # apply
+GOOS=windows go vet ./...             # repeat for each target and tag set the project ships
+```
+
+- **Refusal**. `gopls` refuses a rename that creates a name conflict or stops
+  a type from satisfying an interface. Resolve the reported conflict.
+  Do not make the same rename by hand.
+- **Other builds**. `gopls` can skip files that the current platform or tags
+  exclude, such as `user_windows.go`. It prints no warning. `go vet` on the host
+  still passes. Run it for each target, then fix the uses it reports.
+- **Names in data**. `gopls` does not change strings. If a struct field has no
+  name in its `json` tag, the rename changes the JSON key and `go vet` passes.
+  Add a tag with the old key, for example `json:"Email"`. Search for the old name
+  in templates and other strings.
+- **Risk**. Low for an unexported symbol that no string names. An exported
+  rename is an API change: report it in Findings unless the user asked for it.
 
 ## Change function declaration
 

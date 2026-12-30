@@ -7,6 +7,7 @@ Run the structural tests in `evals/` and the hook helper tests in `hooks/helper/
 
 Put Go 1.27, `gofmt` and `golangci-lint` on `PATH`. CI uses `golangci-lint` v2.16.0.
 Without it, `TestScriptFunctional/SetupLintDryRun` fails.
+The `TestRename*` tests need `gopls`. CI uses v0.25.0. Without it, they skip locally.
 
 While you edit, run the test that covers your change. For example, run
 `(cd evals && go test -count=1 -run 'TestSkillArchitecture' .)` from the root.

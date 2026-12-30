@@ -269,6 +269,7 @@ included, is [go-http](../../go-http/SKILL.md#server-construction)'s.
 | Logs, `fmt`, JSON — including a struct field holding the secret | The secret type in [go-logging](../../go-logging/SKILL.md#what-not-to-log) |
 | Mail recipients and headers | Keep blind recipients in the `smtp.SendMail` envelope only. Never write their addresses into message headers. Reject CR and LF in input header values. Encode non-ASCII text with `mime.QEncoding`. |
 | Panics and crash dumps | Keep secrets out of panic values and errors that reach one: the report goes to stderr, and `debug.SetCrashOutput` only adds a file beside it. Whatever collects stderr is a log sink, governed like the logs |
+| Goroutine labels (`pprof.Do`, `pprof.SetGoroutineLabels`) | A panic traceback prints them as `goroutine 7 [running] {route: "/orders"}`, and goroutines inherit them. Use bounded values such as a route or a job name, never an email or a token. If a dependency sets sensitive labels, run with `GODEBUG=tracebacklabels=0` |
 
 When combining messages for unrelated recipients, use the provider's `Bcc`
 field or separate deliveries. Keep private addresses out of `To` and `Cc`.

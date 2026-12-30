@@ -70,6 +70,7 @@ as `widget.NewWidget` manually.
 
 ## Related Skills
 
+- [go-code-refactor](../go-code-refactor/references/CATALOG.md#rename-a-symbol): read before you rename a symbol with uses outside one function.
 - [go-interfaces](../go-interfaces/SKILL.md): pointer versus value receivers; their names are [IDENTIFIERS.md](references/IDENTIFIERS.md#receiver-names)'s Receiver Names.
 - [go-packages](../go-packages/SKILL.md): splitting packages, import collisions; package names are [IDENTIFIERS.md](references/IDENTIFIERS.md#package-names)'s Package Names.
 - [go-style-core](../go-style-core/SKILL.md): shadowing of built-ins, clarity against concision; name length by scope is [VARIABLES.md](references/VARIABLES.md#length-proportional-to-scope).

@@ -91,7 +91,9 @@ Record passing behavior tests before editing.
      Retry once. On a second `noisy`, report no measurable change.
 
    After each accepted change, profile again. Name the next hotspot.
-   Continue only within scope. Snapshot the accepted code in a new directory
+   Stop when the target metric is met. If the request names no target, stop
+   after the first `keep` and report the next hotspot. Otherwise continue
+   only within scope. Snapshot the accepted code in a new directory
    (`.perf-snap/2`) before the next edit. Earlier gains can hide a later
    slowdown. Use the first snapshot for the final combined verdict.
 

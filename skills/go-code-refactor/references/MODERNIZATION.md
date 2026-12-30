@@ -229,6 +229,9 @@ Attribute before rewriting. Verified against go1.27.0:
 - **Removed `GODEBUG` keys fail the build** (`asynctimerchan`, `gotypesalias`,
   `tlsunsafeekm`, `tlsrsakex`, `tls3des`, `tls10server`, `x509keypairleaf`).
   Delete a `godebug` line or `//go:debug` comment pinning one.
+- **Tracebacks print goroutine labels.** A test that compares the
+  `goroutine N [running]:` line can fail when the goroutine has `runtime/pprof`
+  labels. Keep [sensitive values out of labels](../../go-security/references/SECRETS-AND-CRYPTO.md#keeping-secrets-out-of-output).
 - **Platform floors.** Go requires macOS 13 Ventura or later; `linux/ppc64`
   builds ELFv2 binaries (Linux 3.13+); `windows/arm` (32-bit) is not in
   `go tool dist list`. A CI or release matrix naming another target fails or

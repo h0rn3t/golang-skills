@@ -35,7 +35,7 @@ when its trigger matches your next step.
 - `references/BEHAVIOR-TRAPS.md` — Read before moving a `defer`, goroutine, channel, lock or numeric conversion. Include changes to struct layout or nil versus empty values.
 - `references/PLAYBOOK.md` — When the audit names no transformation, and for Kept markers.
 - `references/POLICY-TABLES.md` — Repeated selection from one policy.
-- `references/CATALOG.md` — Moves across function, type or package boundaries.
+- `references/CATALOG.md` — Renames with uses outside one function. Moves across function, type or package boundaries.
 - `references/SAFETY-NET.md` — Thin or missing tests on a concurrent, I/O or package-crossing path.
 - `references/MECHANICAL.md` — Repeated edits across sites.
 - `references/ARCHITECTURE.md` — Proposal or package-scale issues.
@@ -86,11 +86,12 @@ bash "<installed-skill-dir>/scripts/verify-refactor.sh" loc-baseline <pattern>
 ```
 
 When a `Benchmark*` covers a function you will change, save its baseline now.
+Set `--filter` to match only the benchmarks that cover the function. Use the same filter in step 5.
 Compare it in step 5. If `benchstat` reports a significant slowdown, include
 the row in the findings list.
 
 ```bash
-bash "<installed-skill-dir>/../go-performance/scripts/bench-compare.sh" --save .refactor-verify/bench.txt ./path/to/pkg
+bash "<installed-skill-dir>/../go-performance/scripts/bench-compare.sh" --save .refactor-verify/bench.txt --filter '^BenchmarkX$' ./path/to/pkg
 ```
 
 If tests are missing, add characterization tests within scope unless prohibited.
@@ -123,6 +124,9 @@ Work in small steps, dependencies first. Build and test before moving to
 callers. Reuse unchanged results, respect host delegation and finish the gate.
 Use [risk tiers](#risk-tiers) before each move. Search text before renames
 or extraction for reflection, templates, string lookups and type assertions.
+Before you rename a symbol with uses outside one function, run `command -v gopls`.
+If it prints a path, rename with `gopls`, not by hand or with a script. Follow
+[the rename steps](references/CATALOG.md#rename-a-symbol). They cover other builds and JSON keys.
 Stage cross-package type moves through aliases ([structural moves](references/STRUCTURAL.md)).
 
 ### 5. Verify
@@ -149,7 +153,7 @@ bash "<installed-skill-dir>/scripts/verify-refactor.sh" loc-diff <pattern>
 Only for a saved benchmark:
 
 ```bash
-bash "<installed-skill-dir>/../go-performance/scripts/bench-compare.sh" --baseline .refactor-verify/bench.txt ./path/to/pkg
+bash "<installed-skill-dir>/../go-performance/scripts/bench-compare.sh" --baseline .refactor-verify/bench.txt --filter '^BenchmarkX$' ./path/to/pkg
 ```
 
 `after` runs gofmt, build, vet, test, race and lint. Check lint separately

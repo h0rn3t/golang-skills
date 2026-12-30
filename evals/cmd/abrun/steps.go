@@ -21,6 +21,8 @@ type modelUsage struct {
 type claudeUsage struct {
 	Models map[string]modelUsage `json:"modelUsage,omitempty"`
 	Cost   *float64              `json:"total_cost_usd,omitempty"`
+	// Millis — тривалість сесії разом із субагентами.
+	Millis *int `json:"duration_ms,omitempty"`
 }
 
 // stepStats counts tool calls in a Claude or OpenCode session.

@@ -1,0 +1,7 @@
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "1", "name": "Skill", "input": {"skill": "golang-skills:go-http"}}]}}
+{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "1", "is_error": false}]}}
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "2", "name": "Bash", "input": {"command": "go test ./..."}}]}}
+{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "2", "is_error": false}]}}
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "3", "name": "Edit", "input": {"file_path": "/work/fetch/fetch.go"}}]}}
+{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "3", "is_error": false}]}}
+{"type": "result"}

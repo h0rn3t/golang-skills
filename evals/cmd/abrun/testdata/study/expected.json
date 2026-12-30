@@ -1,0 +1,157 @@
+{
+  "rule": "http-test-first",
+  "mode": "rule",
+  "groups": [
+    {
+      "model": "example-model",
+      "effort": "low",
+      "result": {
+        "pairs": 2,
+        "both_passed": 1,
+        "both_failed": 0,
+        "improved": 1,
+        "regressed": 0,
+        "success_diff_points": 50
+      },
+      "before_after": [
+        {
+          "runs": 2,
+          "successes": 1,
+          "leaked": 0,
+          "baits_hit": 0,
+          "gate_blocks": 0,
+          "tokens": 300,
+          "tokens_per_success": 300,
+          "mean_duration_ms": 1500
+        },
+        {
+          "runs": 2,
+          "successes": 2,
+          "leaked": 0,
+          "baits_hit": 0,
+          "gate_blocks": 0,
+          "tokens": 400,
+          "tokens_per_success": 200,
+          "mean_duration_ms": 1500
+        }
+      ],
+      "attempts": [
+        {
+          "id": "before/baseline/fetch#1",
+          "task": "fetch",
+          "success": false,
+          "selection": "automatic",
+          "loaded": "confirmed",
+          "execution": "missed",
+          "trace": "complete"
+        },
+        {
+          "id": "before/baseline/fetch#2",
+          "task": "fetch",
+          "success": true,
+          "selection": "automatic",
+          "loaded": "confirmed",
+          "execution": "performed",
+          "trace": "complete"
+        },
+        {
+          "id": "after/baseline/fetch#1",
+          "task": "fetch",
+          "success": true,
+          "selection": "automatic",
+          "loaded": "confirmed",
+          "execution": "performed",
+          "trace": "complete"
+        },
+        {
+          "id": "after/baseline/fetch#2",
+          "task": "fetch",
+          "success": true,
+          "selection": "automatic",
+          "loaded": "confirmed",
+          "execution": "performed",
+          "trace": "complete"
+        }
+      ],
+      "first_divergences": [
+        {
+          "success": "after/baseline/fetch#1",
+          "failure": "before/baseline/fetch#1",
+          "kind": "missing",
+          "action": "check:go_test",
+          "success_position": 2,
+          "failure_position": 2
+        }
+      ]
+    }
+  ],
+  "opposite_effects": false,
+  "matrix": {
+    "claude-code": {
+      "execution": {
+        "status": "observed",
+        "tasks": [
+          "fetch"
+        ],
+        "proofs": [
+          "report"
+        ]
+      },
+      "packaging": {
+        "status": "unverified"
+      },
+      "result": {
+        "status": "observed",
+        "tasks": [
+          "fetch"
+        ],
+        "proofs": [
+          "report"
+        ]
+      },
+      "selection": {
+        "status": "observed",
+        "tasks": [
+          "fetch"
+        ],
+        "proofs": [
+          "report"
+        ]
+      }
+    },
+    "codex": {
+      "execution": {
+        "status": "unverified"
+      },
+      "packaging": {
+        "status": "unverified"
+      },
+      "result": {
+        "status": "unverified"
+      },
+      "selection": {
+        "status": "unverified"
+      }
+    },
+    "cursor": {
+      "execution": {
+        "status": "unverified"
+      },
+      "packaging": {
+        "status": "pass",
+        "tasks": [
+          "fetch"
+        ],
+        "proofs": [
+          "https://example.invalid/manifest-check (example 2.0)"
+        ]
+      },
+      "result": {
+        "status": "unverified"
+      },
+      "selection": {
+        "status": "unverified"
+      }
+    }
+  }
+}

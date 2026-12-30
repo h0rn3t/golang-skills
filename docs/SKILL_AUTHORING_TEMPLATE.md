@@ -192,7 +192,25 @@ Warning. For each `candidate` in the text you changed, read the whole rule:
 - `MW011`: Compare the rule with the rules that reuse valid results. If they
   conflict, name the changed input that requires the repeat.
 
+- `SK001`: Name the task or file in the description. Replace "Helps with Go"
+  with "Use when you change an HTTP handler".
+- `SK002`: Name a result to observe. Replace "Write clean handlers" with
+  "Verify the response code with a test". A shell command is not required.
+
 If most candidates of a rule are false, narrow its pattern in `skill-lint`.
+
+### Description overlap
+
+`TestTriggerExpectations` logs a warning when a skill outside `should_trigger`
+shares three terms with a query. For example, the query "Fix request timeouts in
+the handler" expects `go-http`. A `go-context` description that names requests,
+timeouts and handlers overlaps it. A passing run shows warnings only with
+`go test -v`. For each warning, do one of these:
+
+- If both skills apply, add both to `should_trigger`.
+- If only one applies, narrow the other description to its own decision.
+- If the shared words are incidental, keep the text. A warning does not show
+  that the model selects the skill.
 
 ## Required Conformance
 

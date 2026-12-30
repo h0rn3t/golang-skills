@@ -219,6 +219,7 @@ func protocolProblems(rep report) []string {
 			out = append(out, problem)
 		}
 	}
+	check(!rep.Delegate, "the protocol requires direct sessions")
 	check(rep.Runner == runnerClaude && rep.Corpus == corpusImplement && rep.Model == protocolModel && rep.Effort == protocolEffort && rep.Shell == shellGo, "runner, corpus, model, effort or shell differs from the protocol")
 	check(rep.Reps == protocolReps && rep.Prompt == implementPrompt && !rep.Repair && rep.Gopls == "", "repetitions, prompt, repair or gopls differs from the protocol")
 	check(rep.ProveTests && rep.RaceTests && rep.CrossTests && rep.MutantLimit == protocolMutants, "-prove-tests, -race-tests, -cross-tests or -mutants differs from the protocol")

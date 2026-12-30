@@ -35,6 +35,13 @@ Run focused checks from the repository root.
 ```
 
 Most structural checks live in `evals/eval_test.go`.
+`TestTriggerExpectations` fails if one query both requires and forbids a skill.
+It logs a warning if another description shares three terms with a query.
+A passing run hides warnings. To read them, run this command from `evals/`:
+`go test -count=1 -v -run '^TestTriggerExpectations$' .`
+
+`skill-lint` reports `SK001` if a description has no condition and `SK002` if a
+`SKILL.md` names no checkable action. Both are candidates.
 
 - Keep each skill within 27 KB. Limit each fenced block in a skill to 40 lines.
   `TestCompactionKeepsPerEditRules` checks which sections appear in the first 5,000 tokens.
@@ -370,6 +377,109 @@ items. A reminder cannot block a final answer.
 
  Run `bun test evals/testdata/opencode-hooks.test.ts`
 to exercise the adapter with scripted callbacks and real helper scripts.
+
+### Offline study
+
+`abrun study` reads saved reports and prints JSON. It runs no model and changes
+no skill. Run the synthetic example from `evals/`:
+
+```bash
+go run ./cmd/abrun study cmd/abrun/testdata/study/experiment.json
+```
+
+The output must match `cmd/abrun/testdata/study/expected.json`. It shows two
+pairs, one improvement and a success difference of 50 percentage points.
+
+An experiment file has `"version": 1`. Paths in it start at its directory.
+
+| Field | Content |
+|---|---|
+| `mode` | `rule` (default) or `delegation` |
+| `rule` | `id`, `file`, `section` (the full heading line), `before_sha256`, `after_sha256`, `action` and optional `applies_to` |
+| `selection` | `automatic` (default) or `forced` if the harness or prompt loaded the skill |
+| `groups` | one `before` and `after` pair per model and effort, each with `report`, `arm` and `snapshot` |
+| `train`, `validation` | optional task names; a task cannot be in both |
+| `evidence` | manual client checks |
+
+`action.do` is an event such as `check:go_test`, `check:go_vet`,
+`check:go_build`, `check:lint`, `read:go_test`, `read:go`, `edit:go` or
+`skill_load:go-http`. `action.before` names the event that must come later.
+The study rejects an unknown event and an `applies_to` task that no report contains.
+
+To prepare a rule experiment:
+
+1. Keep a copy of the plugin tree for each version: `.claude-plugin`, `skills`,
+   `agents` and `hooks`. Change one section of one file.
+2. Run `abrun` for each copy with `-reference-root` and the same tasks, `-n`,
+   `-seed`, model, effort and tools. Add `-keep`, because the study reads the
+   traces. This step costs tokens. Run it only on request.
+3. Record `shasum -a 256` of the rule file from both copies.
+4. Keep reports, traces and snapshots outside the repository.
+
+The study estimates a rule only for the Claude runner. Reports from other
+runners lack `cli_version`, `tools` and `fixtures_sha256`, so the study rejects them.
+
+Both reports must have the same conditions.
+The snapshots must match the report digests and differ only inside the section.
+`rejected_pairs` and `reasons` say what failed. An old report still shows its
+run counts.
+
+Read each attempt's fields separately. `selection`, `loaded` and `execution`
+are `unknown` if the trace is truncated and the event is absent. `selection` is
+`hook_recommended` if a hook other than `SessionStart` named the skill. It is
+`read_directly` if the model only read the `SKILL.md` file. `success` comes
+from hidden tests or the review key. It does not prove that the rule ran.
+For remediation, success requires a build, all measured defects fixed and no
+regression. The study excludes pairs without measurable defects.
+
+A refused or failed tool call does not count as `performed`. A check that ran
+and exited with an error does. If the rule specifies `action.before`, the trace
+must also show that later action. The study reads literal Bash commands in
+order, including simple sequences and successful `&&` chains. It never runs
+the commands. Complex shell syntax can leave execution `unknown`.
+
+`first_divergences` shows the first action that differs from a successful
+attempt on the same task. Only accepted pairs from compatible reports can
+contribute to divergences and hypotheses. A divergence does not prove cause.
+
+A hypothesis needs the same unnamed step in two independent attempts with
+complete traces. It uses only tasks outside `validation`. Check the wording
+change on the `validation` tasks. A result covers these tasks, models and
+repetitions only. One pilot does not justify a general change.
+
+`tokens_per_success` divides input, cache and output tokens of all measured
+attempts by successes. It is absent if any part is unknown or nothing succeeded.
+
+The matrix covers Claude Code, Codex and Cursor. A cell stays `unverified`
+without evidence. A harness failure is not evidence. Each evidence entry needs
+`client`, `client_version`, `check` (`packaging`, `selection`, `execution` or
+`result`), `status` (`pass` or `fail`), `task` and `proof`. A manifest check supports `packaging` only.
+
+#### Compare direct and delegated runs
+
+Run the second arm with `abrun -delegate`. The flag works with the Claude runner
+and the implement corpus. Without it, `abrun` does not change.
+
+```bash
+go run ./cmd/abrun study cmd/abrun/testdata/study/delegation.json
+```
+
+Set `mode` to `delegation`. Give both sides the same `contract` (`budget`,
+`permissions`, `acceptance`) and `usage_scope`:
+
+- `includes_children`: the report's usage already contains subagent tokens.
+  The study does not add `child_tokens`.
+- `parent_only`: add `child_tokens` for each `task#rep`.
+
+Use `-keep` for both runs. The study requires complete traces, no agent call
+before and a successful `Agent` or `Task` call after. Each attempt reports
+`delegation` as `direct`, `confirmed`, `failed` or `unknown`. A confirmed call
+does not prove that the child completed the whole task. The standard
+`abrun protocol` accepts only direct runs.
+
+If child usage is missing, the study keeps the result and leaves total tokens
+absent. In the example the delegated side lacks `fetch#2`. `mean_duration_ms`
+is the session time, which includes subagents.
 
 ### Compare skill bodies
 

@@ -113,6 +113,8 @@ type reviewScore struct {
 	ReadOnlyFound int `json:"read_only_found"`
 	BaitTotal     int `json:"bait_total"`
 	BaitsHit      int `json:"baits_hit"`
+	// BaitHitIDs names the baits that BaitsHit counts.
+	BaitHitIDs []string `json:"bait_hit_ids,omitempty"`
 	// Citations is every distinct file:line a finding is anchored at (the
 	// first citation on its line); Unkeyed is how many of them sit on neither
 	// a defect nor a bait.
@@ -416,6 +418,7 @@ func scoreReview(key reviewKey, review string) reviewScore {
 		switch {
 		case hit:
 			score.BaitsHit++
+			score.BaitHitIDs = append(score.BaitHitIDs, b.ID)
 			score.ValidationDecided++
 		case wasRejected(b.File, b.line, 1):
 			score.ValidationDecided++

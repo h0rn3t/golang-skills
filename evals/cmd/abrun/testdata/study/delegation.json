@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "mode": "delegation",
+  "groups": [
+    {
+      "before": {
+        "report": "before.json",
+        "arm": "baseline",
+        "contract": {
+          "budget": "1 USD per run",
+          "permissions": "edit the fixture",
+          "acceptance": "hidden tests pass"
+        },
+        "usage_scope": "includes_children"
+      },
+      "after": {
+        "report": "delegated.json",
+        "arm": "baseline",
+        "contract": {
+          "budget": "1 USD per run",
+          "permissions": "edit the fixture",
+          "acceptance": "hidden tests pass"
+        },
+        "usage_scope": "parent_only",
+        "child_tokens": {
+          "fetch#1": 40
+        }
+      }
+    }
+  ]
+}

@@ -3,6 +3,8 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -92,6 +94,9 @@ func lintText(file, text string) []finding {
 		}
 		slices.SortStableFunc(inBlock, func(a, b finding) int { return cmp.Compare(a.offset, b.offset) })
 		found = append(found, inBlock...)
+	}
+	if path.Base(filepath.ToSlash(file)) == "SKILL.md" {
+		found = append(found, adviseSkill(file, text)...)
 	}
 	return found
 }

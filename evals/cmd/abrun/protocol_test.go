@@ -105,6 +105,7 @@ func TestJudgeProtocol(t *testing.T) {
 		{"other mutant budget", func(r *report) { r.MutantLimit = 5 }, none},
 		{"no race detector", func(r *report) { r.RaceTests = false }, none},
 		{"same plugin twice", func(r *report) { r.Arms[2].Digest = "before" }, none},
+		{"delegated sessions", func(r *report) { r.Delegate = true }, none},
 		{"no fixture digest", func(r *report) { r.Fixtures = "" }, none},
 		{"a missing session", func(r *report) { r.Results = r.Results[1:] }, none},
 		{"empty report", func(r *report) { *r = report{} }, none},

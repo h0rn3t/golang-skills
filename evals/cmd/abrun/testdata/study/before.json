@@ -1,0 +1,74 @@
+{
+ "runner": "claude",
+ "corpus": "implement",
+ "cli_version": "example 1.0",
+ "fixtures_sha256": "example",
+ "prompt": "Implement %s",
+ "model": "example-model",
+ "effort": "low",
+ "seed": 1,
+ "reps": 2,
+ "tools": {
+  "baseline": "Skill,Read,Edit,Bash"
+ },
+ "arms": [
+  {
+   "name": "baseline",
+   "sha256": "061c4e44894f690008b0b9362253ae00021e7c732d18075c2651303d3d032490"
+  }
+ ],
+ "results": [
+  {
+   "arm": "baseline",
+   "task": "fetch",
+   "rep": 1,
+   "build": true,
+   "golden": false,
+   "edited": true,
+   "model_tests": "pass",
+   "trace_path": "traces/before-1.jsonl",
+   "steps": {
+    "turns": 3,
+    "claude": [
+     {
+      "duration_ms": 1000,
+      "modelUsage": {
+       "m": {
+        "inputTokens": 100,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "outputTokens": 50
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "arm": "baseline",
+   "task": "fetch",
+   "rep": 2,
+   "build": true,
+   "golden": true,
+   "edited": true,
+   "model_tests": "pass",
+   "trace_path": "traces/before-2.jsonl",
+   "steps": {
+    "turns": 3,
+    "claude": [
+     {
+      "duration_ms": 2000,
+      "modelUsage": {
+       "m": {
+        "inputTokens": 100,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "outputTokens": 50
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

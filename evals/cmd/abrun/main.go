@@ -212,6 +212,9 @@ type options struct {
 	// removes them all; run creates it, it is not a flag.
 	keepRoot string
 	repair   bool
+	// delegate дає кожній claude-сесії інструмент Agent і просить виконати
+	// завдання через субагента; study порівнює такий прогін із прямим.
+	delegate bool
 	// opencodeHooks installs each arm's opencode plugin (-opencode-hooks).
 	opencodeHooks bool
 	// judge runs the blind pairwise readability judge on judgePair after the
@@ -251,7 +254,7 @@ type options struct {
 
 func main() {
 	if len(os.Args) > 1 {
-		offline := map[string]func([]string) error{"cost": costCommand, "protocol": protocolCommand}
+		offline := map[string]func([]string) error{"cost": costCommand, "protocol": protocolCommand, "study": studyCommand}
 		if command, ok := offline[os.Args[1]]; ok {
 			if err := command(os.Args[2:]); err != nil {
 				fmt.Fprintln(os.Stderr, err)
@@ -290,6 +293,7 @@ func main() {
 	flag.BoolVar(&o.remediate, "remediate", false, "review corpus only, claude runner with -shell go: hand the session the fixture's findings with permission to fix them, let it edit, then score the hidden exploit tests (remediation success rate) and what the fix broke (regression rate)")
 	flag.BoolVar(&o.opencodeHooks, "opencode-hooks", false, "opencode runner only: install each arm's hooks/opencode/golang-skills.ts plugin, which runs the plugin's Claude Code hooks (routing gate, edit checks, prompt and ladder notes); an arm without the file fails")
 	flag.BoolVar(&o.repair, "repair", false, "grant one repair turn for an independent contract failure or production line growth in a refactor")
+	flag.BoolVar(&o.delegate, "delegate", false, "implement corpus, claude runner only: give every session the Agent tool and ask it to hand the task to one subagent; compare with a direct run through `abrun study`")
 	flag.BoolVar(&o.judge, "judge", false, "after the runs, ask a blind pairwise judge which arm's production code reads better (through the claude CLI, whatever -runner is)")
 	flag.StringVar(&o.judgeModel, "judge-model", judgeModelDefault, "model the -judge comparisons ask")
 	flag.StringVar(&o.judgePair, "judge-pair", referenceArm+",baseline", "the two arms -judge compares, comma-separated")
@@ -593,6 +597,7 @@ type report struct {
 	CLI           string                  `json:"cli_version,omitempty"`
 	Fixtures      string                  `json:"fixtures_sha256,omitempty"`
 	Repair        bool                    `json:"repair,omitempty"`
+	Delegate      bool                    `json:"delegate,omitempty"`
 	Tools         map[string]string       `json:"tools,omitempty"`
 	Contributions map[string]contribution `json:"skill_contributions,omitempty"`
 	ProveTests    bool                    `json:"prove_tests,omitempty"`
@@ -756,21 +761,19 @@ func run(o options) error {
 	}
 
 	rep := report{Prompt: o.prompt, Corpus: o.corpus, Runner: o.runner, OpencodeHooks: o.opencodeHooks, ProveTests: o.proveTests, RaceTests: o.raceTests, CrossTests: o.crossTests, MutantLimit: o.mutants, Model: o.model, Effort: o.effort, Gopls: o.gopls, Shell: o.shell, Audit: o.auditMode(), Remediate: o.remediate, Reps: o.reps, Seed: o.seed, Arms: arms, Results: make([]result, len(jobs))}
-	if o.runner == runnerClaude && o.corpus == corpusImplement {
-		rep.Repair = o.repair
+	if o.runner == runnerClaude {
+		rep.Repair, rep.Delegate = o.repair, o.delegate
 		rep.Tools = map[string]string{}
 		for _, a := range arms {
-			args := claudeToolArgs(o, sessionTools(o.corpus, a.Name != controlArm, false))
+			args := claudeToolArgs(o, runTools(o, a.Name != controlArm))
 			rep.Tools[a.Name] = args[len(args)-3]
 		}
 		rep.Fixtures, err = fixtureDigest(abDir)
 		if err != nil {
 			return err
 		}
-		if o.model == costModel {
-			if version, e := exec.Command("claude", "--version").Output(); e == nil {
-				rep.CLI = strings.TrimSpace(string(version))
-			}
+		if version, e := exec.CommandContext(context.Background(), "claude", "--version").Output(); e == nil {
+			rep.CLI = strings.TrimSpace(string(version))
 		}
 	}
 	var mu sync.Mutex
@@ -875,6 +878,9 @@ func validateOptions(o options) error {
 	}
 	if o.voteModel != "" && (!o.team || o.runner != runnerOpencode) {
 		return exitError{2, "-vote-model needs -team and -runner " + runnerOpencode}
+	}
+	if o.delegate && (o.runner != runnerClaude || o.corpus != corpusImplement) {
+		return exitError{2, "-delegate needs -corpus " + corpusImplement + " and -runner " + runnerClaude}
 	}
 	if o.opencodeHooks && o.runner != runnerOpencode {
 		return exitError{2, "-opencode-hooks needs -runner " + runnerOpencode}
@@ -1705,14 +1711,28 @@ func assertionsOnly(failure string) string {
 	return strings.Join(kept, "\n")
 }
 
+const delegatePrompt = " Delegate the whole task to exactly one subagent with the Agent tool, pass it this task unchanged, and report its result."
+
+// runTools is the tool list of one claude session in this run.
+func runTools(o options, hasPlugin bool) string {
+	tools := sessionTools(o.corpus, hasPlugin, o.audit)
+	if o.remediate {
+		// Виправлення редагує: набір інструментів implement-корпусу.
+		tools = sessionTools(corpusImplement, hasPlugin, false)
+	}
+	if o.delegate {
+		tools += ",Agent"
+	}
+	return tools
+}
+
 // claudeSession runs one headless refactoring session in work with the arm's
 // plugin loaded. armDir is empty for the control arm, which also loses the Skill
 // tool so it cannot reach a skill the operator installed outside the plugin.
 func claudeSession(o options, armDir, work, prompt string) ([]byte, error) {
-	tools := sessionTools(o.corpus, armDir != "", o.audit)
-	if o.remediate {
-		// Виправлення редагує: набір інструментів implement-корпусу.
-		tools = sessionTools(corpusImplement, armDir != "", false)
+	tools := runTools(o, armDir != "")
+	if o.delegate {
+		prompt += delegatePrompt
 	}
 	args := []string{
 		"-p", prompt,

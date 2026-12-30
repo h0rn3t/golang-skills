@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "rule": {
+    "id": "http-test-first",
+    "file": "skills/go-http/SKILL.md",
+    "section": "## Handlers",
+    "before_sha256": "419ef3b0446676261357ee9b42ce6bed01f240b99a66bd7e9b0fa064d4ef2b4e",
+    "after_sha256": "bae089ef4d5672a353333e81b1857020de92d579b430d381bd06d85eae54bb2a",
+    "action": {
+      "do": "check:go_test",
+      "before": "edit:go"
+    }
+  },
+  "groups": [
+    {
+      "before": {
+        "report": "before.json",
+        "arm": "baseline",
+        "snapshot": "before"
+      },
+      "after": {
+        "report": "after.json",
+        "arm": "baseline",
+        "snapshot": "after"
+      }
+    }
+  ],
+  "evidence": [
+    {
+      "client": "cursor",
+      "client_version": "example 2.0",
+      "check": "packaging",
+      "status": "pass",
+      "task": "fetch",
+      "proof": "https://example.invalid/manifest-check"
+    }
+  ]
+}

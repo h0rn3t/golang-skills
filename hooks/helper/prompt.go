@@ -196,8 +196,16 @@ var (
 	// A question about Go itself, not where something is in the repository.
 	// Haiku 5.5 loaded no skill for such questions in 30 of 30 runs
 	// (trigger set, 2026-12-20).
-	conceptQuestion = regexp.MustCompile(`(?i)^\s*(?:explain|how|which|what|why|when|should|` +
+	conceptQuestion = regexp.MustCompile(`(?i)^\s*(?:explain|how|which|what|why|when|should|choose|` +
 		strings.ReplaceAll(`поясн\w*|объясн\w*|`, `\w`, w) + `(?:як|как|який|яка|какой|какая|чому|почему|що|что|коли|когда))` + we)
+	// Порада навіть про "my API" лишається запитанням про Go.
+	advice = words(`(?:should|could) (?:i|we)|how (?:do|can|should|could|would) (?:i|we)|can (?:this|these|an?)|` +
+		`what(?:['’]s| is) the (?:best|right|idiomatic) way`)
+	// Єдине речення-запитання: "implement" у ньому називає тему, а не роботу.
+	adviceOnly = regexp.MustCompile(`(?i)^\s*(?:should (?:i|we)|how (?:do|can|should|could|would) (?:i|we)|` +
+		`what(?:['’]s| is) the (?:best|right|idiomatic) way)\s(?:[^.?!\n]|\.\S)*\?\s*$`)
+	// Вбудована функція make і fixed-size не є дієсловами правки.
+	notEdit        = regexp.MustCompile(`(?i)\bmake\(|\b(?:use|using|call|calling) make\b|\bfixed[- ](?:size|length|width)\b`)
 	locateQuestion = words(`find|locate|where|who|show|trace|знайд\w*|найд\w*|покаж\w*|де|где|хто|кто`)
 	// A document written beside the code, not a doc comment: Haiku 5.5 drafted
 	// a runbook with no skill in 3 of 6 runs (trigger set, 2026-12-20).
@@ -241,13 +249,13 @@ var (
 	diagnose     = words(`why|diagnose|investigate|debug|чому|почему|розбери|разбери`)
 	failure      = words(`fails?|failed|failing|breaks?|broke|broken|stopped working|doesn't compile|впав|упал|падає|падает|зламал\w*|сломал\w*|не збирається|не собирается`)
 	goDiagnostic = regexp.MustCompile(`(?m)^[ \t]*--- FAIL: (?:Test|Example|Fuzz|Benchmark)\S* \([0-9.]+s\)` +
-		`|_test\.go:\d+: got .+, want ` +
+		`|_test\.go:\d+: got .+, want |WARNING: DATA RACE` +
 		`|\.go:\d+:\d+: (?:undefined:|cannot |syntax error:|too many |not enough |declared and not used:|.* imported and not used)`)
 	panicLine  = regexp.MustCompile(wb + `(?:panic|fatal error): `)
 	goroutineN = regexp.MustCompile(wb + `goroutine \d+ \[`)
 
 	// The language named by more than the bare word "Go".
-	goNamed = regexp.MustCompile(wb + `(?:golang|[\pL\pN_][\pL\pN_./-]*\.go|go\.(?:mod|sum|work)|goroutines?|gofmt|go (?:build|test|vet|run|mod|fix))` + we + "|```go" + we)
+	goNamed = regexp.MustCompile(wb + `(?:golang|[\pL\pN_][\pL\pN_./-]*\.go|go\.(?:mod|sum|work)|goroutines?|gofmt|slog\.\pL+|go (?:build|test|vet|run|mod|fix))` + we + "|```go" + we)
 	// "Go ahead" and "Go back" are the verb anywhere; "Go to", "Go through",
 	// "Go over", and "Go on" only where a sentence starts.
 	goVerbAnywhere = regexp.MustCompile(`^\s+(?:ahead|back)` + we)
@@ -546,7 +554,12 @@ func promptParse() {
 	question := navigate.MatchString(prompt) && (strings.HasSuffix(strings.TrimSpace(prompt), "?") || questionStart.MatchString(prompt))
 	// "build" can name the failed check. Keep explicit edit and review
 	// requests on their routers even when the user includes the failure.
-	wantsEdit := edit.MatchString(prompt)
+	wantsEdit := edit.MatchString(notEdit.ReplaceAllString(prompt, " "))
+	asks := conceptQuestion.MatchString(prompt) || strings.HasSuffix(strings.TrimSpace(prompt), "?")
+	aboutCode := pointsAtCode.MatchString(prompt)
+	wantsAdvice := (!wantsEdit && !aboutCode && asks) ||
+		(!wantsEdit && advice.MatchString(prompt) && !refactorWords.MatchString(prompt) && !speedRequest.MatchString(prompt)) ||
+		(!aboutCode && adviceOnly.MatchString(prompt) && len(targetFiles(prompt, cwd, true)) == 0)
 	// "Why does it fail? Fix it" asks for the cause first; a pasted
 	// diagnostic with only "fix" already names it.
 	askedWhy := diagnose.MatchString(prompt) && failure.MatchString(prompt)
@@ -557,9 +570,7 @@ func promptParse() {
 		emit("go-troubleshooting", "a Go failure to diagnose", "note")
 	case panicLine.MatchString(prompt) && goroutineN.MatchString(prompt) && !work:
 		emit("go-troubleshooting", "a pasted Go panic or goroutine trace", "note")
-	case !isReview && !wantsEdit && !subtract.MatchString(prompt) &&
-		!locateQuestion.MatchString(prompt) && !pointsAtCode.MatchString(prompt) &&
-		(conceptQuestion.MatchString(prompt) || strings.HasSuffix(strings.TrimSpace(prompt), "?")):
+	case !isReview && wantsAdvice && !subtract.MatchString(prompt) && !locateQuestion.MatchString(prompt):
 		emit("go-topic", "a question about Go", "note")
 	case !isReview && docDraft.MatchString(prompt):
 		emit("go-topic", "a Go document to write", "note")
@@ -576,6 +587,8 @@ func promptParse() {
 		emit("go-code", "Go code to write, implement, or fix", "note")
 	case speedRequest.MatchString(prompt):
 		emit("go-code", "a request to make Go code faster", "note")
+	case symptom.MatchString(prompt):
+		emit("go-topic", "a report of slow Go code or memory use", "note")
 	}
 }
 

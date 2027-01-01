@@ -1409,11 +1409,36 @@ func TestPromptRouting(t *testing.T) {
 			{"Draft a Go service recovery runbook with deployment rollback steps.", true},
 			{"Напиши README для Go-сервісу", true},
 			{"Write doc comments for the exported Go API", false},
+			// Запитання з дієсловом правки, яке правки не просить.
+			{"What's the best way to implement a set in Go using maps?", true},
+			{"I need to preallocate a large Go map — should I use make with a size hint, and how do I estimate capacity?", true},
+			{"Choose a built-in Go slice or array for a fixed-size buffer.", true},
+			{"This Go hot path must reach 0 allocs/op. go build -gcflags=-m says the make([]byte, len(s)) buffer does not escape, but the benchmark still shows 1 allocs/op. Why, and how do I get it to zero?", true},
+			// Порада про власний код лишається запитанням про Go.
+			{"How do I prevent callers from mutating a slice returned from my Go API?", true},
+			{"Should I use log.Printf or slog in this new Go project?", true},
+			{"Can this generic Go method use a type constraint instead of reflection?", true},
+			{"How do I preserve attributes across slog.WithGroup calls?", true},
+			{"This Go function is slow when concatenating strings in a loop", true},
+			// Прохання змінити код лишаються за go-code.
+			{"How do I implement this Go handler?", false},
+			{"What's the best way to implement a set in Go? Add it to the store package.", false},
+			{"Fix the Go handler. Should I use slog?", false},
+			{"Make a fixed-size Go buffer", false},
+			{"Refactor our Go package, should we split it?", false},
 		} {
 			_, out := promptEvent(t, t.TempDir(), "p25", t.TempDir(), tt.prompt)
 			if got := strings.Contains(out, "owns its topic"); got != tt.want {
 				t.Errorf("%q: question note = %t, want %t:\n%s", tt.prompt, got, tt.want, out)
 			}
+		}
+	})
+
+	t.Run("race report names go-troubleshooting", func(t *testing.T) {
+		t.Parallel()
+		const prompt = "This test passes locally but fails about one run in twenty on CI with -race. Here is the output: WARNING: DATA RACE ..."
+		if _, out := promptEvent(t, t.TempDir(), "p29", t.TempDir(), prompt); !strings.Contains(out, "`golang-skills:go-troubleshooting`") {
+			t.Errorf("%q: stdout %q; want go-troubleshooting", prompt, out)
 		}
 	})
 

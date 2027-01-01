@@ -1,6 +1,6 @@
 ---
 name: go-data-structures
-description: Use when creating or manipulating Go slices, maps, arrays, or sets, including new/make, append, copies, and nil versus empty JSON collections. Thread safety belongs to go-concurrency.
+description: Use when creating or manipulating Go slices, maps, arrays, or sets, including new/make, append, copies, and nil versus empty JSON collections. Copies at API boundaries belong to go-defensive. Thread safety belongs to go-concurrency.
 ---
 
 # Go Data Structures

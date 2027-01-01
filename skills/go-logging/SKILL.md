@@ -1,6 +1,6 @@
 ---
 name: go-logging
-description: Use when working on Go logging, slog setup or migration, log levels, structured fields, request context, trace correlation, metrics and label cardinality, dashboards, alerts and production observability. Error strategy belongs to go-error-handling.
+description: Use when working on Go logging, slog setup or migration, log levels, structured fields, request context, trace correlation, metrics and label cardinality, dashboards, alerts and production observability. Secrets in logs belong to go-security. Error strategy belongs to go-error-handling.
 ---
 
 # Go Logging

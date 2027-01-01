@@ -1,6 +1,6 @@
 ---
 name: go-troubleshooting
-description: Use when diagnosing Go failures or tickets with unknown cause, including wrong or missing results, tenant differences, regressions, stage/prod/CI drift, panic, hang, deadlock, leak, CPU/RSS growth, flaky tests and broken builds. Include inline diffs, compiler diagnostics, assertions, stacks, profiles and logs even when the cause looks obvious. Exclude ticket rewrites, diagnosed fixes (go-code) and known bottlenecks (go-performance).
+description: Use when diagnosing Go failures or tickets with unknown cause, including wrong or missing results, tenant differences, regressions, stage/prod/CI drift, panic, hang, deadlock, leak, CPU/RSS growth, flaky tests and broken builds. Include a diff that broke a test or build, compiler diagnostics, assertions, stacks, profiles and logs even when the cause looks obvious. Exclude ticket rewrites, diagnosed fixes (go-code) and known bottlenecks (go-performance).
 ---
 
 # Go Troubleshooting

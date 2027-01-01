@@ -137,7 +137,7 @@
       "set": "validation"
     },
     {
-      "query": "Optimize our Go microservice that handles 10k requests per second",
+      "query": "Optimize our Go microservice that handles 10k requests per second\n\n```go\nvar (\n\tmu    sync.Mutex\n\tstats = map[string]int{}\n)\n\nfunc handle(w http.ResponseWriter, r *http.Request) {\n\tmu.Lock()\n\tdefer mu.Unlock()\n\tstats[r.URL.Path]++\n\tout := \"\"\n\tfor path, n := range stats {\n\t\tout += fmt.Sprintf(\"%s=%d\\n\", path, n)\n\t}\n\tio.WriteString(w, out)\n}\n```",
       "should_trigger": [
         "go-performance",
         "go-concurrency"
@@ -251,6 +251,7 @@
     {
       "query": "Add request ID logging to our Go HTTP middleware so we can trace requests",
       "should_trigger": [
+        "go-http",
         "go-logging",
         "go-context"
       ],
@@ -501,7 +502,8 @@
     {
       "query": "Write a Go client for the payments API with timeouts and retries",
       "should_trigger": [
-        "go-http"
+        "go-http",
+        "go-resilience"
       ],
       "notes": "HTTP client side, no server",
       "set": "train"
@@ -510,7 +512,8 @@
       "query": "Add middleware to our Go API that attaches a request ID and logs every request",
       "should_trigger": [
         "go-http",
-        "go-logging"
+        "go-logging",
+        "go-context"
       ],
       "notes": "Middleware plus request-scoped logging",
       "set": "validation"
@@ -623,7 +626,7 @@
       "set": "validation"
     },
     {
-      "query": "Make this Go JSON encoder allocate less; benchmark shows 40 allocs/op",
+      "query": "Make this Go JSON encoder allocate less; benchmark shows 40 allocs/op\n\n```go\nfunc Encode(items []Item) ([]byte, error) {\n\tvar out []byte\n\tfor _, it := range items {\n\t\tb, err := json.Marshal(it)\n\t\tif err != nil {\n\t\t\treturn nil, err\n\t\t}\n\t\tout = append(out, []byte(string(b)+\"\\n\")...)\n\t}\n\treturn out, nil\n}\n```",
       "should_trigger": [
         "go-performance"
       ],
@@ -944,6 +947,9 @@
       "should_trigger": [
         "go-troubleshooting"
       ],
+      "should_not_trigger": [
+        "go-code-review"
+      ],
       "notes": "Inline diff and deterministic assertion failure",
       "set": "validation"
     },
@@ -967,6 +973,9 @@
       "query": "Review this patch\n+++ b/limit.go\n@@ -5 +5 @@\n-return n < max\n+return n <= max",
       "should_trigger": [
         "go-code-review"
+      ],
+      "should_not_trigger": [
+        "go-troubleshooting"
       ],
       "notes": "Inline Go patch with a short review request",
       "set": "validation"
@@ -1017,7 +1026,7 @@
       "set": "validation"
     },
     {
-      "query": "Fix the diagnosed off-by-one error in this Go loop. The failing index is known.",
+      "query": "Fix the diagnosed off-by-one error in this Go loop. The failing index is known.\n\n```go\n// i == len(xs) is out of range.\nfunc sum(xs []int) int {\n\ttotal := 0\n\tfor i := 0; i <= len(xs); i++ {\n\t\ttotal += xs[i]\n\t}\n\treturn total\n}\n```",
       "should_trigger": [
         "go-code"
       ],
@@ -1149,7 +1158,7 @@
       "set": "validation"
     },
     {
-      "query": "Review this Go diff for behavioral regressions. No restructuring.",
+      "query": "Review this Go diff for behavioral regressions. No restructuring.\n\n```diff\n--- a/page.go\n+++ b/page.go\n@@ -3,5 +3,5 @@ package page\n func Limit(n int) int {\n-\tif n <= 0 {\n+\tif n < 0 {\n \t\treturn 20\n \t}\n \treturn n\n```",
       "should_trigger": [
         "go-code-review"
       ],

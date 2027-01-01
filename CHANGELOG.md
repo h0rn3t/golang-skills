@@ -4,6 +4,31 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.81.1] - 2027-01-01
+
+### Changed
+
+- Four skill descriptions name the neighbor that owns a shared topic.
+  go-troubleshooting takes a diff only if it broke a test or build.
+  go-performance leaves slow SQL to go-database, go-data-structures leaves
+  copies at API boundaries to go-defensive and go-logging leaves secrets in
+  logs to go-security. One run of 56 trigger evals on Opus 5.6 at low effort
+  showed no measurable difference: 40 passed before and 41 after.
+
+### Fixed
+
+- Two trigger evals for request ID middleware now expect the same skills.
+  The payments client with retries also expects go-resilience. Two cases with
+  inline diffs forbid the neighboring skill.
+- The prompt hook names the topic skill for more Go questions. Words such as
+  "implement", `make` and "fixed-size" in a question no longer count as a
+  request to edit. Advice such as "should I" gets the note even if it mentions
+  "my" or "this" code. The hook also recognizes `slog` names, data race reports
+  and reports of slow code. In one run on Haiku 5.5 at low effort, 19 trigger
+  evals whose note changed went from 2 to 13 passes. All 19 loaded an expected
+  skill, up from 2. The effect on questions that need no skill is unmeasured.
+- Four trigger evals that mention a diff, loop or encoder now include the code.
+
 ## [1.81.0] - 2026-12-31
 
 ### Added

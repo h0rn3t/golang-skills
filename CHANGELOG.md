@@ -4,6 +4,8 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+## [1.82.0] - 2027-01-02
+
 ### Added
 
 - go-database says how to pass JSON in pgx `exec` and `simple_protocol` modes,

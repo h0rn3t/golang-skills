@@ -110,6 +110,11 @@ Without a reliable delimiter, prevent option parsing. Prefix relative file names
 
 - Load secrets from the environment or a mounted file at startup.
   Fail fast if missing. Never use literals, flag defaults or committed config.
+- If a secret reached a commit or a CI log, tell the user to revoke it.
+  Removing the line leaves the secret in the Git history. Check earlier
+  commits of the branch too. Report the file and commit, never the value.
+- For a private module in an image build, use `RUN --mount=type=secret`
+  ([container builds](references/SUPPLY-CHAIN.md#container-builds)).
 - For signed tokens such as JWTs or signed cookies, use a fixed algorithm
   allowlist and keys you already hold. Allow `kid` to select only from
   those keys. Never let `alg`, `jku` or `x5u` select algorithms or keys.

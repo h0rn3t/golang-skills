@@ -16,6 +16,9 @@
 
 1. From the target module, run `bash <installed-skill-dir>/scripts/setup-lint.sh` or copy `assets/golangci.yml` to `.golangci.yml`.
 2. Validate the schema with `golangci-lint config verify --config .golangci.yml`.
+   Then run `git check-ignore -v .golangci.yml`. If it prints a rule, Git ignores
+   the file and CI runs the default linters. Add `!.golangci.yml` after that rule
+   in `.gitignore` and include the config in the change.
 3. Run `golangci-lint run ./...`.
 4. Fix findings within the authorized scope, one category at a time
    (formatting, vet, style). After each change, rerun only the affected checks.

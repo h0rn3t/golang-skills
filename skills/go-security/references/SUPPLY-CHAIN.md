@@ -159,7 +159,10 @@ The audit reads each job for who can make it run what, with which secrets:
 - `curl | sh`, `ADD` of a remote URL, and `go install module@latest` inside a
   stage run or embed unpinned code.
 - Secrets passed as `ARG` or `ENV`, or copied in and deleted in a later
-  layer, stay in the image history.
+  layer, stay in the image history. Use `RUN --mount=type=secret,id=<id>`.
+  Within that `RUN`, pass Git credentials through `GIT_CONFIG_COUNT`,
+  `GIT_CONFIG_KEY_0` and `GIT_CONFIG_VALUE_0`. `git config --global` writes the
+  token to a layer.
 - `COPY . .` without a `.dockerignore` brings `.git`, local environment
   files, and credentials into the build context.
 - **Final stage**. Which user runs the binary? Did the build stage use the same

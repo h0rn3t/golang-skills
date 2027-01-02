@@ -169,7 +169,12 @@ func (s *Settings) Update(ctx context.Context, id string, change func(*Record)) 
 
 - Hold the lock for the check and the reservation, or from the read to the
   write. Release it before a slow effect such as a message or a payment.
-- Send every writer of the record through the same lock.
+- Send every writer of the record through the same lock. Include deletes, renames
+  and writers of derived state such as a stored hash or cache entry.
+- If the lock key comes from a stored record, read the record again under the lock.
+  If the key changed, release the lock and retry with the new key.
+  If the record is missing, lock a key known from the request.
+  A missing record does not permit a write without the lock.
 - A mutex covers one process. If replicas share the limit, use a
   [conditional write](../go-database/SKILL.md#transactions) in their shared store.
   State the scope of the guarantee in the doc comment.

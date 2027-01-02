@@ -4,6 +4,19 @@ All notable changes to this repository are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- go-database says how to pass JSON in pgx `exec` and `simple_protocol` modes,
+  where `[]byte` fails for `jsonb` with SQLSTATE 22P02. The skill recommended
+  `exec` behind PgBouncer without this condition. It also builds a DSN with
+  `url.UserPassword`.
+- go-security caps visited nodes in recursive walks over client input. It asks
+  for revocation of a secret that reached a commit and shows BuildKit secret mounts.
+- go-data-structures chooses the scope of a visited set in recursion.
+- go-concurrency covers a lock key read from a stored record and a missing record.
+- go-linting checks that Git does not ignore `.golangci.yml`.
+- go-testing mixes valid and failing items in tests of batch operations.
+
 ## [1.81.1] - 2027-01-01
 
 ### Changed

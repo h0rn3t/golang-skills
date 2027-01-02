@@ -1191,6 +1191,14 @@
       "set": "validation"
     },
     {
+      "query": "Our Go service saves a struct to a jsonb column. What must change when we put PgBouncer in transaction mode in front of Postgres?",
+      "should_trigger": [
+        "go-database"
+      ],
+      "notes": "Driver mode and JSON arguments, no SQL or query wording in the ask",
+      "set": "validation"
+    },
+    {
       "query": "Choose backoff for a transient remote service without a database.",
       "should_trigger": [
         "go-resilience"

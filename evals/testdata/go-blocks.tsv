@@ -48,6 +48,7 @@ skills/go-context/references/SHARED-REQUESTS.md	1	f5e1646c0d13cbe3	wrapped-fragm
 skills/go-data-structures/SKILL.md	1	77784dc4b268ba22	illustrative	partial idiom in Reach for `slices` and `maps` First
 skills/go-data-structures/SKILL.md	2	4cff32e00b49ef3e	wrapped-fragment	TestGo127MapUpdateExample
 skills/go-data-structures/SKILL.md	3	4cb559966b958419	illustrative	partial idiom in Declaring Empty Slices
+skills/go-data-structures/SKILL.md	4	a0865c9546ffe46b	wrapped-fragment	TestVisitedSetExample
 skills/go-data-structures/references/SLICES.md	1	909b095a4b707089	illustrative	partial idiom in 1. Shared Underlying Array
 skills/go-data-structures/references/SLICES.md	2	579c14e4df5a11a6	illustrative	partial idiom in 2. Append May or May Not Reallocate
 skills/go-data-structures/references/SLICES.md	3	74b937ce17ba7836	illustrative	comparison or counterexample

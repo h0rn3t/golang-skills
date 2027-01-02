@@ -473,7 +473,7 @@ bash -n hooks/*.sh
 golangci-lint config verify --config skills/go-linting/assets/golangci.yml
 ```
 
-The [evaluation suite](docs/EVALUATION.md) contains **170 trigger evals** and
+The [evaluation suite](docs/EVALUATION.md) contains **171 trigger evals** and
 **142 quality evals**. Model runs are optional and consume tokens. Keep reports outside the repository.
 
 ## License

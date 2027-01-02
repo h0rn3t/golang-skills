@@ -1,6 +1,6 @@
 ---
 name: go-database
-description: Use when writing or reviewing Go SQL queries, transactions, repositories, pools, migrations, or row mapping with database/sql, pgx, or an ORM. Also use for slow queries and queries in loops.
+description: Use when writing or reviewing Go SQL queries, transactions, repositories, pools, connection strings, PgBouncer, JSON columns, migrations, or row mapping with database/sql, pgx, or an ORM. Also use for slow queries and queries in loops.
 ---
 
 # Go Database Access
@@ -64,6 +64,18 @@ For variable instance counts, share the budget through a pooler such as
 PgBouncer. In transaction pooling mode, pgx's default named prepared
 statements require PgBouncer 1.21+ with `max_prepared_statements` > 0.
 Otherwise set `default_query_exec_mode=exec` in the DSN.
+
+With `exec` or `simple_protocol`, pass JSON for a `json` or `jsonb` column as
+`string` or `json.RawMessage`. In these modes pgx sends `[]byte` as `bytea`,
+so the result of `json.Marshal` fails with SQLSTATE 22P02, even if the SQL casts
+the placeholder to `jsonb`. Convert it with `string(b)`. Run the integration test of each
+JSON write in the production mode, because the default modes accept `[]byte`.
+
+If you build the DSN from parts, use `url.URL` with
+`User: url.UserPassword(user, password)`. With `fmt.Sprintf`, a password that
+contains `@` changes the host without an error. One that contains `/` fails to
+parse or changes the host.
+Test with the password `p@/s`.
 
 Use the primary pool for reads that must see this request's writes.
 Examples include create responses, idempotency-key checks and permission

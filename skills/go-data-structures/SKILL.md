@@ -97,6 +97,31 @@ storage and makes membership intent explicit.
 Use boolean map values only when the value carries a separate meaning beyond
 presence.
 
+### Visited Sets in Recursion
+
+Choose the scope of the `seen` set from the question the walk answers.
+
+| The walk | Scope of `seen` |
+|---|---|
+| Visits each node once (reachability, deletion) | One set for the whole walk |
+| Expands a value and stops at a cycle (`$ref`, nested templates) | The current path only |
+
+For the current path, remove the key when the call returns:
+
+```go
+if _, ok := seen[ref]; ok {
+	return nil // cycle on this path
+}
+seen[ref] = struct{}{}
+defer delete(seen, ref)
+```
+
+With one set for an expansion, the second sibling that uses the same `ref`
+comes back empty. If the walk ranges over a map, the sibling that loses its
+fields changes between runs. Test two siblings with the same `ref` and one real
+cycle. Expansion repeats shared nodes, so for client input also
+[cap the node count](../go-security/references/RESOURCES.md#what-grows).
+
 ### Map Capacity After a Burst
 
 Deleting entries or clearing a map can leave capacity allocated. Treat

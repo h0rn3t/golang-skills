@@ -51,6 +51,9 @@ each case covers. Preserve existing tests unless asked
 3. Cover each input class and boundary. If the contract distinguishes absent,
    explicit `null` or nil, and empty, test each separately.
    Merge only equivalent cases on the same path. Test one and many.
+   For a batch operation, mix one valid item with one failing item. Check that
+   the error names only the failing item. If the contract reports every failure,
+   include two failing items and require both.
    For wire input add a value of the wrong type.
    For pagination, keep the first two valid sizes even if both use the same
    branch. Check the returned counts against literals.

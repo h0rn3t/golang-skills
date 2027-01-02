@@ -2,7 +2,7 @@
 
 > Sources: golangci-lint v2 configuration schema and linter catalogue; source/uber-go-style/style.md (Linting); GitHub Actions docs; `go help testflag`
 > Authority: project policy for the baseline config and the CI pipeline shape; tool behavior follows golangci-lint 2.16.0 and go1.27.2
-> Last verified: 2026-12-21
+> Last verified: 2027-01-02
 
 ## Contents
 
@@ -16,9 +16,12 @@
 
 1. From the target module, run `bash <installed-skill-dir>/scripts/setup-lint.sh` or copy `assets/golangci.yml` to `.golangci.yml`.
 2. Validate the schema with `golangci-lint config verify --config .golangci.yml`.
-   Then run `git check-ignore -v .golangci.yml`. If it prints a rule, Git ignores
-   the file and CI runs the default linters. Add `!.golangci.yml` after that rule
-   in `.gitignore` and include the config in the change.
+   Then run `git check-ignore -q .golangci.yml`. Exit 1 means that Git does not
+   ignore the file. Exit 0 means that Git ignores it and CI runs the default linters.
+   In that case, find the rule with `git check-ignore -v .golangci.yml`. Add
+   `!.golangci.yml` after that rule in `.gitignore`. Require exit 1 from the `-q`
+   command, because `-v` also prints the `!` rule and exits 0. Include the config
+   in the change.
 3. Run `golangci-lint run ./...`.
 4. Fix findings within the authorized scope, one category at a time
    (formatting, vet, style). After each change, rerun only the affected checks.

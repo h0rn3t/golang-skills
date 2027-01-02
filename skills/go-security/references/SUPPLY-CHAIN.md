@@ -2,7 +2,7 @@
 
 > Sources: [AUDIT.md](AUDIT.md) (the `SUPPLY` family); [go-packages DEPENDENCIES.md](../../go-packages/references/DEPENDENCIES.md) (the rules for `replace`, `exclude`, tool pinning, tidy); [go-linting](../../go-linting/SKILL.md) (the vulnerability scan in the gate, the CI pipeline shape); https://go.dev/ref/mod (authentication of modules, `GOSUMDB`, `GOFLAGS`); govulncheck documentation (symbol, package, and module results); SLSA v1.0 (provenance); OpenSSF Scorecard checks (pinned dependencies, token permissions, dangerous workflows); CWE-494, CWE-829, CWE-1104
 > Authority: advisory; the dependency rules and the gate are owned by the linked skills
-> Last verified: 2026-12-10
+> Last verified: 2027-01-02
 
 For the `SUPPLY` family, identify who can add code to the shipped
 artifact. Include dependencies, forks, generators, C libraries, CI

@@ -73,7 +73,8 @@ JSON write in the production mode, because the default modes accept `[]byte`.
 
 If you build the DSN from parts, use `url.URL` with
 `User: url.UserPassword(user, password)`. With `fmt.Sprintf`, a password that
-contains `/` fails to parse. One that contains `@` changes the host without an error.
+contains `@` changes the host without an error. One that contains `/` fails to
+parse or changes the host.
 Test with the password `p@/s`.
 
 Use the primary pool for reads that must see this request's writes.

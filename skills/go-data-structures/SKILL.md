@@ -109,10 +109,10 @@ Choose the scope of the `seen` set from the question the walk answers.
 For the current path, remove the key when the call returns:
 
 ```go
-if seen[ref] {
+if _, ok := seen[ref]; ok {
 	return nil // cycle on this path
 }
-seen[ref] = true
+seen[ref] = struct{}{}
 defer delete(seen, ref)
 ```
 

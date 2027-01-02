@@ -17,7 +17,7 @@ import (
 
 type tree map[string]tree
 
-func expand(refs map[string][]string, ref string, seen map[string]bool) tree {
+func expand(refs map[string][]string, ref string, seen map[string]struct{}) tree {
 	` + code + `
 	out := tree{}
 	for _, child := range refs[ref] {
@@ -34,10 +34,10 @@ func TestExpand(t *testing.T) {
 		"loop":    {"loop"},
 	}
 	address := tree{"address": {"city": {}}}
-	if got, want := expand(refs, "root", map[string]bool{}), (tree{"home": address, "work": address}); !reflect.DeepEqual(got, want) {
+	if got, want := expand(refs, "root", map[string]struct{}{}), (tree{"home": address, "work": address}); !reflect.DeepEqual(got, want) {
 		t.Errorf("expand(root) = %v, want %v", got, want)
 	}
-	if got, want := expand(refs, "loop", map[string]bool{}), (tree{"loop": nil}); !reflect.DeepEqual(got, want) {
+	if got, want := expand(refs, "loop", map[string]struct{}{}), (tree{"loop": nil}); !reflect.DeepEqual(got, want) {
 		t.Errorf("expand(loop) = %v, want %v", got, want)
 	}
 }

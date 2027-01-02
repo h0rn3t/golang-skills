@@ -133,6 +133,7 @@ promises against code and tests → [go-documentation](../go-documentation/SKILL
 ## Concurrency
 
 - [ ] Trace each [goroutine](../go-concurrency/SKILL.md) to its exit. Require documentation for unclear lifetimes.
+- [ ] For a per-key lock, check that the read, the write and the create path hold it and that every writer uses [one stable key](../go-concurrency/SKILL.md#check-and-act-in-one-step).
 - [ ] For service startup, trace [worker lifetime](../go-context/SKILL.md#service-startup) and [cleanup after each failed step](../go-defensive/SKILL.md#partial-initialization).
 - [ ] Check that [context](../go-context/SKILL.md) comes first and reaches every blocking or cancellable call. Report a `ctx` field (`containedctx`) or custom Context type.
 

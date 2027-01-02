@@ -16,6 +16,8 @@ All notable changes to this repository are documented here.
 - go-concurrency covers a lock key read from a stored record and a missing record.
 - go-linting checks that Git does not ignore `.golangci.yml`.
 - go-testing mixes valid and failing items in tests of batch operations.
+- The go-database description names connection strings, PgBouncer and JSON columns.
+  go-code-review checks that every writer holds one stable lock key.
 
 ## [1.81.1] - 2027-01-01
 

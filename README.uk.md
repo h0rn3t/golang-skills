@@ -462,7 +462,7 @@ bash -n hooks/*.sh
 golangci-lint config verify --config skills/go-linting/assets/golangci.yml
 ```
 
-[Набір для оцінювання](docs/EVALUATION.md) містить **170 eval’ів на тригери** й
+[Набір для оцінювання](docs/EVALUATION.md) містить **171 eval’ів на тригери** й
 **142 eval’и на якість**. Запуски моделей необов’язкові й витрачають токени. Зберігайте звіти поза репозиторієм.
 
 ## Ліцензія
